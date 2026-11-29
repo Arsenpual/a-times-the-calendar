@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { getMonthCycle, getYearCycle, getYearWeekRange } from "../../../shared/lib/date-utils.js";
 import { useActivityCollections } from "./use-activity-collections.js";
 import { useActivityError } from "./use-activity-error.js";
@@ -27,17 +27,12 @@ export function useActivityWorkspace({
   const { error: activityError, setError } = useActivityError(userId);
   const archivedActivityIds = useArchivedActivityIds(firebaseUser);
 
-  const nav = useWeekNavigation({ mode, userId });
+  const horizontalStepRef = useRef("week");
+  const nav = useWeekNavigation({ mode, userId, horizontalStepRef });
   const {
     cursorDate,
-    expandedDate,
     weekRangeOverride,
-    navigateWeek,
-    navigateDay,
-    goToday,
     selectWeek,
-    focusDate,
-    openDay,
     closeDay
   } = nav;
 
@@ -47,6 +42,7 @@ export function useActivityWorkspace({
     cycleAnchorDate,
     monthAnchorDate
   } = view;
+  horizontalStepRef.current = weekSpineViewMode === "day" ? "day" : "week";
 
   const cycleRange = getYearCycle(cycleAnchorDate);
   const monthRange = getMonthCycle(monthAnchorDate);

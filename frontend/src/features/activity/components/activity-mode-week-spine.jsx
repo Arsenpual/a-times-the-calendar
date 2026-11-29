@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { formatTime, getMonthCycle, getWeekRange, getYearWeekRange, getYearCycle, isSameDay, shiftYearWeek, weekdayShortLabels } from "../../../shared/lib/date-utils.js";
+import { formatTime, getMonthCycle, getWeekRange, getYearWeekRange, getYearCycle, isSameDay, shiftYearWeek, weekdayShortLabels, weekOfYear } from "../../../shared/lib/date-utils.js";
 import { buildWeekSpineData } from "../lib/week-spine-data.js";
 import { useLanguage } from "../../../shared/i18n/i18n.jsx";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
@@ -16,6 +16,8 @@ import FourWeekOverview from "./four-week-overview.jsx";
 import LonthNavBar from "./lonth-nav-bar.jsx";
 import MonthNavBar from "./month-nav-bar.jsx";
 import WeekNavBar from "./week-nav-bar.jsx";
+import WeekNameField from "./week-name-field.jsx";
+import ActivityDayView from "./activity-day-view.jsx";
 import { useWeekSpineSelection } from "../hooks/use-week-spine-selection.js";
 import { useWeekSpineUiState } from "../hooks/use-week-spine-ui-state.js";
 
@@ -26,14 +28,6 @@ import {
   isReminderModeSuggestedError
 } from "../../../shared/lib/timeline-layout.js";
 import { overlapEntriesFromActivities } from "../lib/activity-mutation-logic.js";
-
-function toDateTimeLocalValue(value) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const pad = (part) => String(part).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
 
 function PlannerGuideBridges({ draft }) {
   const [lines, setLines] = useState([]);
@@ -90,6 +84,8 @@ function WeekSpineContent({
   onFetchSeriesCount,
   onNavigateWeek,
   onNavigateDay,
+  onShiftDay,
+  onSelectDayDate,
   onGoToday,
   activityHeaderTitle,
   onFocusArchiveTimeline,
@@ -160,7 +156,7 @@ function WeekSpineContent({
   const {
     activityArchive, restoringCalendarIds, archiveTagDrafts, setArchiveTagDrafts,
     archiveTitleToFocus, setArchiveTitleToFocus, addArchiveDraft, updateArchivedActivity,
-    updateArchiveCategory, updateArchivedDate, updateArchivedDuration,
+    updateArchiveCategory,
     deleteArchivedActivity, archiveActivity, restoreArchivedActivity
   } = useActivityArchive({
     userId, activityCategoryMap, activityTagMap, onDeleteActivity,
@@ -176,22 +172,6 @@ function WeekSpineContent({
     });
   }, [weekStart.getTime()]);
   const timelineRef = useRef(null);
-  const navigationRef = useRef(null);
-  const [nearNavigation, setNearNavigation] = useState(false);
-  useEffect(() => {
-    const trackPointer = event => {
-      if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
-      const rect = navigationRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const dx = Math.max(rect.left - event.clientX, 0, event.clientX - rect.right);
-      const dy = Math.max(rect.top - event.clientY, 0, event.clientY - rect.bottom);
-      setNearNavigation(Math.hypot(dx, dy) <= 80);
-    };
-    const leave = event => { if (!event.relatedTarget) setNearNavigation(false); };
-    document.addEventListener("pointermove", trackPointer);
-    document.addEventListener("pointerout", leave);
-    return () => { document.removeEventListener("pointermove", trackPointer); document.removeEventListener("pointerout", leave); };
-  }, []);
   const [timelineFullscreen, setTimelineFullscreen] = useState(false);
   useEffect(() => {
     const sync = () => setTimelineFullscreen(document.fullscreenElement === timelineRef.current);
@@ -253,6 +233,21 @@ function WeekSpineContent({
     return () => window.clearInterval(timer);
   }, []);
 
+  const weekNumber = weekOfYear(weekStart);
+  const isCurrentWeek = today >= visibleWeekStart && today <= visibleWeekEnd;
+  const weekTotalCount = useMemo(() => {
+    const ids = new Set();
+    for (const item of visibleAllDayActivities) ids.add(item.calendarId);
+    for (const seg of timelineSegments) ids.add(seg.calendarId);
+    return ids.size;
+  }, [visibleAllDayActivities, timelineSegments]);
+  const weekLocale = language === "th" ? "th-TH-u-ca-gregory" : "en-US";
+  const sameWeekMonth = visibleWeekStart.getMonth() === visibleWeekEnd.getMonth()
+    && visibleWeekStart.getFullYear() === visibleWeekEnd.getFullYear();
+  const weekRangeText = sameWeekMonth
+    ? `${visibleWeekStart.getDate()}–${visibleWeekEnd.getDate()} ${visibleWeekEnd.toLocaleDateString(weekLocale, { month: "long", year: "numeric" })}`
+    : `${visibleWeekStart.toLocaleDateString(weekLocale, { day: "numeric", month: "short" })} – ${visibleWeekEnd.toLocaleDateString(weekLocale, { day: "numeric", month: "short", year: "numeric" })}`;
+
   const isSummaryBackgroundTarget = (target) => target instanceof Element
     && !target.closest("button, input, select, textarea, [contenteditable='true'], .week-spine-track, .week-spine-block, .week-spine-day, .activity-archive, .daily-planner");
 
@@ -300,6 +295,7 @@ function WeekSpineContent({
 
   return (
     <div className="week-spine-layout">
+      {viewMode === "day" && <ActivitySummaryHero period="day" header={summaryHeader} />}
       {viewMode === "week" && <ActivitySummaryHero header={summaryHeader} days={weekDays} visibleStart={visibleWeekStart} visibleEnd={visibleWeekEnd} activities={summaryActivities} categories={categories} activityCategoryMap={activityCategoryMap} loading={activitiesLoading} />}
       {(viewMode === "four-weeks" || viewMode === "month") && <ActivitySummaryHero period="cycle" header={summaryHeader} visibleStart={viewMode === "month" ? monthCycle.start : cycle.start} visibleEnd={viewMode === "month" ? monthCycle.end : cycle.end} activities={fourWeekActivities} activityCategoryMap={activityCategoryMap} loading={fourWeekLoading} error={fourWeekError} />}
       <section className={`week-spine${isSummaryTargetHovered ? " is-summary-target-hovered" : ""}`} aria-label="Activity Week Spine" onClick={focusSummaryFromWeekSpine} onPointerMove={updateSummaryHover} onPointerLeave={() => setIsSummaryTargetHovered(false)}>
@@ -351,7 +347,109 @@ function WeekSpineContent({
               />
             )}
           </>
-        ) : <>
+        ) : viewMode === "day" ? <>
+        <section ref={timelineRef} className={`week-spine-timeline-surface${timelineFullscreen ? " is-fullscreen" : ""}`} aria-label="ปฏิทินรายวัน" tabIndex={0}>
+          <PlannerGuideBridges draft={timeChanges.dragPreview} />
+          {interactionWarning && (
+            <PopupLayerItem id="week-spine-interaction-warning" region="bottom-center" priority={65}>
+              <div className="error-banner" role="alert">
+                <span>{interactionWarning}</span>
+                {onSwitchToReminderMode && isReminderModeSuggestedError(interactionWarning) && (
+                  <button
+                    type="button"
+                    className="error-banner-action"
+                    onClick={() => {
+                      if (typeof document !== "undefined" && document.fullscreenElement) {
+                        document.exitFullscreen?.().catch(() => {});
+                      }
+                      onSwitchToReminderMode();
+                    }}
+                  >
+                    ไปที่ Reminder Mode
+                  </button>
+                )}
+              </div>
+            </PopupLayerItem>
+          )}
+          <ActivityDayView
+            day={anchorDate}
+            today={today}
+            weekStart={weekStart}
+            weekEnd={weekEnd}
+            weekDays={weekDays}
+            language={language}
+            timedSegments={timelineSegments}
+            allDayActivities={visibleAllDayActivities}
+            categories={categories}
+            activityCategoryMap={activityCategoryMap}
+            activityTagMap={activityTagMap}
+            isSelectionMode={isSelectionMode}
+            selectedActivityIds={selectedActivityIds}
+            timelineFullscreen={timelineFullscreen}
+            onToggleFullscreen={toggleTimelineFullscreen}
+            onSelectDay={(nextDay) => {
+              if (onSelectDayDate) onSelectDayDate(nextDay);
+              selectDay(nextDay);
+            }}
+            onNavigateDay={(delta) => {
+              if (onShiftDay) {
+                onShiftDay(delta);
+              } else {
+                const next = new Date(anchorDate);
+                next.setDate(next.getDate() + delta);
+                selectDay(next);
+              }
+            }}
+            onAddActivity={onAddActivity}
+            onEditActivity={onEditActivity}
+            onToggleActivitySelection={toggleActivitySelection}
+            onOpenContextMenu={openContextMenu}
+            onShowWarning={showInteractionWarning}
+            archive={{
+              items: activityArchive,
+              tagDrafts: archiveTagDrafts,
+              setTagDrafts: setArchiveTagDrafts,
+              titleToFocus: archiveTitleToFocus,
+              setTitleToFocus: setArchiveTitleToFocus,
+              onAddDraft: addArchiveDraft,
+              onUpdateItem: updateArchivedActivity,
+              onUpdateCategory: updateArchiveCategory,
+              onDeleteItem: deleteArchivedActivity,
+              onRestoreItem: restoreArchivedActivity,
+              onEditItem: (item) => {
+                if (item.isDraft) {
+                  onOpenArchiveDraft?.(item);
+                  return;
+                }
+                onEditArchivedActivity?.(item.calendarId);
+              }
+            }}
+          />
+          {contextMenu && <ActivityPopup
+            activity={contextMenu.segment.source}
+            start={contextMenu.segment.start}
+            end={contextMenu.segment.end}
+            position={contextMenu.position}
+            locked={contextMenu.segment.isLocked}
+            categories={categories}
+            categoryId={activityCategoryMap[normalizeActivityId(contextMenu.segment.calendarId)] || null}
+            tags={activityTagMap?.[normalizeActivityId(contextMenu.segment.calendarId)] || []}
+            displayColor={contextMenu.segment.color.border}
+            onClose={() => setContextMenu(null)}
+            onAssignCategory={(categoryId) => onAssignCategory?.(normalizeActivityId(contextMenu.segment.calendarId), categoryId)}
+            onToggleLock={(locked) => onToggleLock?.(normalizeActivityId(contextMenu.segment.calendarId), locked)}
+            onEditActivity={() => { setContextMenu(null); onEditActivity?.(contextMenu.segment.source); }}
+            onEditSeries={() => { setContextMenu(null); onEditSeries?.(contextMenu.segment.source); }}
+            onDelete={() => onDeleteActivity?.(contextMenu.segment.calendarId)}
+            onDeleteSeries={() => onDeleteSeries?.(contextMenu.segment.source.recurringEventId)}
+            onSelectSeriesDrag={() => addActivitySelection(contextMenu.segment.calendarId)}
+            onDuplicate={() => onDuplicateActivity?.(contextMenu.segment.source)}
+            onMoveToDay={(date) => onMoveActivityToDay?.(contextMenu.segment.calendarId, date)}
+            onFetchSeriesCount={() => onFetchSeriesCount?.(contextMenu.segment.source.recurringEventId)}
+            onArchive={() => archiveActivity(contextMenu.segment)}
+          />}
+        </section>
+        </> : <>
         <section ref={timelineRef} className={`week-spine-timeline-surface${timelineFullscreen ? " is-fullscreen" : ""}`} aria-label="ปฏิทิน 7 วัน" tabIndex={0}>
         <PlannerGuideBridges draft={timeChanges.dragPreview} />
         {interactionWarning && (
@@ -376,11 +474,70 @@ function WeekSpineContent({
           </PopupLayerItem>
         )}
       <div className="week-spine-grid-wrap week-spine-list-grid">
-        <div ref={navigationRef} className={`week-spine-edge-nav${nearNavigation ? " is-near" : ""}`} aria-label="เปลี่ยนสัปดาห์">
-          <button type="button" className="week-spine-edge-nav-prev" onClick={() => navigateWeekBy(-1)} aria-label="สัปดาห์ก่อนหน้า">‹</button>
-          <button type="button" className="week-spine-edge-nav-next" onClick={() => navigateWeekBy(1)} aria-label="สัปดาห์ถัดไป">›</button>
-          <button type="button" onClick={toggleTimelineFullscreen} aria-label={timelineFullscreen ? "ออกจากเต็มจอ" : "แสดงปฏิทินเต็มจอ"} title={timelineFullscreen ? "ออกจากเต็มจอ" : "แสดงปฏิทินเต็มจอ"}>{timelineFullscreen ? "×" : "⛶"}</button>
-        </div>
+        <header className="week-spine-view-header">
+          <div className="week-spine-view-heading">
+            <div className={`week-spine-view-date-badge${isCurrentWeek ? " is-today" : ""}`}>
+              <span className="week-spine-view-badge-kicker">W</span>
+              <span className="week-spine-view-date-num">{weekNumber}</span>
+            </div>
+            <div className="week-spine-view-date-meta">
+              <div className="week-spine-view-date-title-row">
+                <h2>
+                  <WeekNameField
+                    className="week-spine-view-title-field"
+                    weekStart={weekStart}
+                    weekNames={customWeekNames}
+                    editingWeekKey={editingWeekNameKey}
+                    weekNameDraft={weekNameDraft}
+                    onStartEditing={startEditingWeekName}
+                    onDraftChange={setWeekNameDraft}
+                    onCommit={commitWeekName}
+                    onCancel={cancelWeekNameEdit}
+                  />
+                </h2>
+                {isCurrentWeek && <span className="week-spine-view-today-pill">สัปดาห์นี้</span>}
+                <span className="week-spine-view-count">{weekTotalCount} กิจกรรม</span>
+              </div>
+              <p>{weekRangeText}</p>
+            </div>
+          </div>
+
+          <div className="week-spine-view-actions">
+            <button
+              type="button"
+              className="week-spine-view-add-btn"
+              onClick={() => onAddActivity?.(visibleSelectedDay)}
+            >
+              + เพิ่มกิจกรรม
+            </button>
+            <div className="week-spine-view-step-group" role="group" aria-label="เปลี่ยนสัปดาห์">
+              <button
+                type="button"
+                onClick={() => navigateWeekBy(-1)}
+                aria-label="สัปดาห์ก่อนหน้า"
+                title="สัปดาห์ก่อนหน้า"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateWeekBy(1)}
+                aria-label="สัปดาห์ถัดไป"
+                title="สัปดาห์ถัดไป"
+              >
+                ›
+              </button>
+              <button
+                type="button"
+                onClick={toggleTimelineFullscreen}
+                aria-label={timelineFullscreen ? "ออกจากเต็มจอ" : "แสดงปฏิทินเต็มจอ"}
+                title={timelineFullscreen ? "ออกจากเต็มจอ" : "แสดงปฏิทินเต็มจอ"}
+              >
+                {timelineFullscreen ? "×" : "⛶"}
+              </button>
+            </div>
+          </div>
+        </header>
         <div className="week-spine-days">
           {weekDays.map((day, index) => {
             const isOutsideVisibleYear = day < weekStart || day > weekEnd;
@@ -517,21 +674,6 @@ function WeekSpineContent({
         />
       </>}
       </section>
-      {viewMode !== "four-weeks" && viewMode !== "month" && <>
-      <section className="activity-archive" aria-label="คลังกิจกรรม">
-        <div className="activity-archive-heading"><h3>คลังกิจกรรม</h3><span>{activityArchive.length} รายการ</span><button type="button" className="activity-archive-add" onClick={addArchiveDraft}>+ เพิ่มกิจกรรม</button></div>
-        {activityArchive.length === 0 ? <p>ยังไม่มีกิจกรรมที่เก็บไว้</p> : (
-          <ol className="activity-archive-list">
-            {activityArchive.map((item) => <li key={item.archiveId}>
-              <span className="activity-archive-main"><span className="activity-archive-title-row"><input className="activity-archive-title-input" autoFocus={archiveTitleToFocus === item.archiveId} value={item.title} onFocus={() => { if (archiveTitleToFocus === item.archiveId) setArchiveTitleToFocus(null); }} onChange={(event) => updateArchivedActivity(item.archiveId, "title", event.target.value)} aria-label="ชื่อกิจกรรม" />{(item.tags || []).map((tag) => <small className="activity-inline-tag" key={tag}>#{tag}<button type="button" onClick={() => updateArchivedActivity(item.archiveId, "tags", (item.tags || []).filter((savedTag) => savedTag !== tag))} aria-label={`ลบ tag ${tag}`}>✕</button></small>)}{Object.hasOwn(archiveTagDrafts, item.archiveId) ? <input className="activity-archive-tag-input" autoFocus value={archiveTagDrafts[item.archiveId]} placeholder="tag" onChange={(event) => setArchiveTagDrafts((current) => ({ ...current, [item.archiveId]: event.target.value }))} onBlur={() => setArchiveTagDrafts((current) => { const next = { ...current }; delete next[item.archiveId]; return next; })} onKeyDown={(event) => { if (event.key !== "Enter") return; event.preventDefault(); const tag = archiveTagDrafts[item.archiveId]?.trim(); if (tag) updateArchivedActivity(item.archiveId, "tags", [...(item.tags || []), tag]); setArchiveTagDrafts((current) => { const next = { ...current }; delete next[item.archiveId]; return next; }); }} /> : <button type="button" className="activity-archive-tag-add" onClick={() => setArchiveTagDrafts((current) => ({ ...current, [item.archiveId]: "" }))} aria-label="ใส่ tag" title="เพิ่ม tag">+ Tag</button>}</span>{item.start && <span className="activity-archive-original-time">{new Date(item.start).toLocaleDateString(language === "th" ? "th-TH" : "en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>}</span>
-              <><label className="activity-archive-field"><span>เริ่ม</span><span className="activity-archive-time-input"><input type="datetime-local" value={toDateTimeLocalValue(item.start)} onChange={(event) => updateArchivedActivity(item.archiveId, "start", event.target.value)} />{!item.start && <em>-- --</em>}</span><button type="button" onClick={() => updateArchivedActivity(item.archiveId, "start", "")}>✕</button></label><label className="activity-archive-field"><span>จบ</span><span className="activity-archive-time-input"><input type="datetime-local" value={toDateTimeLocalValue(item.end)} onChange={(event) => updateArchivedActivity(item.archiveId, "end", event.target.value)} />{!item.end && <em>-- --</em>}</span><button type="button" onClick={() => updateArchivedActivity(item.archiveId, "end", "")}>✕</button></label></>
-              <label className="activity-archive-category"><span className="activity-archive-category-color" style={{ backgroundColor: categories.find((category) => category.id === item.categoryId)?.color || "transparent" }} /><select value={item.categoryId || ""} onChange={(event) => updateArchiveCategory(item, event.target.value || null)}><option value="">ไม่กำหนดหมวดหมู่</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select>{item.categoryId && <button type="button" onClick={() => updateArchiveCategory(item, null)} aria-label="ลบหมวดหมู่">✕</button>}</label>
-              <div className="activity-archive-actions"><button type="button" className="activity-archive-edit" onClick={() => { if (item.isDraft) { onOpenArchiveDraft?.(item); return; } onEditArchivedActivity?.(item.calendarId); }} aria-label={`แก้ไข ${item.title}`} title="แก้ไขกิจกรรม">✎</button><button type="button" className="activity-archive-restore" onClick={() => restoreArchivedActivity(item)} aria-label={`ส่ง ${item.title} กลับไป Timeline`} title="ส่งไป Timeline">↗</button><button type="button" className="activity-archive-delete" onClick={() => deleteArchivedActivity(item.archiveId)} aria-label={`ลบ ${item.title} ออกจากคลัง`} title="ลบจากคลัง">🗑</button></div>
-            </li>)}
-          </ol>
-        )}
-      </section>
-      </>}
     </div>
   );
 }

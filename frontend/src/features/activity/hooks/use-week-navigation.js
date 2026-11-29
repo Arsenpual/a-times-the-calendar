@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getYearWeekRange, shiftYearWeek } from "../../../shared/lib/date-utils.js";
 
 /** Owns Activity week/day navigation. App supplies the active mode for shortcuts. */
-export function useWeekNavigation({ mode = "activity", userId = null } = {}) {
+export function useWeekNavigation({ mode = "activity", userId = null, horizontalStepRef = null } = {}) {
   const [ownerId, setOwnerId] = useState(userId);
   const [cursorDate, setCursorDate] = useState(new Date());
   const [expandedDate, setExpandedDate] = useState(null);
@@ -54,6 +54,21 @@ export function useWeekNavigation({ mode = "activity", userId = null } = {}) {
       setCursorDate(next);
     }
   }, [cursorDate, expandedDate]);
+
+  const shiftDay = useCallback((direction) => {
+    setWeekRangeOverride(null);
+    setCursorDate((prevCursorDate) => {
+      const next = new Date(prevCursorDate);
+      next.setDate(next.getDate() + direction);
+      return next;
+    });
+  }, []);
+
+  const selectDayDate = useCallback((date) => {
+    if (!(date instanceof Date) || Number.isNaN(date.getTime())) return;
+    setWeekRangeOverride(null);
+    setCursorDate(new Date(date));
+  }, []);
 
   const goToday = useCallback(() => {
     setWeekRangeOverride(null);
@@ -124,14 +139,19 @@ export function useWeekNavigation({ mode = "activity", userId = null } = {}) {
       if (isTextEntry) return;
       e.preventDefault();
       if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-        navigateWeek(e.key === "ArrowLeft" ? -1 : 1);
+        const delta = e.key === "ArrowLeft" ? -1 : 1;
+        if (horizontalStepRef?.current === "day") {
+          shiftDay(delta);
+        } else {
+          navigateWeek(delta);
+        }
       } else {
         navigateDay(e.key === "ArrowUp" ? -1 : 1);
       }
     };
     document.addEventListener("keydown", handleGlobalKeyDown);
     return () => document.removeEventListener("keydown", handleGlobalKeyDown);
-  }, [mode, navigateDay, navigateWeek]);
+  }, [mode, horizontalStepRef, navigateDay, navigateWeek, shiftDay]);
 
   return {
     cursorDate,
@@ -139,6 +159,8 @@ export function useWeekNavigation({ mode = "activity", userId = null } = {}) {
     weekRangeOverride,
     navigateWeek,
     navigateDay,
+    shiftDay,
+    selectDayDate,
     goToday,
     selectWeek,
     focusDate,

@@ -127,6 +127,8 @@ export default function AccountApp({ auth }) {
     weekRangeOverride,
     navigateWeek,
     navigateDay,
+    shiftDay,
+    selectDayDate,
     goToday,
     focusDate,
     openDay,
@@ -286,7 +288,7 @@ export default function AccountApp({ auth }) {
           }
         }}
         navigateDay={navigateDay}
-        navigateWeek={weekSpineViewMode === "month" ? navigateMonth : navigateWeek}
+        navigateWeek={weekSpineViewMode === "month" ? navigateMonth : weekSpineViewMode === "day" ? shiftDay : navigateWeek}
         activityHeaderTitle={activityHeaderTitle}
         weekStart={visibleHeaderWeekStart}
         weekNamesState={weekNamesState}
@@ -444,7 +446,7 @@ export default function AccountApp({ auth }) {
             )}
 
             {firebaseUser && (
-              <div ref={activityDashboardRef} className={`dashboard activity-dashboard${(weekSpineViewMode === "week" || weekSpineViewMode === "four-weeks" || weekSpineViewMode === "month") && !isSearchingTags ? " has-summary-hero" : ""}${assistantDailySummary.open ? " is-assistant-daily-summary" : ""}`} onScroll={handleActivityDashboardScroll}>
+              <div ref={activityDashboardRef} className={`dashboard activity-dashboard${(weekSpineViewMode === "day" || weekSpineViewMode === "week" || weekSpineViewMode === "four-weeks" || weekSpineViewMode === "month") && !isSearchingTags ? " has-summary-hero" : ""}${assistantDailySummary.open ? " is-assistant-daily-summary" : ""}`} onScroll={handleActivityDashboardScroll}>
                 {isSearchingTags ? (
                   <TagSearchResults
                     activities={visibleActivities}
@@ -491,6 +493,8 @@ export default function AccountApp({ auth }) {
                     onFetchSeriesCount={handleFetchSeriesCount}
                     onNavigateWeek={navigateWeek}
                     onNavigateDay={navigateDay}
+                    onShiftDay={shiftDay}
+                    onSelectDayDate={selectDayDate}
                     onGoToday={goToday}
                     activityHeaderTitle={activityHeaderTitle}
                     onFocusArchiveTimeline={focusDate}

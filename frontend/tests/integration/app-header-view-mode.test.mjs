@@ -92,10 +92,25 @@ assert.equal(root.findAllByProps({ className: "header-calendar-tools" }).length,
 // 3. lonth-nav-bar should NOT be present in AppHeader
 assert.equal(root.findAllByProps({ className: "lonth-nav-bar" }).length, 0, "Week view should NOT display lonth-nav-bar in header");
 
-// View switch should have 1 สัปดาห์, เดือน, Lonth
+// View switch should have วัน, 1 สัปดาห์, เดือน, Lonth
+assert.equal(root.findAll((el) => el.type === "button" && el.props.children === "วัน").length, 1, "Should have วัน view button");
 assert.equal(root.findAll((el) => el.type === "button" && el.props.children === "1 สัปดาห์").length, 1, "Should have 1 สัปดาห์ view button");
 assert.equal(root.findAll((el) => el.type === "button" && el.props.children === "เดือน").length, 1, "Should have เดือน view button");
 assert.equal(root.findAll((el) => el.type === "button" && el.props.children === "Lonth").length, 1, "Should have Lonth view button");
+
+// Switch to day mode
+await act(async () => {
+  renderer.update(React.createElement(AppHeader, {
+    ...baseProps,
+    weekSpineViewMode: "day",
+    activityHeaderTitle: { date: "วันพุธที่ 18 พฤศจิกายน 2026", period: "รายวัน" }
+  }));
+});
+assert.equal(root.findAllByProps({ className: "tag-search-wrap" }).length, 1, "Day view should display tag search");
+assert.ok(
+  root.find((el) => el.type === "button" && el.props.children === "วัน").props.className.includes("is-active"),
+  "Day view button should be active in day mode"
+);
 
 // Switch to month mode (header should be clean/empty like Lonth mode)
 await act(async () => {

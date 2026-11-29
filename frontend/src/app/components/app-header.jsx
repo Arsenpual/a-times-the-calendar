@@ -48,6 +48,7 @@ export default function AppHeader({
 
           {mode === "activity" && (
             <div className="header-week-spine-view-switch" role="group" aria-label="มุมมอง Activity Mode">
+              <button type="button" className={weekSpineViewMode === "day" ? "is-active" : ""} onClick={() => setWeekSpineView("day")}>วัน</button>
               <button type="button" className={weekSpineViewMode === "week" ? "is-active" : ""} onClick={() => setWeekSpineView("week")}>1 สัปดาห์</button>
               <button type="button" className={weekSpineViewMode === "month" ? "is-active" : ""} onClick={() => setWeekSpineView("month")}>เดือน</button>
               <button type="button" className={weekSpineViewMode === "four-weeks" ? "is-active" : ""} onClick={() => setWeekSpineView("four-weeks")}>Lonth</button>

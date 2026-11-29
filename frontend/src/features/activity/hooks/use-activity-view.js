@@ -36,6 +36,7 @@ export function useActivityView({ cursorDate, selectWeek, closeDay, userId = nul
       setSummaryPanelMode("cycle");
     }
     if (nextView === "week") setSummaryPanelMode("week");
+    if (nextView === "day") setSummaryPanelMode("day");
     setWeekSpineViewMode(nextView);
   }, [cursorDate]);
   const navigateCycle = useCallback((direction) => {
@@ -86,16 +87,21 @@ export function useActivityView({ cursorDate, selectWeek, closeDay, userId = nul
   const headerDate = weekSpineViewMode === "four-weeks"
     ? getYearCycle(cycleAnchorDate).start
     : getYearWeekRange(cursorDate)[0];
-  const activityHeaderTitle = weekSpineViewMode === "month"
+  const activityHeaderTitle = weekSpineViewMode === "day"
     ? {
-        date: monthAnchorDate.toLocaleDateString("th-TH-u-ca-gregory", { month: "long", year: "numeric" }),
-        period: "รายเดือน",
+        date: cursorDate.toLocaleDateString("th-TH-u-ca-gregory", { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
+        period: "รายวัน",
       }
-    : {
-        date: headerDate.toLocaleDateString("th-TH-u-ca-gregory", { day: "numeric", month: "long", year: "numeric" }),
-        period: weekSpineViewMode === "four-weeks"
-          ? `Lonth ${getYearCycle(cycleAnchorDate).lonthId || "L01"} (${getYearCycle(cycleAnchorDate).cycleNumber}/14)`
-          : headerLabel.slice(headerLabel.indexOf("สัปดาห์ที่")),
-      };
+    : weekSpineViewMode === "month"
+      ? {
+          date: monthAnchorDate.toLocaleDateString("th-TH-u-ca-gregory", { month: "long", year: "numeric" }),
+          period: "รายเดือน",
+        }
+      : {
+          date: headerDate.toLocaleDateString("th-TH-u-ca-gregory", { day: "numeric", month: "long", year: "numeric" }),
+          period: weekSpineViewMode === "four-weeks"
+            ? `Lonth ${getYearCycle(cycleAnchorDate).lonthId || "L01"} (${getYearCycle(cycleAnchorDate).cycleNumber}/14)`
+            : headerLabel.slice(headerLabel.indexOf("สัปดาห์ที่")),
+        };
   return { weekSpineViewMode, cycleAnchorDate, monthAnchorDate, summaryPanelMode, setWeekSpineView, navigateCycle, navigateMonth, setMonthAnchorDate, selectMonthDate, selectCycleDate, openCycleWeekEditor, openCycleWeekView, selectCycleWeek, focusCycleSummary, focusWeeklySummary, activityHeaderTitle };
 }

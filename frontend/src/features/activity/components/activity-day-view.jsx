@@ -1,0 +1,742 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { formatTime, isSameDay, weekdayShortLabels } from "../../../shared/lib/date-utils.js";
+import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
+import { layoutOverlaps, MAX_OVERLAP_STACKS } from "../../../shared/lib/timeline-layout.js";
+import { durationLabel, minuteLabel } from "../lib/daily-planner-layout.js";
+import "../styles/activity-day-view.css";
+
+const HOUR_HEIGHT = 56;
+const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+const ARCHIVE_WIDTH_STORAGE_KEY = "times-day-view-archive-width";
+const DEFAULT_ARCHIVE_WIDTH = 292;
+const MIN_ARCHIVE_WIDTH = 216;
+const MAX_ARCHIVE_WIDTH = 720;
+
+function readInitialArchiveWidth() {
+  if (typeof window === "undefined") return DEFAULT_ARCHIVE_WIDTH;
+  try {
+    const raw = Number(window.localStorage.getItem(ARCHIVE_WIDTH_STORAGE_KEY));
+    if (Number.isFinite(raw) && raw >= MIN_ARCHIVE_WIDTH && raw <= MAX_ARCHIVE_WIDTH) {
+      return Math.round(raw);
+    }
+  } catch {
+    // Ignore storage errors in restricted contexts.
+  }
+  return DEFAULT_ARCHIVE_WIDTH;
+}
+
+function minutesInDay(date, dayStart) {
+  return Math.max(0, Math.min(1440, Math.round((date.getTime() - dayStart.getTime()) / 60000)));
+}
+
+function toDateTimeLocalValue(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (part) => String(part).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export default function ActivityDayView({
+  day,
+  today,
+  weekStart,
+  weekEnd,
+  weekDays = [],
+  language = "th",
+  timedSegments = [],
+  allDayActivities = [],
+  categories = [],
+  activityCategoryMap = {},
+  activityTagMap = {},
+  isSelectionMode = false,
+  selectedActivityIds,
+  timelineFullscreen = false,
+  onToggleFullscreen,
+  onSelectDay,
+  onNavigateDay,
+  onAddActivity,
+  onEditActivity,
+  onToggleActivitySelection,
+  onOpenContextMenu,
+  onShowWarning,
+  archive = null
+}) {
+  const gridScrollRef = useRef(null);
+  const bodyRef = useRef(null);
+  const [isArchiveOpen, setIsArchiveOpen] = useState(true);
+  const [archiveWidth, setArchiveWidth] = useState(readInitialArchiveWidth);
+  const [isResizingArchive, setIsResizingArchive] = useState(false);
+  const showArchivePanel = Boolean(archive && isArchiveOpen);
+  const locale = language === "th" ? "th-TH-u-ca-gregory" : "en-US";
+  const weekdayLabels = weekdayShortLabels(language);
+  const isToday = isSameDay(day, today);
+
+  const clampArchiveWidth = (candidateWidth) => {
+    const bodyWidth = bodyRef.current?.getBoundingClientRect?.().width || 0;
+    const agendaWidth = typeof window !== "undefined" && window.innerWidth <= 1180 ? 224 : 256;
+    const minTimelineWidth = 260;
+    const dynamicMax = bodyWidth > 0
+      ? Math.max(MIN_ARCHIVE_WIDTH, Math.min(MAX_ARCHIVE_WIDTH, Math.floor(bodyWidth - agendaWidth - minTimelineWidth)))
+      : MAX_ARCHIVE_WIDTH;
+    return Math.round(Math.max(MIN_ARCHIVE_WIDTH, Math.min(dynamicMax, candidateWidth)));
+  };
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(ARCHIVE_WIDTH_STORAGE_KEY, String(archiveWidth));
+    } catch {
+      // Ignore storage errors in restricted contexts.
+    }
+  }, [archiveWidth]);
+
+  useEffect(() => {
+    const handleWindowResize = () => {
+      setArchiveWidth((current) => clampArchiveWidth(current));
+    };
+    window.addEventListener("resize", handleWindowResize);
+    return () => window.removeEventListener("resize", handleWindowResize);
+  }, []);
+
+  const handleArchiveResizeStart = (event) => {
+    if (event.button !== 0 && event.pointerType === "mouse") return;
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = archiveWidth;
+    setIsResizingArchive(true);
+
+    const handlePointerMove = (moveEvent) => {
+      const deltaX = startX - moveEvent.clientX;
+      setArchiveWidth(clampArchiveWidth(startWidth + deltaX));
+    };
+
+    const handlePointerEnd = () => {
+      setIsResizingArchive(false);
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerEnd);
+      window.removeEventListener("pointercancel", handlePointerEnd);
+    };
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerEnd);
+    window.addEventListener("pointercancel", handlePointerEnd);
+  };
+
+  const handleArchiveResizeKeyDown = (event) => {
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      setArchiveWidth((current) => clampArchiveWidth(current + 20));
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      setArchiveWidth((current) => clampArchiveWidth(current - 20));
+    } else if (event.key === "Home" || event.key === "Enter") {
+      event.preventDefault();
+      setArchiveWidth(clampArchiveWidth(DEFAULT_ARCHIVE_WIDTH));
+    }
+  };
+  const dayStart = useMemo(() => {
+    const start = new Date(day);
+    start.setHours(0, 0, 0, 0);
+    return start;
+  }, [day]);
+
+  const categoryById = useMemo(
+    () => new Map(categories.map((category) => [category.id, category])),
+    [categories]
+  );
+
+  const dayTimedEntries = useMemo(() => {
+    return timedSegments
+      .filter((segment) => isSameDay(segment.day, day))
+      .map((segment) => {
+        const startMin = minutesInDay(segment.start, dayStart);
+        const endMin = Math.max(startMin + 15, minutesInDay(segment.end, dayStart));
+        const normalizedId = normalizeActivityId(segment.calendarId);
+        const categoryId = activityCategoryMap[normalizedId] || segment.source?.categoryId || null;
+        const category = categoryId ? categoryById.get(categoryId) : null;
+        const tags = activityTagMap?.[normalizedId] || [];
+        return {
+          ...segment,
+          id: segment.segmentId,
+          startMin,
+          endMin,
+          durationMin: Math.max(1, Math.round((segment.end.getTime() - segment.start.getTime()) / 60000)),
+          categoryName: category?.name || null,
+          tags
+        };
+      })
+      .sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin || a.title.localeCompare(b.title));
+  }, [timedSegments, day, dayStart, activityCategoryMap, categoryById, activityTagMap]);
+
+  const dayAllDayEntries = useMemo(() => {
+    const dayEnd = new Date(dayStart);
+    dayEnd.setDate(dayEnd.getDate() + 1);
+    return allDayActivities
+      .filter((activity) => activity.start < dayEnd && activity.end > dayStart)
+      .map((activity) => {
+        const normalizedId = normalizeActivityId(activity.calendarId);
+        const categoryId = activityCategoryMap[normalizedId] || activity.source?.categoryId || null;
+        const category = categoryId ? categoryById.get(categoryId) : null;
+        const tags = activityTagMap?.[normalizedId] || [];
+        return {
+          ...activity,
+          categoryName: category?.name || null,
+          tags
+        };
+      });
+  }, [allDayActivities, dayStart, activityCategoryMap, categoryById, activityTagMap]);
+
+  const overlapLayout = useMemo(() => layoutOverlaps(dayTimedEntries), [dayTimedEntries]);
+  const totalCount = dayAllDayEntries.length + dayTimedEntries.length;
+  const nowMinutes = today.getHours() * 60 + today.getMinutes();
+
+  useEffect(() => {
+    const container = gridScrollRef.current;
+    if (!container) return;
+    const focusMinute = isToday
+      ? Math.max(0, nowMinutes - 90)
+      : dayTimedEntries.length > 0
+        ? Math.max(0, dayTimedEntries[0].startMin - 60)
+        : 7 * 60;
+    const top = Math.max(0, (focusMinute / 60) * HOUR_HEIGHT);
+    container.scrollTo({ top, behavior: "smooth" });
+  }, [dayStart.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleOpenActivity = (event, entry) => {
+    event?.stopPropagation?.();
+    if (isSelectionMode || event?.ctrlKey || event?.metaKey) {
+      onToggleActivitySelection?.(entry.calendarId);
+      return;
+    }
+    if (entry.isLocked) {
+      onShowWarning?.("กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนแก้ไข");
+      return;
+    }
+    if (entry.source?.isOnboardingSample) {
+      onAddActivity?.(entry.start, { preserveTime: true, end: entry.end, title: entry.title });
+      return;
+    }
+    onEditActivity?.(entry.source);
+  };
+
+  const handleSlotClick = (hour) => {
+    const slotDate = new Date(dayStart);
+    slotDate.setHours(hour, 0, 0, 0);
+    onAddActivity?.(slotDate, { preserveTime: true });
+  };
+
+  const weekdayText = day.toLocaleDateString(locale, { weekday: "long" });
+  const monthYearText = day.toLocaleDateString(locale, { month: "long", year: "numeric" });
+
+  return (
+    <div className={`activity-day-view${isResizingArchive ? " is-resizing-archive" : ""}`}>
+      <header className="activity-day-view-header">
+        <div className="activity-day-view-heading">
+          <div className={`activity-day-view-date-badge${isToday ? " is-today" : ""}`}>
+            <span className="activity-day-view-date-num">{day.getDate()}</span>
+          </div>
+          <div className="activity-day-view-date-meta">
+            <div className="activity-day-view-date-title-row">
+              <h2>{weekdayText}</h2>
+              {isToday && <span className="activity-day-view-today-pill">วันนี้</span>}
+              <span className="activity-day-view-count">{totalCount} กิจกรรม</span>
+            </div>
+            <p>{monthYearText}</p>
+          </div>
+        </div>
+
+        <div className="activity-day-view-actions">
+          {weekDays.length > 0 && (
+            <div className="activity-day-view-day-strip" role="tablist" aria-label="เลือกวันในสัปดาห์นี้">
+              {weekDays.map((optionDay) => {
+                const isOutsideYear = (weekStart && optionDay < weekStart) || (weekEnd && optionDay > weekEnd);
+                const isSelected = isSameDay(optionDay, day);
+                const isOptionToday = isSameDay(optionDay, today);
+                return (
+                  <button
+                    key={optionDay.toISOString()}
+                    type="button"
+                    role="tab"
+                    disabled={isOutsideYear}
+                    aria-selected={Boolean(isSelected)}
+                    aria-current={isOptionToday ? "date" : undefined}
+                    className={`activity-day-view-day-pill${isSelected ? " is-active" : ""}${isOptionToday ? " is-today" : ""}${isOutsideYear ? " is-outside" : ""}`}
+                    onClick={() => onSelectDay?.(optionDay)}
+                    title={
+                      isOutsideYear
+                        ? "อยู่นอกปีปฏิทิน"
+                        : optionDay.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "short" })
+                    }
+                  >
+                    <span>{weekdayLabels[optionDay.getDay()]}</span>
+                    {!isOutsideYear && <span>{optionDay.getDate()}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {archive && (
+            <button
+              type="button"
+              className={`activity-day-view-archive-toggle${isArchiveOpen ? " is-active" : ""}`}
+              aria-expanded={isArchiveOpen}
+              aria-controls="activity-day-view-archive-panel"
+              onClick={() => setIsArchiveOpen((open) => !open)}
+              title={isArchiveOpen ? "ซ่อนคลังกิจกรรม" : "เปิดคลังกิจกรรมข้างตารางเวลา"}
+            >
+              <span>คลังกิจกรรม</span>
+              <span className="activity-day-view-archive-badge">{archive.items.length}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="activity-day-view-add-btn"
+            onClick={() => onAddActivity?.(day)}
+          >
+            + เพิ่มกิจกรรม
+          </button>
+          <div className="activity-day-view-step-group" role="group" aria-label="เปลี่ยนวัน">
+            <button
+              type="button"
+              onClick={() => onNavigateDay?.(-1)}
+              aria-label="วันก่อนหน้า"
+              title="วันก่อนหน้า"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateDay?.(1)}
+              aria-label="วันถัดไป"
+              title="วันถัดไป"
+            >
+              ›
+            </button>
+            <button
+              type="button"
+              onClick={onToggleFullscreen}
+              aria-label={timelineFullscreen ? "ออกจากเต็มจอ" : "แสดงปฏิทินเต็มจอ"}
+              title={timelineFullscreen ? "ออกจากเต็มจอ" : "แสดงปฏิทินเต็มจอ"}
+            >
+              {timelineFullscreen ? "×" : "⛶"}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div
+        ref={bodyRef}
+        className={`activity-day-view-body${showArchivePanel ? " has-archive-open" : ""}`}
+        style={showArchivePanel ? { "--day-archive-width": `${archiveWidth}px` } : undefined}
+      >
+        <aside className="activity-day-view-agenda" aria-label="รายการกิจกรรมของวันนี้">
+          <div className="activity-day-view-agenda-head">
+            <h3>กำหนดการวันนี้</h3>
+            <span>{totalCount} รายการ</span>
+          </div>
+
+          {totalCount === 0 ? (
+            <div className="activity-day-view-empty">
+              <p>ยังไม่มีกิจกรรมในวันนี้</p>
+              <button type="button" onClick={() => onAddActivity?.(day)}>
+                + เพิ่มกิจกรรมแรกของวันนี้
+              </button>
+            </div>
+          ) : (
+            <ol className="activity-day-view-agenda-list">
+              {dayAllDayEntries.map((entry) => (
+                <li key={`agenda-all-day:${entry.calendarId}`}>
+                  <button
+                    type="button"
+                    className={`activity-day-view-agenda-item${selectedActivityIds?.has(entry.calendarId) ? " is-series-selected" : ""}`}
+                    style={{ "--block-color": entry.color.border }}
+                    onClick={(event) => handleOpenActivity(event, entry)}
+                    onContextMenu={(event) => onOpenContextMenu?.(event, entry)}
+                  >
+                    <span className="activity-day-view-agenda-dot" aria-hidden="true" />
+                    <span className="activity-day-view-agenda-main">
+                      <strong>{entry.isLocked ? "🔒 " : ""}{entry.title}</strong>
+                      <small>ทั้งวัน{entry.categoryName ? ` · ${entry.categoryName}` : ""}</small>
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {dayTimedEntries.map((entry) => (
+                <li key={`agenda:${entry.segmentId}`}>
+                  <button
+                    type="button"
+                    className={`activity-day-view-agenda-item${selectedActivityIds?.has(entry.calendarId) ? " is-series-selected" : ""}`}
+                    style={{ "--block-color": entry.color.border }}
+                    onClick={(event) => handleOpenActivity(event, entry)}
+                    onContextMenu={(event) => onOpenContextMenu?.(event, entry)}
+                  >
+                    <span className="activity-day-view-agenda-dot" aria-hidden="true" />
+                    <span className="activity-day-view-agenda-main">
+                      <strong>
+                        {entry.isLocked ? "🔒 " : ""}
+                        {entry.title}
+                      </strong>
+                      <small>
+                        {formatTime(entry.start, language)}–{formatTime(entry.end, language)} ({durationLabel(entry.durationMin)})
+                        {entry.categoryName ? ` · ${entry.categoryName}` : ""}
+                      </small>
+                      {entry.tags.length > 0 && (
+                        <span className="activity-day-view-agenda-tags">
+                          {entry.tags.map((tag) => (
+                            <em key={tag}>#{tag}</em>
+                          ))}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+        </aside>
+
+        <div className="activity-day-view-schedule">
+          {dayAllDayEntries.length > 0 && (
+            <div className="activity-day-view-all-day" aria-label="กิจกรรมทั้งวัน">
+              <span className="activity-day-view-all-day-label">ทั้งวัน</span>
+              <div className="activity-day-view-all-day-list">
+                {dayAllDayEntries.map((entry) => (
+                  <button
+                    key={`all-day:${entry.calendarId}`}
+                    type="button"
+                    className={`activity-day-view-all-day-chip${entry.isLocked ? " is-locked" : ""}${selectedActivityIds?.has(entry.calendarId) ? " is-series-selected" : ""}`}
+                    style={{ "--block-color": entry.color.border }}
+                    onClick={(event) => handleOpenActivity(event, entry)}
+                    onContextMenu={(event) => onOpenContextMenu?.(event, entry)}
+                    title={`${entry.title} · ทั้งวัน`}
+                  >
+                    <span>{entry.isLocked ? "🔒 " : ""}{entry.title}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div ref={gridScrollRef} className="activity-day-view-grid-scroll">
+            <div
+              className="activity-day-view-grid"
+              style={{ height: `${24 * HOUR_HEIGHT}px` }}
+            >
+              <div className="activity-day-view-hours" aria-hidden="true">
+                {HOURS.map((hour) => (
+                  <div
+                    key={hour}
+                    className="activity-day-view-hour-label"
+                    style={{ top: `${hour * HOUR_HEIGHT}px` }}
+                  >
+                    {minuteLabel(hour * 60)}
+                  </div>
+                ))}
+              </div>
+
+              <div className="activity-day-view-canvas" role="region" aria-label="ตารางเวลารายชั่วโมง 00:00 ถึง 24:00">
+                {HOURS.map((hour) => (
+                  <button
+                    key={hour}
+                    type="button"
+                    className="activity-day-view-hour-slot"
+                    style={{ top: `${hour * HOUR_HEIGHT}px`, height: `${HOUR_HEIGHT}px` }}
+                    onClick={() => handleSlotClick(hour)}
+                    aria-label={`เพิ่มกิจกรรมเวลา ${minuteLabel(hour * 60)}`}
+                    title={`คลิกเพื่อเพิ่มกิจกรรมเวลา ${minuteLabel(hour * 60)}`}
+                  />
+                ))}
+
+                {isToday && (
+                  <div
+                    className="activity-day-view-now-line"
+                    style={{ top: `${(nowMinutes / 60) * HOUR_HEIGHT}px` }}
+                    aria-hidden="true"
+                  >
+                    <span className="activity-day-view-now-pill">{minuteLabel(nowMinutes)}</span>
+                  </div>
+                )}
+
+                {dayTimedEntries.map((entry) => {
+                  const placement = overlapLayout[entry.id] || {
+                    column: 0,
+                    columns: 1,
+                    stackIndex: 0,
+                    hidden: false,
+                    hiddenCount: 0,
+                    stackZ: 1
+                  };
+                  if (placement.hidden) return null;
+                  const visibleCols = Math.min(Math.max(placement.columns, 1), MAX_OVERLAP_STACKS);
+                  const colWidth = 100 / visibleCols;
+                  const leftPct = placement.stackIndex * colWidth;
+                  const topPx = (entry.startMin / 60) * HOUR_HEIGHT;
+                  const heightPx = Math.max(24, ((entry.endMin - entry.startMin) / 60) * HOUR_HEIGHT - 2);
+                  const isCompact = heightPx < 44;
+
+                  return (
+                    <button
+                      key={entry.segmentId}
+                      type="button"
+                      className={`activity-day-view-event${isCompact ? " is-compact" : ""}${entry.isLocked ? " is-locked" : ""}${selectedActivityIds?.has(entry.calendarId) ? " is-series-selected" : ""}`}
+                      style={{
+                        top: `${topPx}px`,
+                        height: `${heightPx}px`,
+                        left: `calc(${leftPct}% + 4px)`,
+                        width: `calc(${colWidth}% - 8px)`,
+                        zIndex: 2 + placement.stackIndex,
+                        "--block-color": entry.color.border
+                      }}
+                      onClick={(event) => handleOpenActivity(event, entry)}
+                      onContextMenu={(event) => onOpenContextMenu?.(event, entry)}
+                      title={`${entry.title} · ${formatTime(entry.start, language)}–${formatTime(entry.end, language)} (${durationLabel(entry.durationMin)})`}
+                    >
+                      <span className="activity-day-view-event-head">
+                        <strong className="activity-day-view-event-title">
+                          {entry.isLocked ? "🔒 " : ""}
+                          {entry.continuesFromPreviousDay ? "↳ " : ""}
+                          {entry.title}
+                          {entry.continuesIntoNextDay ? " ↳" : ""}
+                        </strong>
+                        <span className="activity-day-view-event-time">
+                          {formatTime(entry.start, language)}–{formatTime(entry.end, language)}
+                        </span>
+                      </span>
+                      {!isCompact && (
+                        <span className="activity-day-view-event-meta">
+                          <span>{durationLabel(entry.durationMin)}</span>
+                          {entry.categoryName && <span>· {entry.categoryName}</span>}
+                        </span>
+                      )}
+                      {placement.hiddenCount > 0 && (
+                        <span className="activity-day-view-overflow-badge">+{placement.hiddenCount}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {showArchivePanel && (
+          <aside
+            id="activity-day-view-archive-panel"
+            className="activity-day-view-archive"
+            aria-label="คลังกิจกรรม"
+          >
+            <div
+              className={`activity-day-view-archive-resizer${isResizingArchive ? " is-resizing" : ""}`}
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="ลากเพื่อปรับขนาดคลังกิจกรรม"
+              aria-valuemin={MIN_ARCHIVE_WIDTH}
+              aria-valuemax={MAX_ARCHIVE_WIDTH}
+              aria-valuenow={archiveWidth}
+              tabIndex={0}
+              title="ลากเพื่อย่อ/ขยายความกว้าง (ดับเบิลคลิกเพื่อรีเซ็ต)"
+              onPointerDown={handleArchiveResizeStart}
+              onDoubleClick={() => setArchiveWidth(clampArchiveWidth(DEFAULT_ARCHIVE_WIDTH))}
+              onKeyDown={handleArchiveResizeKeyDown}
+            />
+            <div className="activity-day-view-archive-head">
+              <div className="activity-day-view-archive-head-title">
+                <h3>คลังกิจกรรม</h3>
+                <span>{archive.items.length}</span>
+              </div>
+              <div className="activity-day-view-archive-head-actions">
+                <button
+                  type="button"
+                  className="activity-day-view-archive-add"
+                  onClick={archive.onAddDraft}
+                >
+                  + เพิ่ม
+                </button>
+                <button
+                  type="button"
+                  className="activity-day-view-archive-close"
+                  onClick={() => setIsArchiveOpen(false)}
+                  aria-label="ปิดคลังกิจกรรม"
+                  title="ปิดคลังกิจกรรม"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+
+            {archive.items.length === 0 ? (
+              <div className="activity-day-view-empty">
+                <p>ยังไม่มีกิจกรรมที่เก็บไว้</p>
+                <button type="button" onClick={archive.onAddDraft}>
+                  + เพิ่มกิจกรรมลงคลัง
+                </button>
+              </div>
+            ) : (
+              <ol className="activity-day-view-archive-list">
+                {archive.items.map((item) => {
+                  const categoryColor = categories.find((category) => category.id === item.categoryId)?.color || "transparent";
+                  const isAddingTag = Object.hasOwn(archive.tagDrafts, item.archiveId);
+                  return (
+                    <li key={item.archiveId} className="activity-day-view-archive-card">
+                      <div className="activity-day-view-archive-card-top">
+                        <input
+                          className="activity-day-view-archive-title"
+                          autoFocus={archive.titleToFocus === item.archiveId}
+                          value={item.title}
+                          onFocus={() => {
+                            if (archive.titleToFocus === item.archiveId) archive.setTitleToFocus(null);
+                          }}
+                          onChange={(event) => archive.onUpdateItem(item.archiveId, "title", event.target.value)}
+                          aria-label="ชื่อกิจกรรม"
+                        />
+                        <div className="activity-day-view-archive-card-actions">
+                          <button
+                            type="button"
+                            className="is-edit"
+                            onClick={() => archive.onEditItem(item)}
+                            aria-label={`แก้ไข ${item.title}`}
+                            title="แก้ไขกิจกรรม"
+                          >
+                            ✎
+                          </button>
+                          <button
+                            type="button"
+                            className="is-restore"
+                            onClick={() => archive.onRestoreItem(item)}
+                            aria-label={`ส่ง ${item.title} กลับไป Timeline`}
+                            title="ส่งไป Timeline"
+                          >
+                            ↗
+                          </button>
+                          <button
+                            type="button"
+                            className="is-delete"
+                            onClick={() => archive.onDeleteItem(item.archiveId)}
+                            aria-label={`ลบ ${item.title} ออกจากคลัง`}
+                            title="ลบจากคลัง"
+                          >
+                            🗑
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="activity-day-view-archive-meta-row">
+                        {(item.tags || []).map((tag) => (
+                          <small className="activity-day-view-archive-tag" key={tag}>
+                            #{tag}
+                            <button
+                              type="button"
+                              onClick={() => archive.onUpdateItem(
+                                item.archiveId,
+                                "tags",
+                                (item.tags || []).filter((savedTag) => savedTag !== tag)
+                              )}
+                              aria-label={`ลบ tag ${tag}`}
+                            >
+                              ✕
+                            </button>
+                          </small>
+                        ))}
+                        {isAddingTag ? (
+                          <input
+                            className="activity-day-view-archive-tag-input"
+                            autoFocus
+                            value={archive.tagDrafts[item.archiveId]}
+                            placeholder="tag"
+                            onChange={(event) => archive.setTagDrafts((current) => ({ ...current, [item.archiveId]: event.target.value }))}
+                            onBlur={() => archive.setTagDrafts((current) => {
+                              const next = { ...current };
+                              delete next[item.archiveId];
+                              return next;
+                            })}
+                            onKeyDown={(event) => {
+                              if (event.key !== "Enter") return;
+                              event.preventDefault();
+                              const tag = archive.tagDrafts[item.archiveId]?.trim();
+                              if (tag) archive.onUpdateItem(item.archiveId, "tags", [...(item.tags || []), tag]);
+                              archive.setTagDrafts((current) => {
+                                const next = { ...current };
+                                delete next[item.archiveId];
+                                return next;
+                              });
+                            }}
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            className="activity-day-view-archive-tag-add"
+                            onClick={() => archive.setTagDrafts((current) => ({ ...current, [item.archiveId]: "" }))}
+                            aria-label="ใส่ tag"
+                            title="เพิ่ม tag"
+                          >
+                            + Tag
+                          </button>
+                        )}
+                        {item.start && (
+                          <span className="activity-day-view-archive-date">
+                            {new Date(item.start).toLocaleDateString(language === "th" ? "th-TH" : "en-GB", { day: "numeric", month: "short" })}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="activity-day-view-archive-fields">
+                        <label className="activity-day-view-archive-field">
+                          <span>เริ่ม</span>
+                          <span className="activity-day-view-archive-time-wrap">
+                            <input
+                              type="datetime-local"
+                              value={toDateTimeLocalValue(item.start)}
+                              onChange={(event) => archive.onUpdateItem(item.archiveId, "start", event.target.value)}
+                            />
+                            {!item.start && <em>-- --</em>}
+                          </span>
+                          <button type="button" onClick={() => archive.onUpdateItem(item.archiveId, "start", "")} aria-label="ล้างเวลาเริ่ม">✕</button>
+                        </label>
+                        <label className="activity-day-view-archive-field">
+                          <span>จบ</span>
+                          <span className="activity-day-view-archive-time-wrap">
+                            <input
+                              type="datetime-local"
+                              value={toDateTimeLocalValue(item.end)}
+                              onChange={(event) => archive.onUpdateItem(item.archiveId, "end", event.target.value)}
+                            />
+                            {!item.end && <em>-- --</em>}
+                          </span>
+                          <button type="button" onClick={() => archive.onUpdateItem(item.archiveId, "end", "")} aria-label="ล้างเวลาจบ">✕</button>
+                        </label>
+                        <label className="activity-day-view-archive-category">
+                          <span
+                            className="activity-day-view-archive-category-dot"
+                            style={{ backgroundColor: categoryColor }}
+                          />
+                          <select
+                            value={item.categoryId || ""}
+                            onChange={(event) => archive.onUpdateCategory(item, event.target.value || null)}
+                          >
+                            <option value="">ไม่กำหนดหมวดหมู่</option>
+                            {categories.map((category) => (
+                              <option key={category.id} value={category.id}>{category.name}</option>
+                            ))}
+                          </select>
+                          {item.categoryId && (
+                            <button
+                              type="button"
+                              onClick={() => archive.onUpdateCategory(item, null)}
+                              aria-label="ลบหมวดหมู่"
+                            >
+                              ✕
+                            </button>
+                          )}
+                        </label>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </aside>
+        )}
+      </div>
+    </div>
+  );
+}
