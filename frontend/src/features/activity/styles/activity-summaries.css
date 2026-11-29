@@ -1,6 +1,10 @@
 /* Weekly summary panel */
 
-.activity-dashboard.has-summary-hero { grid-template-columns: minmax(0, 1fr); --bg: #f4f6fa; --bg-muted: #fff; --text-primary: #0f1a2e; --text-secondary: #566174; --border: #e3e8f0; --hover: #eef2fa; --today: #2d4fe8; }
+.activity-dashboard.has-summary-hero { grid-template-columns: minmax(0, 1fr); --bg: #f4f6fa; --bg-muted: #fff; --text-primary: #0f1a2e; --text-secondary: #566174; --border: #e3e8f0; --hover: #eef2fa; --today: #ea580c; }
+.activity-dashboard.has-summary-hero[data-view="day"] { --today: #16a34a; }
+.activity-dashboard.has-summary-hero[data-view="week"] { --today: #ea580c; }
+.activity-dashboard.has-summary-hero[data-view="month"] { --today: #2563eb; }
+.activity-dashboard.has-summary-hero[data-view="four-weeks"] { --today: #c79100; }
 .activity-dashboard.has-summary-hero .activity-summary-hero,
 .activity-dashboard.has-summary-hero .week-spine,
 .activity-dashboard.has-summary-hero .summary-column { grid-column: 1 / -1; }
@@ -12,26 +16,29 @@
 .activity-dashboard.has-summary-hero .week-spine-now-line::before { position: absolute; top: -5px; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--today); content: ""; }
 .activity-dashboard.has-summary-hero .week-spine-day { grid-template-rows: auto 1fr; gap: 0; text-align: left; background: #fff; }
 .activity-dashboard.has-summary-hero .week-spine-day.is-weekend { background: #fafbfd; }
-.activity-dashboard.has-summary-hero .week-spine-day.is-today { background: #f6f8ff; }
+.activity-dashboard.has-summary-hero .week-spine-day.is-today { background: color-mix(in srgb, var(--today) 7%, #fff); }
 .activity-dashboard.has-summary-hero .week-spine-day-label { overflow: hidden; padding-left: 6px; border-left: 1px solid #e3e8f0; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .activity-dashboard.has-summary-hero .week-spine-day-label-full { display: inline; }
 .activity-dashboard.has-summary-hero .week-spine-day-label-short { display: none; }
 .activity-dashboard.has-summary-hero .week-spine-day strong { justify-content: flex-start; align-items: center; gap: 3px; min-width: 0; overflow: hidden; padding-left: 3px; border-left: 1px solid #e3e8f0; font-size: 18px; }
 .activity-dashboard.has-summary-hero .week-spine-day strong span { min-width: 27px; height: 27px; border-radius: 50%; }
-.activity-dashboard.has-summary-hero .week-spine-day.is-today strong span { background: #2d4fe8; color: #fff; }
+.activity-dashboard.has-summary-hero .week-spine-day.is-today strong span { background: var(--today); color: #fff; }
 .activity-dashboard.has-summary-hero .week-spine-day-month { display: inline; overflow: hidden; color: #566174; font-size: 11px; font-weight: 400; white-space: nowrap; }
-.activity-dashboard.has-summary-hero .week-spine-day.is-selected:not(.is-today) strong span { color: #2d4fe8; background: #e8eeff; }
-.activity-dashboard.has-summary-hero .week-spine-timeline-surface:not(.is-fullscreen) { direction: ltr; overflow: visible; height: auto; scrollbar-width: thin; scrollbar-color: #aeb9ca transparent; }
-.activity-dashboard.has-summary-hero .week-spine-timeline-surface::-webkit-scrollbar { width: 6px; height: 6px; }
+.activity-dashboard.has-summary-hero .week-spine-day.is-selected:not(.is-today) strong span { color: var(--today); background: color-mix(in srgb, var(--today) 14%, #fff); }
+.activity-dashboard.has-summary-hero .week-spine-timeline-surface:not(.is-fullscreen) { direction: ltr; overflow: visible; height: auto; scrollbar-width: auto; scrollbar-color: auto; }
+.activity-dashboard.has-summary-hero .week-spine-timeline-surface { scrollbar-width: auto; scrollbar-color: auto; }
+.activity-dashboard.has-summary-hero .week-spine-timeline-surface::-webkit-scrollbar { width: 3px; height: 3px; }
+.activity-dashboard.has-summary-hero .week-spine-timeline-surface::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 .activity-dashboard.has-summary-hero .week-spine-timeline-surface::-webkit-scrollbar-track,
 .activity-dashboard.has-summary-hero .week-spine-timeline-surface::-webkit-scrollbar-corner { background: transparent; }
-.activity-dashboard.has-summary-hero .week-spine-timeline-surface::-webkit-scrollbar-thumb { border-radius: 999px; background: #aeb9ca; }
+.activity-dashboard.has-summary-hero .week-spine-timeline-surface::-webkit-scrollbar-thumb { border-radius: 999px; background: rgb(154 167 186 / 55%); }
+.activity-dashboard.has-summary-hero .week-spine-timeline-surface::-webkit-scrollbar-thumb:hover { background: rgb(118 134 156 / 85%); }
 .activity-dashboard.has-summary-hero .week-spine-timeline-surface:not(.is-fullscreen) .week-spine-grid-wrap { direction: ltr; width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 0; overflow: visible; }
 .activity-dashboard.has-summary-hero .week-spine-timeline-surface:not(.is-fullscreen) .week-spine-days { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .activity-dashboard.has-summary-hero .week-spine-track { box-sizing: border-box; border: 0; border-left: 1px solid #e3e8f0; border-bottom: 1px solid #e3e8f0; border-radius: 0; background-color: #fff; background-image: linear-gradient(to bottom, #e3e8f0 1px, transparent 1px), linear-gradient(to bottom, transparent calc(50% - .5px), #f0f3f8 calc(50% - .5px), #f0f3f8 calc(50% + .5px), transparent calc(50% + .5px)); background-size: 100% calc(100% / var(--week-spine-hour-cell-count)); }
 .activity-dashboard.has-summary-hero .week-spine-day.is-weekend .week-spine-track { background-color: #fafbfd; }
-.activity-dashboard.has-summary-hero .week-spine-day.is-today .week-spine-track { background-color: #f6f8ff; box-shadow: none; }
-.activity-dashboard.has-summary-hero .week-spine-day.is-selected .week-spine-track { border: 0; border-left: 1px solid #e3e8f0; border-bottom: 1px solid #e3e8f0; box-shadow: inset 0 0 0 1px #a9bef7; }
+.activity-dashboard.has-summary-hero .week-spine-day.is-today .week-spine-track { background-color: color-mix(in srgb, var(--today) 6%, #fff); box-shadow: none; }
+.activity-dashboard.has-summary-hero .week-spine-day.is-selected .week-spine-track { border: 0; border-left: 1px solid #e3e8f0; border-bottom: 1px solid #e3e8f0; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--today) 42%, #fff); }
 .activity-dashboard.has-summary-hero .week-spine-day.is-outside-year,
 .activity-dashboard.has-summary-hero .week-spine-day.is-outside-year.is-weekend {
   background: color-mix(in srgb, #7c3aed 14%, #fff);
@@ -375,10 +382,20 @@
 .activity-summary-category-list strong { color: #f2f5fb; }
 .activity-summary-category-list i { width: 8px; height: 8px; border-radius: 50%; }
 
-.activity-dashboard { scrollbar-width: thin; scrollbar-color: #bbc5d4 transparent; scrollbar-gutter: auto; }
-.activity-dashboard::-webkit-scrollbar { width: 3px; height: 3px; }
-.activity-dashboard::-webkit-scrollbar-track { background: transparent; }
-.activity-dashboard::-webkit-scrollbar-thumb { background: #bbc5d4; border-radius: 9px; }
+.dashboard.activity-dashboard { scrollbar-width: auto; scrollbar-color: auto; scrollbar-gutter: auto; }
+.dashboard.activity-dashboard::-webkit-scrollbar { width: 3px; height: 3px; }
+.dashboard.activity-dashboard::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.dashboard.activity-dashboard::-webkit-scrollbar-track,
+.dashboard.activity-dashboard::-webkit-scrollbar-corner { background: transparent; }
+.dashboard.activity-dashboard::-webkit-scrollbar-thumb { border: 0; border-radius: 999px; background: rgb(154 167 186 / 55%); }
+.dashboard.activity-dashboard::-webkit-scrollbar-thumb:hover { background: rgb(118 134 156 / 85%); }
+@supports (-moz-appearance: none) {
+  .dashboard.activity-dashboard,
+  .activity-dashboard.has-summary-hero .week-spine-timeline-surface {
+    scrollbar-width: thin;
+    scrollbar-color: #c5cedb transparent;
+  }
+}
 .week-spine .week-spine-list-grid { position: relative; }
 .week-spine-view-header {
   display: flex;
@@ -473,8 +490,8 @@
 .week-spine-view-today-pill {
   padding: 2px 8px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--today, #2d4fe8) 14%, transparent);
-  color: #1f3ec2;
+  background: color-mix(in srgb, var(--today, #ea580c) 14%, transparent);
+  color: color-mix(in srgb, var(--today, #ea580c) 82%, #111827);
   font-size: 11px;
   font-weight: 700;
 }
@@ -526,8 +543,8 @@
   transition: background-color 140ms ease, border-color 140ms ease;
 }
 .week-spine-view-step-group button:hover {
-  border-color: var(--today, #2d4fe8);
-  background: #eef2ff;
+  border-color: var(--today, #ea580c);
+  background: color-mix(in srgb, var(--today, #ea580c) 10%, #fff);
 }
 @media (max-width: 640px) {
   .week-spine-view-header {
@@ -536,8 +553,8 @@
 }
 .week-spine-timeline-surface .week-spine-edge-nav { position: absolute; z-index: 12; top: 5px; right: 8px; display: flex; gap: 4px; margin: 0; opacity: 0; pointer-events: none; transition: opacity 150ms ease; }
 .week-spine-timeline-surface .week-spine-edge-nav.is-near, .week-spine-timeline-surface .week-spine-edge-nav:focus-within { opacity: 1; pointer-events: auto; }
-.week-spine-timeline-surface .week-spine-edge-nav button { position: static; width: 30px; height: 30px; opacity: 1; pointer-events: auto; transform: none; border: 1px solid #c6d1e3; border-radius: 7px; background: #fffffff2; color: #2545a4; box-shadow: 0 2px 8px #152c5826; cursor: pointer; font-size: 18px; }
-.week-spine-timeline-surface .week-spine-edge-nav button:focus-visible { outline: 2px solid #2d4fe8; outline-offset: 2px; }
+.week-spine-timeline-surface .week-spine-edge-nav button { position: static; width: 30px; height: 30px; opacity: 1; pointer-events: auto; transform: none; border: 1px solid #c6d1e3; border-radius: 7px; background: #fffffff2; color: var(--today, #ea580c); box-shadow: 0 2px 8px #152c5826; cursor: pointer; font-size: 18px; }
+.week-spine-timeline-surface .week-spine-edge-nav button:focus-visible { outline: 2px solid var(--today, #ea580c); outline-offset: 2px; }
 .week-spine-timeline-surface:fullscreen { box-sizing: border-box; width: 100%; height: 100%; overflow: auto; padding: 0; background: #fff; }
 .week-spine-timeline-surface:fullscreen .week-spine-grid-wrap { width: 100%; min-width: 0; min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0; }
 .week-spine-timeline-surface:fullscreen .week-spine-days { min-height: 100%; grid-auto-rows: minmax(80px, 1fr); }
@@ -622,14 +639,88 @@
 .activity-dashboard.has-summary-hero .weekly-overview-total span,
 .activity-dashboard.has-summary-hero .weekly-overview-grid span { color: #f0c8ae; }
 
-.activity-summary-hero.is-cycle { grid-column: 1 / -1; border-radius: 0; background: #102947; border-color: #102947; }
-.activity-summary-hero.is-cycle .activity-summary-hero-header { padding-bottom: 0; border-bottom: 0; }
-.activity-summary-hero.is-cycle .activity-summary-hero-header .app-header { --bg: #102947; --bg-muted: #1c3b5c; --border: #456787; --hover: #294b6e; --header-control: #1c3b5c; --header-selected: #2c6191; --today: #75b5f0; }
-.activity-summary-hero.is-cycle .app-header .header-week-spine-view-switch { background: transparent; border: 0; padding: 0; }
-.activity-summary-hero.is-cycle .app-header .header-week-spine-view-switch button.is-active { background: #326ea3; color: #fff; }
+/* 3. Month view — Blue palette */
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-month { grid-column: 1 / -1; border-radius: 0; background: #102947; border-color: #102947; color: #f2f7ff; }
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-month .activity-summary-hero-header { padding-bottom: 0; border-bottom: 0; border-color: #2c5178; }
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-month .activity-summary-hero-header .app-header { --bg: #102947; --bg-muted: #1c3b5c; --text-primary: #f2f7ff; --text-secondary: #bdd5f2; --border: #456787; --hover: #294b6e; --blue-dark: #bfdbfe; --blue-tint: #1e426b; --header-control: #1c3b5c; --header-selected: #2563eb; --today: #60a5fa; color: #f2f7ff; }
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-month .app-header .header-week-spine-view-switch { background: transparent; border: 0; padding: 0; }
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-month .app-header .header-week-spine-view-switch button.is-active { background: #2563eb; color: #fff; }
 
-.activity-dashboard.has-summary-hero .activity-summary-hero.is-day { grid-column: 1 / -1; border-radius: 0; background: #133432; border-color: #133432; color: #f2fbf9; }
-.activity-dashboard.has-summary-hero .activity-summary-hero.is-day .activity-summary-hero-header { padding-bottom: 0; border-bottom: 0; }
-.activity-dashboard.has-summary-hero .activity-summary-hero.is-day .activity-summary-hero-header .app-header { --bg: #133432; --bg-muted: #1d4946; --text-primary: #f2fbf9; --text-secondary: #b9dad5; --border: #3d756f; --hover: #245753; --blue-dark: #a4f0e6; --blue-tint: #1f5c56; --header-control: #1d4946; --header-selected: #247d73; --today: #4fd1c5; color: #f2fbf9; }
+/* 4. Lonth month view — Moonlight yellow/gold palette */
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-lonth,
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-cycle { grid-column: 1 / -1; border-radius: 0; background: #3b2f12; border-color: #3b2f12; color: #fffbeb; }
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-lonth .activity-summary-hero-header,
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-cycle .activity-summary-hero-header { padding-bottom: 0; border-bottom: 0; border-color: #705921; }
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-lonth .activity-summary-hero-header .app-header,
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-cycle .activity-summary-hero-header .app-header { --bg: #3b2f12; --bg-muted: #524119; --text-primary: #fffbeb; --text-secondary: #f5e2a8; --border: #8c722c; --hover: #665120; --blue-dark: #fef08a; --blue-tint: #5c4819; --header-control: #524119; --header-selected: #d49b0a; --today: #fde047; color: #fffbeb; }
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-lonth .app-header .header-week-spine-view-switch,
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-cycle .app-header .header-week-spine-view-switch { background: transparent; border: 0; padding: 0; }
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-lonth .app-header .header-week-spine-view-switch button.is-active,
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-cycle .app-header .header-week-spine-view-switch button.is-active { background: #f2c94c; color: #241b06; font-weight: 700; }
+
+/* 1. Day view — Green palette */
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-day { grid-column: 1 / -1; border-radius: 0; background: #143522; border-color: #143522; color: #f2fbf5; }
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-day .activity-summary-hero-header { padding-bottom: 0; border-bottom: 0; border-color: #2c6142; }
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-day .activity-summary-hero-header .app-header { --bg: #143522; --bg-muted: #1d4d31; --text-primary: #f2fbf5; --text-secondary: #b8e0c7; --border: #3c7a55; --hover: #245e3c; --blue-dark: #bbf7d0; --blue-tint: #1f5c39; --header-control: #1d4d31; --header-selected: #16a34a; --today: #4ade80; color: #f2fbf5; }
 .activity-dashboard.has-summary-hero .activity-summary-hero.is-day .app-header .header-week-spine-view-switch { background: transparent; border: 0; padding: 0; }
-.activity-dashboard.has-summary-hero .activity-summary-hero.is-day .app-header .header-week-spine-view-switch button.is-active { background: #247d73; color: #fff; }
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-day .app-header .header-week-spine-view-switch button.is-active { background: #16a34a; color: #fff; }
+
+/* Fit Week view cleanly to full viewport height with no empty bottom gap,
+   and expand naturally downward when a day's Daily Planner is open. */
+.activity-dashboard.has-summary-hero[data-view="week"] {
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: stretch;
+  gap: 0;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .activity-summary-hero {
+  border-radius: 0;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  height: auto;
+  border-radius: 0;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-timeline-surface:not(.is-fullscreen) {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  height: auto;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid > .week-spine-view-header {
+  flex: 0 0 auto;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid > .week-spine-days {
+  flex: 1 1 auto;
+  display: grid;
+  min-height: 0;
+  grid-auto-rows: minmax(72px, 1fr);
+}
+.activity-dashboard.has-summary-hero[data-view="week"]:has(.daily-planner) {
+  grid-template-rows: auto auto;
+  align-content: start;
+}
+.activity-dashboard.has-summary-hero[data-view="week"]:has(.daily-planner) .week-spine,
+.activity-dashboard.has-summary-hero[data-view="week"]:has(.daily-planner) .week-spine-timeline-surface:not(.is-fullscreen),
+.activity-dashboard.has-summary-hero[data-view="week"]:has(.daily-planner) .week-spine-list-grid {
+  min-height: auto;
+  height: auto;
+}
+.activity-dashboard.has-summary-hero[data-view="week"]:has(.daily-planner) .week-spine-timeline-surface:not(.is-fullscreen) {
+  padding-bottom: 24px;
+}
+.activity-dashboard.has-summary-hero[data-view="week"]:has(.daily-planner) .week-spine-list-grid > .week-spine-days {
+  flex: 0 0 auto;
+  grid-auto-rows: auto;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid .week-spine-day:last-child {
+  border-bottom: 0;
+}

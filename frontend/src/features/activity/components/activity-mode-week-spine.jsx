@@ -15,7 +15,6 @@ import { useWeekNames } from "../hooks/use-week-names.js";
 import FourWeekOverview from "./four-week-overview.jsx";
 import LonthNavBar from "./lonth-nav-bar.jsx";
 import MonthNavBar from "./month-nav-bar.jsx";
-import WeekNavBar from "./week-nav-bar.jsx";
 import WeekNameField from "./week-name-field.jsx";
 import ActivityDayView from "./activity-day-view.jsx";
 import { useWeekSpineSelection } from "../hooks/use-week-spine-selection.js";
@@ -297,7 +296,7 @@ function WeekSpineContent({
     <div className="week-spine-layout">
       {viewMode === "day" && <ActivitySummaryHero period="day" header={summaryHeader} />}
       {viewMode === "week" && <ActivitySummaryHero header={summaryHeader} days={weekDays} visibleStart={visibleWeekStart} visibleEnd={visibleWeekEnd} activities={summaryActivities} categories={categories} activityCategoryMap={activityCategoryMap} loading={activitiesLoading} />}
-      {(viewMode === "four-weeks" || viewMode === "month") && <ActivitySummaryHero period="cycle" header={summaryHeader} visibleStart={viewMode === "month" ? monthCycle.start : cycle.start} visibleEnd={viewMode === "month" ? monthCycle.end : cycle.end} activities={fourWeekActivities} activityCategoryMap={activityCategoryMap} loading={fourWeekLoading} error={fourWeekError} />}
+      {(viewMode === "four-weeks" || viewMode === "month") && <ActivitySummaryHero period={viewMode === "month" ? "month" : "lonth"} header={summaryHeader} visibleStart={viewMode === "month" ? monthCycle.start : cycle.start} visibleEnd={viewMode === "month" ? monthCycle.end : cycle.end} activities={fourWeekActivities} activityCategoryMap={activityCategoryMap} loading={fourWeekLoading} error={fourWeekError} />}
       <section className={`week-spine${isSummaryTargetHovered ? " is-summary-target-hovered" : ""}`} aria-label="Activity Week Spine" onClick={focusSummaryFromWeekSpine} onPointerMove={updateSummaryHover} onPointerLeave={() => setIsSummaryTargetHovered(false)}>
         {viewMode === "four-weeks" || viewMode === "month" ? (
           <>
@@ -652,26 +651,6 @@ function WeekSpineContent({
         onArchive={() => archiveActivity(contextMenu.segment)}
       />}
         </section>
-        <WeekNavBar
-          weekStart={weekStart}
-          weekEnd={weekEnd}
-          weekDays={weekDays}
-          selectedDay={visibleSelectedDay}
-          today={today}
-          language={language}
-          activityHeaderTitle={activityHeaderTitle}
-          weekNames={customWeekNames}
-          editingWeekKey={editingWeekNameKey}
-          weekNameDraft={weekNameDraft}
-          onStartEditingWeekName={startEditingWeekName}
-          onWeekNameDraftChange={setWeekNameDraft}
-          onCommitWeekName={commitWeekName}
-          onCancelWeekNameEdit={cancelWeekNameEdit}
-          onSelectDay={selectDay}
-          onGoToday={onGoToday}
-          onNavigateDay={onNavigateDay}
-          onNavigateWeek={onNavigateWeek}
-        />
       </>}
       </section>
     </div>

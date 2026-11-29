@@ -1,8 +1,22 @@
 import React from "react";
 
 export default function ActivitySummaryHero({ weekName, header, period = "week" }) {
-  const periodClass = period === "cycle" ? " is-cycle" : period === "day" ? " is-day" : "";
-  const ariaLabel = period === "cycle" ? "ส่วนหัว Cycle" : period === "day" ? "ส่วนหัวรายวัน" : "ส่วนหัว 7 วัน";
+  const periodClass =
+    period === "month"
+      ? " is-month"
+      : period === "lonth" || period === "cycle"
+        ? " is-lonth is-cycle"
+        : period === "day"
+          ? " is-day"
+          : " is-week";
+  const ariaLabel =
+    period === "month"
+      ? "ส่วนหัวรายเดือน"
+      : period === "lonth" || period === "cycle"
+        ? "ส่วนหัว Lonth"
+        : period === "day"
+          ? "ส่วนหัวรายวัน"
+          : "ส่วนหัว 7 วัน";
   return (
     <section
       className={`activity-summary-hero${periodClass}`}

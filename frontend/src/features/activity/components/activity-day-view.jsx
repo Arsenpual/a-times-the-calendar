@@ -67,10 +67,18 @@ export default function ActivityDayView({
   const [isArchiveOpen, setIsArchiveOpen] = useState(true);
   const [archiveWidth, setArchiveWidth] = useState(readInitialArchiveWidth);
   const [isResizingArchive, setIsResizingArchive] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const showArchivePanel = Boolean(archive && isArchiveOpen);
   const locale = language === "th" ? "th-TH-u-ca-gregory" : "en-US";
   const weekdayLabels = weekdayShortLabels(language);
   const isToday = isSameDay(day, today);
+
+  useEffect(() => {
+    if (!isToday) return undefined;
+    setNowMs(Date.now());
+    const timer = window.setInterval(() => setNowMs(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, [isToday]);
 
   const clampArchiveWidth = (candidateWidth) => {
     const bodyWidth = bodyRef.current?.getBoundingClientRect?.().width || 0;
@@ -356,16 +364,23 @@ export default function ActivityDayView({
                     <span className="activity-day-view-agenda-dot" aria-hidden="true" />
                     <span className="activity-day-view-agenda-main">
                       <strong>{entry.isLocked ? "🔒 " : ""}{entry.title}</strong>
-                      <small>ทั้งวัน{entry.categoryName ? ` · ${entry.categoryName}` : ""}</small>
+                      <small>ทั้งวัน</small>
                     </span>
                   </button>
                 </li>
               ))}
-              {dayTimedEntries.map((entry) => (
+              {dayTimedEntries.map((entry) => {
+                const isOngoing =
+                  isToday &&
+                  entry.start instanceof Date &&
+                  entry.end instanceof Date &&
+                  entry.start.getTime() <= nowMs &&
+                  nowMs < entry.end.getTime();
+                return (
                 <li key={`agenda:${entry.segmentId}`}>
                   <button
                     type="button"
-                    className={`activity-day-view-agenda-item${selectedActivityIds?.has(entry.calendarId) ? " is-series-selected" : ""}`}
+                    className={`activity-day-view-agenda-item${isOngoing ? " is-ongoing" : ""}${selectedActivityIds?.has(entry.calendarId) ? " is-series-selected" : ""}`}
                     style={{ "--block-color": entry.color.border }}
                     onClick={(event) => handleOpenActivity(event, entry)}
                     onContextMenu={(event) => onOpenContextMenu?.(event, entry)}
@@ -377,8 +392,7 @@ export default function ActivityDayView({
                         {entry.title}
                       </strong>
                       <small>
-                        {formatTime(entry.start, language)}–{formatTime(entry.end, language)} ({durationLabel(entry.durationMin)})
-                        {entry.categoryName ? ` · ${entry.categoryName}` : ""}
+                        {formatTime(entry.start, language)}–{formatTime(entry.end, language)}
                       </small>
                       {entry.tags.length > 0 && (
                         <span className="activity-day-view-agenda-tags">
@@ -390,7 +404,8 @@ export default function ActivityDayView({
                     </span>
                   </button>
                 </li>
-              ))}
+                );
+              })}
             </ol>
           )}
         </aside>

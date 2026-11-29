@@ -490,6 +490,42 @@ html[data-theme="dark"] .lonth-gcal-month-view {
   --lonth-weekend: #f87171;
 }
 
+/* Lonth month view — Moonlight yellow/gold theme */
+.activity-dashboard[data-view="four-weeks"] .lonth-gcal-month-view {
+  --lonth-border: #e5d8a8;
+  --lonth-header-bg: #fef7dc;
+  --lonth-week-bg: #fdf2c4;
+  --lonth-day-bg: #ffffff;
+  --lonth-day-today-bg: #fef3c7;
+  --lonth-day-outside-bg: #f6f1df;
+  --lonth-text: #2a2108;
+  --lonth-text-secondary: #6b5620;
+  --lonth-accent: #c79100;
+}
+
+html[data-theme="dark"] .activity-dashboard[data-view="four-weeks"] .lonth-gcal-month-view {
+  --lonth-border: #5c4b1e;
+  --lonth-header-bg: #2e250e;
+  --lonth-week-bg: #261e0c;
+  --lonth-day-bg: #141108;
+  --lonth-day-today-bg: #3b2f12;
+  --lonth-day-outside-bg: #0e0b05;
+  --lonth-text: #fef9c3;
+  --lonth-text-secondary: #d4b96a;
+  --lonth-accent: #facc15;
+}
+
+.activity-dashboard[data-view="four-weeks"] .lonth-gcal-day-num.is-today-badge {
+  background: #f2c94c;
+  color: #241b06;
+}
+
+.activity-dashboard[data-view="four-weeks"] .lonth-pill.is-active {
+  background: #f2c94c;
+  color: #241b06;
+  border-color: #d49b0a;
+}
+
 /* Weekday header bar: SUN, MON, TUE, WED, THU, FRI, SAT */
 .lonth-gcal-weekdays-bar {
   display: grid;

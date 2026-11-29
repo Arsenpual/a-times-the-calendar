@@ -47,8 +47,8 @@
 }
 
 .activity-day-view-date-badge.is-today {
-  border-color: #247d73;
-  background: #247d73;
+  border-color: #16a34a;
+  background: #16a34a;
   color: #fff;
 }
 
@@ -86,8 +86,8 @@
 .activity-day-view-today-pill {
   padding: 2px 8px;
   border-radius: 999px;
-  background: color-mix(in srgb, #247d73 14%, transparent);
-  color: #165c54;
+  background: color-mix(in srgb, #16a34a 14%, transparent);
+  color: #15803d;
   font-size: 11px;
   font-weight: 700;
 }
@@ -138,17 +138,17 @@
 }
 
 .activity-day-view-day-pill:hover:not(:disabled) {
-  background: #eef7f6;
-  color: #165c54;
+  background: #ecfdf3;
+  color: #15803d;
 }
 
 .activity-day-view-day-pill.is-today:not(.is-active) {
-  border-color: color-mix(in srgb, #247d73 45%, transparent);
-  color: #165c54;
+  border-color: color-mix(in srgb, #16a34a 45%, transparent);
+  color: #15803d;
 }
 
 .activity-day-view-day-pill.is-active {
-  background: #247d73;
+  background: #16a34a;
   color: #fff;
 }
 
@@ -176,14 +176,14 @@
 }
 
 .activity-day-view-archive-toggle:hover {
-  border-color: #247d73;
-  background: #eef7f6;
+  border-color: #16a34a;
+  background: #ecfdf3;
 }
 
 .activity-day-view-archive-toggle.is-active {
-  border-color: #247d73;
-  background: color-mix(in srgb, #247d73 11%, #fff);
-  color: #165c54;
+  border-color: #16a34a;
+  background: color-mix(in srgb, #16a34a 11%, #fff);
+  color: #15803d;
 }
 
 .activity-day-view-archive-badge {
@@ -193,8 +193,8 @@
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: color-mix(in srgb, #247d73 14%, transparent);
-  color: #165c54;
+  background: color-mix(in srgb, #16a34a 14%, transparent);
+  color: #15803d;
   font-size: 10.5px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -203,9 +203,9 @@
 .activity-day-view-add-btn {
   height: 34px;
   padding: 0 12px;
-  border: 1px solid #247d73;
+  border: 1px solid #16a34a;
   border-radius: 8px;
-  background: #247d73;
+  background: #16a34a;
   color: #fff;
   font: inherit;
   font-size: 12px;
@@ -242,8 +242,8 @@
 }
 
 .activity-day-view-step-group button:hover {
-  border-color: #247d73;
-  background: #eef7f6;
+  border-color: #16a34a;
+  background: #ecfdf3;
 }
 
 /* Main workspace: left agenda + vertical hourly grid + optional compact right archive */
@@ -290,10 +290,10 @@
 
 .activity-day-view-all-day-chip {
   padding: 4px 10px;
-  border: 1px solid var(--block-color, #247d73);
+  border: 1px solid var(--block-color, #16a34a);
   border-left-width: 4px;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--block-color, #247d73) 20%, #fff);
+  background: color-mix(in srgb, var(--block-color, #16a34a) 20%, #fff);
   color: var(--text-primary, #0f1a2e);
   font: inherit;
   font-size: 12px;
@@ -395,7 +395,7 @@
 }
 
 .activity-day-view-hour-slot:hover {
-  background: color-mix(in srgb, #247d73 6%, transparent);
+  background: color-mix(in srgb, #16a34a 6%, transparent);
 }
 
 .activity-day-view-now-line {
@@ -571,7 +571,7 @@
   border: 1px dashed var(--border, #cdd6e4);
   border-radius: 8px;
   background: #fff;
-  color: #165c54;
+  color: #15803d;
   font: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -579,8 +579,8 @@
 }
 
 .activity-day-view-empty button:hover {
-  border-color: #247d73;
-  background: #eef7f6;
+  border-color: #16a34a;
+  background: #ecfdf3;
 }
 
 .activity-day-view-agenda-list {
@@ -647,8 +647,29 @@
 }
 
 .activity-day-view-agenda-item:hover {
-  border-color: var(--block-color, #247d73);
-  background: color-mix(in srgb, var(--block-color, #247d73) 6%, #fff);
+  border-color: var(--block-color, #16a34a);
+  background: color-mix(in srgb, var(--block-color, #16a34a) 6%, #fff);
+}
+
+.activity-day-view-agenda-item.is-ongoing {
+  border-color: #16a34a;
+  background: #ecfdf3;
+  color: #14532d;
+}
+
+.activity-day-view-agenda-item.is-ongoing:hover {
+  border-color: #15803d;
+  background: #dcfce7;
+}
+
+.activity-day-view-agenda-item.is-ongoing .activity-day-view-agenda-main small {
+  color: #15803d;
+  font-weight: 600;
+}
+
+.activity-day-view-agenda-item.is-ongoing .activity-day-view-agenda-tags em {
+  background: rgba(22, 163, 74, 0.16);
+  color: #14532d;
 }
 
 .activity-day-view-agenda-dot {
@@ -657,7 +678,7 @@
   margin-top: 4px;
   flex: 0 0 auto;
   border-radius: 50%;
-  background: var(--block-color, #247d73);
+  background: var(--block-color, #16a34a);
 }
 
 .activity-day-view-agenda-main {
@@ -692,7 +713,7 @@
 .activity-day-view-agenda-tags em {
   padding: 1px 6px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--block-color, #247d73) 14%, transparent);
+  background: color-mix(in srgb, var(--block-color, #16a34a) 14%, transparent);
   color: var(--text-primary, #0f1a2e);
   font-size: 10px;
   font-style: normal;
@@ -735,7 +756,7 @@
 .activity-day-view-archive-resizer:hover::after,
 .activity-day-view-archive-resizer:focus-visible::after,
 .activity-day-view-archive-resizer.is-resizing::after {
-  background: #247d73;
+  background: #16a34a;
 }
 
 .activity-day-view-archive-head {
@@ -783,7 +804,7 @@
   border: 1px solid var(--border, #d8e0ec);
   border-radius: 6px;
   background: #fff;
-  color: #165c54;
+  color: #15803d;
   font: inherit;
   font-size: 11px;
   font-weight: 600;
@@ -791,8 +812,8 @@
 }
 
 .activity-day-view-archive-add:hover {
-  border-color: #247d73;
-  background: #eef7f6;
+  border-color: #16a34a;
+  background: #ecfdf3;
 }
 
 .activity-day-view-archive-close {
@@ -887,7 +908,7 @@
 
 .activity-day-view-archive-title:focus {
   outline: 0;
-  border-bottom-color: #247d73;
+  border-bottom-color: #16a34a;
 }
 
 .activity-day-view-archive-card-actions {
@@ -951,8 +972,8 @@
   padding: 1px 5px;
   overflow: hidden;
   border-radius: 999px;
-  background: color-mix(in srgb, #247d73 14%, transparent);
-  color: #165c54;
+  background: color-mix(in srgb, #16a34a 14%, transparent);
+  color: #15803d;
   font-size: 10px;
   font-weight: 600;
   line-height: 1.25;
@@ -976,10 +997,10 @@
 
 .activity-day-view-archive-tag-add {
   padding: 2px 6px;
-  border: 1px solid color-mix(in srgb, #247d73 40%, var(--border, #e3e8f0));
+  border: 1px solid color-mix(in srgb, #16a34a 40%, var(--border, #e3e8f0));
   border-radius: 5px;
-  background: color-mix(in srgb, #247d73 8%, #fff);
-  color: #165c54;
+  background: color-mix(in srgb, #16a34a 8%, #fff);
+  color: #15803d;
   font: inherit;
   font-size: 10px;
   font-weight: 600;
@@ -987,14 +1008,14 @@
 }
 
 .activity-day-view-archive-tag-add:hover {
-  background: color-mix(in srgb, #247d73 16%, #fff);
+  background: color-mix(in srgb, #16a34a 16%, #fff);
 }
 
 .activity-day-view-archive-tag-input {
   width: 64px;
   min-width: 0;
   padding: 2px 5px;
-  border: 1px solid #247d73;
+  border: 1px solid #16a34a;
   border-radius: 5px;
   background: #fff;
   color: var(--text-primary, #0f1a2e);

@@ -7,6 +7,8 @@ node_modules/
 !.env.example
 !.env.sample
 !.env.template
+/env.example
+/video_project/
 secrets/
 client_secret_*.json
 application_default_credentials.json
