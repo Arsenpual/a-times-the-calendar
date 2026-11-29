@@ -161,6 +161,26 @@ export type SofaActivity = 'tea' | 'newspaper' | 'tv_remote';
 
 export type ShowerPhase = 'wetting' | 'grab_soap' | 'scrub_soap' | 'return_soap' | 'rinse';
 
+export type RoomNotebookRoomId =
+  | 'bedroom'
+  | 'living'
+  | 'office'
+  | 'kitchen'
+  | 'bathroom'
+  | 'entryway'
+  | 'garage'
+  | 'gym';
+
+export type RoomNotebookInteractableId =
+  | 'notebook_bedroom'
+  | 'notebook_living'
+  | 'notebook_office'
+  | 'notebook_kitchen'
+  | 'notebook_bathroom'
+  | 'notebook_entryway'
+  | 'notebook_garage'
+  | 'notebook_gym';
+
 export type InteractableId =
   | 'coffee'
   | 'sofa'
@@ -181,7 +201,68 @@ export type InteractableId =
   | 'green_car'
   | 'porch_plants'
   | 'gym_barbell'
+  | RoomNotebookInteractableId
   | DiningChairSeatId;
+
+export interface CozyReminderItem {
+  id: string;
+  type: string;
+  title: string;
+  enabled: boolean;
+  cozyRoom?: RoomNotebookRoomId | null;
+  groupId?: string | null;
+  amount?: number;
+  unit?: string;
+  windowStart?: string | null;
+  windowEnd?: string | null;
+  days?: number[];
+  time?: string;
+  times?: string[];
+  atMs?: number;
+  afterAmount?: number;
+  afterUnit?: string;
+  eventName?: string;
+  durationMs?: number;
+  startedAt?: number | null;
+  accumulatedMs?: number;
+  steps?: string[];
+  currentIndex?: number;
+  nextDueAt?: number | null;
+  snoozedUntil?: number | null;
+  completedAt?: number | null;
+  completionCount?: number;
+  eventAnchorNotificationPhase?: string | null;
+}
+
+export interface CozyReminderBridge {
+  reminders: CozyReminderItem[];
+  dueReminders: CozyReminderItem[];
+  markCompleted: (reminderId: string) => void;
+  scheduleNext: (reminderId: string, snoozeMinutes?: number) => void;
+  assignRoom: (reminderId: string, roomId: RoomNotebookRoomId | null) => void;
+  advanceRoutine: (reminderId: string) => void;
+  toggleReminder: (reminderId: string) => void;
+}
+
+export interface RoomNotebookDueEntry {
+  reminder: CozyReminderItem;
+  source: 'due' | 'interval_slot';
+  alertKey: string;
+  slotLabel?: string;
+}
+
+export interface RoomNotebookStatusSummary {
+  roomId: RoomNotebookRoomId;
+  label: string;
+  shortLabel: string;
+  accentColor: string;
+  dueItems: RoomNotebookDueEntry[];
+  assignedItems: CozyReminderItem[];
+  dueCount: number;
+  activeCount: number;
+  totalCount: number;
+  alertTitle: string | null;
+}
 
 export interface DailyPlantWateringRecord {
   date: string; // YYYY-MM-DD (local date)
@@ -384,24 +465,9 @@ export interface RawSleepInfographic {
     wake_up_minute: number | null;
     wake_up_raw_label: string | null;
   };
-  total_sleep_duration: {
-    hours: number | null;
-    minutes: number | null;
-    total_minutes: number | null;
-    total_seconds: number | null;
-    decimal_hours: number | null;
-    raw_text: string | null;
-    status_label_th: string | null;
-    reference_range: RawSleepReferenceRange | null;
-  };
   sleep_score_raw: {
     score_value: number | null;
     score_unit_th: string;
-    better_than_users: {
-      percent_value: number | null;
-      unit: string;
-      raw_text: string | null;
-    };
     star_rating_raw: {
       full_stars: number | null;
       half_stars: number | null;
@@ -428,13 +494,8 @@ export interface DailySleepRecord {
   sourceApp: string;
   userLabel: string | null;
   sleepScore: number | null;
-  percentileBeat: number | null;
   bedtime: string | null; // HH:mm
   wakeTime: string | null; // HH:mm
-  totalSleepMinutes: number | null;
-  totalSleepText: string | null;
-  totalSleepStatus: string | null;
-  totalSleepReference: string | null;
   stages: {
     deep: SleepStageMetric;
     light: SleepStageMetric;

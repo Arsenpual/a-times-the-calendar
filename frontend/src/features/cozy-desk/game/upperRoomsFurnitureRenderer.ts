@@ -52,6 +52,51 @@ export function pxRect(
   ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
 }
 
+export interface RoomNotebookPalette {
+  coverDark: string;
+  coverMain: string;
+  coverLight?: string;
+  ribbon?: string;
+  penColor?: string;
+}
+
+/**
+ * Renders a crisp pixel-art hardcover notebook ("สมุดบันทึก") with a ribbon bookmark
+ * and resting pen beside it (~17x13px footprint).
+ */
+export function drawRoomNotebook(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  palette: RoomNotebookPalette
+) {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const coverLight = palette.coverLight ?? palette.coverMain;
+  const ribbon = palette.ribbon ?? '#FDE68A';
+  const penColor = palette.penColor ?? '#334155';
+
+  // Soft drop shadow on tabletop
+  pxRect(ctx, rx + 1, ry + 11, 14, 2, 'rgba(24, 18, 12, 0.24)');
+  // Cream page block peeking along right & bottom edges
+  pxRect(ctx, rx + 2, ry + 2, 12, 10, '#E5DCCD');
+  pxRect(ctx, rx + 2, ry + 1, 12, 9, '#FAF6F0');
+  // Hardcover body + darker bound spine on left
+  pxRect(ctx, rx, ry, 13, 10, palette.coverDark);
+  pxRect(ctx, rx + 3, ry + 1, 9, 8, palette.coverMain);
+  pxRect(ctx, rx + 3, ry + 1, 9, 2, coverLight);
+  // Subtle spine crease & cover title lines
+  pxRect(ctx, rx + 2, ry + 1, 1, 8, 'rgba(0, 0, 0, 0.22)');
+  pxRect(ctx, rx + 5, ry + 3, 5, 1, '#FAF6F0');
+  pxRect(ctx, rx + 5, ry + 5, 4, 1, 'rgba(250, 246, 240, 0.78)');
+  // Bookmark ribbon tail peeking from bottom edge
+  pxRect(ctx, rx + 7, ry + 10, 2, 3, ribbon);
+  // Resting pen right beside the notebook
+  pxRect(ctx, rx + 15, ry + 2, 2, 8, penColor);
+  pxRect(ctx, rx + 15, ry + 1, 2, 1, '#CBD5E1');
+  pxRect(ctx, rx + 15, ry + 10, 2, 1, '#F59E0B');
+}
+
 export function drawPottedPlant(ctx: CanvasRenderingContext2D, x: number, y: number, variant: 'monstera' | 'fern') {
   // Shadow
   pxRect(ctx, x + 3, y + 22, 22, 6, 'rgba(30,20,14,0.25)');
@@ -197,6 +242,24 @@ export function drawLivingFurniture(ctx: CanvasRenderingContext2D, tick: number,
   pxRect(ctx, 8.9 * TILE + 7, 2.0 * TILE - 5, 1, 5, '#FACC15');
   pxRect(ctx, 8.9 * TILE + 20, 2.0 * TILE - 6, 6, 6, '#2D6A4F'); // Tiny mini pine tree
 
+  // Compact oak sofa-side end table with Living Room notebook (x: 1.15*32, y: 4.68*32, w: 0.85*32, h: 0.88*32)
+  const etx = Math.round(1.15 * TILE);
+  const ety = Math.round(4.68 * TILE);
+  const etw = Math.round(0.85 * TILE);
+  const eth = Math.round(0.88 * TILE);
+  pxRect(ctx, etx + 2, ety + eth - 1, etw - 4, 5, 'rgba(28, 20, 15, 0.24)');
+  pxRect(ctx, etx, ety, etw, eth, '#5C3A22');
+  pxRect(ctx, etx + 2, ety + 2, etw - 4, eth - 9, '#8C5C38');
+  pxRect(ctx, etx + 3, ety + 3, etw - 6, 2, '#A6724A');
+  pxRect(ctx, etx + 3, ety + eth - 7, etw - 6, 5, '#6F482C');
+  pxRect(ctx, etx + 11, ety + eth - 5, 5, 2, '#E8C57B');
+  drawRoomNotebook(ctx, etx + 5, ety + 5, {
+    coverDark: '#9A3412',
+    coverMain: '#D97736',
+    coverLight: '#EA8C4E',
+    ribbon: '#FDE68A',
+  });
+
   // Cozy cream sofa (x: 2.1*32, y: 4.5*32, w: 3.1*32, h: 1.25*32)
   const sx = 2.1 * TILE;
   const sy = 4.5 * TILE;
@@ -334,11 +397,15 @@ export function drawOfficeFurniture(
   pxRect(ctx, crX + 7, crY + 8, 10, 5, '#4A4542');
   pxRect(ctx, crX + 9, crY + 14, 6, 5, '#7C4A2D'); // Coffee pot
   pxRect(ctx, crX + 16, crY + 9, 2, 2, '#4ADE80'); // Ready indicator LED
-  // Ceramic mugs & reference binders on lower part of credenza
+  // Ceramic mugs & Home Office notebook on lower part of credenza
   pxRect(ctx, crX + 7, crY + 26, 6, 6, '#FAF6F0');
   pxRect(ctx, crX + 15, crY + 28, 6, 6, '#E2A84B');
-  pxRect(ctx, crX + 6, crY + 39, 16, 12, '#3B5B7C');
-  pxRect(ctx, crX + 8, crY + 42, 12, 6, '#C85A3F');
+  drawRoomNotebook(ctx, crX + 5, crY + 40, {
+    coverDark: '#1E3A8A',
+    coverMain: '#2563EB',
+    coverLight: '#3B82F6',
+    ribbon: '#FDE68A',
+  });
 
   // 3. Player Ergonomic Swivel Chair (tucked closely in front of executive desk, centered on monitor)
   const chX = Math.round(WORK_SEAT_POS.x - CORE_OFFSET_X) - 14;

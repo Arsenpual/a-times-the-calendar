@@ -60,122 +60,168 @@ export function useDueReminders({
   }, [reminders, setReminders]);
 
   useEffect(() => {
+    let timeoutId = null;
+    let active = true;
+
     const checkDue = () => {
       const now = Date.now();
-      setNowTick(now); // อัปเดตเวลา "ตอนนี้" ทุกวินาที ให้ countdown บนการ์ด tick แบบ live
-      // migration plan v2 เฟส 5 — ใช้ isReminderDue() จาก ../reminder-due-logic.js
-      // แทนการเขียนเงื่อนไข filter เองตรงนี้ (เดิมเฟส 4 เขียนไว้ตรงนี้) เพื่อ
-      // ให้เงื่อนไข "ถึงกำหนดหรือยัง" มีจุดเดียวที่ Cloud Function (เฟส 5)
-      // เรียกใช้ตรงกันได้เป๊ะๆ ในอนาคต ไม่ต้องคัดลอกเงื่อนไข if ซ้ำอีกที่
-      const due = reminders.filter((r) => isReminderDue(r, now));
-      setDueReminders(due);
-      // Persist the primary instant once, even if the user leaves the due
-      // banner open. That is the hand-off point from the main reminder to a
-      // derived Stopwatch; it is not an additional due notification.
-      const anchorStarts = due.filter((reminder) => hasEventAnchorSession(reminder) && reminder.eventAnchorNotificationPhase === "main" && reminder.eventAnchorStartedAt !== reminder.eventAnchorPrimaryDueAt);
-      if (anchorStarts.length) {
-        const byId = new Map(anchorStarts.map((reminder) => [reminder.id, reminder.eventAnchorPrimaryDueAt]));
-        updateReminders((previous) => previous.map((reminder) => (
-          byId.get(reminder.id) === reminder.eventAnchorPrimaryDueAt
-            ? { ...reminder, eventAnchorStartedAt: reminder.eventAnchorPrimaryDueAt }
-            : reminder
-        )));
-      }
-      // Queue a due delivery before the phase moves forward. Previously the
-      // phase advanced immediately and a transient Telegram/network failure
-      // discarded the only chance to deliver an automatic buffer notification.
-      // The queue remains in memory for this open client and retries safely;
-      // the backend's notification key remains the final cross-device dedupe.
-      due.forEach((reminder) => {
-        const key = `${reminder.id}:${reminder.nextDueAt || reminder.atMs || reminder.startedAt || 0}`;
-        if (!areTelegramNotificationsEnabled(firebaseUser?.uid) || sentTelegramReminderKeysRef.current.has(key)) return;
-        const existing = pendingTelegramRemindersRef.current.get(key);
-        pendingTelegramRemindersRef.current.set(key, {
-          title: `${eventAnchorNotificationLabel(reminder)} · ${eventAnchorNotificationTitle(reminder)}`,
-          notificationKind: "reminder",
-          nextRetryAt: existing?.nextRetryAt || 0,
-          attempts: existing?.attempts || 0
-        });
-      });
-      for (const [key, delivery] of pendingTelegramRemindersRef.current) {
-        if (sentTelegramReminderKeysRef.current.has(key) || sendingTelegramReminderKeysRef.current.has(key)) continue;
-        if (delivery.nextRetryAt && now < delivery.nextRetryAt) continue;
-        sendingTelegramReminderKeysRef.current.add(key);
-        sendTelegramReminder(delivery.title, delivery.notificationKind, key)
-          .then(() => {
-            // A resolved backend response has either sent, deduplicated, or
-            // intentionally declined the optional channel. In all cases it
-            // must not be retried every second by this browser.
-            sentTelegramReminderKeysRef.current.add(key);
-            pendingTelegramRemindersRef.current.delete(key);
-          })
-          .catch((error) => {
-            // Keep the record queued with exponential backoff (15s -> 30s -> 60s -> max 5m)
-            // so transient network/Render/Telegram failures do not spam /api/telegram/notify every 1s.
-            const current = pendingTelegramRemindersRef.current.get(key);
-            if (current) {
-              const attempts = (current.attempts || 0) + 1;
-              const retrySec = Number(error?.retryAfterSeconds) || Math.min(300, 15 * Math.pow(2, attempts - 1));
-              pendingTelegramRemindersRef.current.set(key, {
-                ...current,
-                attempts,
-                nextRetryAt: Date.now() + retrySec * 1000
-              });
-            }
-          })
-          .finally(() => sendingTelegramReminderKeysRef.current.delete(key));
-      }
-      // Buffer phases are automatic: they notify, then immediately move to
-      // the next phase. They never wait in the due banner for completion.
-      const automaticBufferPhases = due.filter((reminder) => (
-        reminder.eventAnchorNotificationPhase === "countdown" ||
-        reminder.eventAnchorNotificationPhase === "stopwatch"
-      ));
-      if (automaticBufferPhases.length) {
-        const keys = automaticBufferPhases.map((reminder) => `${reminder.id}:${reminder.eventAnchorNotificationPhase}:${reminder.nextDueAt}`);
-        const fresh = automaticBufferPhases.filter((_, index) => !autoAdvancedBufferKeysRef.current.has(keys[index]));
-        keys.forEach((key) => autoAdvancedBufferKeysRef.current.add(key));
-        if (fresh.length) {
-          const phasesById = new Map(fresh.map((reminder) => [reminder.id, `${reminder.eventAnchorNotificationPhase}:${reminder.nextDueAt}`]));
+      setNowTick(now); // อัปเดตเวลา "ตอนนี้" ทุกวินาทีตามเวลาจริงของเครื่อง
+      try {
+        // migration plan v2 เฟส 5 — ใช้ isReminderDue() จาก ../reminder-due-logic.js
+        // แทนการเขียนเงื่อนไข filter เองตรงนี้ (เดิมเฟส 4 เขียนไว้ตรงนี้) เพื่อ
+        // ให้เงื่อนไข "ถึงกำหนดหรือยัง" มีจุดเดียวที่ Cloud Function (เฟส 5)
+        // เรียกใช้ตรงกันได้เป๊ะๆ ในอนาคต ไม่ต้องคัดลอกเงื่อนไข if ซ้ำอีกที่
+        const due = reminders.filter((r) => isReminderDue(r, now));
+        setDueReminders(due);
+        // Persist the primary instant once, even if the user leaves the due
+        // banner open. That is the hand-off point from the main reminder to a
+        // derived Stopwatch; it is not an additional due notification.
+        const anchorStarts = due.filter((reminder) => hasEventAnchorSession(reminder) && reminder.eventAnchorNotificationPhase === "main" && reminder.eventAnchorStartedAt !== reminder.eventAnchorPrimaryDueAt);
+        if (anchorStarts.length) {
+          const byId = new Map(anchorStarts.map((reminder) => [reminder.id, reminder.eventAnchorPrimaryDueAt]));
           updateReminders((previous) => previous.map((reminder) => (
-            phasesById.get(reminder.id) === `${reminder.eventAnchorNotificationPhase}:${reminder.nextDueAt}`
-              ? { ...reminder, ...advanceEventAnchorSchedule(reminder, now) }
+            byId.get(reminder.id) === reminder.eventAnchorPrimaryDueAt
+              ? { ...reminder, eventAnchorStartedAt: reminder.eventAnchorPrimaryDueAt }
               : reminder
           )));
         }
-      }
-
-      // Interval is deliberately Telegram-only: it does not join `due`, so
-      // it never produces a due banner, browser notification, completion
-      // checklist, or server-side schedule. Seed its current slot on mount to
-      // avoid sending a stale alert merely because the user opened the page
-      // halfway through an already-running interval.
-      const activeIntervalIds = new Set();
-      reminders.forEach((reminder) => {
-        const slot = getIntervalTelegramSlot(reminder, now);
-        if (!slot) return;
-        activeIntervalIds.add(reminder.id);
-        const previousSlot = intervalTelegramSlotRef.current.get(reminder.id);
-        if (!previousSlot || previousSlot.scheduleSignature !== slot.scheduleSignature) {
-          intervalTelegramSlotRef.current.set(reminder.id, slot);
-          return;
-        }
-        if (!areTelegramNotificationsEnabled(firebaseUser?.uid) || previousSlot.slotKey === slot.slotKey) return;
-        intervalTelegramSlotRef.current.set(reminder.id, slot);
-        if (!slot.active) return;
-        sendTelegramReminder(reminder.title, "interval", `interval:${reminder.id}:${slot.slotKey}`).catch(() => {
-          // Telegram is optional; an unavailable bot must not alter the
-          // interval schedule or interrupt the timeline.
+        // Queue a due delivery before the phase moves forward. Previously the
+        // phase advanced immediately and a transient Telegram/network failure
+        // discarded the only chance to deliver an automatic buffer notification.
+        // The queue remains in memory for this open client and retries safely;
+        // the backend's notification key remains the final cross-device dedupe.
+        due.forEach((reminder) => {
+          const key = `${reminder.id}:${reminder.nextDueAt || reminder.atMs || reminder.startedAt || 0}`;
+          if (!areTelegramNotificationsEnabled(firebaseUser?.uid) || sentTelegramReminderKeysRef.current.has(key)) return;
+          const existing = pendingTelegramRemindersRef.current.get(key);
+          pendingTelegramRemindersRef.current.set(key, {
+            title: `${eventAnchorNotificationLabel(reminder)} · ${eventAnchorNotificationTitle(reminder)}`,
+            notificationKind: "reminder",
+            nextRetryAt: existing?.nextRetryAt || 0,
+            attempts: existing?.attempts || 0
+          });
         });
-      });
-      for (const reminderId of intervalTelegramSlotRef.current.keys()) {
-        if (!activeIntervalIds.has(reminderId)) intervalTelegramSlotRef.current.delete(reminderId);
+        for (const [key, delivery] of pendingTelegramRemindersRef.current) {
+          if (sentTelegramReminderKeysRef.current.has(key) || sendingTelegramReminderKeysRef.current.has(key)) continue;
+          if (delivery.nextRetryAt && now < delivery.nextRetryAt) continue;
+          sendingTelegramReminderKeysRef.current.add(key);
+          sendTelegramReminder(delivery.title, delivery.notificationKind, key)
+            .then(() => {
+              // A resolved backend response has either sent, deduplicated, or
+              // intentionally declined the optional channel. In all cases it
+              // must not be retried every second by this browser.
+              sentTelegramReminderKeysRef.current.add(key);
+              pendingTelegramRemindersRef.current.delete(key);
+            })
+            .catch((error) => {
+              // Keep the record queued with exponential backoff (15s -> 30s -> 60s -> max 5m)
+              // so transient network/Render/Telegram failures do not spam /api/telegram/notify every 1s.
+              const current = pendingTelegramRemindersRef.current.get(key);
+              if (current) {
+                const attempts = (current.attempts || 0) + 1;
+                const retrySec = Number(error?.retryAfterSeconds) || Math.min(300, 15 * Math.pow(2, attempts - 1));
+                pendingTelegramRemindersRef.current.set(key, {
+                  ...current,
+                  attempts,
+                  nextRetryAt: Date.now() + retrySec * 1000
+                });
+              }
+            })
+            .finally(() => sendingTelegramReminderKeysRef.current.delete(key));
+        }
+        // Buffer phases are automatic: they notify, then immediately move to
+        // the next phase. They never wait in the due banner for completion.
+        const automaticBufferPhases = due.filter((reminder) => (
+          reminder.eventAnchorNotificationPhase === "countdown" ||
+          reminder.eventAnchorNotificationPhase === "stopwatch"
+        ));
+        if (automaticBufferPhases.length) {
+          const keys = automaticBufferPhases.map((reminder) => `${reminder.id}:${reminder.eventAnchorNotificationPhase}:${reminder.nextDueAt}`);
+          const fresh = automaticBufferPhases.filter((_, index) => !autoAdvancedBufferKeysRef.current.has(keys[index]));
+          keys.forEach((key) => autoAdvancedBufferKeysRef.current.add(key));
+          if (fresh.length) {
+            const phasesById = new Map(fresh.map((reminder) => [reminder.id, `${reminder.eventAnchorNotificationPhase}:${reminder.nextDueAt}`]));
+            updateReminders((previous) => previous.map((reminder) => (
+              phasesById.get(reminder.id) === `${reminder.eventAnchorNotificationPhase}:${reminder.nextDueAt}`
+                ? { ...reminder, ...advanceEventAnchorSchedule(reminder, now) }
+                : reminder
+            )));
+          }
+        }
+
+        // Interval is deliberately Telegram-only: it does not join `due`, so
+        // it never produces a due banner, browser notification, completion
+        // checklist, or server-side schedule. Seed its current slot on mount to
+        // avoid sending a stale alert merely because the user opened the page
+        // halfway through an already-running interval.
+        const activeIntervalIds = new Set();
+        reminders.forEach((reminder) => {
+          const slot = getIntervalTelegramSlot(reminder, now);
+          if (!slot) return;
+          activeIntervalIds.add(reminder.id);
+          const previousSlot = intervalTelegramSlotRef.current.get(reminder.id);
+          if (!previousSlot || previousSlot.scheduleSignature !== slot.scheduleSignature) {
+            intervalTelegramSlotRef.current.set(reminder.id, slot);
+            return;
+          }
+          if (!areTelegramNotificationsEnabled(firebaseUser?.uid) || previousSlot.slotKey === slot.slotKey) return;
+          intervalTelegramSlotRef.current.set(reminder.id, slot);
+          if (!slot.active) return;
+          sendTelegramReminder(reminder.title, "interval", `interval:${reminder.id}:${slot.slotKey}`).catch(() => {
+            // Telegram is optional; an unavailable bot must not alter the
+            // interval schedule or interrupt the timeline.
+          });
+        });
+        for (const reminderId of intervalTelegramSlotRef.current.keys()) {
+          if (!activeIntervalIds.has(reminderId)) intervalTelegramSlotRef.current.delete(reminderId);
+        }
+      } catch {
+        // Keep the live clock ticking even if a single due-check iteration fails.
       }
     };
 
+    const scheduleNextTick = () => {
+      if (!active) return;
+      if (timeoutId !== null) clearTimeout(timeoutId);
+      const msUntilNextSecond = 1000 - (Date.now() % 1000);
+      timeoutId = setTimeout(() => {
+        if (!active) return;
+        checkDue();
+        scheduleNextTick();
+      }, Math.max(20, msUntilNextSecond + 10));
+    };
+
+    const syncImmediately = () => {
+      if (!active) return;
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      checkDue();
+      scheduleNextTick();
+    };
+
     checkDue();
-    const interval = setInterval(checkDue, 1000);
-    return () => clearInterval(interval);
+    scheduleNextTick();
+
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", syncImmediately);
+    }
+    if (typeof window !== "undefined") {
+      window.addEventListener("focus", syncImmediately);
+      window.addEventListener("pageshow", syncImmediately);
+      window.addEventListener("online", syncImmediately);
+    }
+
+    return () => {
+      active = false;
+      if (timeoutId !== null) clearTimeout(timeoutId);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", syncImmediately);
+      }
+      if (typeof window !== "undefined") {
+        window.removeEventListener("focus", syncImmediately);
+        window.removeEventListener("pageshow", syncImmediately);
+        window.removeEventListener("online", syncImmediately);
+      }
+    };
   }, [reminders, firebaseUser?.uid]);
 
 

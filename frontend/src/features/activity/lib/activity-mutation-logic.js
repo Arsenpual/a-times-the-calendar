@@ -1,10 +1,20 @@
 import { activityDate } from "../../../shared/lib/date-utils.js";
+import {
+  MAX_OVERLAP_STACKS,
+  SNAP_MINUTES,
+  detectScheduleConstraintViolation
+} from "../../../shared/lib/timeline-layout.js";
+
+function isAllDayShape(item) {
+  return Boolean(item?.start?.date && !item?.start?.dateTime);
+}
 
 export function overlapEntriesFromActivities(items) {
   return items.map((activity) => ({
     id: activity.id,
     start: activityDate(activity.start),
-    end: activityDate(activity.end)
+    end: activityDate(activity.end),
+    isAllDay: isAllDayShape(activity)
   }));
 }
 
@@ -15,9 +25,36 @@ export function activitySaveCandidateEntries({ activities, existingId, activityB
   entries.push({
     id: existingId || "new-activity",
     start: activityDate(activityBody.start),
-    end: activityDate(activityBody.end)
+    end: activityDate(activityBody.end),
+    isAllDay: isAllDayShape(activityBody)
   });
   return entries;
+}
+
+export function findNextAvailableDuplicateSlot({ activities, activity, limit = MAX_OVERLAP_STACKS }) {
+  if (isAllDayShape(activity)) return null;
+  const originalStart = activityDate(activity?.start);
+  const originalEnd = activityDate(activity?.end);
+  if (!(originalStart instanceof Date) || !(originalEnd instanceof Date)) return null;
+  const durationMs = originalEnd.getTime() - originalStart.getTime();
+  if (!(durationMs > 0)) return null;
+  const existingEntries = overlapEntriesFromActivities(activities);
+  const stepMs = SNAP_MINUTES * 60000;
+  const maxSteps = Math.ceil((7 * 24 * 60) / SNAP_MINUTES);
+  // Start right after the original activity ends so the copy never shares its start time.
+  const firstCandidateMs = originalEnd.getTime();
+  for (let step = 0; step <= maxSteps; step += 1) {
+    const start = new Date(firstCandidateMs + step * stepMs);
+    const end = new Date(start.getTime() + durationMs);
+    const candidate = { id: "duplicate-activity", start, end, isAllDay: false };
+    if (!detectScheduleConstraintViolation(existingEntries, [...existingEntries, candidate], limit)) {
+      return {
+        start: { dateTime: start.toISOString() },
+        end: { dateTime: end.toISOString() }
+      };
+    }
+  }
+  return null;
 }
 
 export function nextActivityCopySummary(activities, originalSummary) {

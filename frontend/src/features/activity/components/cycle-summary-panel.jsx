@@ -38,9 +38,19 @@ function SlowOverflowText({ children }) {
     if (!element) return undefined;
     const measure = () => setOverflowDistance(Math.max(0, element.scrollWidth - element.clientWidth));
     measure();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    let rafId = null;
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        measure();
+      });
+    });
     observer?.observe(element);
-    return () => observer?.disconnect();
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      observer?.disconnect();
+    };
   }, [children]);
 
   return <strong ref={textRef} className={`cycle-summary-stat-value${overflowDistance ? " is-overflowing" : ""}`} title={String(children)}>

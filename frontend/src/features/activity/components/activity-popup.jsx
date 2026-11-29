@@ -88,10 +88,18 @@ export default function ActivityPopup({
     };
 
     resolvePosition();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(resolvePosition);
+    let rafId = null;
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        resolvePosition();
+      });
+    });
     if (popupRef.current && observer) observer.observe(popupRef.current);
     window.addEventListener("resize", resolvePosition);
     return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
       observer?.disconnect();
       window.removeEventListener("resize", resolvePosition);
     };

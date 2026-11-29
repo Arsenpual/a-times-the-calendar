@@ -443,6 +443,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  text-align: left;
+  color: var(--text-primary);
   z-index: 9000;
 }
 

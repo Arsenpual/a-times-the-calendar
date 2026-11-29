@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchActivities } from '../../../shared/api/google-calendar.js';
 import { normalizeActivityId } from '../../../shared/lib/id-utils.js';
-import { soundEngine } from '../lib/sound';
+import {
+  GRANDFATHER_CLOCK_CHIME_ROUNDS,
+  GRANDFATHER_CLOCK_CHIME_TOTAL_MS,
+  soundEngine,
+} from '../lib/sound';
 import type { GameState, WorldToast } from '../types/game';
 
 export interface ActivityModeEvent {
@@ -380,7 +384,7 @@ export function useGrandfatherClockActivities({
       };
       activeRef.current = next;
       setActiveClockAnnouncement(next);
-      soundEngine.playGrandfatherClockChime();
+      soundEngine.playGrandfatherClockChime(GRANDFATHER_CLOCK_CHIME_ROUNDS);
     },
     []
   );
@@ -406,14 +410,20 @@ export function useGrandfatherClockActivities({
     }
   }, [activateAnnouncement]);
 
-  // Automatically end the active chime announcement after 10s (short) or 3 marquee rounds (long)
+  // Keep the active chime announcement & glowing clock active for at least the full 3-round chime
+  // (or longer if a long activity title needs more time to finish its 3 marquee rounds)
   useEffect(() => {
     if (!activeClockAnnouncement) return;
     const titleLen = activeClockAnnouncement.title.length;
-    const estimatedDurationMs =
+    const holdMs = 2_200;
+    const speedPxPerSec = 20;
+    const scrollOutMs = ((titleLen * 6.5) / speedPxPerSec) * 1_000;
+    const scrollInMs = (110 / speedPxPerSec) * 1_000;
+    const marqueeDurationMs =
       titleLen <= 16
-        ? 10_000
-        : Math.max(10_500, Math.ceil(((120 + titleLen * 6.5) / 38) * 3 * 1000) + 400);
+        ? GRANDFATHER_CLOCK_CHIME_TOTAL_MS
+        : Math.ceil(3 * (holdMs + scrollOutMs) + 2 * scrollInMs) + 500;
+    const estimatedDurationMs = Math.max(GRANDFATHER_CLOCK_CHIME_TOTAL_MS, marqueeDurationMs);
     const timerId = window.setTimeout(() => {
       completeClockAnnouncement();
     }, estimatedDurationMs);

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { animate } from "animejs";
 import {
   toDateInputValue,
@@ -21,6 +22,15 @@ import {
   computeActivityStartEnd,
   normalizeActivityRepeatState
 } from "../lib/activity-modal-logic.js";
+import {
+  detectScheduleConstraintViolation,
+  formatScheduleConstraintError,
+  isReminderModeSuggestedError
+} from "../../../shared/lib/timeline-layout.js";
+import {
+  activitySaveCandidateEntries,
+  overlapEntriesFromActivities
+} from "../lib/activity-mutation-logic.js";
 import {
   ActivityCategoryField,
   ActivityDateTimeFields,
@@ -54,6 +64,13 @@ const CATEGORY_COLOR_SWATCHES = [
   "#D84315", "#0277BD", "#237B4B", "#C0392B", "#303F9F",
   "#00838F", "#AD1457", "#5D4037", "#424242", "#7CB342"
 ];
+
+function getFullscreenPortalTarget() {
+  if (typeof document === "undefined") return null;
+  const target = document.fullscreenElement || document.webkitFullscreenElement || null;
+  if (!target || target === document.documentElement || target === document.body) return null;
+  return target.isConnected ? target : null;
+}
 
 /**
  * Modal for creating or editing a Google Calendar activity, with life-area
@@ -100,6 +117,7 @@ export default function ActivityModal({
   onSave,
   onDelete,
   onOpenAssistant,
+  onSwitchToReminderMode,
   onClose
 }) {
   const isEditing = !!initialActivity;
@@ -363,6 +381,19 @@ export default function ActivityModal({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [open, onClose]);
 
+  const [fullscreenTarget, setFullscreenTarget] = useState(getFullscreenPortalTarget);
+  useEffect(() => {
+    if (typeof document === "undefined") return undefined;
+    const syncFullscreenTarget = () => setFullscreenTarget(getFullscreenPortalTarget());
+    syncFullscreenTarget();
+    document.addEventListener("fullscreenchange", syncFullscreenTarget);
+    document.addEventListener("webkitfullscreenchange", syncFullscreenTarget);
+    return () => {
+      document.removeEventListener("fullscreenchange", syncFullscreenTarget);
+      document.removeEventListener("webkitfullscreenchange", syncFullscreenTarget);
+    };
+  }, []);
+
   if (!open) return null;
 
   const toggleWeekday = (code) => {
@@ -470,6 +501,25 @@ export default function ActivityModal({
     // บันทึกจริง ให้ผู้ใช้เช็คซ้ำแทนที่จะปล่อยให้สร้างกิจกรรม 20+ ชม. โดย
     // ไม่รู้ตัว
     const { start: durationStart, end: durationEnd } = computeStartEnd();
+    const activeActivities = Array.isArray(activities)
+      ? activities.filter((item) => !archivedActivityIds?.has?.(item.id))
+      : [];
+    const candidateBody = {
+      start: { dateTime: durationStart.toISOString() },
+      end: { dateTime: durationEnd.toISOString() }
+    };
+    const scheduleViolation = detectScheduleConstraintViolation(
+      overlapEntriesFromActivities(activeActivities),
+      activitySaveCandidateEntries({
+        activities: activeActivities,
+        existingId: initialActivity?.id || null,
+        activityBody: candidateBody
+      })
+    );
+    if (scheduleViolation) {
+      return formatScheduleConstraintError(scheduleViolation, "บันทึกไม่ได้");
+    }
+
     const durationHours = (durationEnd - durationStart) / 3600000;
     if (durationHours > 18 && !overnightWarningAcknowledged) {
       return `กิจกรรมนี้ยาว ${durationHours.toFixed(1)} ชั่วโมง (ข้ามเที่ยงคืนไปจบวันถัดไป) — ถ้าตั้งใจแบบนี้ กดบันทึกอีกครั้งเพื่อยืนยัน`;
@@ -545,8 +595,15 @@ export default function ActivityModal({
 
   const selectedCategory = categories.find((c) => c.id === categoryId);
 
-  return (
-    <div className="modal-overlay" onClick={onClose}>
+  const modalContent = (
+    <div
+      className="modal-overlay"
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClose();
+      }}
+    >
       <div ref={modalBoxRef} className="modal-box" onClick={(e) => e.stopPropagation()}>
         <ActivityModalHeader
           isEditing={isEditing}
@@ -635,7 +692,26 @@ export default function ActivityModal({
 
           <ActivityNotesField notesOpen={notesOpen} setNotesOpen={setNotesOpen} notes={notes} setNotes={setNotes} />
 
-          {formError && <p className="modal-error">{formError}</p>}
+          {formError && (
+            <div className="modal-error" role="alert">
+              <p className="modal-error-text">{formError}</p>
+              {onSwitchToReminderMode && isReminderModeSuggestedError(formError) && (
+                <button
+                  type="button"
+                  className="modal-error-action"
+                  onClick={() => {
+                    if (typeof document !== "undefined" && document.fullscreenElement) {
+                      document.exitFullscreen?.().catch(() => {});
+                    }
+                    onClose();
+                    onSwitchToReminderMode();
+                  }}
+                >
+                  ไปที่ Reminder Mode
+                </button>
+              )}
+            </div>
+          )}
 
           <ActivityModalActions
             isEditing={isEditing}
@@ -648,4 +724,8 @@ export default function ActivityModal({
       </div>
     </div>
   );
+
+  return fullscreenTarget && fullscreenTarget.isConnected
+    ? createPortal(modalContent, fullscreenTarget)
+    : modalContent;
 }

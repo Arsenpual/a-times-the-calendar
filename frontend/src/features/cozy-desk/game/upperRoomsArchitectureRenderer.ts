@@ -386,16 +386,30 @@ export function drawPendulumClockAnnouncement(
     ctx.textAlign = 'center';
     ctx.fillText(title, innerX + innerW / 2, textY);
   } else {
-    // Scroll right-to-left until the last character completely exits (3 rounds on chime)
-    const speedPxPerSec = 38;
-    const travel = innerW + textW;
-    const distance = Math.max(0, (elapsedMs / 1000) * speedPxPerSec);
-    const roundIdx = Math.floor(distance / travel);
+    // Pause at the left edge first so the player can read the title start,
+    // then scroll slowly leftward until fully exited, and re-enter smoothly from the right.
+    const speedPxPerSec = 20;
+    const holdMs = 2200;
+    const scrollOutMs = (textW / speedPxPerSec) * 1000;
+    const scrollInMs = (innerW / speedPxPerSec) * 1000;
+    const roundMs = holdMs + scrollOutMs + scrollInMs;
+    const totalMs = Math.max(0, elapsedMs);
+    const roundIdx = Math.floor(totalMs / roundMs);
+    const roundElapsedMs = totalMs - roundIdx * roundMs;
+
     if (isCountdown || roundIdx < 3) {
-      const progressInRound = distance - roundIdx * travel;
-      const drawX = innerX + innerW - progressInRound;
-      ctx.textAlign = 'left';
-      ctx.fillText(title, drawX, textY);
+      let drawX: number | null = null;
+      if (roundElapsedMs < holdMs) {
+        drawX = innerX;
+      } else if (roundElapsedMs < holdMs + scrollOutMs) {
+        drawX = innerX - ((roundElapsedMs - holdMs) / 1000) * speedPxPerSec;
+      } else if (isCountdown || roundIdx < 2) {
+        drawX = innerX + innerW - ((roundElapsedMs - holdMs - scrollOutMs) / 1000) * speedPxPerSec;
+      }
+      if (drawX !== null) {
+        ctx.textAlign = 'left';
+        ctx.fillText(title, drawX, textY);
+      }
     }
   }
   ctx.restore();

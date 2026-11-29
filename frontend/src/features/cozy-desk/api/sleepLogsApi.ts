@@ -15,24 +15,34 @@ import {
 
 export {
   buildRawSleepInfographic,
+  calculateSleepWindowMinutes,
   countStandardHuaweiFields,
   findTodaySleepRecord,
   formatDurationBadge,
   formatMinutesToThaiDuration,
   formatSleepTimeSummary,
+  formatThaiFullDuration,
   getLocalIsoDate,
   getLocalIsoDateFromTimestamp,
   getMsUntilLocalMidnight,
   isRawSleepInfographicShape,
   isValidSleepRecordShape,
   mergeSleepRecordLists,
+  normalizeSingleTime24h,
+  normalizeSleepDraftBeforeSave,
   parseRawSleepInfographicToRecord,
+  parseSleepTimeRangeInput,
   resolveSleepStartDate,
   shiftIsoDateDays,
   sortSleepRecords,
   STANDARD_HUAWEI_FIELDS_TOTAL,
+  validateManualSleepDraft,
 } from '../lib/sleepSchema';
-export type { TodaySleepTimeSummary } from '../lib/sleepSchema';
+export type {
+  ManualSleepValidationResult,
+  NormalizeSleepDraftOptions,
+  TodaySleepTimeSummary,
+} from '../lib/sleepSchema';
 
 const STORAGE_KEY = 'cozy_desk_sleep_logs_v1';
 const PENDING_DELETES_KEY = 'cozy_desk_sleep_pending_deletes_v1';

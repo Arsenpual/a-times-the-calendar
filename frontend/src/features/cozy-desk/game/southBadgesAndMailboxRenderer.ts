@@ -1,10 +1,19 @@
+import type {
+  InteractableId,
+  RoomNotebookRoomId,
+  RoomNotebookStatusSummary,
+} from '../types/game';
 import {
   MAILBOX_RECT,
   MID_WALL_ROW,
   PORCH_PLANTER_RECT,
+  ROOM_NOTEBOOK_IDS,
+  ROOM_NOTEBOOK_META,
+  ROOM_NOTEBOOK_RECTS,
   SLEEP_STATION_RECT,
   TILE,
   WEST_DIVIDER_COL,
+  WORLD_W,
 } from './houseMap';
 import { pxRect } from './westBedroomRenderer';
 
@@ -394,5 +403,143 @@ export function drawBedroomSleepDarkness(
   }
 
   ctx.restore();
+}
+
+function truncateCanvasText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let cut = text;
+  while (cut.length > 1 && ctx.measureText(`${cut}…`).width > maxWidth) {
+    cut = cut.slice(0, -1);
+  }
+  return `${cut}…`;
+}
+
+/**
+ * Draws world-space Reminder Mode notification badges directly above the 7 room notebooks.
+ * - When a room has due reminders: pulsing amber/crimson halo + bobbing reminder title plate.
+ * - When a room has assigned active reminders (none currently due): compact room-colored count pill.
+ * Automatically hides on a notebook while its adjacent [E] prompt is visible.
+ */
+export function drawRoomNotebookReminderBadges(
+  ctx: CanvasRenderingContext2D,
+  tick: number,
+  statuses?: Partial<Record<RoomNotebookRoomId, RoomNotebookStatusSummary>>,
+  activeNearestId: InteractableId | null = null,
+  suppressNearBadge = false
+) {
+  if (!statuses) return;
+
+  for (let idx = 0; idx < ROOM_NOTEBOOK_IDS.length; idx++) {
+    const roomId = ROOM_NOTEBOOK_IDS[idx];
+    const status = statuses[roomId];
+    if (!status) continue;
+    if (status.dueCount <= 0 && status.activeCount <= 0) continue;
+
+    const meta = ROOM_NOTEBOOK_META[roomId];
+    if (suppressNearBadge && activeNearestId === meta.interactableId) continue;
+
+    const rect = ROOM_NOTEBOOK_RECTS[roomId];
+    const cx = Math.round(rect.x + rect.w / 2);
+
+    ctx.save();
+
+    if (status.dueCount > 0) {
+      const bob = Math.round(Math.sin(tick * 0.12 + idx * 0.9) * 2.2);
+      const baseY = rect.y - 6 + bob;
+
+      // Pulsing warm crimson-amber beacon ring around the notebook
+      const pulsePhase = ((tick + idx * 11) % 54) / 54;
+      const ringRadius = 9 + pulsePhase * 15;
+      const ringAlpha = (1 - pulsePhase) * 0.56;
+      ctx.strokeStyle = `rgba(245, 158, 11, ${ringAlpha.toFixed(2)})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(cx, rect.y + rect.h / 2, ringRadius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Soft warm glow directly over the notebook surface
+      const glowAlpha = 0.18 + Math.abs(Math.sin(tick * 0.11 + idx)) * 0.14;
+      const grad = ctx.createRadialGradient(
+        cx,
+        rect.y + rect.h / 2,
+        2,
+        cx,
+        rect.y + rect.h / 2,
+        26
+      );
+      grad.addColorStop(0, `rgba(251, 191, 36, ${glowAlpha.toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, rect.y + rect.h / 2, 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = '700 9.5px "IBM Plex Sans Thai", sans-serif';
+      const rawTitle = status.alertTitle || 'Reminder ถึงเวลาแล้ว';
+      const clipped = truncateCanvasText(ctx, rawTitle, 94);
+      const suffix = status.dueCount > 1 ? ` +${status.dueCount - 1}` : '';
+      const label = `${clipped}${suffix}`;
+      const textW = Math.ceil(ctx.measureText(label).width);
+      const iconW = 9;
+      const padX = 5;
+      const gap = 4;
+      const w = padX * 2 + iconW + gap + textW;
+      const h = 18;
+      const bx = Math.max(8, Math.min(WORLD_W - w - 8, Math.round(cx - w / 2)));
+      const by = Math.max(12, Math.round(baseY - h));
+
+      pxRect(ctx, bx + 1, by + 2, w, h, 'rgba(15, 10, 8, 0.48)');
+      pxRect(ctx, bx - 1, by - 1, w + 2, h + 2, '#F59E0B');
+      pxRect(ctx, bx, by, w, h, '#2B1814');
+      pxRect(ctx, bx + 1, by + 1, w - 2, 2, 'rgba(254, 215, 170, 0.22)');
+
+      // Pointer anchored onto the notebook
+      const pointerX = Math.max(bx + 5, Math.min(bx + w - 5, cx));
+      pxRect(ctx, pointerX - 3, by + h, 6, 2, '#F59E0B');
+      pxRect(ctx, pointerX - 2, by + h, 4, 2, '#2B1814');
+      pxRect(ctx, pointerX - 1, by + h + 2, 2, 2, '#F59E0B');
+
+      // Pixel ringing bell glyph
+      const ix = bx + padX;
+      const iy = by + 4;
+      const bellWobble = Math.round(Math.sin(tick * 0.35 + idx));
+      pxRect(ctx, ix + 3 + bellWobble, iy + 1, 3, 2, '#FDE68A');
+      pxRect(ctx, ix + 2 + bellWobble, iy + 3, 5, 4, '#FBBF24');
+      pxRect(ctx, ix + 1 + bellWobble, iy + 7, 7, 2, '#F59E0B');
+      pxRect(ctx, ix + 4, iy + 9, 2, 1, '#FEF3C7');
+
+      ctx.fillStyle = '#FEF3C7';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, ix + iconW + gap, by + h / 2 + 0.5);
+    } else {
+      // Quiet compact indicator showing assigned active Reminder count on this room's notebook
+      const countText = String(status.activeCount);
+      ctx.font = '700 8.5px "IBM Plex Sans Thai", sans-serif';
+      const textW = Math.ceil(ctx.measureText(countText).width);
+      const w = 13 + textW;
+      const h = 13;
+      const bx = Math.max(6, Math.min(WORLD_W - w - 6, Math.round(cx - w / 2)));
+      const by = Math.max(10, Math.round(rect.y - h - 2));
+
+      pxRect(ctx, bx + 1, by + 1, w, h, 'rgba(15, 12, 10, 0.35)');
+      pxRect(ctx, bx - 1, by - 1, w + 2, h + 2, meta.accentColor);
+      pxRect(ctx, bx, by, w, h, '#221C18');
+      // Colored notebook dot
+      pxRect(ctx, bx + 3, by + 4, 4, 5, meta.accentColor);
+      pxRect(ctx, bx + 4, by + 5, 2, 3, '#FAF6F0');
+
+      ctx.fillStyle = '#F5EFE6';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(countText, bx + 9, by + h / 2 + 0.5);
+    }
+
+    ctx.restore();
+  }
 }
 

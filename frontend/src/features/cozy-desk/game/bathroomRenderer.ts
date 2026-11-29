@@ -1,5 +1,6 @@
 import type { PlayerState } from '../types/game';
 import { MID_WALL_ROW, TILE } from './houseMap';
+import { drawRoomNotebook } from './upperRoomsFurnitureRenderer';
 
 export function isSoapInHolder(player?: PlayerState): boolean {
   if (!player || !player.isShowering || !player.showerPhase) {
@@ -126,6 +127,13 @@ export function drawBathroomFurniture(
   pxRect(ctx, lcx + 28, lcy + 1, 9, 7, '#C97B56');
   pxRect(ctx, lcx + 27, lcy - 4, 11, 6, '#4D8461');
   pxRect(ctx, lcx + 29, lcy - 6, 7, 4, '#6AA67F');
+  // Family Bathroom notebook resting on top-left of dry linen cabinet
+  drawRoomNotebook(ctx, lcx + 5, lcy - 6, {
+    coverDark: '#155E75',
+    coverMain: '#0891B2',
+    coverLight: '#22B8CF',
+    ribbon: '#FDE68A',
+  });
 
   // 5. Ceramic Flush Toilet, Toilet Paper Holder & Chrome Bidet Sprayer (south-center: cols 5.35..6.7, rows 20.35..21.8)
   const wcx = Math.round(5.35 * TILE);

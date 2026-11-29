@@ -16,6 +16,7 @@ import {
   TILE,
   WEST_DIVIDER_COL,
 } from './houseMap';
+import { drawRoomNotebook } from './upperRoomsFurnitureRenderer';
 
 export function isSoapInHolder(player?: PlayerState): boolean {
   if (!player || !player.isShowering || !player.showerPhase) {
@@ -438,6 +439,13 @@ export function drawKitchenFurniture(ctx: CanvasRenderingContext2D, tick: number
   pxRect(ctx, sx + 3, sy + 3, 20, 2, '#DCBA90');
   pxRect(ctx, sx + 3, sy + sh - 8, 19, 6, '#7E5436');
   pxRect(ctx, sx + 10, sy + sh - 6, 5, 2, '#E8C57B');
+  // Family Kitchen notebook resting on the oak prep counter
+  drawRoomNotebook(ctx, sx + 4, sy + 11, {
+    coverDark: '#1E4D36',
+    coverMain: '#3D8B63',
+    coverLight: '#52A37A',
+    ribbon: '#FACC15',
+  });
 
   const stx = sx + 24;
   const stw = sw - 26;

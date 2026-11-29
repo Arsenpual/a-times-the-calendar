@@ -26,6 +26,7 @@ import ActivityAuthState from "./components/activity-auth-state.jsx";
 import FirestoreQuotaBanner from "./components/firestore-quota-banner.jsx";
 import { PopupLayerItem } from "../shared/ui/popup-layer.jsx";
 import { setFirestoreQuotaStatus, useFirestoreQuotaStatus } from "../shared/api/firestore-quota-status.js";
+import { isReminderModeSuggestedError } from "../shared/lib/timeline-layout.js";
 
 // Fallback only: after sign-in the app replaces this with the announcement
 // configured through the authorised Telegram command. It remains useful when
@@ -60,6 +61,7 @@ const PRIVACY_POLICY_URL = `${import.meta.env.BASE_URL}privacy.html`;
 export default function AccountApp({ auth }) {
   const [reminderHeaderTarget, setReminderHeaderTarget] = useState(null);
   const [aiHeaderTarget, setAiHeaderTarget] = useState(null);
+  const [cozyReminderBridge, setCozyReminderBridge] = useState(null);
   const firestoreQuota = useFirestoreQuotaStatus();
   const handleTestFirestoreQuota = useCallback(() => {
     if (firestoreQuota) {
@@ -322,7 +324,26 @@ export default function AccountApp({ auth }) {
       />
       <FirestoreQuotaBanner quota={firestoreQuota} />
 
-      {error && <PopupLayerItem id="app-error" region="top-right" priority={90}><div className="error-banner" role="alert">{error}</div></PopupLayerItem>}
+      {error && (
+        <PopupLayerItem id="app-error" region="top-right" priority={90}>
+          <div className="error-banner" role="alert">
+            <span>{error}</span>
+            {mode === "activity" && isReminderModeSuggestedError(error) && (
+              <button
+                type="button"
+                className="error-banner-action"
+                onClick={() => {
+                  setError(null);
+                  setAuthError(null);
+                  setMode("reminder");
+                }}
+              >
+                ไปที่ Reminder Mode
+              </button>
+            )}
+          </div>
+        </PopupLayerItem>
+      )}
       <div className="app-workspace">
         {firebaseUser && <AppTaskbar
           mode={mode}
@@ -362,6 +383,7 @@ export default function AccountApp({ auth }) {
               telegramChat={telegramChat}
               isPushEnabled={isPushEnabled}
               ActivityPopupComponent={ActivityPopup}
+              onCozyReminderBridgeChange={setCozyReminderBridge}
             />
           </div>
         )}
@@ -375,7 +397,9 @@ export default function AccountApp({ auth }) {
             categories={categories}
             activityCategoryMap={displayedActivityCategoryMap}
             calendarAccessToken={calendarAccessToken}
+            cozyReminderBridge={cozyReminderBridge}
             onSwitchToActivityMode={() => setMode("activity")}
+            onSwitchToReminderMode={() => setMode("reminder")}
             navigationExpanded={navigationExpanded}
             onToggleNavigation={() => setNavigationExpanded((expanded) => !expanded)}
           />
@@ -487,6 +511,7 @@ export default function AccountApp({ auth }) {
                     onOpenOverviewWeekView={openCycleWeekView}
                     onFocusOverviewSummary={focusCycleSummary}
                     onFocusWeekSummary={focusWeeklySummary}
+                    onSwitchToReminderMode={() => setMode("reminder")}
                     cycleData={cycleData}
                   />
                 )}
@@ -563,6 +588,7 @@ export default function AccountApp({ auth }) {
         onSave={saveActivityWithAssistantLearning}
         onDelete={handleDeleteActivity}
         onOpenAssistant={handleOpenAssistantFromModal}
+        onSwitchToReminderMode={() => setMode("reminder")}
         onClose={handleCloseActivityModal}
       />
 

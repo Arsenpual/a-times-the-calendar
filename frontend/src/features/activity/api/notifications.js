@@ -14,3 +14,21 @@ export async function deleteActivityNotification(activityId) {
   if (res.status === 204) return null;
   return handleResponse(res, "DELETE /api/activity-notifications/:id");
 }
+
+const MAX_NOTIFICATION_BATCH_SIZE = 100;
+
+export async function deleteActivityNotificationsBatch(activityIds) {
+  const uniqueIds = [...new Set((Array.isArray(activityIds) ? activityIds : []).filter((id) => typeof id === "string" && id.trim()))];
+  if (uniqueIds.length === 0) return { deleted: 0 };
+  let deleted = 0;
+  for (let start = 0; start < uniqueIds.length; start += MAX_NOTIFICATION_BATCH_SIZE) {
+    const chunk = uniqueIds.slice(start, start + MAX_NOTIFICATION_BATCH_SIZE);
+    const res = await apiRequest("/api/activity-notifications/batch-delete", {
+      method: "POST",
+      body: JSON.stringify({ activityIds: chunk })
+    });
+    const data = await handleResponse(res, "POST /api/activity-notifications/batch-delete");
+    deleted += Number(data?.deleted) || 0;
+  }
+  return { deleted };
+}

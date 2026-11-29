@@ -106,32 +106,32 @@ export function GrandfatherClockScheduleModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-2 border-[#C99A49] bg-[#21130C] text-[#FAF6F0] shadow-2xl">
-        {/* Antique Mahogany & Brass Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-[#5B3A21] bg-gradient-to-br from-[#3D2214] via-[#2B170E] to-[#1D0F09] px-4 py-3.5 sm:px-5">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="cozy-clock-emblem">
-              <svg viewBox="0 0 28 34" className="h-8 w-7" aria-hidden="true">
-                <circle cx="14" cy="10" r="7" fill="#FAF6F0" stroke="#D4A03E" strokeWidth="1.8" />
-                <line x1="14" y1="10" x2="14" y2="6.2" stroke="#2B1A11" strokeWidth="1.5" strokeLinecap="round" />
-                <line x1="14" y1="10" x2="17.2" y2="10.8" stroke="#2B1A11" strokeWidth="1.2" strokeLinecap="round" />
-                <circle cx="14" cy="10" r="1.1" fill="#B07D32" />
+      <div className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#463932] bg-[#1E1916] text-[#F5EFE6] shadow-2xl">
+        {/* Header */}
+        <div className="flex items-start justify-between gap-3 border-b border-[#342B26] bg-[#251F1B] px-5 py-4">
+          <div className="flex min-w-0 items-start gap-3">
+            <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#524338] bg-[#2E251F]">
+              <svg viewBox="0 0 28 34" className="h-7 w-6" aria-hidden="true">
+                <circle cx="14" cy="10" r="7" fill="#FAF6F0" stroke="#D97736" strokeWidth="1.8" />
+                <line x1="14" y1="10" x2="14" y2="6.2" stroke="#251F1B" strokeWidth="1.5" strokeLinecap="round" />
+                <line x1="14" y1="10" x2="17.2" y2="10.8" stroke="#251F1B" strokeWidth="1.2" strokeLinecap="round" />
+                <circle cx="14" cy="10" r="1.1" fill="#B45309" />
                 <g className="cozy-clock-pendulum">
-                  <line x1="14" y1="17" x2="14" y2="28" stroke="#D4A03E" strokeWidth="1.6" />
-                  <circle cx="14" cy="29" r="3" fill="#F5CB69" stroke="#B07D32" strokeWidth="1" />
+                  <line x1="14" y1="17" x2="14" y2="28" stroke="#E6B17E" strokeWidth="1.6" />
+                  <circle cx="14" cy="29" r="3" fill="#FBBF24" stroke="#B45309" strokeWidth="1" />
                 </g>
               </svg>
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-display truncate text-base font-bold text-[#FFF3BE]">
-                  นาฬิกาลูกตุ้มโบราณ · กิจกรรมทั้งวัน (Activity Mode)
+                <h2 className="truncate text-base font-semibold tracking-tight text-[#FAF6F0]">
+                  นาฬิกาลูกตุ้มโบราณ · กิจกรรมทั้งวัน
                 </h2>
-                <span className="rounded-full border border-[#8F6830] bg-[#3A2012] px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-[#F5CB69]">
+                <span className="rounded-md border border-[#453A33] bg-[#191512] px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-[#E6B17E]">
                   {liveClockLabel}
                 </span>
               </div>
-              <p className="mt-0.5 truncate text-xs text-[#D7B98A]">
+              <p className="mt-0.5 truncate text-xs text-[#A89C90]">
                 {fullDateLabel} · เชื่อมต่อตารางเวลาจาก Activity Mode
               </p>
             </div>
@@ -141,25 +141,25 @@ export function GrandfatherClockScheduleModal({
             type="button"
             onClick={onClose}
             aria-label="ปิดหน้าต่างตารางกิจกรรมทั้งวัน"
-            className="cozy-clock-close"
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#3E332C] bg-[#2B2420] text-[#B8ABA0] transition-colors hover:border-[#5D4C42] hover:text-[#FAF6F0]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Scrollable Body */}
-        <div className="cozy-scroll flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+        <div className="cozy-sleep-scroll min-h-0 flex-1 space-y-5 overflow-y-auto bg-[#1E1916] px-5 py-4 text-[#F5EFE6]">
           {/* Hero Grid: Next Activity Countdown & Current/Latest Activity Status */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {/* Next Activity Countdown Card */}
-            <div className="rounded-xl border border-[#8F6830] bg-[#2B180F] p-3.5 shadow-inner">
-              <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#F5CB69]">
+            <div className="rounded-xl border border-[#78531B] bg-[#2B2214] p-3.5">
+              <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#FBBF24]">
                 <span className="flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5 shrink-0" />
                   <span>นับถอยหลังสู่กิจกรรมถัดไป</span>
                 </span>
                 {nextActivityCountdown && (
-                  <span className="rounded bg-[#442515] px-1.5 py-0.5 font-mono text-[11px] text-[#FFF3BE]">
+                  <span className="rounded border border-[#92651E] bg-[#3B2E18] px-1.5 py-0.5 font-mono text-[11px] text-[#FEF3C7]">
                     {!nextActivityCountdown.isToday
                       ? `${nextActivityCountdown.activity.dateLabel} `
                       : ''}
@@ -170,35 +170,35 @@ export function GrandfatherClockScheduleModal({
 
               {nextActivityCountdown ? (
                 <div className="mt-2">
-                  <div className="font-mono text-2xl font-bold tracking-tight tabular-nums text-[#FFF3BE]">
+                  <div className="font-mono text-2xl font-bold tracking-tight tabular-nums text-[#FAF6F0]">
                     อีก {nextActivityCountdown.hmsLabel}
                   </div>
-                  <div className="mt-0.5 text-[11px] text-[#E5C17B]">
+                  <div className="mt-0.5 text-[11px] text-[#FDE68A]/85">
                     ({nextActivityCountdown.thaiLabel})
                   </div>
-                  <div className="mt-2 truncate rounded-lg border border-[#5D3A22] bg-[#1A0E08] px-2.5 py-1.5 text-sm font-semibold text-[#FAF3E3]">
+                  <div className="mt-2 truncate rounded-lg border border-[#54463C] bg-[#1A1512] px-2.5 py-1.5 text-sm font-semibold text-[#FAF6F0]">
                     {nextActivityCountdown.activity.title}
                   </div>
                 </div>
               ) : (
-                <div className="mt-3 rounded-lg border border-[#4B2E1B] bg-[#1A0E08] px-3 py-3 text-xs text-[#CFC4B6]">
+                <div className="mt-3 rounded-lg border border-[#453A33] bg-[#1A1512] px-3 py-3 text-xs text-[#A89C90]">
                   ไม่มีกิจกรรมถัดไปที่รอเริ่มในวันนี้แล้ว
                 </div>
               )}
             </div>
 
             {/* Ongoing / Most Recently Started Activity Status Card */}
-            <div className="rounded-xl border border-[#5B3A21] bg-[#26150D] p-3.5">
-              <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#D7B98A]">
+            <div className="rounded-xl border border-[#3B312B] bg-[#241E1A] p-3.5">
+              <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#D6CBC0]">
                 <span className="flex items-center gap-1.5">
-                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#E5C17B]" />
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#D97736]" />
                   <span>
                     {ongoingActivity
                       ? 'กิจกรรมที่กำลังดำเนินอยู่'
                       : 'สถานะการแจ้งเตือนวันนี้'}
                   </span>
                 </span>
-                <span className="text-[11px] text-[#B8986E]">
+                <span className="text-[11px] tabular-nums text-[#A89C90]">
                   รวม {todayActivities.length} กิจกรรม
                 </span>
               </div>
@@ -206,14 +206,14 @@ export function GrandfatherClockScheduleModal({
               {ongoingActivity ? (
                 <div className="mt-2">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#34D399]/60 bg-[#064E3B]/50 px-2 py-0.5 text-[11px] font-semibold text-[#A7F3D0]">
+                    <span className="inline-flex items-center gap-1 rounded-md border border-[#2C4438] bg-[#1A2922] px-2 py-0.5 text-[11px] font-semibold text-[#6EE7B7]">
                       กำลังดำเนินอยู่
                     </span>
-                    <span className="font-mono text-xs text-[#E5C17B]">
+                    <span className="font-mono text-xs tabular-nums text-[#C6B9AC]">
                       {ongoingActivity.timeRangeLabel}
                     </span>
                   </div>
-                  <div className="mt-2 truncate rounded-lg border border-[#4B2E1B] bg-[#1A0E08] px-2.5 py-1.5 text-sm font-semibold text-[#FAF3E3]">
+                  <div className="mt-2 truncate rounded-lg border border-[#382F29] bg-[#1A1512] px-2.5 py-1.5 text-sm font-semibold text-[#FAF6F0]">
                     {ongoingActivity.title}
                   </div>
                   <button
@@ -222,7 +222,7 @@ export function GrandfatherClockScheduleModal({
                       onPreviewActivityChime(ongoingActivity);
                       onClose();
                     }}
-                    className="mt-2 inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#F5CB69] hover:underline"
+                    className="mt-2 inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#E6B17E] transition-colors hover:text-[#FAF6F0] hover:underline"
                   >
                     <Bell className="h-3 w-3" />
                     <span>ตีระฆังโชว์ชื่อบนนาฬิกาอีกครั้ง</span>
@@ -230,18 +230,18 @@ export function GrandfatherClockScheduleModal({
                 </div>
               ) : lastStartedTodayActivity ? (
                 <div className="mt-2 space-y-1.5">
-                  <div className="text-xs text-[#E5C17B]">
+                  <div className="text-xs text-[#C6B9AC]">
                     เลยช่วงถึงเวลาเริ่มกิจกรรมล่าสุดแล้ว ({lastStartedTodayActivity.startTimeLabel})
                   </div>
-                  <div className="truncate rounded-lg border border-[#4B2E1B] bg-[#1A0E08] px-2.5 py-1.5 text-xs font-medium text-[#D7B98A]">
+                  <div className="truncate rounded-lg border border-[#382F29] bg-[#1A1512] px-2.5 py-1.5 text-xs font-medium text-[#E5DDD3]">
                     ล่าสุด: {lastStartedTodayActivity.title}
                   </div>
-                  <div className="text-[11px] text-[#B8986E]">
+                  <div className="text-[11px] tabular-nums text-[#9C9084]">
                     เสร็จสิ้นแล้ว {completedCount} · รอเริ่มอีก {remainingCount} กิจกรรม
                   </div>
                 </div>
               ) : (
-                <div className="mt-3 rounded-lg border border-[#4B2E1B] bg-[#1A0E08] px-3 py-3 text-xs text-[#CFC4B6]">
+                <div className="mt-3 rounded-lg border border-[#382F29] bg-[#1A1512] px-3 py-3 text-xs text-[#A89C90]">
                   {todayActivities.length > 0
                     ? `วันนี้มี ${todayActivities.length} กิจกรรม · รอถึงเวลาเริ่มกิจกรรมแรก`
                     : 'วันนี้ยังไม่มีกิจกรรมที่ตั้งเวลาไว้ใน Activity Mode'}
@@ -251,52 +251,36 @@ export function GrandfatherClockScheduleModal({
           </div>
 
           {/* Full-Day Schedule List from Activity Mode */}
-          <div>
-            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <section className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <CalendarDays className="h-4 w-4 text-[#F5CB69]" />
-                <h3 className="text-sm font-semibold text-[#FFF3BE]">
+                <CalendarDays className="h-4 w-4 text-[#D97736]" />
+                <h3 className="text-xs font-semibold tracking-wide text-[#FAF6F0]">
                   รายการกิจกรรมทั้งวัน ({todayActivities.length} รายการ)
                 </h3>
               </div>
 
-              <div className="flex items-center gap-2">
-                {canSyncToday && onRefreshToday && (
-                  <button
-                    type="button"
-                    onClick={onRefreshToday}
-                    disabled={isSyncingToday}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#6E492A] bg-[#2D1A10] px-2.5 py-1 text-xs font-medium text-[#E5C17B] transition-colors hover:border-[#C99A49] hover:text-[#FFF3BE] disabled:opacity-50"
-                  >
-                    <RefreshCw
-                      className={`h-3 w-3 ${isSyncingToday ? 'animate-spin' : ''}`}
-                    />
-                    <span>{isSyncingToday ? 'กำลังซิงก์...' : 'ซิงก์ล่าสุด'}</span>
-                  </button>
-                )}
-
-                {onSwitchToActivityMode && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onSwitchToActivityMode();
-                    }}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#8F6830] bg-[#3B2113] px-2.5 py-1 text-xs font-semibold text-[#FFF3BE] transition-colors hover:border-[#F5CB69] hover:bg-[#4D2B18]"
-                  >
-                    <span>เปิดหน้า Activity Mode</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </button>
-                )}
-              </div>
+              {canSyncToday && onRefreshToday && (
+                <button
+                  type="button"
+                  onClick={onRefreshToday}
+                  disabled={isSyncingToday}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#453A33] bg-[#2D2621] px-2.5 py-1 text-xs font-medium text-[#D6CBC0] transition-colors hover:border-[#66564B] hover:text-[#FAF6F0] disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`h-3 w-3 ${isSyncingToday ? 'animate-spin' : ''}`}
+                  />
+                  <span>{isSyncingToday ? 'กำลังซิงก์...' : 'ซิงก์ล่าสุด'}</span>
+                </button>
+              )}
             </div>
 
             {todayActivities.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#5B3A21] bg-[#1A0F0A] px-4 py-8 text-center">
-                <p className="text-sm font-medium text-[#E5C17B]">
+              <div className="rounded-xl border border-dashed border-[#4A3E36] bg-[#241E1A] px-4 py-7 text-center">
+                <p className="text-sm font-medium text-[#E8DFD4]">
                   วันนี้ยังไม่มีตารางกิจกรรมใน Activity Mode
                 </p>
-                <p className="mt-1 text-xs text-[#B8986E]">
+                <p className="mt-1 text-xs text-[#A89C90]">
                   เมื่อคุณเพิ่มกิจกรรมใน Activity Mode นาฬิกาลูกตุ้มโบราณในห้องนั่งเล่นจะเชื่อมต่อและตีระฆังแจ้งเตือนให้อัตโนมัติ
                 </p>
               </div>
@@ -312,26 +296,26 @@ export function GrandfatherClockScheduleModal({
                       key={`${item.id}-${item.startMs}`}
                       className={`flex flex-col justify-between gap-2.5 rounded-xl border p-3 transition-colors sm:flex-row sm:items-center ${
                         isNext
-                          ? 'border-[#C99A49] bg-[#331C10]'
+                          ? 'border-[#78531B] bg-[#2B2214]'
                           : isOngoing
-                            ? 'border-[#34D399]/60 bg-[#172820]'
+                            ? 'border-[#2C4438] bg-[#1A2922]'
                             : isCompleted
-                              ? 'border-[#3E2718] bg-[#180E09] opacity-75'
-                              : 'border-[#4D301D] bg-[#22130C]'
+                              ? 'border-[#342B26] bg-[#1A1512] opacity-75'
+                              : 'border-[#3B312B] bg-[#241E1A]'
                       }`}
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded bg-[#140B06] px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-[#FFF3BE]">
+                          <span className="rounded border border-[#453A33] bg-[#1A1512] px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-[#FAF6F0]">
                             {item.timeRangeLabel}
                           </span>
 
                           {item.categoryName && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#5B3A21] bg-[#2B170E] px-2 py-0.5 text-[11px] font-medium text-[#E5C17B]">
+                            <span className="inline-flex items-center gap-1.5 rounded border border-[#453A33] bg-[#1A1512] px-2 py-0.5 text-[11px] font-medium text-[#C6B9AC]">
                               <span
                                 className="h-2 w-2 rounded-full"
                                 style={{
-                                  backgroundColor: item.categoryColor || '#D4A03E',
+                                  backgroundColor: item.categoryColor || '#D97736',
                                 }}
                               />
                               <span>{item.categoryName}</span>
@@ -339,26 +323,26 @@ export function GrandfatherClockScheduleModal({
                           )}
 
                           {isOngoing && (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-[#34D399]/60 bg-[#064E3B]/50 px-2 py-0.5 text-[11px] font-semibold text-[#A7F3D0]">
+                            <span className="inline-flex items-center gap-1 rounded border border-[#2C4438] bg-[#1A2922] px-2 py-0.5 text-[11px] font-semibold text-[#6EE7B7]">
                               {item.isAllDay ? 'กิจกรรมทั้งวัน' : 'กำลังดำเนินอยู่'}
                             </span>
                           )}
 
                           {isNext && item.countdownLabel && (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-[#F59E0B]/60 bg-[#442515] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#FDE68A]">
+                            <span className="inline-flex items-center gap-1 rounded border border-[#92651E] bg-[#3B2E18] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#FEF3C7]">
                               <Clock className="h-3 w-3" />
                               <span>กิจกรรมถัดไป · อีก {item.countdownLabel}</span>
                             </span>
                           )}
 
                           {item.status === 'upcoming' && item.countdownLabel && (
-                            <span className="font-mono text-[11px] tabular-nums text-[#C9A87C]">
+                            <span className="font-mono text-[11px] tabular-nums text-[#A89C90]">
                               รอเริ่ม · อีก {item.countdownLabel}
                             </span>
                           )}
 
                           {isCompleted && (
-                            <span className="inline-flex items-center gap-1 text-[11px] text-[#9C8468]">
+                            <span className="inline-flex items-center gap-1 text-[11px] text-[#8E8277]">
                               <CheckCircle2 className="h-3 w-3" />
                               <span>ผ่านช่วงเวลาเริ่มแล้ว</span>
                             </span>
@@ -378,7 +362,7 @@ export function GrandfatherClockScheduleModal({
                             onClose();
                           }}
                           title="ตีระฆังนาฬิกาลูกตุ้มและโชว์ชื่อกิจกรรมนี้บนป้ายวิ่ง 3 รอบ"
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#6E492A] bg-[#2D1A10] px-2.5 py-1.5 text-xs font-medium text-[#F5CB69] transition-colors hover:border-[#C99A49] hover:bg-[#3D2315] hover:text-[#FFF3BE]"
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#54463C] bg-[#2D2621] px-2.5 py-1.5 text-xs font-medium text-[#E5DDD3] transition-colors hover:border-[#D97736] hover:bg-[#D97736] hover:text-[#FAF6F0]"
                         >
                           <Bell className="h-3.5 w-3.5 shrink-0" />
                           <span>โชว์บนนาฬิกา</span>
@@ -389,38 +373,67 @@ export function GrandfatherClockScheduleModal({
                 })}
               </div>
             )}
-          </div>
+          </section>
 
           {/* Upcoming activities on other days in the week (if any) */}
           {upcomingWeekActivities.length > 0 && (
-            <div className="pt-2">
-              <h4 className="mb-2 text-xs font-semibold tracking-wide text-[#C9A87C]">
+            <section className="space-y-2 border-t border-[#342B26] pt-4">
+              <h4 className="text-xs font-semibold tracking-wide text-[#FAF6F0]">
                 กิจกรรมถัดไปในสัปดาห์นี้
               </h4>
               <div className="space-y-1.5">
                 {upcomingWeekActivities.map((item) => (
                   <div
                     key={`future-${item.id}-${item.startMs}`}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-[#3E2718] bg-[#1A0F0A] px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[#382F29] bg-[#241E1A] px-3 py-2 text-xs"
                   >
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className="shrink-0 rounded bg-[#2B170E] px-1.5 py-0.5 font-mono text-[11px] text-[#E5C17B]">
+                      <span className="shrink-0 rounded border border-[#453A33] bg-[#1A1512] px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-[#E6B17E]">
                         {item.dateLabel} · {item.startTimeLabel}
                       </span>
-                      <span className="truncate font-medium text-[#FAF3E3]">
+                      <span className="truncate font-medium text-[#FAF6F0]">
                         {item.title}
                       </span>
                     </div>
                     {item.countdownLabel && (
-                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#C9A87C]">
+                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#A89C90]">
                         อีก {item.countdownLabel}
                       </span>
                     )}
                   </div>
                 ))}
               </div>
-            </div>
+            </section>
           )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#342B26] bg-[#251F1B] px-5 py-3">
+          <span className="text-[11px] text-[#9C9084]">
+            เมื่อถึงเวลาเริ่มกิจกรรม นาฬิกาลูกตุ้มจะตีระฆังและแสดงชื่อกิจกรรมอัตโนมัติ
+          </span>
+          <div className="flex items-center gap-2">
+            {onSwitchToActivityMode && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onSwitchToActivityMode();
+                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#453A33] bg-[#2D2621] px-3 py-1.5 text-xs font-medium text-[#D6CBC0] transition-colors hover:border-[#66564B] hover:text-[#FAF6F0]"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                <span>เปิด Activity Mode</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="cursor-pointer rounded-lg bg-[#D97736] px-3.5 py-1.5 text-xs font-semibold text-[#FAF6F0] transition-colors hover:bg-[#C6682A]"
+            >
+              ปิดหน้าต่าง
+            </button>
+          </div>
         </div>
       </div>
     </div>

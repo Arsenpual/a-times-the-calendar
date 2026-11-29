@@ -220,9 +220,15 @@ export function MailboxModal({
       setMessages([]);
       setSelectedId(null);
       setSelectedDetail(null);
+      setDetailError(null);
       setApiError(null);
+      if (!isAuthenticated) {
+        setFilter('inbox');
+        setSearchInput('');
+        setActiveSearch('');
+      }
     }
-  }, [needsSignInOrConsent, loadMessages]);
+  }, [isAuthenticated, needsSignInOrConsent, loadMessages]);
 
   const handleSelectMessage = useCallback(
     async (msg: GmailMessageSummary) => {
@@ -349,7 +355,11 @@ export function MailboxModal({
               <button
                 type="button"
                 onClick={onGoogleSignOut}
-                title="ออกจากระบบบัญชี Google"
+                title={
+                  googleUser?.email
+                    ? `ออกจากระบบ (${googleUser.email}) เพื่อสลับบัญชี`
+                    : 'ออกจากระบบบัญชี Google'
+                }
                 className="inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#D4C5B3] bg-[#FAF6F0] px-2.5 text-xs font-medium text-[#52473E] transition-colors hover:bg-[#E7DCCE]"
               >
                 <LogOut className="h-3.5 w-3.5" />

@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useReminderMenus } from "../hooks/use-reminder-menus.js";
 import { useReminderCalendar } from "../hooks/use-reminder-calendar.js";
 import { useDueReminders } from "../hooks/use-due-reminders.js";
@@ -50,7 +51,8 @@ export default function ReminderDashboard({
   telegramIntegration,
   telegramChat,
   isPushEnabled = false,
-  ActivityPopupComponent = null
+  ActivityPopupComponent = null,
+  onCozyReminderBridgeChange = null
 }) {
   const { t } = useLanguage();
   // Runtime reminder state belongs to a person, not to this browser. The
@@ -152,12 +154,12 @@ export default function ReminderDashboard({
   const {
     zoomIndex, zoomIn, zoomOut, minutesPerRow, tapeRows, tapeScrollRef,
     timelineTrackMinWidth, calendarTimelineBlocks, runningReminderSpans,
-    activityNowStatus, handleUserInteraction, focusReminderOnTimeline, SPACER_HEIGHT_PX
+    activityNowStatus, handleUserInteraction, handleTapeScroll, focusReminderOnTimeline, SPACER_HEIGHT_PX
   } = useReminderTimeline({
     reminders: remindersForTimeline, activities: timelineActivities, categories, activityCategoryMap, selectedDate, selectedDateKey,
     activeTypeFilter, activeGroupFilter, nowTick,
     defaultLineColor: DEFAULT_LINE_COLOR, formatDurationClock,
-    nowIndicatorResetSeconds
+    nowIndicatorResetSeconds, isVisible
   });
   const { isExporting, exportTimelineImage } = useReminderExport({
     getExportReminders, selectedDate, activities: timelineActivities, categories, activityCategoryMap,
@@ -176,6 +178,70 @@ export default function ReminderDashboard({
     draft, setDraft, editingId, setEditingId, isComposerOpen, setIsComposerOpen,
     reminders, updateReminders, createBlankDraft, defaultLineColor: DEFAULT_LINE_COLOR
   });
+
+  const visibleDueReminders = useMemo(
+    () => dueReminders.filter((reminder) => !["countdown", "stopwatch"].includes(reminder.eventAnchorNotificationPhase)),
+    [dueReminders]
+  );
+  const visibleDueKey = visibleDueReminders
+    .map((r) => `${r.id}:${r.nextDueAt ?? ""}:${r.snoozedUntil ?? ""}:${r.cozyRoom ?? ""}:${r.title ?? ""}`)
+    .join("|");
+  const visibleDueRemindersRef = useRef(visibleDueReminders);
+  visibleDueRemindersRef.current = visibleDueReminders;
+  const cozyBridgeActionsRef = useRef({
+    markCompleted,
+    scheduleNext,
+    advanceRoutine,
+    toggleReminder,
+    updateReminders
+  });
+  cozyBridgeActionsRef.current = {
+    markCompleted,
+    scheduleNext,
+    advanceRoutine,
+    toggleReminder,
+    updateReminders
+  };
+  const bridgeMarkCompleted = useCallback((reminderId) => {
+    cozyBridgeActionsRef.current.markCompleted(reminderId);
+  }, []);
+  const bridgeScheduleNext = useCallback((reminderId, snoozeMinutes) => {
+    cozyBridgeActionsRef.current.scheduleNext(reminderId, snoozeMinutes);
+  }, []);
+  const bridgeAdvanceRoutine = useCallback((reminderId) => {
+    cozyBridgeActionsRef.current.advanceRoutine(reminderId);
+  }, []);
+  const bridgeToggleReminder = useCallback((reminderId) => {
+    cozyBridgeActionsRef.current.toggleReminder(reminderId);
+  }, []);
+  const bridgeAssignRoom = useCallback((reminderId, roomId) => {
+    const normalizedRoom = roomId || null;
+    cozyBridgeActionsRef.current.updateReminders((prev) =>
+      prev.map((item) => (item.id === reminderId ? { ...item, cozyRoom: normalizedRoom } : item))
+    );
+  }, []);
+
+  useEffect(() => {
+    if (!onCozyReminderBridgeChange) return;
+    onCozyReminderBridgeChange({
+      reminders,
+      dueReminders: visibleDueRemindersRef.current,
+      markCompleted: bridgeMarkCompleted,
+      scheduleNext: bridgeScheduleNext,
+      assignRoom: bridgeAssignRoom,
+      advanceRoutine: bridgeAdvanceRoutine,
+      toggleReminder: bridgeToggleReminder
+    });
+  }, [
+    reminders,
+    visibleDueKey,
+    onCozyReminderBridgeChange,
+    bridgeMarkCompleted,
+    bridgeScheduleNext,
+    bridgeAssignRoom,
+    bridgeAdvanceRoutine,
+    bridgeToggleReminder
+  ]);
 
   // Filter ตามประเภท (เฟส 2) ใช้ร่วมกันทั้ง active/paused — reminders ที่
   // enabled/paused คำนวณจาก reminders เต็มชุดก่อน (ไม่ใช่ผลลัพธ์ที่กรอง
@@ -250,7 +316,7 @@ export default function ReminderDashboard({
           แยกต่างหาก */}
       <ReminderAlerts
         t={t} cardMenu={cardMenu} snoozeMenuForId={snoozeMenuForId} closeAllMenus={closeAllMenus}
-        dueReminders={dueReminders.filter((reminder) => !["countdown", "stopwatch"].includes(reminder.eventAnchorNotificationPhase))} toggleSnoozeMenu={toggleSnoozeMenu} scheduleNext={scheduleNext}
+        dueReminders={visibleDueReminders} toggleSnoozeMenu={toggleSnoozeMenu} scheduleNext={scheduleNext}
         closeSnoozeMenu={closeSnoozeMenu} markCompleted={markCompleted}
       />
 
@@ -293,7 +359,7 @@ export default function ReminderDashboard({
           reminders={remindersForDisplay}
           groups={groups}
           typeOptions={TYPE_FILTER_OPTIONS}
-          composerTypeOptions={editingId && draft.type === "event-anchored" ? REMINDER_DISPLAY_TYPE_OPTIONS : REMINDER_COMPOSER_TYPE_OPTIONS}
+          composerTypeOptions={REMINDER_COMPOSER_TYPE_OPTIONS}
           daysOfWeek={DAYS_OF_WEEK}
           lineColorOptions={LINE_COLOR_OPTIONS}
           activeTypeFilter={activeTypeFilter}
@@ -336,6 +402,7 @@ export default function ReminderDashboard({
           zoomLevelCount={ZOOM_LEVELS_MINUTES.length}
           activityNowStatus={activityNowStatus}
           tapeScrollRef={tapeScrollRef}
+          onTapeScroll={handleTapeScroll}
           onUserInteraction={handleUserInteraction}
           timelineTrackMinWidth={timelineTrackMinWidth}
           spacerHeight={SPACER_HEIGHT_PX}

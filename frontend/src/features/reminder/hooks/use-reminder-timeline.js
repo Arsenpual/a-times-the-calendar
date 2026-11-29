@@ -7,24 +7,78 @@ import { layoutOverlaps } from "../../../shared/lib/timeline-layout.js";
 
 export const ZOOM_LEVELS_MINUTES = [60, 15, 5, 1];
 export const ROW_HEIGHT_PX = 32;
+const DEFAULT_SPACER_HEIGHT_PX = 240;
 const DEFAULT_ZOOM_INDEX = ZOOM_LEVELS_MINUTES.indexOf(15);
+
 function getReminderTimeSlots(reminder, dateMs) {
   return reminderSlotsOnDate(reminder, new Date(dateMs));
 }
 
+function getIndicatorOffsetY(container) {
+  if (!container) return 0;
+  // `.now-indicator` is positioned at `top: 50%` of `.timeline-viewport`,
+  // which matches `.tape-scroll-container`'s outer height (`offsetHeight`),
+  // even when a horizontal scrollbar reduces `clientHeight`.
+  const height = container.offsetHeight > 0 ? container.offsetHeight : container.clientHeight;
+  return height / 2;
+}
+
+function measureTimelineGeometry(container, fallbackSpacerPx, fallbackDayHeight) {
+  const firstRow = container.querySelector?.(".time-row");
+  const bottomSpacer = container.querySelector?.(".tape-spacer-bottom");
+  const dayStartY = firstRow && Number.isFinite(firstRow.offsetTop) && firstRow.offsetTop > 0
+    ? firstRow.offsetTop
+    : fallbackSpacerPx;
+  const dayHeight = firstRow && bottomSpacer &&
+    Number.isFinite(bottomSpacer.offsetTop) &&
+    bottomSpacer.offsetTop > dayStartY
+    ? bottomSpacer.offsetTop - dayStartY
+    : fallbackDayHeight;
+
+  let indicatorOffsetY = getIndicatorOffsetY(container);
+  const indicatorEl = container.parentElement?.querySelector?.(".now-indicator");
+  if (
+    indicatorEl &&
+    !indicatorEl.hidden &&
+    typeof indicatorEl.getBoundingClientRect === "function" &&
+    typeof container.getBoundingClientRect === "function"
+  ) {
+    const indRect = indicatorEl.getBoundingClientRect();
+    const contRect = container.getBoundingClientRect();
+    const indCenterY = indRect.top + indRect.height / 2;
+    if (
+      contRect.height > 0 &&
+      indRect.width > 0 &&
+      indCenterY > contRect.top &&
+      indCenterY < contRect.bottom
+    ) {
+      indicatorOffsetY = indCenterY - contRect.top;
+    }
+  }
+
+  const maxScrollTop = Number.isFinite(container.scrollHeight) && container.scrollHeight > container.clientHeight
+    ? container.scrollHeight - container.clientHeight
+    : Math.max(0, fallbackSpacerPx * 2 + fallbackDayHeight - container.clientHeight);
+
+  return { dayStartY, dayHeight, indicatorOffsetY, maxScrollTop };
+}
 
 /** Timeline projection and viewport lifecycle; does not mutate reminders. */
 export function useReminderTimeline({
   reminders, activities, categories, activityCategoryMap,
   selectedDate, selectedDateKey, activeTypeFilter, activeGroupFilter,
-  nowTick, defaultLineColor, formatDurationClock, nowIndicatorResetSeconds = 3
+  nowTick, defaultLineColor, formatDurationClock, nowIndicatorResetSeconds = 3,
+  isVisible = true
 }) {
   const DEFAULT_LINE_COLOR = defaultLineColor;
   const [zoomIndex, setZoomIndex] = useState(DEFAULT_ZOOM_INDEX);
+  const [viewportHeight, setViewportHeight] = useState(0);
   const tapeScrollRef = useRef(null);
   const isUserInteractingRef = useRef(false);
+  const returningFromUserRef = useRef(false);
   const idleTimeoutRef = useRef(null);
-  const hasSnappedInitiallyRef = useRef(false); // true = เคย sync ตำแหน่งกับเวลาจริงแล้ว รอบต่อไปให้ไหลต่อเนื่อง ไม่สแนปซ้ำ
+  const needsImmediateSnapRef = useRef(true);
+  const lastProgrammaticScrollTopRef = useRef(null);
   const resetDelayMsRef = useRef(3000);
   const normalizedResetSeconds = Number(nowIndicatorResetSeconds);
   resetDelayMsRef.current = (Number.isFinite(normalizedResetSeconds) && normalizedResetSeconds >= 1 ? normalizedResetSeconds : 3) * 1000;
@@ -33,11 +87,43 @@ export function useReminderTimeline({
   const totalRows = 1440 / minutesPerRow;
   const singleDayHeight = totalRows * ROW_HEIGHT_PX;
 
-  // แสดงวันเดียว (00:00 - 24:00) ต่อ track เดียวเท่านั้น (ไม่ duplicate ข้อมูล/ไม่มีปัญหาสับสนวัน-เวลา)
-  // แต่เพิ่ม "spacer" ว่างไว้ก่อนแถว 00:00 และหลังแถว 24:00 เพื่อยืดขอบออกไป
-  // ทำให้ now-indicator เลื่อนเข้าใกล้ 00:00/24:00 ได้โดยไม่ชนขอบ scroll container จริง ๆ
-  // spacer นี้เป็นพื้นที่เปิด (slot) เผื่อไว้ใส่ content อื่นในอนาคตได้ เช่น แบนเนอร์/โฆษณา
-  const SPACER_HEIGHT_PX = 240; // ความสูง spacer แต่ละด้าน ปรับได้ตามพื้นที่ viewport
+  // แสดงวันเดียว (00:00 - 24:00) ต่อ track เดียวเท่านั้น และใส่ spacer บน/ล่าง
+  // ให้สูงอย่างน้อยครึ่งหนึ่งของ viewport เสมอ เพื่อให้ now-indicator กลางจอ
+  // ชี้เวลาจริงได้ครบทุกวินาทีตั้งแต่ 00:00 ถึง 24:00 ในทุกสเกล (60/15/5/1 นาที)
+  const SPACER_HEIGHT_PX = Math.max(DEFAULT_SPACER_HEIGHT_PX, Math.ceil(viewportHeight / 2) + 16);
+
+  useEffect(() => {
+    const container = tapeScrollRef.current;
+    if (!isVisible || !container) return undefined;
+
+    let rafId = null;
+    let lastMeasuredHeight = 0;
+    const measure = () => {
+      const nextHeight = container.offsetHeight > 0 ? container.offsetHeight : container.clientHeight;
+      if (nextHeight > 0 && nextHeight !== lastMeasuredHeight) {
+        lastMeasuredHeight = nextHeight;
+        if (!isUserInteractingRef.current) {
+          needsImmediateSnapRef.current = true;
+        }
+        setViewportHeight(nextHeight);
+      }
+    };
+
+    measure();
+    if (typeof ResizeObserver !== "function") return undefined;
+    const observer = new ResizeObserver(() => {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        measure();
+      });
+    });
+    observer.observe(container);
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
+  }, [isVisible]);
 
   const tapeRows = useMemo(() => {
     const rows = [];
@@ -229,76 +315,141 @@ export function useReminderTimeline({
       : null;
   }, [calendarTimelineBlocks]);
 
-  // ตำแหน่ง scrollTop ที่ต้องการ ให้ now-indicator อยู่กลาง container พอดี
-  // ต้องบวก SPACER_HEIGHT_PX เข้าไปด้วย เพราะแถว 00:00 ไม่ได้เริ่มที่ scrollTop=0 อีกต่อไป
-  // แต่เริ่มหลัง spacer บนไปแล้ว จึงไม่ต้อง clamp ที่ขอบเหมือนเดิม (spacer ทำหน้าที่กันชนแทน)
+  // ตำแหน่ง scrollTop ที่ต้องการ ให้เวลาปัจจุบันตรงกับเส้น now-indicator กลาง viewport พอดี
   const calculateTargetScrollTop = () => {
-    if (!tapeScrollRef.current) return 0;
-    const now = new Date();
+    const container = tapeScrollRef.current;
+    if (!container) return 0;
+    const now = new Date(Date.now());
 
     // คำนวณจำนวนนาทีทั้งหมดนับตั้งแต่เที่ยงคืนของวันนี้ (00:00)
     const currentExactMinutes = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60 + now.getMilliseconds() / 60000;
+    const { dayStartY, dayHeight, indicatorOffsetY, maxScrollTop } = measureTimelineGeometry(
+      container,
+      SPACER_HEIGHT_PX,
+      singleDayHeight
+    );
+    const currentDayOffset = (currentExactMinutes / 1440) * dayHeight;
 
-    const containerHeight = tapeScrollRef.current.clientHeight;
-    const currentDayOffset = (currentExactMinutes / 1440) * singleDayHeight;
-
-    // ตำแหน่งที่อยากได้คือ now-indicator อยู่กลาง container พอดี โดยนับ offset จาก spacer บนด้วย
-    const idealScrollTop = SPACER_HEIGHT_PX + currentDayOffset - containerHeight / 2;
-
-    // Track ตอนนี้คือ [spacer บน][00:00 ... 24:00][spacer ล่าง]
-    // ยังคง clamp ไว้ไม่ให้ scroll เลยขอบจริงของ DOM (0 ถึง totalHeight - containerHeight)
-    // แต่เพราะมี spacer คั่นแล้ว ในทางปฏิบัติ now-indicator จะไม่มีวันไปติดขอบใกล้ 00:00/24:00 อีก
-    const totalHeight = SPACER_HEIGHT_PX * 2 + singleDayHeight;
-    const maxScrollTop = Math.max(0, totalHeight - containerHeight);
+    const idealScrollTop = dayStartY + currentDayOffset - indicatorOffsetY;
     return Math.min(Math.max(idealScrollTop, 0), maxScrollTop);
   };
 
-  // Auto-scroll Engine: ไหลต่อเนื่องด้วย deltaMs จริง (เหมือนน้ำไหล) + Drift Correction แบบนุ่มนวล
-  // อ้างอิงตามขั้นตอนวิธีแก้ไขปัญหา: คำนวณ deltaMs จาก requestAnimationFrame แล้วขยับ scrollTop ไปข้างหน้า
-  // ตามสเกลเวลาอย่างต่อเนื่อง (ไม่ใช่กระโดดสแนป) ส่วน Drift Correction แยกออกมาทำงานเฉพาะตอนคลาดเคลื่อนเกิน 5px
-  // แล้วดึงกลับแบบนุ่มนวลด้วย drift * 0.1 (ไม่ปรับพรวดพราดทุกเฟรม) กัน floating-point drift สะสมระยะยาว
+  const applyProgrammaticScrollTop = (container, nextTop) => {
+    container.scrollTop = nextTop;
+    lastProgrammaticScrollTopRef.current = container.scrollTop;
+  };
+
+  // Auto-scroll Engine: คำนวณตำแหน่งเป้าหมายจากเวลาจริง (wall-clock) และพิกัด
+  // DOM จริงโดยตรง พร้อม snap ทันทีเมื่อเปิดโหมด/เปลี่ยนสเกล/ตื่นจากสลีปหรือสลับแท็บ
+  // และมี backup timer 1 วินาทีควบคู่กับ rAF เพื่อกันเบราว์เซอร์ throttle เฟรม
   useEffect(() => {
-    let rafId;
-    let lastFrameTime = null;
-    const pxPerMs = (singleDayHeight / 1440) / 60000; // px ต่อ นาที ÷ 60000ms = px ต่อ ms
-
-    const tick = (frameTime) => {
-      if (tapeScrollRef.current) {
-        if (selectedDateKey !== localDateKey() || isUserInteractingRef.current) {
-          // ผู้ใช้กำลังลาก/ไถอยู่: ไม่ขยับเอง แต่รีเซ็ต lastFrameTime ไว้ กันไม่ให้กระโดดตอนปล่อยมือ
-          lastFrameTime = null;
-        } else if (!hasSnappedInitiallyRef.current) {
-          // ครั้งแรกหลัง mount/เปลี่ยน zoom หรือเพิ่งเลิกลากด้วยมือ: sync ตำแหน่งให้ตรงเวลาจริงก่อนหนึ่งครั้ง
-          // (คำนวณจาก wall-clock ตรง ๆ เพื่อความแม่นยำ) จากนั้นค่อยไหลต่อด้วยความเร็วคงที่ทุกเฟรม
-          tapeScrollRef.current.scrollTop = calculateTargetScrollTop();
-          hasSnappedInitiallyRef.current = true;
-          lastFrameTime = frameTime;
-        } else if (lastFrameTime !== null) {
-          const deltaMs = frameTime - lastFrameTime;
-          // ไหล scrollTop ไปข้างหน้าตามเวลาที่ผ่านไปจริงระหว่างเฟรม (ไม่ใช่ก้อนคงที่ต่อเฟรม)
-          // จึงลื่นสม่ำเสมอไม่ว่าเฟรมเรตจะแกว่งแค่ไหน และไม่มีการ "กระโดดแก้ตำแหน่ง" เป็นระยะ ๆ อีกต่อไป
-          tapeScrollRef.current.scrollTop += deltaMs * pxPerMs;
-          lastFrameTime = frameTime;
-
-          // Drift Correction: ดึงกลับแบบนุ่มนวลทีละ 10% ของระยะที่คลาดเคลื่อน ไม่กระโดดพรวดพราด
-          const trueTarget = calculateTargetScrollTop();
-          const drift = trueTarget - tapeScrollRef.current.scrollTop;
-          if (Math.abs(drift) > 0.5) {
-            tapeScrollRef.current.scrollTop += drift * 0.1;
-          }
-        } else {
-          lastFrameTime = frameTime;
-        }
+    if (!isVisible) {
+      if (idleTimeoutRef.current) {
+        clearTimeout(idleTimeoutRef.current);
+        idleTimeoutRef.current = null;
       }
+      isUserInteractingRef.current = false;
+      returningFromUserRef.current = false;
+      needsImmediateSnapRef.current = true;
+      return undefined;
+    }
+
+    let rafId;
+    let backupIntervalId = null;
+    let virtualScrollTop = null;
+    needsImmediateSnapRef.current = true;
+
+    const syncNow = () => {
+      const container = tapeScrollRef.current;
+      if (!container || container.clientHeight <= 0) return;
+
+      const todayKey = localDateKey(new Date(Date.now()));
+      if (selectedDateKey !== todayKey || isUserInteractingRef.current) {
+        virtualScrollTop = null;
+        return;
+      }
+
+      const trueTarget = calculateTargetScrollTop();
+
+      if (needsImmediateSnapRef.current) {
+        virtualScrollTop = trueTarget;
+        applyProgrammaticScrollTop(container, trueTarget);
+        needsImmediateSnapRef.current = false;
+        returningFromUserRef.current = false;
+        return;
+      }
+
+      if (returningFromUserRef.current) {
+        if (virtualScrollTop === null) virtualScrollTop = container.scrollTop;
+        const diff = trueTarget - virtualScrollTop;
+        if (Math.abs(diff) <= 1) {
+          virtualScrollTop = trueTarget;
+          returningFromUserRef.current = false;
+        } else {
+          virtualScrollTop += diff * 0.18;
+        }
+        applyProgrammaticScrollTop(container, virtualScrollTop);
+        return;
+      }
+
+      virtualScrollTop = trueTarget;
+      if (Math.abs(trueTarget - container.scrollTop) >= 0.25) {
+        applyProgrammaticScrollTop(container, trueTarget);
+      }
+    };
+
+    const handleWake = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      if (idleTimeoutRef.current) {
+        clearTimeout(idleTimeoutRef.current);
+        idleTimeoutRef.current = null;
+      }
+      isUserInteractingRef.current = false;
+      returningFromUserRef.current = false;
+      needsImmediateSnapRef.current = true;
+      syncNow();
+    };
+
+    syncNow();
+    const tick = () => {
+      syncNow();
       rafId = requestAnimationFrame(tick);
     };
 
     rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [minutesPerRow, singleDayHeight, selectedDateKey]);
+    if (typeof setInterval === "function") {
+      backupIntervalId = setInterval(syncNow, 1000);
+    }
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleWake);
+    }
+    if (typeof window !== "undefined") {
+      window.addEventListener("focus", handleWake);
+      window.addEventListener("pageshow", handleWake);
+      window.addEventListener("resize", handleWake);
+    }
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      if (backupIntervalId !== null && typeof clearInterval === "function") {
+        clearInterval(backupIntervalId);
+      }
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleWake);
+      }
+      if (typeof window !== "undefined") {
+        window.removeEventListener("focus", handleWake);
+        window.removeEventListener("pageshow", handleWake);
+        window.removeEventListener("resize", handleWake);
+      }
+    };
+  }, [isVisible, minutesPerRow, singleDayHeight, SPACER_HEIGHT_PX, selectedDateKey]);
 
   const handleUserInteraction = () => {
     isUserInteractingRef.current = true;
+    returningFromUserRef.current = true;
+    needsImmediateSnapRef.current = false;
+    lastProgrammaticScrollTopRef.current = null;
 
     // เคลียร์ Timeout เก่าทิ้งก่อนทุกครั้งที่ขยับจอ
     if (idleTimeoutRef.current) {
@@ -311,27 +462,50 @@ export function useReminderTimeline({
     }, resetDelayMsRef.current);
   };
 
+  // แยก scroll event ที่เกิดจากการเขียน scrollTop ของ auto-scroll เอง
+  // หรือการ clamp ของเบราว์เซอร์ระหว่างเปลี่ยนสเกล/ขนาดหน้าจอ ออกจากการเลื่อนของผู้ใช้
+  const handleTapeScroll = () => {
+    const container = tapeScrollRef.current;
+    if (!container) return;
+    if (isUserInteractingRef.current) {
+      handleUserInteraction();
+      return;
+    }
+    if (needsImmediateSnapRef.current) {
+      return;
+    }
+    const lastProgrammatic = lastProgrammaticScrollTopRef.current;
+    if (lastProgrammatic !== null && Math.abs(container.scrollTop - lastProgrammatic) <= 2) {
+      return;
+    }
+    handleUserInteraction();
+  };
+
   // พา slot ของ reminder มาทับตำแหน่งกลาง viewport ซึ่งเป็นตำแหน่งเดียวกับ
   // now-indicator. หยุด auto-follow ชั่วคราวผ่าน handleUserInteraction() แล้ว
-  // ให้กลับตามเวลาปัจจุบันเองหลังผู้ใช้หยุดโต้ตอบ 3 วินาที.
+  // ให้กลับตามเวลาปัจจุบันเองหลังผู้ใช้หยุดโต้ตอบตามค่า reset.
   const focusReminderOnTimeline = (reminder) => {
     const container = tapeScrollRef.current;
     if (!container || !reminder.enabled || reminder.completedAt) return;
 
-    const now = selectedDate;
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const slots = getReminderTimeSlots(reminder, startOfToday);
+    const startOfSelectedDay = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate()).getTime();
+    const slots = getReminderTimeSlots(reminder, startOfSelectedDay);
     if (slots.length === 0) return; // routine/stopwatch ไม่มีเวลาตายตัวบน timeline
 
-    const currentMinute = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+    const liveNow = new Date(Date.now());
+    const referenceNow = selectedDateKey === localDateKey(liveNow) ? liveNow : selectedDate;
+    const currentMinute = referenceNow.getHours() * 60 + referenceNow.getMinutes() + referenceNow.getSeconds() / 60;
     const targetMinute = slots.reduce((nearest, candidate) => (
       Math.abs(candidate - currentMinute) < Math.abs(nearest - currentMinute) ? candidate : nearest
     ));
-    const selectedOffset = (targetMinute / 1440) * singleDayHeight;
-    const totalHeight = SPACER_HEIGHT_PX * 2 + singleDayHeight;
-    const maxScrollTop = Math.max(0, totalHeight - container.clientHeight);
+    const { dayStartY, dayHeight, indicatorOffsetY, maxScrollTop } = measureTimelineGeometry(
+      container,
+      SPACER_HEIGHT_PX,
+      singleDayHeight
+    );
+    const selectedOffset = (targetMinute / 1440) * dayHeight;
     const targetScrollTop = Math.min(
-      Math.max(SPACER_HEIGHT_PX + selectedOffset - container.clientHeight / 2, 0),
+      Math.max(dayStartY + selectedOffset - indicatorOffsetY, 0),
       maxScrollTop
     );
 
@@ -339,14 +513,29 @@ export function useReminderTimeline({
     container.scrollTo({ top: targetScrollTop, behavior: "smooth" });
   };
 
+  const resetInteractionForZoom = () => {
+    if (idleTimeoutRef.current) {
+      clearTimeout(idleTimeoutRef.current);
+      idleTimeoutRef.current = null;
+    }
+    isUserInteractingRef.current = false;
+    returningFromUserRef.current = false;
+    needsImmediateSnapRef.current = true;
+  };
 
   useEffect(() => () => clearTimeout(idleTimeoutRef.current), []);
-  const zoomOut = () => setZoomIndex(Math.max(0, zoomIndex - 1));
-  const zoomIn = () => setZoomIndex(Math.min(ZOOM_LEVELS_MINUTES.length - 1, zoomIndex + 1));
+  const zoomOut = () => {
+    resetInteractionForZoom();
+    setZoomIndex(Math.max(0, zoomIndex - 1));
+  };
+  const zoomIn = () => {
+    resetInteractionForZoom();
+    setZoomIndex(Math.min(ZOOM_LEVELS_MINUTES.length - 1, zoomIndex + 1));
+  };
   return {
     zoomIndex, zoomIn, zoomOut, minutesPerRow, tapeRows, tapeScrollRef,
     timelineTrackMinWidth, calendarTimelineBlocks, runningReminderSpans,
-    activityNowStatus, handleUserInteraction, focusReminderOnTimeline,
+    activityNowStatus, handleUserInteraction, handleTapeScroll, focusReminderOnTimeline,
     SPACER_HEIGHT_PX
   };
 }

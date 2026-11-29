@@ -3,7 +3,8 @@ import { CalendarDays, X } from 'lucide-react';
 import type { ClockActivityAnnouncement } from '../hooks/useGrandfatherClockActivities';
 
 const MARQUEE_ROUNDS = 3;
-const MARQUEE_SPEED_PX_PER_SEC = 64;
+const MARQUEE_SPEED_PX_PER_SEC = 32;
+const MARQUEE_HOLD_MS = 2_200;
 const SHORT_TITLE_DURATION_MS = 10_000;
 
 interface GrandfatherClockBannerProps {
@@ -16,7 +17,7 @@ interface GrandfatherClockBannerProps {
  * Temporary antique mahogany & brass nameplate shown ONLY when the Living Room
  * grandfather clock chimes for an Activity Mode event's start time.
  * - Short titles sit centered for 10 seconds, then close automatically.
- * - Long titles scroll right-to-left until the very last character disappears, repeating 3 rounds, then close automatically.
+ * - Long titles hold stationary at the left edge first, then scroll slowly leftward until the last character disappears, repeating 3 rounds.
  * - Never persists on screen outside of an active chime announcement.
  */
 export function GrandfatherClockBanner({
@@ -70,33 +71,50 @@ export function GrandfatherClockBanner({
         return;
       }
 
-      // Scroll from right edge (+viewportW) leftward until the last character completely exits (-textW), 3 full rounds
-      const travelDistance = viewportW + textW;
-      let offset = viewportW;
+      // Hold at left edge (0px) first, then scroll slowly leftward until fully exited (-textW),
+      // then glide in from right edge (+viewportW -> 0px) and hold again for each round.
+      let phase: 'hold' | 'scroll-out' | 'scroll-in' = 'hold';
+      let holdElapsedMs = 0;
+      let offset = 0;
       let completedRounds = 0;
       let lastTs: number | null = null;
 
-      textEl.style.transform = `translate3d(${offset.toFixed(1)}px, 0px, 0px)`;
+      textEl.style.transform = 'translate3d(0px, 0px, 0px)';
 
       const step = (ts: number) => {
         if (cancelled) return;
         if (lastTs === null) {
           lastTs = ts;
         }
-        const dtSec = Math.min(0.08, Math.max(0, (ts - lastTs) / 1000));
+        const dtMs = Math.min(80, Math.max(0, ts - lastTs));
+        const dtSec = dtMs / 1000;
         lastTs = ts;
 
-        offset -= MARQUEE_SPEED_PX_PER_SEC * dtSec;
-
-        if (offset <= -textW) {
-          completedRounds += 1;
-          if (completedRounds >= MARQUEE_ROUNDS) {
-            onCompleteRef.current();
-            return;
+        if (phase === 'hold') {
+          holdElapsedMs += dtMs;
+          offset = 0;
+          if (holdElapsedMs >= MARQUEE_HOLD_MS) {
+            phase = 'scroll-out';
           }
-          // Re-enter smoothly from the right edge for the next round
-          offset += travelDistance;
-          setCurrentRound(Math.min(MARQUEE_ROUNDS, completedRounds + 1));
+        } else if (phase === 'scroll-out') {
+          offset -= MARQUEE_SPEED_PX_PER_SEC * dtSec;
+          if (offset <= -textW) {
+            completedRounds += 1;
+            if (completedRounds >= MARQUEE_ROUNDS) {
+              onCompleteRef.current();
+              return;
+            }
+            offset = viewportW;
+            phase = 'scroll-in';
+            setCurrentRound(Math.min(MARQUEE_ROUNDS, completedRounds + 1));
+          }
+        } else {
+          offset -= MARQUEE_SPEED_PX_PER_SEC * dtSec;
+          if (offset <= 0) {
+            offset = 0;
+            holdElapsedMs = 0;
+            phase = 'hold';
+          }
         }
 
         if (textRef.current) {

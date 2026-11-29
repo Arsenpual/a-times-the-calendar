@@ -1,4 +1,5 @@
-import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut as firebaseSignOut } from "firebase/auth";
+import { getApps } from "firebase/app";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut as firebaseSignOut } from "firebase/auth";
 import { auth } from "../../../shared/config/firebase-auth.js";
 
 /**
@@ -62,8 +63,17 @@ export function subscribeToAuthState(callback) {
 export async function signOut() {
   try {
     window.localStorage.removeItem("cozy_desk_google_oauth_token_v1");
+    window.sessionStorage.removeItem("cozy_desk_google_oauth_token_v1");
   } catch {
     // Ignore storage access errors
+  }
+  const cozyApp = getApps().find((app) => app.name === "cozy-desk-google-auth");
+  if (cozyApp) {
+    try {
+      await firebaseSignOut(getAuth(cozyApp));
+    } catch {
+      // Ignore secondary auth sign-out errors
+    }
   }
   if (typeof auth?._signOut === "function") {
     auth._signOut();

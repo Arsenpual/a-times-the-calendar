@@ -412,7 +412,11 @@ export function TvModal({
                 <button
                   type="button"
                   onClick={onGoogleSignOut}
-                  title="ออกจากระบบบัญชี Google"
+                  title={
+                    googleUser.email
+                      ? `ออกจากระบบ (${googleUser.email}) เพื่อสลับบัญชี`
+                      : 'ออกจากระบบบัญชี Google'
+                  }
                   className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#303030] bg-[#181818] px-2.5 text-xs font-medium text-[#CCCCCC] transition-colors hover:bg-[#282828] hover:text-white"
                 >
                   <LogOut className="h-3.5 w-3.5" />

@@ -4,7 +4,7 @@ import type {
   RawSleepReferenceRange,
 } from '../types/game';
 
-export const STANDARD_HUAWEI_FIELDS_TOTAL = 10;
+export const STANDARD_HUAWEI_FIELDS_TOTAL = 8;
 
 export function getLocalIsoDate(date = new Date()): string {
   const y = date.getFullYear();
@@ -86,10 +86,8 @@ export function formatSleepTimeSummary(
   const timeRange =
     bed && wake ? `${bed}–${wake}` : bed ? `เข้านอน ${bed}` : wake ? `ตื่น ${wake}` : null;
 
-  const durationBadge = formatDurationBadge(
-    record.totalSleepMinutes,
-    record.totalSleepText
-  );
+  const windowMinutes = calculateSleepWindowMinutes(bed, wake);
+  const durationBadge = formatDurationBadge(windowMinutes, null);
   const label = durationBadge || 'บันทึกแล้ว';
 
   return {
@@ -192,21 +190,93 @@ function parseThaiHeaderParts(dateIso: string, dateLabel?: string | null) {
   };
 }
 
+export function normalizeSingleTime24h(timeStr: string | null | undefined): string | null {
+  if (!timeStr || typeof timeStr !== 'string') return null;
+  const cleaned = timeStr
+    .trim()
+    .replace(/\s*น\.?\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return null;
+
+  const amPmMatch = cleaned.match(/^(\d{1,2})[:.](\d{2})\s*(am|pm)$/i);
+  if (amPmMatch) {
+    let hour = Number(amPmMatch[1]);
+    const minute = Number(amPmMatch[2]);
+    const meridiem = amPmMatch[3].toLowerCase();
+    if (!Number.isFinite(hour) || !Number.isFinite(minute) || hour < 1 || hour > 12 || minute < 0 || minute > 59) {
+      return null;
+    }
+    if (meridiem === 'am') {
+      hour = hour === 12 ? 0 : hour;
+    } else {
+      hour = hour === 12 ? 12 : hour + 12;
+    }
+    return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+  }
+
+  const match24 = cleaned.match(/^(\d{1,2})[:.](\d{2})$/);
+  if (!match24) return null;
+  let hour = Number(match24[1]);
+  const minute = Number(match24[2]);
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return null;
+  if (hour === 24 && minute === 0) {
+    hour = 0;
+  }
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+export function parseSleepTimeRangeInput(
+  raw: string | null | undefined
+): { bedtime: string; wakeTime: string } | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(/^(.+?)\s*(?:[-–—~]|ถึง|to)\s*(.+)$/i);
+  if (!match) return null;
+  const bedtime = normalizeSingleTime24h(match[1]);
+  const wakeTime = normalizeSingleTime24h(match[2]);
+  if (!bedtime || !wakeTime) return null;
+  return { bedtime, wakeTime };
+}
+
 function parseTime24h(timeStr: string | null | undefined): {
   time_24h: string | null;
   hour: number | null;
   minute: number | null;
 } {
   if (!timeStr) return { time_24h: null, hour: null, minute: null };
-  const match = timeStr.trim().match(/^(\d{1,2}):(\d{2})$/);
-  if (!match) return { time_24h: timeStr.trim(), hour: null, minute: null };
-  const hour = Number(match[1]);
-  const minute = Number(match[2]);
+  const normalized = normalizeSingleTime24h(timeStr);
+  if (!normalized) {
+    const trimmed = timeStr.trim();
+    return { time_24h: trimmed || null, hour: null, minute: null };
+  }
+  const [hourStr, minuteStr] = normalized.split(':');
+  const hour = Number(hourStr);
+  const minute = Number(minuteStr);
   return {
-    time_24h: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`,
+    time_24h: normalized,
     hour: Number.isFinite(hour) ? hour : null,
     minute: Number.isFinite(minute) ? minute : null,
   };
+}
+
+export function calculateSleepWindowMinutes(
+  bedtime: string | null | undefined,
+  wakeTime: string | null | undefined
+): number | null {
+  const startNorm = normalizeSingleTime24h(bedtime);
+  const wakeNorm = normalizeSingleTime24h(wakeTime);
+  if (!startNorm || !wakeNorm) return null;
+  const [startH, startM] = startNorm.split(':').map(Number);
+  const [wakeH, wakeM] = wakeNorm.split(':').map(Number);
+  const startTotal = startH * 60 + startM;
+  const wakeTotal = wakeH * 60 + wakeM;
+  if (startTotal === wakeTotal) return null;
+  return wakeTotal > startTotal
+    ? wakeTotal - startTotal
+    : 24 * 60 - startTotal + wakeTotal;
 }
 
 function parseReferenceRange(
@@ -245,7 +315,7 @@ function parseReferenceRange(
   };
 }
 
-function formatThaiFullDuration(minutes: number): string {
+export function formatThaiFullDuration(minutes: number): string {
   const safe = Math.max(0, Math.round(minutes));
   const hrs = Math.floor(safe / 60);
   const mins = safe % 60;
@@ -287,12 +357,181 @@ export function resolveSleepStartDate(
   return wakeDateIso;
 }
 
+export interface NormalizeSleepDraftOptions {
+  defaultSourceApp?: string;
+}
+
+export function normalizeSleepDraftBeforeSave(
+  draft: DailySleepRecord,
+  options: NormalizeSleepDraftOptions = {}
+): {
+  record: DailySleepRecord;
+  windowMinutes: number | null;
+  didSplitRange: boolean;
+  didNormalizeTime: boolean;
+} {
+  const rawBedtime = (draft.bedtime ?? '').trim();
+  const rawWakeTime = (draft.wakeTime ?? '').trim();
+
+  let nextBedtime: string | null = rawBedtime || null;
+  let nextWakeTime: string | null = rawWakeTime || null;
+  let didSplitRange = false;
+  let didNormalizeTime = false;
+
+  const bedRange = parseSleepTimeRangeInput(rawBedtime);
+  const wakeRange = parseSleepTimeRangeInput(rawWakeTime);
+
+  if (bedRange) {
+    nextBedtime = bedRange.bedtime;
+    nextWakeTime = bedRange.wakeTime;
+    didSplitRange = true;
+    didNormalizeTime = true;
+  } else if (wakeRange && !rawBedtime) {
+    nextBedtime = wakeRange.bedtime;
+    nextWakeTime = wakeRange.wakeTime;
+    didSplitRange = true;
+    didNormalizeTime = true;
+  } else {
+    if (rawBedtime) {
+      const normBed = normalizeSingleTime24h(rawBedtime);
+      if (normBed) {
+        if (normBed !== rawBedtime) didNormalizeTime = true;
+        nextBedtime = normBed;
+      }
+    }
+    if (rawWakeTime) {
+      const normWake = normalizeSingleTime24h(rawWakeTime);
+      if (normWake) {
+        if (normWake !== rawWakeTime) didNormalizeTime = true;
+        nextWakeTime = normWake;
+      }
+    }
+  }
+
+  const windowMinutes = calculateSleepWindowMinutes(nextBedtime, nextWakeTime);
+
+  const cleanStage = (st: DailySleepRecord['stages']['deep']) => {
+    const mins =
+      typeof st.minutes === 'number' && Number.isFinite(st.minutes) && st.minutes >= 0
+        ? Math.round(st.minutes)
+        : null;
+    const pct =
+      typeof st.percent === 'number' && Number.isFinite(st.percent) && st.percent >= 0
+        ? st.percent
+        : null;
+    return {
+      ...st,
+      minutes: mins,
+      durationText: mins != null ? st.durationText?.trim() || formatThaiFullDuration(mins) : null,
+      percent: pct,
+      status: st.status?.trim() || null,
+      referenceRange: st.referenceRange?.trim() || null,
+    };
+  };
+
+  const stages = {
+    deep: cleanStage(draft.stages.deep),
+    light: cleanStage(draft.stages.light),
+    rem: cleanStage(draft.stages.rem),
+  };
+
+  const cleanDate =
+    typeof draft.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(draft.date.trim())
+      ? draft.date.trim()
+      : getLocalIsoDate();
+  const headerParts = parseThaiHeaderParts(
+    cleanDate,
+    draft.dateLabel && draft.dateLabel.trim() !== cleanDate ? draft.dateLabel : null
+  );
+
+  const fallbackSource =
+    options.defaultSourceApp ?? (draft.scanSummary ? 'Health App' : 'Manual');
+  const nextSourceApp = draft.sourceApp?.trim() || fallbackSource;
+
+  const normalizedRecord: DailySleepRecord = {
+    ...draft,
+    id: `sleep_${cleanDate}`,
+    date: cleanDate,
+    dateLabel: draft.scanSummary
+      ? draft.dateLabel?.trim() || headerParts.raw_header_text
+      : headerParts.raw_header_text,
+    sourceApp: nextSourceApp,
+    userLabel: null,
+    bedtime: nextBedtime,
+    wakeTime: nextWakeTime,
+    stages,
+    previousDayStressScore: null,
+    appInsights: [],
+    appRecommendation: null,
+  };
+
+  return {
+    record: normalizedRecord,
+    windowMinutes,
+    didSplitRange,
+    didNormalizeTime,
+  };
+}
+
+export interface ManualSleepValidationResult {
+  valid: boolean;
+  normalized: DailySleepRecord;
+  windowMinutes: number | null;
+  didSplitRange: boolean;
+  didNormalizeTime: boolean;
+  missingFields: string[];
+  invalidFields: string[];
+}
+
+export function validateManualSleepDraft(
+  draft: DailySleepRecord,
+  options: NormalizeSleepDraftOptions = {}
+): ManualSleepValidationResult {
+  const {
+    record: normalized,
+    windowMinutes,
+    didSplitRange,
+    didNormalizeTime,
+  } = normalizeSleepDraftBeforeSave(draft, options);
+
+  const missingFields: string[] = [];
+  const invalidFields: string[] = [];
+
+  if (!normalized.bedtime) {
+    missingFields.push('เวลาเข้านอน');
+  } else if (!normalizeSingleTime24h(normalized.bedtime)) {
+    invalidFields.push('เวลาเข้านอน (ใช้รูปแบบ เช่น 22:00 หรือ 22.00)');
+  }
+
+  if (!normalized.wakeTime) {
+    missingFields.push('เวลาตื่นนอน');
+  } else if (!normalizeSingleTime24h(normalized.wakeTime)) {
+    invalidFields.push('เวลาตื่นนอน (ใช้รูปแบบ เช่น 06:00 หรือ 06.00)');
+  }
+
+  if (
+    missingFields.length === 0 &&
+    invalidFields.length === 0 &&
+    (windowMinutes == null || windowMinutes <= 0)
+  ) {
+    invalidFields.push('เวลาเข้านอนและเวลาตื่นนอนต้องไม่ตรงกัน');
+  }
+
+  return {
+    valid: missingFields.length === 0 && invalidFields.length === 0,
+    normalized,
+    windowMinutes,
+    didSplitRange,
+    didNormalizeTime,
+    missingFields,
+    invalidFields,
+  };
+}
+
 export function countStandardHuaweiFields(record: DailySleepRecord): number {
   let count = 0;
   if (Boolean(record.bedtime || record.wakeTime)) count += 1;
-  if (typeof record.totalSleepMinutes === 'number' && record.totalSleepMinutes > 0) count += 1;
   if (typeof record.sleepScore === 'number') count += 1;
-  if (typeof record.percentileBeat === 'number') count += 1;
   if (
     typeof record.stages?.deep?.minutes === 'number' ||
     typeof record.stages?.deep?.percent === 'number'
@@ -328,11 +567,6 @@ export function buildRawSleepInfographic(record: DailySleepRecord): RawSleepInfo
     : record.date;
   const start = parseTime24h(record.bedtime);
   const wake = parseTime24h(record.wakeTime);
-
-  const totalMins =
-    typeof record.totalSleepMinutes === 'number' && Number.isFinite(record.totalSleepMinutes)
-      ? Math.max(0, Math.round(record.totalSleepMinutes))
-      : null;
 
   const scoreVal = typeof record.sleepScore === 'number' ? record.sleepScore : null;
   const existingStar =
@@ -404,27 +638,9 @@ export function buildRawSleepInfographic(record: DailySleepRecord): RawSleepInfo
       wake_up_minute: wake.minute,
       wake_up_raw_label: wake.time_24h ? `${wakeMmdd} ตื่นนอน ${wake.time_24h} น.` : null,
     },
-    total_sleep_duration: {
-      hours: totalMins != null ? Math.floor(totalMins / 60) : null,
-      minutes: totalMins != null ? totalMins % 60 : null,
-      total_minutes: totalMins,
-      total_seconds: totalMins != null ? totalMins * 60 : null,
-      decimal_hours: totalMins != null ? Number((totalMins / 60).toFixed(4)) : null,
-      raw_text: record.totalSleepText || (totalMins != null ? formatThaiFullDuration(totalMins) : null),
-      status_label_th: record.totalSleepStatus ?? null,
-      reference_range: record.totalSleepReference
-        ? parseReferenceRange(record.totalSleepReference, 'hour', 'unit')
-        : null,
-    },
     sleep_score_raw: {
       score_value: scoreVal,
       score_unit_th: 'คะแนน',
-      better_than_users: {
-        percent_value: record.percentileBeat ?? null,
-        unit: '%',
-        raw_text:
-          record.percentileBeat != null ? `ดีกว่า ${record.percentileBeat}% ของผู้ใช้` : null,
-      },
       star_rating_raw: {
         full_stars: fullStars,
         half_stars: halfStars,
@@ -505,13 +721,8 @@ export function parseRawSleepInfographicToRecord(raw: RawSleepInfographic): Dail
     sourceApp,
     userLabel: null,
     sleepScore: raw.sleep_score_raw?.score_value ?? null,
-    percentileBeat: raw.sleep_score_raw?.better_than_users?.percent_value ?? null,
     bedtime: raw.sleep_window?.sleep_start_time_24h ?? null,
     wakeTime: raw.sleep_window?.wake_up_time_24h ?? null,
-    totalSleepMinutes: raw.total_sleep_duration?.total_minutes ?? null,
-    totalSleepText: raw.total_sleep_duration?.raw_text ?? null,
-    totalSleepStatus: raw.total_sleep_duration?.status_label_th ?? null,
-    totalSleepReference: raw.total_sleep_duration?.reference_range?.raw_text ?? null,
     stages: {
       deep: {
         minutes: typeof deep?.duration_total_minutes === 'number' ? deep.duration_total_minutes : null,

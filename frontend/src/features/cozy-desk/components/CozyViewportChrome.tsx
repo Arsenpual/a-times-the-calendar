@@ -13,6 +13,8 @@ import {
 import {
   CAMERA_MAX_ZOOM,
   CAMERA_MIN_ZOOM,
+  isRoomNotebookInteractableId,
+  ROOM_NOTEBOOK_INTERACTABLE_TO_ROOM,
 } from '../game/houseMap';
 import type {
   CameraCommand,
@@ -22,6 +24,8 @@ import type {
   InteractableId,
   InteractableObject,
   PlayerSeatId,
+  RoomNotebookRoomId,
+  RoomNotebookStatusSummary,
   RoomZone,
   WorldToast,
 } from '../types/game';
@@ -43,10 +47,12 @@ const CAMERA_PRESETS: Array<{ id: CameraPresetId; label: string; icon?: typeof C
 
 export function CozyCameraToolbar({
   cameraUi,
+  roomNotebookStatuses,
   onCommand,
   onEnterFullscreen,
 }: {
   cameraUi: CameraUiState;
+  roomNotebookStatuses?: Partial<Record<RoomNotebookRoomId, RoomNotebookStatusSummary>>;
   onCommand: (cmd: CameraCommand) => void;
   onEnterFullscreen: () => void;
 }) {
@@ -60,6 +66,10 @@ export function CozyCameraToolbar({
         {CAMERA_PRESETS.map((item) => {
           const Icon = item.icon;
           const active = cameraUi.activePreset === item.id;
+          const roomDueCount =
+            roomNotebookStatuses && item.id in roomNotebookStatuses
+              ? roomNotebookStatuses[item.id as RoomNotebookRoomId]?.dueCount ?? 0
+              : 0;
           return (
             <button
               key={item.id}
@@ -72,11 +82,23 @@ export function CozyCameraToolbar({
               className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
                 active
                   ? 'bg-[#D97736] text-[#FAF6F0]'
-                  : 'text-[#B8ABA0] hover:bg-[#2C251F] hover:text-[#FAF6F0]'
+                  : roomDueCount > 0
+                    ? 'bg-[#362619] text-[#FDE68A] ring-1 ring-[#F59E0B]/55 hover:bg-[#442F1E]'
+                    : 'text-[#B8ABA0] hover:bg-[#2C251F] hover:text-[#FAF6F0]'
               }`}
             >
               {Icon && <Icon className="h-3.5 w-3.5" />}
               <span>{item.label}</span>
+              {roomDueCount > 0 && (
+                <span
+                  title={`มี ${roomDueCount} แจ้งเตือนถึงเวลาในห้อง${item.label}`}
+                  className={`inline-flex h-4 min-w-4 animate-pulse items-center justify-center rounded-full px-1 text-[10px] font-bold leading-none ${
+                    active ? 'bg-[#FEF3C7] text-[#9A3412]' : 'bg-[#F59E0B] text-[#1C1917]'
+                  }`}
+                >
+                  {roomDueCount}
+                </span>
+              )}
             </button>
           );
         })}
@@ -156,6 +178,7 @@ export function CozyBottomActionBar({
   todaySleepHudLabel,
   hasWateredPlantsToday,
   todayPlantWaterLabel,
+  roomNotebookStatuses,
   zone,
   onClearSeat,
   onInteract,
@@ -170,6 +193,7 @@ export function CozyBottomActionBar({
   todaySleepHudLabel?: string | null;
   hasWateredPlantsToday: boolean;
   todayPlantWaterLabel: string | null;
+  roomNotebookStatuses?: Partial<Record<RoomNotebookRoomId, RoomNotebookStatusSummary>>;
   zone: RoomZone;
   onClearSeat: () => void;
   onInteract: (id: InteractableId) => void;
@@ -244,7 +268,19 @@ export function CozyBottomActionBar({
                   ? hasWateredPlantsToday
                     ? `${nearestInteractable.label} — รดน้ำแล้ววันนี้ (${todayPlantWaterLabel ?? 'สำเร็จ'}) · รดน้ำเพิ่มอีกครั้ง`
                     : `${nearestInteractable.label} — รดน้ำต้นไม้ทั้ง 5 ต้น (ภารกิจประจำวัน)`
-                  : `${nearestInteractable.label} — ${nearestInteractable.actionLabel}`}
+                  : isRoomNotebookInteractableId(nearestInteractable.id)
+                    ? (() => {
+                        const roomId = ROOM_NOTEBOOK_INTERACTABLE_TO_ROOM[nearestInteractable.id];
+                        const status = roomNotebookStatuses?.[roomId];
+                        if (status && status.dueCount > 0) {
+                          return `${nearestInteractable.label} — มี ${status.dueCount} แจ้งเตือนถึงเวลา! · เปิดสมุด`;
+                        }
+                        if (status && status.totalCount > 0) {
+                          return `${nearestInteractable.label} — เปิดสมุดแจ้งเตือน (${status.totalCount} รายการ)`;
+                        }
+                        return `${nearestInteractable.label} — เปิดสมุดเลือก Reminder ประจำห้อง`;
+                      })()
+                    : `${nearestInteractable.label} — ${nearestInteractable.actionLabel}`}
           </span>
         </button>
       ) : (
@@ -290,6 +326,7 @@ export function CozyFullscreenOverlays({
   todaySleepHudLabel,
   hasWateredPlantsToday,
   todayPlantWaterLabel,
+  roomNotebookStatuses,
   onExitFullscreen,
   onClearSeat,
   onInteract,
@@ -304,6 +341,7 @@ export function CozyFullscreenOverlays({
   todaySleepHudLabel?: string | null;
   hasWateredPlantsToday: boolean;
   todayPlantWaterLabel: string | null;
+  roomNotebookStatuses?: Partial<Record<RoomNotebookRoomId, RoomNotebookStatusSummary>>;
   onExitFullscreen: () => void;
   onClearSeat: () => void;
   onInteract: (id: InteractableId) => void;
@@ -404,7 +442,19 @@ export function CozyFullscreenOverlays({
                         ? hasWateredPlantsToday
                           ? `รดน้ำแล้ววันนี้ (${todayPlantWaterLabel ?? 'สำเร็จ'}) · รดน้ำเพิ่มอีกครั้ง`
                           : 'รดน้ำต้นไม้ทั้ง 5 ต้น (ภารกิจประจำวัน)'
-                        : nearestInteractable.actionLabel}
+                        : isRoomNotebookInteractableId(nearestInteractable.id)
+                          ? (() => {
+                              const roomId = ROOM_NOTEBOOK_INTERACTABLE_TO_ROOM[nearestInteractable.id];
+                              const status = roomNotebookStatuses?.[roomId];
+                              if (status && status.dueCount > 0) {
+                                return `มี ${status.dueCount} แจ้งเตือนถึงเวลา! · เปิดสมุด`;
+                              }
+                              if (status && status.totalCount > 0) {
+                                return `เปิดสมุดแจ้งเตือน (${status.totalCount} รายการ)`;
+                              }
+                              return 'เปิดสมุดเลือก Reminder ประจำห้อง';
+                            })()
+                          : nearestInteractable.actionLabel}
                 </span>
               </button>
             )

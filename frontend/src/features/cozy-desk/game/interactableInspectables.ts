@@ -179,6 +179,54 @@ export const INTERACTABLE_INSPECT_METADATA: Record<InteractableId, InteractableI
     detail: 'ชุดแร็คยกน้ำหนักพร้อมบาร์เบลและแผ่นน้ำหนักโอลิมปิกฝั่งซ้ายบน — กด E หรือคลิกเพื่อยกน้ำหนักออกกำลังกาย',
     priority: 20,
   },
+  notebook_bedroom: {
+    areaLabel: 'ห้องนอน · Reminder Mode',
+    name: 'สมุดบันทึกแจ้งเตือน (ห้องนอน)',
+    detail: 'สมุดบันทึกปกหนังสีน้ำตาลบนโต๊ะข้างเตียงฝั่งซ้าย เชื่อมต่อกับ Reminder Mode — กด E หรือคลิกเพื่อดูและเลือก Reminder ประจำห้องนอน',
+    priority: 24,
+  },
+  notebook_living: {
+    areaLabel: 'ห้องนั่งเล่น · Reminder Mode',
+    name: 'สมุดบันทึกแจ้งเตือน (ห้องนั่งเล่น)',
+    detail: 'สมุดบันทึกปกสีส้มบนโต๊ะข้างโซฟา เชื่อมต่อกับ Reminder Mode — กด E หรือคลิกเพื่อดูและเลือกว่า Reminder ไหนจะแจ้งเตือนที่ห้องนั่งเล่น',
+    priority: 24,
+  },
+  notebook_office: {
+    areaLabel: 'ห้องทำงาน · Reminder Mode',
+    name: 'สมุดบันทึกแจ้งเตือน (ห้องทำงาน)',
+    detail: 'สมุดบันทึกปกสีน้ำเงินบนตู้คอนโซลวอลนัต เชื่อมต่อกับ Reminder Mode — กด E หรือคลิกเพื่อดูและเลือก Reminder ประจำห้องทำงาน',
+    priority: 24,
+  },
+  notebook_kitchen: {
+    areaLabel: 'ห้องครัว · Reminder Mode',
+    name: 'สมุดบันทึกแจ้งเตือน (ห้องครัว)',
+    detail: 'สมุดบันทึกปกสีเขียวบนเคาน์เตอร์ครัว เชื่อมต่อกับ Reminder Mode — กด E หรือคลิกเพื่อดูและเลือก Reminder ประจำห้องครัว',
+    priority: 24,
+  },
+  notebook_bathroom: {
+    areaLabel: 'ห้องน้ำ · Reminder Mode',
+    name: 'สมุดบันทึกแจ้งเตือน (ห้องน้ำ)',
+    detail: 'สมุดบันทึกปกสีฟ้าอมเขียวบนตู้ผ้าเช็ดตัวโซนแห้ง เชื่อมต่อกับ Reminder Mode — กด E หรือคลิกเพื่อดูและเลือก Reminder ประจำห้องน้ำ',
+    priority: 24,
+  },
+  notebook_entryway: {
+    areaLabel: 'โถงทางเข้า · Reminder Mode',
+    name: 'สมุดบันทึกแจ้งเตือน (โถงทางเข้า)',
+    detail: 'สมุดบันทึกปกสีแดงเบอร์กันดีบนโต๊ะคอนโซลโถงทางเข้า เชื่อมต่อกับ Reminder Mode — กด E หรือคลิกเพื่อดูและเลือก Reminder ก่อนออกจากบ้าน',
+    priority: 24,
+  },
+  notebook_garage: {
+    areaLabel: 'โรงจอดรถ · Reminder Mode',
+    name: 'สมุดบันทึกแจ้งเตือน (โรงจอดรถ)',
+    detail: 'สมุดบันทึกปกสีเทาเข้มบนโต๊ะช่างไม้ เชื่อมต่อกับ Reminder Mode — กด E หรือคลิกเพื่อดูและเลือก Reminder ประจำโรงจอดรถ',
+    priority: 24,
+  },
+  notebook_gym: {
+    areaLabel: 'ห้องยิม · Reminder Mode',
+    name: 'สมุดบันทึกแจ้งเตือน (ห้องยิม)',
+    detail: 'สมุดบันทึกปกสีส้มบนตู้ผ้าขนหนูข้างตู้น้ำดื่ม เชื่อมต่อกับ Reminder Mode — กด E หรือคลิกเพื่อดูและเลือก Reminder ประจำห้องยิม',
+    priority: 24,
+  },
 };
 
 /**

@@ -248,8 +248,7 @@ function createCozyDeskRouter({
       "4. Extract ONLY the fields that exist in the Huawei Health canonical standard below. Use -1 for any ABSENT numeric field and \"\" for any ABSENT text field. NEVER guess, interpolate from unlabeled bars, or fill Huawei default reference ranges when not printed in the image:",
       "   - Header: date (YYYY-MM-DD), dateLabel (original header text e.g. 'จ. 23 พ.ย.').",
       "   - Sleep Window (24-hour HH:mm, convert AM/PM cleanly): bedtime (Huawei: 'เวลานอน 11:02 น.' -> '11:02'), wakeTime (Huawei: 'ตื่นนอน 18:06 น.' -> '18:06').",
-      "   - Score Card (ONLY if printed in the image): sleepScore (e.g. 84), percentileBeat (Huawei: 'ดีกว่า 91% ของผู้ใช้' -> 91), starRating (count exact stars out of 5 including half-stars, e.g. 4.5; return -1 if no stars are displayed).",
-      "   - Total Sleep Duration (Huawei card: 'การนอนกลางคืน'): totalSleepMinutes (integer minutes, e.g. 7 ชั่วโมง 4 นาที -> 424), totalSleepText, totalSleepStatus (e.g. 'ปกติ'), totalSleepReference (ONLY if printed, e.g. 'ข้อมูลอ้างอิง: 6–10 ชม.').",
+      "   - Score Card (ONLY if printed in the image): sleepScore (e.g. 84), starRating (count exact stars out of 5 including half-stars, e.g. 4.5; return -1 if no stars are displayed). DO NOT extract 'ดีกว่า X% ของผู้ใช้' percentile comparisons.",
       "   - 3 Canonical Sleep Stages (combine duration from donut/list + percentage/status/reference from stage cards):",
       "     * Deep sleep (Huawei: 'นอนหลับสนิท'): deepMinutes, deepText, deepPercent, deepStatus, deepReference (ONLY if printed, e.g. 'ข้อมูลอ้างอิง: 20–60%').",
       "     * Light sleep (Huawei donut: 'นอนน้อย' AND Huawei card: 'นอนหลับตื้น'; Apple Health: 'Core'): lightMinutes, lightText, lightPercent, lightStatus, lightReference (ONLY if printed, e.g. 'ข้อมูลอ้างอิง: <55%').",
@@ -261,7 +260,7 @@ function createCozyDeskRouter({
       "5. STRICT NON-HUAWEI EXCLUSION RULE:",
       "   - If another app shows metrics that do NOT exist in Huawei Health (such as HRV, SpO2 / Blood Oxygen, Heart Rate / BPM, Respiratory Rate brpm, Skin Temperature, Awake Duration in minutes, Sleep Efficiency %, Sleep Latency, Time in Bed, Body Battery, Recovery/Readiness Score, Snoring, etc.), DO NOT extract them into any field.",
       "   - Instead, record their section/metric names in `skippedSections` (e.g. 'HRV (นอกมาตรฐาน Huawei Health)', 'SpO2 (นอกมาตรฐาน Huawei Health)', 'ระยะเวลาตื่น (นอกมาตรฐาน Huawei Health)').",
-      "   - Always exclude and list in `skippedSections`: account usernames/IDs (e.g. K96380T), prose advice/recommendations ('การวิเคราะห์และคำแนะนำ'), historical mini comparison bar chart, previous-day stress score, meditation/relaxation tips, ads, and unlabeled hypnogram timeline charts.",
+      "   - Always exclude and list in `skippedSections`: account usernames/IDs (e.g. K96380T), 'ดีกว่า X% ของผู้ใช้' user-percentile comparisons, redundant total sleep duration summary (derived from bedtime–wakeTime), prose advice/recommendations ('การวิเคราะห์และคำแนะนำ'), historical mini comparison bar chart, previous-day stress score, meditation/relaxation tips, ads, and unlabeled hypnogram timeline charts.",
       "6. List the canonical Huawei Health sections successfully found with explicit numbers in `scannableSections`.",
     ].join("\n");
 
@@ -408,7 +407,7 @@ function createCozyDeskRouter({
           extractPrompt,
           "",
           "Return ONLY a valid JSON object (no markdown fences) with keys:",
-          "isSleepScreenshot (boolean), detectedLanguage, confidence ('high'|'medium'|'low'), scannableSections (string[]), skippedSections (string[]), date (YYYY-MM-DD), dateLabel, sourceApp, sleepScore, percentileBeat, starRating, bedtime (HH:mm), wakeTime (HH:mm), totalSleepMinutes, totalSleepText, totalSleepStatus, totalSleepReference, deepMinutes, deepText, deepPercent, deepStatus, deepReference, lightMinutes, lightText, lightPercent, lightStatus, lightReference, remMinutes, remText, remPercent, remStatus, remReference, deepSleepContinuityScore, deepSleepContinuityStatus, deepSleepContinuityReference, awakeCount, awakeStatus, awakeReference, breathingQualityScore, breathingQualityStatus, breathingQualityReference.",
+          "isSleepScreenshot (boolean), detectedLanguage, confidence ('high'|'medium'|'low'), scannableSections (string[]), skippedSections (string[]), date (YYYY-MM-DD), dateLabel, sourceApp, sleepScore, starRating, bedtime (HH:mm), wakeTime (HH:mm), deepMinutes, deepText, deepPercent, deepStatus, deepReference, lightMinutes, lightText, lightPercent, lightStatus, lightReference, remMinutes, remText, remPercent, remStatus, remReference, deepSleepContinuityScore, deepSleepContinuityStatus, deepSleepContinuityReference, awakeCount, awakeStatus, awakeReference, breathingQualityScore, breathingQualityStatus, breathingQualityReference.",
         ].join("\n");
         payload = await resolvedGenerateContent(
           {
@@ -448,13 +447,8 @@ function createCozyDeskRouter({
         sourceApp,
         userLabel: null,
         sleepScore: numOrNull(parsed.sleepScore),
-        percentileBeat: numOrNull(parsed.percentileBeat),
         bedtime: toCleanStringOrNull(parsed.bedtime, 20),
         wakeTime: toCleanStringOrNull(parsed.wakeTime, 20),
-        totalSleepMinutes: numOrNull(parsed.totalSleepMinutes),
-        totalSleepText: toCleanStringOrNull(parsed.totalSleepText, 80),
-        totalSleepStatus: toCleanStringOrNull(parsed.totalSleepStatus, 40),
-        totalSleepReference: toCleanStringOrNull(parsed.totalSleepReference, 60),
         stages: {
           deep: {
             minutes: numOrNull(parsed.deepMinutes),

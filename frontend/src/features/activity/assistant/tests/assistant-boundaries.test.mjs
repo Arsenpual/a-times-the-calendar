@@ -29,6 +29,17 @@ test("all-day assistant drafts are outside the timed overlap rule", () => {
   assert.equal(assessAssistantDraftOverlap({ ...draft, allDay: true }, events, {}, now).status, "not-applicable");
 });
 
+test("same-start-time drafts are blocked even below the 3-overlap limit", () => {
+  const events = [event("one", draft.startLocal, "2026-09-30T15:00")];
+  const result = assessAssistantDraftOverlap(draft, events, {}, now);
+  assert.equal(result.status, "same-start-time");
+  assert.equal(result.alternatives.length, 3);
+  for (const alternative of result.alternatives) {
+    assert.notEqual(alternative.startLocal, draft.startLocal);
+    assert.equal(assessAssistantDraftOverlap(alternative, events, {}, now).status, "available");
+  }
+});
+
 test("chat restore isolates accounts and never adopts ownerless legacy history", () => {
   const previous = globalThis.window;
   const storage = new Map([

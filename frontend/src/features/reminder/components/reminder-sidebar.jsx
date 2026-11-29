@@ -144,22 +144,6 @@ return (
               </button>
             )}
           </div>
-
-          <div>
-            <p className="nav-section-title">{t("reminder.typeFilters")}</p>
-            {typeFilterOptions.map(({ type, labelKey }) => (
-              <button
-                key={type}
-                type="button"
-                className={`nav-item ${activeTypeFilter === type ? "is-active" : ""}`}
-                onClick={() => toggleTypeFilter(type)}
-                aria-pressed={activeTypeFilter === type}
-              >
-                <span>{t(labelKey)}</span>
-                <span className="nav-item-count">{reminders.filter((r) => r.type === type).length}</span>
-              </button>
-            ))}
-          </div>
         </nav>
 );
 }

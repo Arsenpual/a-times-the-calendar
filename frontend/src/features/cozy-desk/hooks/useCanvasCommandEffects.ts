@@ -164,9 +164,19 @@ export function useCanvasCommandEffects(ctx: any) {
     };
 
     updateSize();
-    const observer = new ResizeObserver(updateSize);
+    let rafId: number | null = null;
+    const observer = new ResizeObserver(() => {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        updateSize();
+      });
+    });
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
   }, [isFullscreenMap]);
 
   // Handle external camera zoom & focus preset commands from the UI bar

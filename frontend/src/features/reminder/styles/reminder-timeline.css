@@ -1,6 +1,7 @@
         .dashboard-body {
           display: grid;
           grid-template-columns: 260px 1fr 320px;
+          grid-template-rows: minmax(0, 1fr);
           flex: 1;
           min-height: 0;
           overflow: hidden;
@@ -59,6 +60,7 @@
           position: relative;
           box-shadow: none;
           height: 100%;
+          min-height: 0;
         }
 
         .timeline-header {
@@ -156,13 +158,14 @@
 
         .timeline-viewport {
           flex: 1;
+          min-height: 0;
           position: relative;
           overflow: hidden;
         }
 
         .now-indicator {
           position: absolute;
-          left: 0;
+          left: 76px;
           right: 0;
           top: 50%;
           transform: translateY(-50%);
@@ -175,7 +178,7 @@
         .now-indicator::before {
           content: "";
           position: absolute;
-          left: 54px;
+          left: -5px;
           top: -4px;
           width: 10px;
           height: 10px;
@@ -243,8 +246,9 @@
         .tape-scroll-container {
           height: 100%;
           overflow: auto;
+          overflow-anchor: none;
           position: relative;
-          scroll-behavior: auto;
+          scroll-behavior: auto !important;
           -webkit-overflow-scrolling: touch;
           will-change: scroll-position;
           transform: translateZ(0);
@@ -308,6 +312,13 @@
           justify-content: center;
         }
 
+        .tape-spacer-bottom {
+          align-items: flex-start;
+          justify-content: flex-start;
+          padding-left: 12px;
+          border-top: 1px solid var(--g-outline);
+        }
+
         .time-row {
           position: relative;
           /* Every scheduled reminder row sits above the Activity Mode
@@ -316,29 +327,33 @@
              button underneath. */
           z-index: 20;
           pointer-events: none;
-          border-bottom: 1px solid var(--g-outline-variant);
+          border-top: 1px solid var(--g-outline-variant);
           padding-left: 12px;
           display: flex;
-          align-items: center;
+          align-items: flex-start;
           user-select: none;
-          content-visibility: auto;
-          contain-intrinsic-size: 0 var(--row-height, 32px);
+          overflow: visible;
         }
 
         .time-row.major-hour {
-          border-bottom-color: var(--g-outline);
+          border-top-color: var(--g-outline);
         }
 
         .time-label {
           flex: 0 0 60px;
           font-family: 'Roboto Mono', monospace;
           font-size: 11px;
+          line-height: 1;
           color: var(--g-on-surface-variant);
           text-align: right;
           margin-right: 12px;
+          padding-right: 4px;
+          background: var(--g-surface);
+          transform: translateY(-50%);
         }
 
-        .time-row.major-hour .time-label {
+        .time-row.major-hour .time-label,
+        .time-label-end {
           font-weight: 700;
           color: var(--g-blue);
         }

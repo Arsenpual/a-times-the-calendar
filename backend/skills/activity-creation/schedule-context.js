@@ -13,6 +13,7 @@ function normalizeScheduleContext(raw) {
     title: String(item?.title || "(ไม่มีชื่อกิจกรรม)").slice(0, 200),
     startLocal: typeof item?.startLocal === "string" ? item.startLocal.slice(0, 16) : "",
     endLocal: typeof item?.endLocal === "string" ? item.endLocal.slice(0, 16) : "",
+    allDay: Boolean(item?.allDay),
     locked: Boolean(item?.locked)
   })).filter((item) => Number.isFinite(localStamp(item.startLocal)) && Number.isFinite(localStamp(item.endLocal)) && localStamp(item.endLocal) > localStamp(item.startLocal));
 }
@@ -109,6 +110,13 @@ function concurrentCount(candidateStart, candidateEnd, activities) {
   return max;
 }
 
+function sameStartActivities(candidateStart, activities) {
+  const targetMinute = Math.floor(candidateStart / 60_000);
+  return activities.filter((activity) => (
+    !activity.allDay && Math.floor(localStamp(activity.startLocal) / 60_000) === targetMinute
+  ));
+}
+
 function localDateTime(timestamp) {
   return new Date(timestamp).toISOString().slice(0, 16);
 }
@@ -124,7 +132,10 @@ function findAlternatives(start, duration, activities, earliestStart = null) {
       const proposedStart = start + delta * 60_000;
       const proposedEnd = proposedStart + duration;
       if (Number.isFinite(earliestStart) && proposedStart < earliestStart) continue;
-      if (concurrentCount(proposedStart, proposedEnd, activities) <= MAX_OVERLAPPING_ACTIVITIES) {
+      if (
+        concurrentCount(proposedStart, proposedEnd, activities) <= MAX_OVERLAPPING_ACTIVITIES
+        && sameStartActivities(proposedStart, activities).length === 0
+      ) {
         candidates.push({ startLocal: localDateTime(proposedStart), endLocal: localDateTime(proposedEnd) });
         if (candidates.length === 3) break;
       }
@@ -142,12 +153,22 @@ function assessDraftSchedule(draft, scheduleContext) {
   const current = normalizeCurrentLocal(scheduleContext, planningWindow);
   const conflicts = activities.filter((activity) => localStamp(activity.startLocal) < end && localStamp(activity.endLocal) > start);
   const maximum = concurrentCount(start, end, activities);
-  if (maximum <= MAX_OVERLAPPING_ACTIVITIES) return { status: "available", conflicts, alternatives: [] };
-  return {
-    status: "overlap-limit",
-    conflicts: conflicts.map(({ id, title, startLocal, endLocal, locked }) => ({ id, title, startLocal, endLocal, locked })),
-    alternatives: findAlternatives(start, end - start, activities, current)
-  };
+  if (maximum > MAX_OVERLAPPING_ACTIVITIES) {
+    return {
+      status: "overlap-limit",
+      conflicts: conflicts.map(({ id, title, startLocal, endLocal, locked }) => ({ id, title, startLocal, endLocal, locked })),
+      alternatives: findAlternatives(start, end - start, activities, current)
+    };
+  }
+  const sameStart = sameStartActivities(start, activities);
+  if (sameStart.length > 0) {
+    return {
+      status: "same-start-time",
+      conflicts: sameStart.map(({ id, title, startLocal, endLocal, locked }) => ({ id, title, startLocal, endLocal, locked })),
+      alternatives: findAlternatives(start, end - start, activities, current)
+    };
+  }
+  return { status: "available", conflicts, alternatives: [] };
 }
 
 module.exports = { MAX_OVERLAPPING_ACTIVITIES, normalizeScheduleContext, buildAvailableWindows, findFreeTimeOptions, assessDraftSchedule };

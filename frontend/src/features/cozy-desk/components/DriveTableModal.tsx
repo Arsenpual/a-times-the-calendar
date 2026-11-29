@@ -214,9 +214,14 @@ export function DriveTableModal({
     if (isAuthenticated) {
       void loadFiles();
     } else {
+      setBreadcrumbs([{ id: null, name: 'My Drive' }]);
+      setCategory('all');
+      setSearchInput('');
+      setActiveSearch('');
       setFiles([]);
       setSelectedFile(null);
       setPreviewText(null);
+      setPreviewError(null);
       setApiError(null);
     }
   }, [isAuthenticated, loadFiles]);
@@ -302,7 +307,9 @@ export function DriveTableModal({
                 โต๊ะเอกสารกลางห้อง · Google Drive
               </h2>
               <p className="truncate text-xs text-[#6E6258]">
-                เปิดอ่าน ค้นหาเอกสาร สมุดบันทึก และโฟลเดอร์จาก Google Drive ของคุณ
+                {isAuthenticated && googleUser?.email
+                  ? `เชื่อมต่อกับ ${googleUser.email}`
+                  : 'เปิดอ่าน ค้นหาเอกสาร สมุดบันทึก และโฟลเดอร์จาก Google Drive ของคุณ'}
               </p>
             </div>
           </div>
@@ -322,7 +329,11 @@ export function DriveTableModal({
                 <button
                   type="button"
                   onClick={onGoogleSignOut}
-                  title="ออกจากระบบบัญชี Google"
+                  title={
+                    googleUser.email
+                      ? `ออกจากระบบ (${googleUser.email}) เพื่อสลับบัญชี`
+                      : 'ออกจากระบบบัญชี Google'
+                  }
                   className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#D4C5B3] bg-[#FAF6F0] px-2.5 text-xs font-medium text-[#52473E] transition-colors hover:bg-[#E7DCCE]"
                 >
                   <LogOut className="h-3.5 w-3.5" />

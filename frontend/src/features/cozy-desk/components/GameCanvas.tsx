@@ -21,6 +21,8 @@ import type {
   MinaSummonMode,
   PlayerSeatId,
   PlayerState,
+  RoomNotebookRoomId,
+  RoomNotebookStatusSummary,
   RoomZone,
   RovingAssistantNpcState,
   SofaActivity,
@@ -120,6 +122,7 @@ interface GameCanvasProps {
   characterStatuses?: CharacterStatusMap;
   clockAnnouncement?: { title: string; startTimeLabel: string; triggeredAt: number } | null;
   clockCountdown?: { title: string; startTimeLabel: string; hmsLabel: string } | null;
+  roomNotebookStatuses?: Partial<Record<RoomNotebookRoomId, RoomNotebookStatusSummary>>;
   isModalOpen: boolean;
   isFullscreenMap?: boolean;
   onZoneChange: (zone: RoomZone) => void;
@@ -198,6 +201,7 @@ export function GameCanvas({
   characterStatuses,
   clockAnnouncement = null,
   clockCountdown = null,
+  roomNotebookStatuses,
   isModalOpen,
   isFullscreenMap = false,
   onZoneChange,
@@ -323,6 +327,10 @@ export function GameCanvas({
   const clickMarkerRef = useRef<{ x: number; y: number; ttl: number } | null>(null);
   const currentZoneRef = useRef<RoomZone>('living');
   const nearestKeyRef = useRef<string | null>(null);
+  const nearestPromptRef = useRef<{ key: string | null; elapsed: number }>({
+    key: null,
+    elapsed: 0,
+  });
   const agyEngagedRef = useRef(false);
   const aiStudioEngagedRef = useRef(false);
   const greenCarRef = useRef<GreenCarState>(createInitialGreenCar());
@@ -409,6 +417,7 @@ export function GameCanvas({
     characterStatuses,
     clockAnnouncement,
     clockCountdown,
+    roomNotebookStatuses,
     isModalOpen,
     isFullscreenMap,
     onZoneChange,
@@ -451,6 +460,7 @@ export function GameCanvas({
     characterStatuses,
     clockAnnouncement,
     clockCountdown,
+    roomNotebookStatuses,
     isModalOpen,
     isFullscreenMap,
     onZoneChange,
@@ -573,6 +583,7 @@ export function GameCanvas({
         aiStudioTargetRef,
         aiStudioRepathTimerRef,
         nearestKeyRef,
+        nearestPromptRef,
         clickMarkerRef,
         dynamicViewRef,
         dragStateRef,

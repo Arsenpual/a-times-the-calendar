@@ -1,14 +1,5 @@
 import { REMINDER_TYPE } from "./reminder-due-logic.js";
 import { DEFAULT_LINE_COLOR } from "./reminder-config.js";
-// แปลง timestamp เป็น "YYYY-MM-DD" ตามเวลาท้องถิ่นของเครื่อง (ไม่ใช้ toISOString() เพราะแปลงเป็น UTC
-// ทำให้วันที่เพี้ยนได้เมื่อเวลาใกล้เที่ยงคืนในโซนเวลาที่ต่างจาก UTC เช่น ไทย +7)
-function toLocalDateInputValue(ms) {
-  const d = new Date(ms);
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
-}
 
 /**
  * ค่าเริ่มต้นของ draft สำหรับ composer ตอนยังไม่ได้แก้ไข reminder ใดอยู่
@@ -26,26 +17,12 @@ function toLocalDateInputValue(ms) {
  * ถูกโหลดครั้งแรก
  */
 export function createBlankDraft() {
-  const now = new Date();
   return {
     title: "",
-    type: REMINDER_TYPE.INTERVAL,
-    amount: "30",
-    unit: "minutes",
-    // true = ไม่มีช่วงพัก, interval ทำงาน 24 ชั่วโมง; เก็บช่วงเวลาไว้
-    // เฉพาะเมื่อผู้ใช้ปิดตัวเลือกนี้เท่านั้น
-    runAllDay: true,
-    windowStart: "",
-    windowEnd: "",
-    atTime: now.toTimeString().slice(0, 5),
-    atDate: toLocalDateInputValue(now.getTime()),
-    countdownMinutes: "20",
+    type: REMINDER_TYPE.WEEKLY,
     days: [1, 3, 5],
     time: "08:00",
     times: ["08:00"],
-    eventName: "",
-    afterAmount: "2",
-    afterUnit: "hours",
     eventAnchorCountdownEnabled: false,
     eventAnchorCountdownAmount: "10",
     eventAnchorCountdownUnit: "minutes",
@@ -54,14 +31,14 @@ export function createBlankDraft() {
     eventAnchorStopwatchAmount: "10",
     eventAnchorStopwatchUnit: "minutes",
     eventAnchorStopwatchTitle: "",
-    routineSteps: "แปรงฟัน, ยืดตัว, กินวิตามิน",
     lineColor: DEFAULT_LINE_COLOR,
-    groupId: null // migration plan v2 เฟส 3
+    groupId: null, // migration plan v2 เฟส 3
+    cozyRoom: null
   };
 }
 
 export const DEFAULT_REMINDERS = [
-  { id: "water", type: REMINDER_TYPE.INTERVAL, title: "ดื่มน้ำ", amount: 30, unit: "minutes", enabled: true },
-  { id: "stretch", type: REMINDER_TYPE.INTERVAL, title: "ยืดตัว 30 วินาที", amount: 60, unit: "minutes", enabled: true },
-  { id: "eyes", type: REMINDER_TYPE.INTERVAL, title: "พักสายตา มองไกล 20 ฟุต", amount: 20, unit: "minutes", enabled: true }
+  { id: "water", type: REMINDER_TYPE.WEEKLY, title: "ดื่มน้ำ", days: [0, 1, 2, 3, 4, 5, 6], time: "09:00", times: ["09:00", "14:00"], enabled: true },
+  { id: "stretch", type: REMINDER_TYPE.WEEKLY, title: "ยืดตัว 30 วินาที", days: [1, 2, 3, 4, 5], time: "11:00", times: ["11:00", "16:00"], enabled: true },
+  { id: "eyes", type: REMINDER_TYPE.WEEKLY, title: "พักสายตา มองไกล 20 ฟุต", days: [1, 2, 3, 4, 5], time: "15:00", times: ["15:00"], enabled: true }
 ];

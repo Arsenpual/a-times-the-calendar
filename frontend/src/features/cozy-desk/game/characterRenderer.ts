@@ -486,6 +486,7 @@ export function drawActiveCharacterOverlay(
   const charName = snapshot?.name || active.fallbackName;
   const statusKind = snapshot?.status ?? 'ready';
   const showInlineInteractCue =
+    state.showInteractPrompt !== false &&
     !state.isWorking &&
     !state.isTvOn &&
     !state.isAntigravityOpen &&

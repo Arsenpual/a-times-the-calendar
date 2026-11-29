@@ -13,7 +13,7 @@ CORE TERMS
 - Category: a named, coloured grouping for activities. Tags are separate, free-form labels used to add context.
 
 ACTIVITY MODE
-Activity Mode is the planning surface for real scheduled activities. A user can add an activity, edit its title/time/category/tags, drag it to another time or day, resize its duration, copy it, lock or unlock it, and archive it. Activities can overlap; the display supports up to three visible overlapping activities in the Week Spine. A locked activity is protected from accidental editing, but an unrelated activity may still be scheduled at the same time.
+Activity Mode is the planning surface for real scheduled activities. A user can add an activity, edit its title/time/category/tags, drag it to another time or day, resize its duration, copy it, lock or unlock it, and archive it. Activities can overlap up to three concurrent activities in the Week Spine, but two timed activities cannot share the exact same start time. If a user needs a more detailed or complex schedule, recommend using Reminder Mode to help lighten the load. A locked activity is protected from accidental editing, but an unrelated activity may still be scheduled at the same time (within the overlap and start-time limits).
 
 An all-day activity is still an ordinary activity: it spans from 00:00 on its start date to 00:00 on the next date. It appears on the Week Spine and can be opened or moved like another activity. All-day activities do not appear on the Reminder Mode timeline and do not trigger Telegram notifications.
 
@@ -94,7 +94,7 @@ const TOPICS = [
   { keywords: ["ตั้งค่าธีมและภาษา"], answer: "T.i.M.E.S. มีการตั้งค่าสำหรับเปลี่ยนธีมสว่างหรือมืด และเลือกภาษาของ UI ได้ครับ การตั้งค่าเหล่านี้ช่วยให้การอ่านตารางและการใช้งานเหมาะกับความต้องการของแต่ละคน" },
 
   // ── 4. Activity Mode / Week Spine / Activity Popup ────────────────────
-  { keywords: ["activity mode คืออะไร"], answer: "Activity Mode คือพื้นที่วางแผนกิจกรรมจริงบนตารางเวลา คุณสร้างและแก้ไขบล็อกกิจกรรมที่มีวัน เวลาเริ่ม และเวลาสิ้นสุดได้ จากนั้นดูภาพรวมผ่าน Week Spine หรือ Cycle ครับ กิจกรรมสามารถใช้หมวดหมู่และ Tag, วางทับกันได้ตามข้อจำกัดของมุมมอง, และเปิด Activity Popup เพื่อแก้ไขรายละเอียดทั้งหมด" },
+  { keywords: ["activity mode คืออะไร"], answer: "Activity Mode คือพื้นที่วางแผนกิจกรรมจริงบนตารางเวลา คุณสร้างและแก้ไขบล็อกกิจกรรมที่มีวัน เวลาเริ่ม และเวลาสิ้นสุดได้ จากนั้นดูภาพรวมผ่าน Week Spine หรือ Cycle ครับ กิจกรรมสามารถใช้หมวดหมู่และ Tag, วางซ้อนกันได้สูงสุด 3 กิจกรรม (แต่ห้ามเริ่มพร้อมกัน) และหากต้องการตารางเวลาที่มีรายละเอียดซับซ้อนขึ้น แนะนำให้ใช้ Reminder Mode เพื่อช่วยแบ่งเบาภาระได้ครับ" },
 
   // ── 5. Reminder Mode / Buffer / notification quota ────────────────────
   { keywords: ["reminder mode คืออะไร"], answer: "Reminder Mode คือพื้นที่ติดตามสิ่งที่ต้องแจ้งเตือนหรือเช็กสถานะ ซึ่งแยกจากกิจกรรมที่วางบนตารางครับ เลือกประเภท Reminder ได้ตามลักษณะงาน เช่น ครั้งเดียว รายสัปดาห์ Routine, Interval, Countdown และ Stopwatch รวมถึงตั้ง Buffer และควบคุมโควต้าการแจ้งเตือนรายวัน" },

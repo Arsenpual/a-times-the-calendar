@@ -1,10 +1,14 @@
 import { applyTimeDraft } from "../lib/planner-time-draft.js";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
-import { introducesOverlapLimitViolation } from "../../../shared/lib/timeline-layout.js";
+import {
+  detectScheduleConstraintViolation,
+  formatScheduleConstraintError
+} from "../../../shared/lib/timeline-layout.js";
 import {
   activitySaveCandidateEntries,
   buildActivityDuplicateBody,
   buildActivityMoveBody,
+  findNextAvailableDuplicateSlot,
   nextActivityCopySummary,
   overlapEntriesFromActivities
 } from "../lib/activity-mutation-logic.js";
@@ -28,6 +32,7 @@ export function createActivityCalendarActions({
   setActivityTags,
   setActivityLocked,
   deleteActivityNotification,
+  deleteActivityNotificationsBatch,
   syncActivityNotification,
   clearTokenIfExpired,
   checkConflict,
@@ -37,6 +42,10 @@ export function createActivityCalendarActions({
   loadActivities,
   refreshTagSearchIfActive
 }) {
+  const isAllDayActivity = (activity) => Boolean(activity?.start?.date && !activity?.start?.dateTime);
+
+  const sameTagList = (a, b) => a.length === b.length && a.every((tag, index) => tag === b[index]);
+
   const persistCreatedActivityMetadata = async (savedActivity, categoryId, tags) => {
     if (!savedActivity?.id) return;
     try {
@@ -45,28 +54,35 @@ export function createActivityCalendarActions({
       setError(`บันทึกกิจกรรมสำเร็จ แต่ตั้งการแจ้งเตือนไม่สำเร็จ: ${error.message}`);
     }
     const normalizedId = normalizeActivityId(savedActivity.id);
+    const nextCategoryId = categoryId || null;
+    const prevCategoryId = activityCategoryMap[normalizedId] || null;
     setActivityCategoryMap((previous) => {
       const next = { ...previous };
-      if (categoryId) next[normalizedId] = categoryId;
+      if (nextCategoryId) next[normalizedId] = nextCategoryId;
       else delete next[normalizedId];
       return next;
     });
-    try {
-      await assignActivityCategory(normalizedId, categoryId);
-    } catch (error) {
-      setError(`บันทึกหมวดหมู่ไม่สำเร็จ: ${error.message}`);
+    if (nextCategoryId !== prevCategoryId) {
+      try {
+        await assignActivityCategory(normalizedId, nextCategoryId);
+      } catch (error) {
+        setError(`บันทึกหมวดหมู่ไม่สำเร็จ: ${error.message}`);
+      }
     }
     const cleanTags = Array.isArray(tags) ? tags : [];
+    const prevTags = Array.isArray(activityTagMap[normalizedId]) ? activityTagMap[normalizedId] : [];
     setActivityTagMap((previous) => {
       const next = { ...previous };
       if (cleanTags.length > 0) next[normalizedId] = cleanTags;
       else delete next[normalizedId];
       return next;
     });
-    try {
-      await setActivityTags(normalizedId, cleanTags);
-    } catch (error) {
-      setError(`บันทึก tag ไม่สำเร็จ: ${error.message}`);
+    if (!sameTagList(cleanTags, prevTags)) {
+      try {
+        await setActivityTags(normalizedId, cleanTags);
+      } catch (error) {
+        setError(`บันทึก tag ไม่สำเร็จ: ${error.message}`);
+      }
     }
   };
 
@@ -74,8 +90,9 @@ export function createActivityCalendarActions({
     if (!calendarAccessToken) return false;
 
     const candidateEntries = activitySaveCandidateEntries({ activities, existingId, activityBody });
-    if (introducesOverlapLimitViolation(overlapEntriesFromActivities(activities), candidateEntries)) {
-      throw new Error("บันทึกไม่ได้: ช่วงเวลานี้มีกิจกรรมซ้อนกันเกิน 3 รายการ");
+    const violation = detectScheduleConstraintViolation(overlapEntriesFromActivities(activities), candidateEntries);
+    if (violation) {
+      throw new Error(formatScheduleConstraintError(violation, "บันทึกไม่ได้"));
     }
 
     let conflictDetected = false;
@@ -114,14 +131,16 @@ export function createActivityCalendarActions({
     const plannedEntries = items.map((item, index) => ({
       id: `plan-${index}`,
       start: new Date(item?.activityBody?.start?.dateTime || ""),
-      end: new Date(item?.activityBody?.end?.dateTime || "")
+      end: new Date(item?.activityBody?.end?.dateTime || ""),
+      isAllDay: isAllDayActivity(item?.activityBody)
     }));
     if (plannedEntries.some((entry) => !Number.isFinite(entry.start.getTime()) || !Number.isFinite(entry.end.getTime()) || entry.end <= entry.start)) {
       throw new Error("แผนมีวันเวลาที่ไม่ถูกต้อง");
     }
     const existingEntries = overlapEntriesFromActivities(activities);
-    if (introducesOverlapLimitViolation(existingEntries, [...existingEntries, ...plannedEntries])) {
-      throw new Error("สร้างแผนไม่ได้: ช่วงเวลานี้มีกิจกรรมซ้อนกันเกิน 3 รายการ");
+    const planViolation = detectScheduleConstraintViolation(existingEntries, [...existingEntries, ...plannedEntries]);
+    if (planViolation) {
+      throw new Error(formatScheduleConstraintError(planViolation, "สร้างแผนไม่ได้"));
     }
 
     const created = [];
@@ -160,12 +179,14 @@ export function createActivityCalendarActions({
     if (!calendarAccessToken) return false;
     if (changes.length === 0) return true;
     const changesById = new Map(changes.map((change) => [change.id, change]));
-    const candidateEntries = overlapEntriesFromActivities(activities).map((entry) => {
+    const existingEntries = overlapEntriesFromActivities(activities);
+    const candidateEntries = existingEntries.map((entry) => {
       const change = changesById.get(entry.id);
       return change ? { ...entry, start: change.start, end: change.end } : entry;
     });
-    if (introducesOverlapLimitViolation(overlapEntriesFromActivities(activities), candidateEntries)) {
-      setError("บันทึกไม่ได้: ช่วงเวลานี้มีกิจกรรมซ้อนกันเกิน 3 รายการ");
+    const timeViolation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
+    if (timeViolation) {
+      setError(formatScheduleConstraintError(timeViolation, "บันทึกไม่ได้"));
       return false;
     }
     const failures = [];
@@ -238,27 +259,40 @@ export function createActivityCalendarActions({
       throw error;
     }
     setActivities((previous) => previous.filter((activity) => activity.id !== activityId));
-    deleteActivityNotification(activityId).catch(() => {});
+    if (!isAllDayActivity(deletedActivity)) {
+      deleteActivityNotification(activityId).catch(() => {});
+    }
     if (!isRecurringOccurrence) {
+      const hadCategory = Boolean(activityCategoryMap[normalizedId]);
       setActivityCategoryMap((previous) => {
+        if (!previous[normalizedId]) return previous;
         const next = { ...previous };
         delete next[normalizedId];
         return next;
       });
-      await assignActivityCategory(normalizedId, null).catch(() => {});
+      if (hadCategory) {
+        await assignActivityCategory(normalizedId, null).catch(() => {});
+      }
+      const hadTags = Array.isArray(activityTagMap[normalizedId]) && activityTagMap[normalizedId].length > 0;
       setActivityTagMap((previous) => {
+        if (!previous[normalizedId]?.length) return previous;
         const next = { ...previous };
         delete next[normalizedId];
         return next;
       });
-      await setActivityTags(normalizedId, []).catch(() => {});
+      if (hadTags) {
+        await setActivityTags(normalizedId, []).catch(() => {});
+      }
+      const hadLock = Boolean(lockedActivities[normalizedId]);
       setLockedActivities((previous) => {
         if (!previous[normalizedId]) return previous;
         const next = { ...previous };
         delete next[normalizedId];
         return next;
       });
-      await setActivityLocked(normalizedId, false).catch(() => {});
+      if (hadLock) {
+        await setActivityLocked(normalizedId, false).catch(() => {});
+      }
     }
     await loadActivities();
     refreshTagSearchIfActive();
@@ -267,11 +301,14 @@ export function createActivityCalendarActions({
 
   const handleDeleteSeries = async (recurringEventId) => {
     if (!calendarAccessToken) return;
-    const seriesActivityIds = activities
-      .filter((activity) => activity.recurringEventId === recurringEventId || activity.id === recurringEventId)
-      .map((activity) => activity.id);
-    const normalizedSeriesIds = seriesActivityIds.map(normalizeActivityId);
-    if (normalizedSeriesIds.some((id) => lockedActivities[id])) {
+    const seriesActivities = activities.filter(
+      (activity) => activity.recurringEventId === recurringEventId || activity.id === recurringEventId
+    );
+    const seriesActivityIds = seriesActivities.map((activity) => activity.id);
+    const uniqueNormalizedSeriesIds = [
+      ...new Set([normalizeActivityId(recurringEventId), ...seriesActivityIds.map(normalizeActivityId)].filter(Boolean))
+    ];
+    if (uniqueNormalizedSeriesIds.some((id) => lockedActivities[id])) {
       throw new Error("บางกิจกรรมในชุดนี้ถูกล็อกไว้ — ปลดล็อกทั้งหมดก่อนลบทั้งชุด");
     }
     try {
@@ -281,42 +318,77 @@ export function createActivityCalendarActions({
       throw error;
     }
     setActivities((previous) => previous.filter((activity) => activity.recurringEventId !== recurringEventId && activity.id !== recurringEventId));
-    await Promise.all(seriesActivityIds.map((id) => deleteActivityNotification(id).catch(() => {})));
-    setActivityCategoryMap((previous) => {
-      const next = { ...previous };
-      for (const id of normalizedSeriesIds) delete next[id];
-      return next;
-    });
-    await Promise.all([...new Set(normalizedSeriesIds)].map((id) => assignActivityCategory(id, null).catch(() => {})));
-    setActivityTagMap((previous) => {
-      const next = { ...previous };
-      for (const id of normalizedSeriesIds) delete next[id];
-      return next;
-    });
-    await Promise.all([...new Set(normalizedSeriesIds)].map((id) => setActivityTags(id, []).catch(() => {})));
-    setLockedActivities((previous) => {
-      const next = { ...previous };
-      let changed = false;
-      for (const id of normalizedSeriesIds) {
-        if (next[id]) {
-          delete next[id];
-          changed = true;
-        }
+
+    const allSeriesAreAllDay = seriesActivities.length > 0 && seriesActivities.every(isAllDayActivity);
+    const timedNotificationIds = allSeriesAreAllDay
+      ? []
+      : [...new Set([recurringEventId, ...seriesActivities.filter((activity) => !isAllDayActivity(activity)).map((activity) => activity.id)].filter(Boolean))];
+    if (timedNotificationIds.length > 0) {
+      if (typeof deleteActivityNotificationsBatch === "function") {
+        await deleteActivityNotificationsBatch(timedNotificationIds).catch(() => {});
+      } else {
+        await Promise.all(timedNotificationIds.map((id) => deleteActivityNotification(id).catch(() => {})));
       }
-      return changed ? next : previous;
-    });
-    await Promise.all([...new Set(normalizedSeriesIds)].map((id) => setActivityLocked(id, false).catch(() => {})));
+    }
+
+    const categoryIdsToClear = uniqueNormalizedSeriesIds.filter((id) => Boolean(activityCategoryMap[id]));
+    if (categoryIdsToClear.length > 0) {
+      setActivityCategoryMap((previous) => {
+        const next = { ...previous };
+        for (const id of categoryIdsToClear) delete next[id];
+        return next;
+      });
+      await Promise.all(categoryIdsToClear.map((id) => assignActivityCategory(id, null).catch(() => {})));
+    }
+
+    const tagIdsToClear = uniqueNormalizedSeriesIds.filter(
+      (id) => Array.isArray(activityTagMap[id]) && activityTagMap[id].length > 0
+    );
+    if (tagIdsToClear.length > 0) {
+      setActivityTagMap((previous) => {
+        const next = { ...previous };
+        for (const id of tagIdsToClear) delete next[id];
+        return next;
+      });
+      await Promise.all(tagIdsToClear.map((id) => setActivityTags(id, []).catch(() => {})));
+    }
+
+    const lockIdsToClear = uniqueNormalizedSeriesIds.filter((id) => Boolean(lockedActivities[id]));
+    if (lockIdsToClear.length > 0) {
+      setLockedActivities((previous) => {
+        const next = { ...previous };
+        let changed = false;
+        for (const id of lockIdsToClear) {
+          if (next[id]) {
+            delete next[id];
+            changed = true;
+          }
+        }
+        return changed ? next : previous;
+      });
+      await Promise.all(lockIdsToClear.map((id) => setActivityLocked(id, false).catch(() => {})));
+    }
+
     await loadActivities();
     refreshTagSearchIfActive();
   };
 
   const handleDuplicateActivity = async (activity, timeOverride = null) => {
     if (!calendarAccessToken) return;
+    const effectiveTimeOverride = timeOverride || findNextAvailableDuplicateSlot({ activities, activity });
     const body = buildActivityDuplicateBody({
       activity,
       summary: nextActivityCopySummary(activities, activity.summary),
-      timeOverride
+      timeOverride: effectiveTimeOverride
     });
+    const existingEntries = overlapEntriesFromActivities(activities);
+    const candidateEntries = activitySaveCandidateEntries({ activities, existingId: null, activityBody: body });
+    const duplicateViolation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
+    if (duplicateViolation) {
+      const message = formatScheduleConstraintError(duplicateViolation, "ทำสำเนาไม่ได้");
+      setError(message);
+      throw new Error(message);
+    }
     let created;
     try {
       created = await createActivity(calendarAccessToken, body);
@@ -361,6 +433,18 @@ export function createActivityCalendarActions({
       || activities.find((item) => normalizeActivityId(item.id) === normalizedId);
     if (!activity) return false;
     const body = buildActivityMoveBody({ activity, dateStr, savedTimeChanges });
+    const existingEntries = overlapEntriesFromActivities(activities);
+    const candidateEntries = activitySaveCandidateEntries({
+      activities,
+      existingId: activity.id,
+      activityBody: body
+    });
+    const moveViolation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
+    if (moveViolation) {
+      const message = formatScheduleConstraintError(moveViolation, "ย้ายกิจกรรมไม่ได้");
+      setError(message);
+      throw new Error(message);
+    }
     const conflict = await checkConflict(activity.id);
     try {
       const savedActivity = await updateActivity(calendarAccessToken, activity.id, body);

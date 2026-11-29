@@ -106,6 +106,8 @@ import {
 import { stepMinaNpcSimulation } from './minaNpcSimulation';
 
 
+const INTERACT_PROMPT_VISIBLE_SEC = 2;
+
 export function stepGameCanvasFrame(stateCtx: any, dt: number, tick: number) {
   const {
     plantWateringAnimRef,
@@ -145,6 +147,7 @@ export function stepGameCanvasFrame(stateCtx: any, dt: number, tick: number) {
     aiStudioTargetRef,
     aiStudioRepathTimerRef,
     nearestKeyRef,
+    nearestPromptRef,
     clickMarkerRef,
     dynamicViewRef,
     dragStateRef,
@@ -464,22 +467,36 @@ export function stepGameCanvasFrame(stateCtx: any, dt: number, tick: number) {
         }
       }
 
-      // Nearest interactable detection (hidden while seated; standing up clears seat)
-      if (state === 'PLAYING' && !modalOpen) {
-        const nearest = player.isSitting
-          ? null
-          : getEffectiveNearestInteractable(
+      // Nearest interactable detection (hidden while seated; standing up clears seat).
+      // The [E] prompt banner/tag displays for 2 seconds per approach, while pressing E remains active.
+      const activeNearest =
+        state === 'PLAYING' && !modalOpen && !player.isSitting
+          ? getEffectiveNearestInteractable(
               player,
               mina,
               greenCar,
               agyEngagedRef.current,
               aiStudioEngagedRef.current
-            );
-        const nextKey = nearest ? `${nearest.id}:${nearest.label}` : null;
-        if (nextKey !== nearestKeyRef.current) {
-          nearestKeyRef.current = nextKey;
-          propsRef.current.onNearestChange(nearest);
+            )
+          : null;
+      const activeNearestKey = activeNearest ? `${activeNearest.id}:${activeNearest.label}` : null;
+      if (nearestPromptRef?.current) {
+        if (activeNearestKey !== nearestPromptRef.current.key) {
+          nearestPromptRef.current.key = activeNearestKey;
+          nearestPromptRef.current.elapsed = 0;
+        } else if (activeNearestKey !== null) {
+          nearestPromptRef.current.elapsed += dt;
         }
+      }
+      const showInteractPrompt =
+        activeNearestKey !== null &&
+        (!nearestPromptRef?.current ||
+          nearestPromptRef.current.elapsed < INTERACT_PROMPT_VISIBLE_SEC);
+
+      const nextHudKey = showInteractPrompt ? activeNearestKey : null;
+      if (nextHudKey !== nearestKeyRef.current) {
+        nearestKeyRef.current = nextHudKey;
+        propsRef.current.onNearestChange(showInteractPrompt ? activeNearest : null);
       }
 
       if (pinboardGlowTickRef.current > 0) {
@@ -626,16 +643,6 @@ export function stepGameCanvasFrame(stateCtx: any, dt: number, tick: number) {
       const canvas = canvasRef.current;
       const ctx = canvas?.getContext('2d');
       if (ctx) {
-        const nearest =
-          state === 'PLAYING' && !modalOpen && !player.isSitting
-            ? getEffectiveNearestInteractable(
-                player,
-                mina,
-                greenCar,
-                agyEngagedRef.current,
-                aiStudioEngagedRef.current
-              )
-            : null;
         renderHouseScene(ctx, {
           player,
           mina,
@@ -653,7 +660,8 @@ export function stepGameCanvasFrame(stateCtx: any, dt: number, tick: number) {
           timeOfDay: tod,
           assistantMood: mood,
           minaBubbleText: bubble,
-          nearestInteractable: nearest,
+          nearestInteractable: activeNearest,
+          showInteractPrompt,
           clickTarget: clickMarkerRef.current,
           tick,
           isWorking: state === 'WORKING',
@@ -678,6 +686,7 @@ export function stepGameCanvasFrame(stateCtx: any, dt: number, tick: number) {
           characterStatuses: propsRef.current.characterStatuses,
           clockAnnouncement: propsRef.current.clockAnnouncement,
           clockCountdown: propsRef.current.clockCountdown,
+          roomNotebookStatuses: propsRef.current.roomNotebookStatuses,
           camera: { x: cam.x, y: cam.y, zoom: cam.zoom },
           inspectHover,
           viewW: vp.viewW,

@@ -21,7 +21,8 @@ import {
 } from "../api/locks.js";
 import {
   saveActivityNotification as rawSaveActivityNotification,
-  deleteActivityNotification as rawDeleteActivityNotification
+  deleteActivityNotification as rawDeleteActivityNotification,
+  deleteActivityNotificationsBatch as rawDeleteActivityNotificationsBatch
 } from "../api/notifications.js";
 import { activityDate } from "../../../shared/lib/date-utils.js";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
@@ -68,6 +69,7 @@ export function useActivityMutations({
   const setActivityLocked = guardTask(rawSetActivityLocked);
   const saveActivityNotification = guardTask(rawSaveActivityNotification);
   const deleteActivityNotification = guardTask(rawDeleteActivityNotification);
+  const deleteActivityNotificationsBatch = guardTask(rawDeleteActivityNotificationsBatch);
 
   const setCalendarAccessToken = guardCallback(rawSetCalendarAccessToken);
   const setActivities = guardCallback(rawSetActivities);
@@ -151,6 +153,7 @@ export function useActivityMutations({
     setActivityTags,
     setActivityLocked,
     deleteActivityNotification,
+    deleteActivityNotificationsBatch,
     syncActivityNotification,
     clearTokenIfExpired,
     checkConflict,

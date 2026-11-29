@@ -10,13 +10,31 @@ test("unrelated calendar overcrowding does not invalidate a free draft", () => {
   assert.equal(assessDraftSchedule(draft, { activities }).status, "available");
 });
 
-test("a draft may share a time range with up to three activities", () => {
+test("a draft may share a time range with up to three activities when start times differ", () => {
   const schedule = assessDraftSchedule(draft, { activities: [
     activity("one", "งานหนึ่ง", "2026-09-16T09:30", "2026-09-16T10:30"),
-    activity("two", "งานสอง", "2026-09-16T10:00", "2026-09-16T11:00")
+    activity("two", "งานสอง", "2026-09-16T09:45", "2026-09-16T11:00")
   ] });
   assert.equal(schedule.status, "available");
   assert.equal(schedule.conflicts.length, 2);
+});
+
+test("a draft sharing the exact start time with a timed activity is blocked and offers nearby alternatives", () => {
+  const schedule = assessDraftSchedule(draft, { activities: [
+    activity("one", "งานหนึ่ง", "2026-09-16T10:00", "2026-09-16T11:00")
+  ] });
+  assert.equal(schedule.status, "same-start-time");
+  assert.equal(schedule.conflicts.length, 1);
+  assert.equal(schedule.alternatives.length, 3);
+  assert.ok(schedule.alternatives.every((alternative) => alternative.startLocal !== draft.startLocal));
+});
+
+test("an existing all-day event does not cause a same-start-time collision at midnight", () => {
+  const midnightDraft = { title: "งานเที่ยงคืน", startLocal: "2026-09-16T00:00", endLocal: "2026-09-16T01:00", allDay: false };
+  const schedule = assessDraftSchedule(midnightDraft, { activities: [
+    { id: "all-day", title: "ทั้งวัน", startLocal: "2026-09-16T00:00", endLocal: "2026-09-17T00:00", allDay: true }
+  ] });
+  assert.equal(schedule.status, "available");
 });
 
 test("a fourth overlapping activity is blocked and offers nearby alternatives", () => {

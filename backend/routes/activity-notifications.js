@@ -1,12 +1,21 @@
 const express = require("express");
-const { activityNotificationsCol } = require("../lib/firestore-db.js");
+const { db, activityNotificationsCol } = require("../lib/firestore-db.js");
 
 const router = express.Router();
 const MAX_TITLE_LENGTH = 300;
+const MAX_BATCH_DELETE_IDS = 100;
+
+function isValidActivityId(value) {
+  if (typeof value !== "string") return false;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 500) return false;
+  if (trimmed === "." || trimmed === ".." || trimmed.includes("/")) return false;
+  return true;
+}
 
 function validPayload(body) {
   if (!body || typeof body !== "object") return null;
-  if (typeof body.activityId !== "string" || !body.activityId.trim() || body.activityId.length > 500) return null;
+  if (!isValidActivityId(body.activityId)) return null;
   if (typeof body.title !== "string" || !body.title.trim() || body.title.length > MAX_TITLE_LENGTH) return null;
   if (!Number.isFinite(body.startAt)) return null;
   if (body.endAt !== undefined && body.endAt !== null && !Number.isFinite(body.endAt)) return null;
@@ -17,6 +26,37 @@ function validPayload(body) {
     endAt: body.endAt ?? null
   };
 }
+
+// POST /api/activity-notifications/batch-delete — ลบ mirror แจ้งเตือนหลายรายการ
+// ในคำขอเดียว (ใช้ตอนลบกิจกรรมทำซ้ำทั้งชุดเพื่อลดจำนวน mutation request).
+router.post("/batch-delete", async (req, res, next) => {
+  try {
+    const rawIds = req.body?.activityIds;
+    if (!Array.isArray(rawIds) || rawIds.length === 0 || rawIds.length > MAX_BATCH_DELETE_IDS) {
+      return res.status(400).json({ error: `activityIds ต้องเป็นรายการความยาว 1 ถึง ${MAX_BATCH_DELETE_IDS} รายการ` });
+    }
+    const uniqueIds = [];
+    const seen = new Set();
+    for (const id of rawIds) {
+      if (!isValidActivityId(id)) {
+        return res.status(400).json({ error: "รหัสกิจกรรมไม่ถูกต้อง" });
+      }
+      if (!seen.has(id)) {
+        seen.add(id);
+        uniqueIds.push(id);
+      }
+    }
+    const col = activityNotificationsCol(req.userId);
+    const batch = db.batch();
+    for (const id of uniqueIds) {
+      batch.delete(col.doc(id));
+    }
+    await batch.commit();
+    res.json({ deleted: uniqueIds.length });
+  } catch (error) {
+    next(error);
+  }
+});
 
 // PUT /api/activity-notifications/:activityId — upsert mirror หลัง Google
 // Calendar save สำเร็จเท่านั้น; past activity จะไม่ถูก arm ให้แจ้งย้อนหลัง.
@@ -43,6 +83,9 @@ router.put("/:activityId", async (req, res, next) => {
 
 router.delete("/:activityId", async (req, res, next) => {
   try {
+    if (!isValidActivityId(req.params.activityId)) {
+      return res.status(400).json({ error: "รหัสกิจกรรมไม่ถูกต้อง" });
+    }
     await activityNotificationsCol(req.userId).doc(req.params.activityId).delete();
     res.status(204).send();
   } catch (error) {

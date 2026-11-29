@@ -273,11 +273,24 @@ app.use("/api", (req, res) => {
 const frontendDistDir = path.resolve(__dirname, "../frontend/dist");
 const frontendIndexHtml = path.join(frontendDistDir, "index.html");
 if (fs.existsSync(frontendIndexHtml)) {
-  app.use(express.static(frontendDistDir));
+  app.use(express.static(frontendDistDir, {
+    setHeaders(res, filePath) {
+      if (filePath === frontendIndexHtml) {
+        res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+      }
+    }
+  }));
   app.get("*", (req, res, next) => {
-    if (req.path.startsWith("/api/") || req.path.startsWith("/oauth/")) {
+    if (
+      req.path.startsWith("/api/") ||
+      req.path.startsWith("/oauth/") ||
+      req.path.startsWith("/assets/") ||
+      /\.(?:js|mjs|cjs|css|map|png|jpe?g|webp|gif|svg|ico|woff2?|ttf|json)$/i.test(req.path)
+    ) {
+      res.setHeader("Cache-Control", "no-store");
       return next();
     }
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
     return res.sendFile(frontendIndexHtml);
   });
 }

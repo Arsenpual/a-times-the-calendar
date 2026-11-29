@@ -34,11 +34,19 @@ function PlannerEventBar({ item, isAligned, timeText, isDisabled, onContextMenu,
     };
 
     update();
-    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(update) : null;
+    let rafId = null;
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(() => {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        update();
+      });
+    }) : null;
     observer?.observe(buttonEl);
     document.fonts?.ready?.then(update);
     return () => {
       cancelled = true;
+      if (rafId !== null) cancelAnimationFrame(rafId);
       observer?.disconnect();
     };
   }, [item.title, durationText, item.startMinute, item.endMinute]);
@@ -71,7 +79,7 @@ function PlannerEventBar({ item, isAligned, timeText, isDisabled, onContextMenu,
 export default function ActivityDailyPlanner({ id, timeChanges, day, activities, categories, activityCategoryMap, lockedActivities, loading, onClose, onAddActivity, onEditActivity, onContextMenu }) {
   const { timedSegments, allDayActivities } = useMemo(() => buildWeekSpineData({ activities, weekStart: day, weekEnd: day, categories, activityCategoryMap, lockedActivities }), [activities, day, categories, activityCategoryMap, lockedActivities]);
   const layout = useMemo(() => buildDailyPlannerLayout(timedSegments, day), [timedSegments, day]);
-  const { beginDrag, suppressClick, preview, ghost } = usePlannerDrag({ day, changes: timeChanges });
+  const { beginDrag, suppressClick, preview, ghost } = usePlannerDrag({ day, activities, changes: timeChanges });
   const all = [...allDayActivities, ...layout.items];
   const draft = timeChanges.dragPreview;
   const minute = date => date.getHours() * 60 + date.getMinutes();

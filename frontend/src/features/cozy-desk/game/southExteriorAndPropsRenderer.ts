@@ -55,6 +55,7 @@ import {
 } from './houseMap';
 
 import { drawGardenShrub, drawGardenTree, pxRect } from './westBedroomRenderer';
+import { drawRoomNotebook } from './upperRoomsFurnitureRenderer';
 
 function drawGreenCarSprite(
   ctx: CanvasRenderingContext2D,
@@ -260,12 +261,19 @@ export function drawSouthRoomsFurniture(
   pxRect(ctx, ctxX + 7, ctxY + 8, 9, 10, '#C98A63');
   pxRect(ctx, ctxX + 5, ctxY + 1, 13, 8, '#FAF2DF');
   pxRect(ctx, ctxX + 7, ctxY + 2, 9, 5, '#FFF5C4');
-  pxRect(ctx, ctxX + 27, ctxY + 8, 13, 9, '#D8CFC2');
-  pxRect(ctx, ctxX + 29, ctxY + 10, 9, 5, '#EDE6DA');
-  pxRect(ctx, ctxX + 32, ctxY + 11, 4, 2, '#E8C57B');
-  pxRect(ctx, ctxX + 52, ctxY + 6, 10, 11, '#5F8476');
-  pxRect(ctx, ctxX + 54, ctxY - 2, 2, 9, '#E4CFA9');
-  pxRect(ctx, ctxX + 58, ctxY - 1, 2, 8, '#D7BA8B');
+  pxRect(ctx, ctxX + 20, ctxY + 8, 11, 9, '#D8CFC2');
+  pxRect(ctx, ctxX + 22, ctxY + 10, 7, 5, '#EDE6DA');
+  pxRect(ctx, ctxX + 24, ctxY + 11, 4, 2, '#E8C57B');
+  // Entryway notebook resting on walnut console table
+  drawRoomNotebook(ctx, ctxX + 35, ctxY + 7, {
+    coverDark: '#881337',
+    coverMain: '#BE123C',
+    coverLight: '#E11D48',
+    ribbon: '#FDE68A',
+  });
+  pxRect(ctx, ctxX + 57, ctxY + 6, 10, 11, '#5F8476');
+  pxRect(ctx, ctxX + 59, ctxY - 2, 2, 9, '#E4CFA9');
+  pxRect(ctx, ctxX + 63, ctxY - 1, 2, 8, '#D7BA8B');
 
   // 2. West Cushioned Wooden Shoe Bench & Shoe Rack (cols 10.1..11.25, rows 25.35..27.65)
   const sbX = Math.round(1.1 * TILE + CORE_OFFSET_X);
@@ -441,14 +449,20 @@ export function drawSouthRoomsFurniture(
   pxRect(ctx, wbX + 3, wbY + 2, wbW - 6, wbH - 8, '#A6784E'); // Butcher-block wood benchtop
   pxRect(ctx, wbX + 4, wbY + 3, wbW - 8, 2, '#C2956A');
   pxRect(ctx, wbX + 4, wbY + wbH - 6, wbW - 8, 4, '#3B424C'); // Steel frame shelf
-  // Bench vise, red toolbox & cordless drill on benchtop
+  // Bench vise, red toolbox, Garage notebook & cordless drill on benchtop
   pxRect(ctx, wbX + 8, wbY + 7, 10, 9, '#334155');
   pxRect(ctx, wbX + 10, wbY + 9, 6, 4, '#94A3B8');
-  pxRect(ctx, wbX + 28, wbY + 6, 22, 12, '#B91C1C');
-  pxRect(ctx, wbX + 30, wbY + 8, 18, 8, '#DC2626');
-  pxRect(ctx, wbX + 35, wbY + 5, 8, 3, '#E2E8F0'); // Toolbox handle
-  pxRect(ctx, wbX + 64, wbY + 8, 12, 8, '#EAB308'); // Cordless drill
-  pxRect(ctx, wbX + 76, wbY + 10, 6, 3, '#475569');
+  pxRect(ctx, wbX + 22, wbY + 6, 22, 12, '#B91C1C');
+  pxRect(ctx, wbX + 24, wbY + 8, 18, 8, '#DC2626');
+  pxRect(ctx, wbX + 29, wbY + 5, 8, 3, '#E2E8F0'); // Toolbox handle
+  drawRoomNotebook(ctx, wbX + 49, wbY + 6, {
+    coverDark: '#1E293B',
+    coverMain: '#475569',
+    coverLight: '#64748B',
+    ribbon: '#F59E0B',
+  });
+  pxRect(ctx, wbX + 72, wbY + 8, 12, 8, '#EAB308'); // Cordless drill
+  pxRect(ctx, wbX + 84, wbY + 10, 6, 3, '#475569');
 
   // 6b. Rolling Red Mechanic Tool Chest (cols 25.8..27.2, rows 22.0..22.85)
   const tcX = Math.round(25.8 * TILE);
@@ -664,6 +678,13 @@ export function drawSouthRoomsFurniture(
   pxRect(ctx, hyX + 26, hyY + 4, 15, 21, '#8C5F3C');
   pxRect(ctx, hyX + 28, hyY + 6, 11, 6, '#FAF6F0'); // Rolled white towels
   pxRect(ctx, hyX + 28, hyY + 14, 11, 6, '#6F9486'); // Rolled sage towels
+  // Home Gym notebook resting atop the oak towel cabinet
+  drawRoomNotebook(ctx, hyX + 25, hyY - 6, {
+    coverDark: '#9A3412',
+    coverMain: '#EA580C',
+    coverLight: '#F97316',
+    ribbon: '#FDE047',
+  });
   // Woven storage basket with yoga blocks & jump rope below cooler
   pxRect(ctx, hyX + 10, hyY + 31, 28, 20, '#8A633C');
   pxRect(ctx, hyX + 12, hyY + 33, 24, 16, '#B88D5E');

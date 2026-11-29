@@ -4,6 +4,7 @@ import { AntigravityModal } from './AntigravityModal';
 import { DriveTableModal } from './DriveTableModal';
 import { GrandfatherClockScheduleModal } from './GrandfatherClockScheduleModal';
 import { MailboxModal } from './MailboxModal';
+import { RoomNotebookModal } from './RoomNotebookModal';
 import { SaveToDriveModal } from './SaveToDriveModal';
 import { SleepQuestModal } from './SleepQuestModal';
 import { TasksPinboardModal } from './TasksPinboardModal';
@@ -17,8 +18,11 @@ import type {
   AssistantTaskDelivery,
   CharacterId,
   CharacterStatusMap,
+  CozyReminderBridge,
   DailySleepRecord,
   GoogleTask,
+  RoomNotebookRoomId,
+  RoomNotebookStatusSummary,
   TvFeedItem,
   WorldToast,
 } from '../types/game';
@@ -111,6 +115,13 @@ export interface CozyModalsLayerProps {
   onRefreshTodayActivities?: () => void;
   onPreviewActivityChime?: (activity: ClockDayActivityItem) => void;
   onSwitchToActivityMode?: () => void;
+  activeNotebookRoom?: RoomNotebookRoomId | null;
+  setActiveNotebookRoom?: React.Dispatch<React.SetStateAction<RoomNotebookRoomId | null>>;
+  roomNotebookStatuses?: Record<RoomNotebookRoomId, RoomNotebookStatusSummary>;
+  cozyReminderBridge?: CozyReminderBridge | null;
+  notebookNowMs?: number;
+  onAcknowledgeIntervalAlert?: (alertKey: string) => void;
+  onSwitchToReminderMode?: () => void;
 }
 
 export function CozyModalsLayer({
@@ -181,6 +192,13 @@ export function CozyModalsLayer({
   onRefreshTodayActivities,
   onPreviewActivityChime,
   onSwitchToActivityMode,
+  activeNotebookRoom = null,
+  setActiveNotebookRoom,
+  roomNotebookStatuses,
+  cozyReminderBridge = null,
+  notebookNowMs = Date.now(),
+  onAcknowledgeIntervalAlert,
+  onSwitchToReminderMode,
 }: CozyModalsLayerProps) {
   return (
     <>
@@ -379,6 +397,18 @@ export function CozyModalsLayer({
         onSwitchToActivityMode={onSwitchToActivityMode}
         onClose={() => onCloseClockSchedule?.()}
       />
+      {activeNotebookRoom && roomNotebookStatuses && (
+        <RoomNotebookModal
+          roomId={activeNotebookRoom}
+          roomNotebookStatuses={roomNotebookStatuses}
+          cozyReminderBridge={cozyReminderBridge}
+          nowMs={notebookNowMs}
+          onAcknowledgeIntervalAlert={(alertKey) => onAcknowledgeIntervalAlert?.(alertKey)}
+          onSelectRoom={(nextRoom) => setActiveNotebookRoom?.(nextRoom)}
+          onSwitchToReminderMode={onSwitchToReminderMode}
+          onClose={() => setActiveNotebookRoom?.(null)}
+        />
+      )}
     </>
   );
 }

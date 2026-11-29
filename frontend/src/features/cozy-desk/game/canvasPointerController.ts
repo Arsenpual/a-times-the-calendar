@@ -57,6 +57,7 @@ import {
   isDiningChairSeatId,
   isPointInsideCar,
   isPointInShowerWetZone,
+  isRoomNotebookInteractableId,
   MAILBOX_RECT,
   MAP_COLS,
   MAP_ROWS,
@@ -310,6 +311,18 @@ export function createCanvasPointerHandlers(ctx: any) {
         propsRef.current.onDismissMinaMenu();
       }
       propsRef.current.onInteract('sleep_log');
+      return;
+    }
+
+    // Room Reminder Notebooks can only be clicked strictly inside the notebook frame itself
+    if (
+      isRoomNotebookInteractableId(clickedObj?.id) &&
+      (propsRef.current.gameState === 'PLAYING' || propsRef.current.gameState === 'WORKING')
+    ) {
+      if (propsRef.current.isMinaMenuOpen) {
+        propsRef.current.onDismissMinaMenu();
+      }
+      propsRef.current.onInteract(clickedObj.id);
       return;
     }
 

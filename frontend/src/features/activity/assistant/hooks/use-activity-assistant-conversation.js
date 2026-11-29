@@ -38,6 +38,10 @@ function toAssistantInsightContext(insight) {
   return metrics.length ? { type: insight.type, metrics } : null;
 }
 
+function isBlockedScheduleStatus(status) {
+  return status === "overlap-limit" || status === "same-start-time";
+}
+
 function describeScheduleConflict(schedule) {
   const conflicts = Array.isArray(schedule?.conflicts)
     ? schedule.conflicts
@@ -47,7 +51,10 @@ function describeScheduleConflict(schedule) {
     .map((activity) => `${activity.title}${activity.locked ? " 🔒" : ""}`);
   const suffix =
     conflicts.length > 3 ? ` และอีก ${conflicts.length - 3} กิจกรรม` : "";
-  return `ช่วงเวลาที่ร่างไว้มีงานซ้อนกันเกิน 3 รายการ${labels.length ? `: ${labels.join(", ")}${suffix}` : ""}\nเลือกช่วงเวลาใกล้เคียงด้านล่าง หรือแก้ไขเวลาเองในฟอร์มได้ครับ`;
+  const reason = schedule?.status === "same-start-time"
+    ? `ห้ามมีกิจกรรมที่มีเวลาเริ่มพร้อมกัน${labels.length ? ` (ชนเวลาเริ่มกับ: ${labels.join(", ")}${suffix})` : ""}`
+    : `ช่วงเวลาที่ร่างไว้มีงานซ้อนกันเกิน 3 รายการ${labels.length ? `: ${labels.join(", ")}${suffix}` : ""}`;
+  return `${reason}\nเลือกช่วงเวลาใกล้เคียงด้านล่าง หรือหากต้องการตารางเวลาที่มีรายละเอียดซับซ้อนขึ้น แนะนำให้ไปใช้ Reminder Mode เพื่อช่วยแบ่งเบาภาระได้ครับ`;
 }
 
 function resolveGuidedDateInput(text, today = new Date()) {
@@ -493,7 +500,7 @@ export function useActivityAssistantConversation({
         lockedActivities,
       );
       const schedule = localSchedule;
-      if (schedule?.status === "overlap-limit") {
+      if (isBlockedScheduleStatus(schedule?.status)) {
         const resolution = {
           formDraft: activityDraft,
           alternatives: schedule.alternatives || [],
@@ -909,7 +916,7 @@ export function useActivityAssistantConversation({
           lockedActivities,
         );
         const schedule = localSchedule;
-        if (schedule?.status === "overlap-limit") {
+        if (isBlockedScheduleStatus(schedule?.status)) {
           const resolution = {
             formDraft: popupHandoff.values.formDraft,
             alternatives: schedule.alternatives || [],
@@ -997,9 +1004,11 @@ export function useActivityAssistantConversation({
       activities,
       lockedActivities,
     );
-    if (schedule.status === "overlap-limit") {
+    if (isBlockedScheduleStatus(schedule.status)) {
       setError(
-        "ตารางเปลี่ยนแล้ว ช่วงเวลานี้ชนเกิน 3 กิจกรรม กรุณาร่างใหม่หรือเลือกเวลาอื่น",
+        schedule.status === "same-start-time"
+          ? "ตารางเปลี่ยนแล้ว ช่วงเวลานี้มีกิจกรรมเริ่มพร้อมกัน กรุณาเลือกเวลาอื่น หรือใช้ Reminder Mode เพื่อช่วยแบ่งเบาภาระ"
+          : "ตารางเปลี่ยนแล้ว ช่วงเวลานี้ชนเกิน 3 กิจกรรม กรุณาร่างใหม่หรือเลือกเวลาอื่น หรือใช้ Reminder Mode เพื่อช่วยแบ่งเบาภาระ",
       );
       return;
     }
@@ -1021,8 +1030,12 @@ export function useActivityAssistantConversation({
     const formDraft = option?.draft;
     if (!formDraft?.startLocal || !formDraft?.endLocal) return;
     const schedule = assessAssistantDraftOverlap(formDraft, activities, lockedActivities);
-    if (schedule.status === "overlap-limit") {
-      setError("ตารางเปลี่ยนแล้ว ช่วงเวลานี้ชนเกิน 3 กิจกรรม กรุณาหาช่วงเวลาใหม่อีกครั้ง");
+    if (isBlockedScheduleStatus(schedule.status)) {
+      setError(
+        schedule.status === "same-start-time"
+          ? "ตารางเปลี่ยนแล้ว ช่วงเวลานี้มีกิจกรรมเริ่มพร้อมกัน กรุณาหาช่วงเวลาใหม่ หรือใช้ Reminder Mode เพื่อช่วยแบ่งเบาภาระ"
+          : "ตารางเปลี่ยนแล้ว ช่วงเวลานี้ชนเกิน 3 กิจกรรม กรุณาหาช่วงเวลาใหม่อีกครั้ง หรือใช้ Reminder Mode เพื่อช่วยแบ่งเบาภาระ"
+      );
       return;
     }
     try {

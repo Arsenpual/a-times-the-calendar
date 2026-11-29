@@ -62,19 +62,26 @@ const ALLOWED_FIELDS = [
   // คู่กับ nextDueAt: บอกว่าเวลานี้เกิดจาก Snooze ของผู้ใช้ ไม่ใช่รอบ
   // weekly ปกติ จึงต้องคงอยู่ข้าม refresh และการ merge จาก cloud
   "snoozedUntil",
+  // ห้องใน Cozy Desk ที่มีสมุดบันทึกแจ้งเตือน reminder นี้ (null = ไม่ระบุห้อง)
+  "cozyRoom",
   // เก็บข้ามอุปกรณ์เฉพาะสถานะการทำครบของ checklist/routine
   "completedAt",
   "completionCount"
 ];
 
+const COZY_REMINDER_ROOM_IDS = [
+  "bedroom",
+  "living",
+  "office",
+  "kitchen",
+  "bathroom",
+  "entryway",
+  "garage",
+  "gym"
+];
+
 const REMINDER_TYPES = [
-  "interval",
-  "weekly",
-  "event-anchored",
-  "routine",
-  "once-at",
-  "countdown",
-  "stopwatch"
+  "weekly"
 ];
 
 // เดิม sanitizeReminderFields() ผ่าน allow-list แค่ "ชื่อ key" (ดูใน loop
@@ -160,7 +167,7 @@ function sanitizeReminderFields(body) {
     (body.eventAnchorCountdownMinutes !== null && body.eventAnchorCountdownMinutes !== undefined) ||
     (body.eventAnchorStopwatchMinutes !== null && body.eventAnchorStopwatchMinutes !== undefined)
   );
-  if (hasEventAnchorSession && !["weekly", "once-at"].includes(body.type)) return null;
+  if (hasEventAnchorSession && body.type !== "weekly") return null;
   if (body.eventAnchorStartedAt !== undefined && body.eventAnchorStartedAt !== null &&
     (typeof body.eventAnchorStartedAt !== "number" || !Number.isFinite(body.eventAnchorStartedAt))) return null;
   if (body.eventAnchorPrimaryDueAt !== undefined && body.eventAnchorPrimaryDueAt !== null &&
@@ -195,6 +202,14 @@ function sanitizeReminderFields(body) {
     return null;
   }
 
+  if (
+    body.cozyRoom !== undefined &&
+    body.cozyRoom !== null &&
+    (typeof body.cozyRoom !== "string" || !COZY_REMINDER_ROOM_IDS.includes(body.cozyRoom))
+  ) {
+    return null;
+  }
+
   const cleaned = {};
   for (const key of ALLOWED_FIELDS) {
     if (body[key] !== undefined) cleaned[key] = body[key];
@@ -211,7 +226,9 @@ router.get("/", async (req, res, next) => {
     const snapshot = await remindersCol(req.userId).get();
     const reminders = {};
     snapshot.docs.forEach((doc) => {
-      reminders[doc.id] = doc.data();
+      const data = doc.data();
+      if (data?.type !== "weekly") return;
+      reminders[doc.id] = data;
     });
     res.json(reminders);
   } catch (err) {
@@ -232,7 +249,9 @@ router.get("/sync", async (req, res, next) => {
     const snapshot = await remindersCol(req.userId).get();
     const reminders = {};
     snapshot.docs.forEach((doc) => {
-      reminders[doc.id] = doc.data();
+      const data = doc.data();
+      if (data?.type !== "weekly") return;
+      reminders[doc.id] = data;
     });
     res.json({ revision, reminders });
   } catch (err) {
@@ -249,7 +268,7 @@ router.put("/:reminderId", async (req, res, next) => {
     const cleaned = sanitizeReminderFields(req.body);
     if (!cleaned) {
       return res.status(400).json({
-        error: "ต้องระบุ type (หนึ่งใน " + REMINDER_TYPES.join(", ") + ") และ title ที่ไม่ว่างเปล่า"
+        error: "รองรับเฉพาะ Reminder ประเภทรายสัปดาห์ (weekly) และต้องระบุ title ที่ไม่ว่างเปล่า"
       });
     }
 

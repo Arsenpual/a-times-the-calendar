@@ -3,12 +3,17 @@ import assert from 'node:assert/strict';
 import type { DailySleepRecord, RawSleepInfographic } from '../types/game';
 import {
   buildRawSleepInfographic,
+  calculateSleepWindowMinutes,
   countStandardHuaweiFields,
   mergeSleepRecordLists,
+  normalizeSingleTime24h,
+  normalizeSleepDraftBeforeSave,
   parseRawSleepInfographicToRecord,
+  parseSleepTimeRangeInput,
   resolveSleepStartDate,
   shiftIsoDateDays,
   STANDARD_HUAWEI_FIELDS_TOTAL,
+  validateManualSleepDraft,
 } from './sleepSchema';
 
 function makeFullHuaweiHealthRecord(): DailySleepRecord {
@@ -19,13 +24,8 @@ function makeFullHuaweiHealthRecord(): DailySleepRecord {
     sourceApp: 'Huawei Health',
     userLabel: null,
     sleepScore: 89,
-    percentileBeat: 99,
     bedtime: '06:43',
     wakeTime: '14:47',
-    totalSleepMinutes: 466,
-    totalSleepText: '7 ชั่วโมง 46 นาที',
-    totalSleepStatus: 'ปกติ',
-    totalSleepReference: 'ข้อมูลอ้างอิง: 6–10 ชม.',
     stages: {
       deep: {
         minutes: 127,
@@ -68,7 +68,7 @@ function makeFullHuaweiHealthRecord(): DailySleepRecord {
       scannableSections: ['คะแนนการนอน', 'ช่วงเวลานอน', 'สเตจการนอน 3 ช่วง', 'ตัวชี้วัดย่อย 3 รายการ'],
       skippedSections: ['ชื่อบัญชีผู้ใช้', 'การวิเคราะห์และคำแนะนำ', 'ความเครียดเมื่อวาน'],
       confidence: 'high',
-      standardFieldsFound: 10,
+      standardFieldsFound: 8,
       standardFieldsTotal: STANDARD_HUAWEI_FIELDS_TOTAL,
     },
     rawInfographic: {
@@ -90,20 +90,9 @@ function makeFullHuaweiHealthRecord(): DailySleepRecord {
         wake_up_minute: 47,
         wake_up_raw_label: null,
       },
-      total_sleep_duration: {
-        hours: 7,
-        minutes: 46,
-        total_minutes: 466,
-        total_seconds: 27960,
-        decimal_hours: 7.7667,
-        raw_text: '7 ชั่วโมง 46 นาที',
-        status_label_th: 'ปกติ',
-        reference_range: null,
-      },
       sleep_score_raw: {
         score_value: 89,
         score_unit_th: 'คะแนน',
-        better_than_users: { percent_value: 99, unit: '%', raw_text: 'ดีกว่า 99% ของผู้ใช้' },
         star_rating_raw: {
           full_stars: 4,
           half_stars: 1,
@@ -198,13 +187,8 @@ function makePartialAppleHealthRecord(): DailySleepRecord {
     sourceApp: 'Apple Health',
     userLabel: null,
     sleepScore: null,
-    percentileBeat: null,
     bedtime: '23:30',
     wakeTime: '07:05',
-    totalSleepMinutes: 435,
-    totalSleepText: '7h 15m',
-    totalSleepStatus: null,
-    totalSleepReference: null,
     stages: {
       deep: { minutes: 95, durationText: '1h 35m', percent: 22, status: null, referenceRange: null },
       light: { minutes: 245, durationText: '4h 05m', percent: 56, status: null, referenceRange: null },
@@ -229,7 +213,7 @@ function makePartialAppleHealthRecord(): DailySleepRecord {
       scannableSections: ['Time Asleep', 'Sleep Stages (Deep, Core)'],
       skippedSections: ['HRV (นอกมาตรฐาน Huawei Health)', 'SpO2 (นอกมาตรฐาน Huawei Health)', 'Awake Duration (นอกมาตรฐาน Huawei Health)'],
       confidence: 'medium',
-      standardFieldsFound: 4,
+      standardFieldsFound: 3,
       standardFieldsTotal: STANDARD_HUAWEI_FIELDS_TOTAL,
     },
     createdAt: '2026-03-01T07:10:00.000Z',
@@ -245,15 +229,17 @@ test('resolveSleepStartDate shifts overnight bedtime across month and leap-year 
   assert.equal(shiftIsoDateDays('2026-01-01', -1), '2025-12-31');
 });
 
-test('Huawei Health canonical schema captures all 10 standard metrics including sub-metric reference ranges and stars', () => {
+test('Huawei Health canonical schema captures all 8 standard metrics without redundant duration or better_than_users', () => {
   const input = makeFullHuaweiHealthRecord();
-  assert.equal(countStandardHuaweiFields(input), 10);
+  assert.equal(countStandardHuaweiFields(input), 8);
 
   const raw = buildRawSleepInfographic(input);
   assert.equal(raw.schema_version, '2.1-huawei-standard');
   assert.equal(raw.scan_metadata?.standard, 'huawei_health_v1');
-  assert.equal(raw.scan_metadata?.standard_fields_found, 10);
-  assert.equal(raw.scan_metadata?.standard_fields_total, 10);
+  assert.equal(raw.scan_metadata?.standard_fields_found, 8);
+  assert.equal(raw.scan_metadata?.standard_fields_total, 8);
+  assert.equal('total_sleep_duration' in raw, false);
+  assert.equal('better_than_users' in raw.sleep_score_raw, false);
   assert.equal(raw.sleep_score_raw.star_rating_raw.derived_numeric_rating, 4.5);
   assert.equal(raw.sleep_score_raw.star_rating_raw.full_stars, 4);
   assert.equal(raw.sleep_score_raw.star_rating_raw.half_stars, 1);
@@ -272,7 +258,7 @@ test('Huawei Health canonical schema captures all 10 standard metrics including 
 
 test('Non-Huawei apps map absent fields and stages to strict null and strip legacy non-standard keys on import', () => {
   const input = makePartialAppleHealthRecord();
-  assert.equal(countStandardHuaweiFields(input), 4);
+  assert.equal(countStandardHuaweiFields(input), 3);
 
   const raw = buildRawSleepInfographic(input);
   assert.equal(raw.schema_version, '2.1-huawei-standard');
@@ -334,13 +320,8 @@ test('Huawei Health prototype reference (sporthealth-1) preserves awakeCount=0, 
     sourceApp: 'Huawei Health',
     userLabel: null,
     sleepScore: 84,
-    percentileBeat: 91,
     bedtime: '11:02',
     wakeTime: '18:06',
-    totalSleepMinutes: 424,
-    totalSleepText: '7 ชั่วโมง 4 นาที',
-    totalSleepStatus: 'ปกติ',
-    totalSleepReference: 'ข้อมูลอ้างอิง: 6–10 ชม.',
     stages: {
       deep: {
         minutes: 144,
@@ -383,21 +364,20 @@ test('Huawei Health prototype reference (sporthealth-1) preserves awakeCount=0, 
       scannableSections: ['คะแนนการนอน', 'ช่วงเวลานอน', 'สเตจการนอน 3 ช่วง', 'ตัวชี้วัดย่อย 3 รายการ'],
       skippedSections: ['ชื่อบัญชีผู้ใช้', 'กราฟช่วงการหลับ', 'กราฟแท่งเปรียบเทียบย้อนหลัง', 'การวิเคราะห์และคำแนะนำ'],
       confidence: 'high',
-      standardFieldsFound: 10,
+      standardFieldsFound: 8,
       standardFieldsTotal: STANDARD_HUAWEI_FIELDS_TOTAL,
     },
     createdAt: '2026-11-23T18:28:16.000Z',
     updatedAt: '2026-11-23T18:28:16.000Z',
   };
 
-  assert.equal(countStandardHuaweiFields(proto), 10);
+  assert.equal(countStandardHuaweiFields(proto), 8);
   const raw = buildRawSleepInfographic(proto);
   assert.equal(raw.record_header.weekday_short_th, 'จ.');
   assert.equal(raw.record_header.date_short_th, '23 พ.ย.');
   assert.equal(raw.sleep_window.sleep_start_date, '2026-11-23');
   assert.equal(raw.sleep_window.wake_up_date, '2026-11-23');
-  assert.equal(raw.total_sleep_duration.hours, 7);
-  assert.equal(raw.total_sleep_duration.minutes, 4);
+  assert.equal('total_sleep_duration' in raw, false);
   assert.equal(raw.sleep_stages_raw.light_sleep.label_th, 'นอนหลับตื้น');
   assert.equal(raw.sleep_stages_raw.light_sleep.reference_range?.operator, 'less_than');
   assert.equal(raw.sleep_stages_raw.light_sleep.reference_range?.max_value, 55);
@@ -411,6 +391,102 @@ test('Huawei Health prototype reference (sporthealth-1) preserves awakeCount=0, 
   const roundTrip = parseRawSleepInfographicToRecord(raw);
   assert.equal(roundTrip.awakeCount, 0);
   assert.equal(roundTrip.deepSleepContinuityStatus, 'ต่ำ');
-  assert.equal(roundTrip.totalSleepMinutes, 424);
+  assert.equal(calculateSleepWindowMinutes(roundTrip.bedtime, roundTrip.wakeTime), 424);
 });
+
+test('Manual sleep time parsing normalizes dot/Thai/AM-PM times, splits ranges like 22.00 - 06.00, and calculates total minutes', () => {
+  assert.equal(normalizeSingleTime24h('22.00'), '22:00');
+  assert.equal(normalizeSingleTime24h('6.05 น.'), '06:05');
+  assert.equal(normalizeSingleTime24h('24.00'), '00:00');
+  assert.equal(normalizeSingleTime24h('10:30 PM'), '22:30');
+  assert.equal(normalizeSingleTime24h('6:15 am'), '06:15');
+  assert.equal(normalizeSingleTime24h('25:00'), null);
+  assert.equal(normalizeSingleTime24h('22.6'), null);
+
+  assert.deepEqual(parseSleepTimeRangeInput('22.00 - 06.00'), {
+    bedtime: '22:00',
+    wakeTime: '06:00',
+  });
+  assert.deepEqual(parseSleepTimeRangeInput('23:30 น. ถึง 07:05 น.'), {
+    bedtime: '23:30',
+    wakeTime: '07:05',
+  });
+
+  // Overnight & same-day window calculations
+  assert.equal(calculateSleepWindowMinutes('22.00', '06.00'), 480);
+  assert.equal(calculateSleepWindowMinutes('23:30', '07:05'), 455);
+  assert.equal(calculateSleepWindowMinutes('01:00', '08:30'), 450);
+  assert.equal(calculateSleepWindowMinutes('11:02', '18:06'), 424);
+  assert.equal(calculateSleepWindowMinutes('22:00', '22:00'), null);
+});
+
+test('Manual sleep draft organizes 22.00 - 06.00 into bedtime and wakeTime without storing redundant duration fields', () => {
+  const emptyManual: DailySleepRecord = {
+    id: 'sleep_2026-11-27',
+    date: '2026-11-27',
+    dateLabel: '2026-11-27',
+    sourceApp: 'Manual',
+    userLabel: null,
+    sleepScore: null,
+    bedtime: '22.00 - 06.00',
+    wakeTime: null,
+    stages: {
+      deep: { minutes: null, durationText: null, percent: null, status: null, referenceRange: null },
+      light: { minutes: null, durationText: null, percent: null, status: null, referenceRange: null },
+      rem: { minutes: null, durationText: null, percent: null, status: null, referenceRange: null },
+    },
+    deepSleepContinuityScore: null,
+    deepSleepContinuityStatus: null,
+    deepSleepContinuityReference: null,
+    awakeCount: null,
+    awakeStatus: null,
+    awakeReference: null,
+    breathingQualityScore: null,
+    breathingQualityStatus: null,
+    breathingQualityReference: null,
+    previousDayStressScore: null,
+    appInsights: [],
+    appRecommendation: null,
+    scanSummary: null,
+    rawInfographic: null,
+    createdAt: '2026-11-27T07:00:00.000Z',
+    updatedAt: '2026-11-27T07:00:00.000Z',
+  };
+
+  const result = validateManualSleepDraft(emptyManual);
+  assert.equal(result.valid, true);
+  assert.equal(result.didSplitRange, true);
+  assert.equal(result.windowMinutes, 480);
+  assert.equal(result.normalized.bedtime, '22:00');
+  assert.equal(result.normalized.wakeTime, '06:00');
+  assert.equal(result.normalized.sleepScore, null);
+  assert.equal(result.normalized.stages.deep.minutes, null);
+
+  const raw = buildRawSleepInfographic(result.normalized);
+  assert.equal(raw.sleep_window.sleep_start_date, '2026-11-26');
+  assert.equal(raw.sleep_window.sleep_start_time_24h, '22:00');
+  assert.equal(raw.sleep_window.wake_up_date, '2026-11-27');
+  assert.equal(raw.sleep_window.wake_up_time_24h, '06:00');
+  assert.equal('total_sleep_duration' in raw, false);
+
+  // Equal bedtime & wakeTime is rejected
+  const equalWindow = validateManualSleepDraft({
+    ...emptyManual,
+    bedtime: '22.00',
+    wakeTime: '22.00',
+  });
+  assert.equal(equalWindow.valid, false);
+  assert.equal(equalWindow.invalidFields.length, 1);
+
+  // Missing essential fields (only sleepScore filled) fails manual validation
+  const missingEssential = validateManualSleepDraft({
+    ...emptyManual,
+    bedtime: null,
+    wakeTime: null,
+    sleepScore: 85,
+  });
+  assert.equal(missingEssential.valid, false);
+  assert.equal(missingEssential.missingFields.length, 2);
+});
+
 

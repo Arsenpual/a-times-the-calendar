@@ -19,6 +19,10 @@ import {
   OFFICE_EAST_WALL_COL,
   PORCH_PLANTER_RECT,
   ROAD_ROW_START,
+  ROOM_NOTEBOOK_IDS,
+  ROOM_NOTEBOOK_META,
+  ROOM_NOTEBOOK_RECTS,
+  isRoomNotebookInteractableId,
   SHOWER_WET_ZONE_RECT,
   SIDEWALK_ROW_END,
   SIDEWALK_ROW_START,
@@ -272,6 +276,21 @@ export const INTERACTABLES: InteractableObject[] = [
     h: GYM_SQUAT_RACK_RECT.h,
     interactRadius: 88,
   },
+  ...ROOM_NOTEBOOK_IDS.map((roomId) => {
+    const meta = ROOM_NOTEBOOK_META[roomId];
+    const rect = ROOM_NOTEBOOK_RECTS[roomId];
+    return {
+      id: meta.interactableId,
+      zone: roomId,
+      label: `สมุดบันทึก · ${meta.label}`,
+      actionLabel: 'เปิดสมุดแจ้งเตือน Reminder',
+      x: rect.x,
+      y: rect.y,
+      w: rect.w,
+      h: rect.h,
+      interactRadius: roomId === 'gym' ? 46 : 34,
+    };
+  }),
 ];
 
 export function getRoomZone(x: number, y = 0): RoomZone {
@@ -349,7 +368,13 @@ export function getInteractableAtPoint(wx: number, wy: number): InteractableObje
   let bestArea = Infinity;
 
   for (const item of INTERACTABLES) {
-    if (wx >= item.x - 4 && wx <= item.x + item.w + 4 && wy >= item.y - 4 && wy <= item.y + item.h + 4) {
+    const pad = isRoomNotebookInteractableId(item.id) ? 0 : 4;
+    if (
+      wx >= item.x - pad &&
+      wx <= item.x + item.w + pad &&
+      wy >= item.y - pad &&
+      wy <= item.y + item.h + pad
+    ) {
       const area = item.w * item.h;
       if (area < bestArea) {
         bestArea = area;
@@ -360,6 +385,7 @@ export function getInteractableAtPoint(wx: number, wy: number): InteractableObje
   if (best) return best;
 
   for (const item of INTERACTABLES) {
+    if (isRoomNotebookInteractableId(item.id)) continue;
     if (wx >= item.x - 8 && wx <= item.x + item.w + 8 && wy >= item.y - 8 && wy <= item.y + item.h + 8) {
       return item;
     }

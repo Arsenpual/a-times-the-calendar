@@ -7,7 +7,15 @@
 
 export const SNAP_MINUTES = 15;
 export const MAX_OVERLAP_STACKS = 3;
+export const REMINDER_MODE_RECOMMENDATION =
+  "หากต้องการตารางเวลาที่มีรายละเอียดซับซ้อนขึ้น แนะนำให้ไปใช้ Reminder Mode เพื่อช่วยแบ่งเบาภาระได้ครับ";
 const TITLE_CLEARANCE_MINUTES = 30;
+
+function startMinuteBucket(date) {
+  return date instanceof Date && Number.isFinite(date.getTime())
+    ? Math.floor(date.getTime() / 60000)
+    : NaN;
+}
 
 /**
  * Returns true only when four or more timed entries occupy the same instant.
@@ -58,6 +66,77 @@ export function introducesOverlapLimitViolation(existingEntries, proposedEntries
     if (after > limit && after > before) return true;
   }
   return false;
+}
+
+/**
+ * Returns true when two or more timed activities share the exact same start
+ * minute. All-day entries (`isAllDay: true`) do not have a clock start time
+ * and are excluded from this check.
+ * @param {Array<{start: Date, end: Date, isAllDay?: boolean}>} entries
+ */
+export function hasSameStartTimeCollision(entries) {
+  const seen = new Set();
+  for (const entry of entries) {
+    if (entry?.isAllDay) continue;
+    const start = entry?.start instanceof Date ? entry.start.getTime() : NaN;
+    const end = entry?.end instanceof Date ? entry.end.getTime() : NaN;
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
+    const bucket = startMinuteBucket(entry.start);
+    if (seen.has(bucket)) return true;
+    seen.add(bucket);
+  }
+  return false;
+}
+
+/**
+ * Reject only same-start-time collisions among timed activities that the
+ * proposed change actually introduces or worsens. Pre-existing legacy
+ * collisions elsewhere on the calendar (or untouched while editing metadata)
+ * do not block unrelated operations.
+ */
+export function introducesSameStartTimeViolation(existingEntries, proposedEntries) {
+  const counts = new Map();
+  for (const [entries, key] of [[existingEntries, "before"], [proposedEntries, "after"]]) {
+    for (const entry of entries) {
+      if (entry?.isAllDay) continue;
+      const start = entry?.start instanceof Date ? entry.start.getTime() : NaN;
+      const end = entry?.end instanceof Date ? entry.end.getTime() : NaN;
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
+      const bucket = startMinuteBucket(entry.start);
+      if (!counts.has(bucket)) counts.set(bucket, { before: 0, after: 0 });
+      counts.get(bucket)[key] += 1;
+    }
+  }
+  for (const { before, after } of counts.values()) {
+    if (after > 1 && after > before) return true;
+  }
+  return false;
+}
+
+/**
+ * Evaluates both Activity Mode scheduling limits:
+ *  1. Maximum 3 concurrent overlapping activities (`"overlap-limit"`).
+ *  2. No two timed activities starting at the exact same time (`"same-start-time"`).
+ * Returns the violated rule key, or `null` when valid.
+ */
+export function detectScheduleConstraintViolation(existingEntries, proposedEntries, limit = MAX_OVERLAP_STACKS) {
+  if (introducesOverlapLimitViolation(existingEntries, proposedEntries, limit)) return "overlap-limit";
+  if (introducesSameStartTimeViolation(existingEntries, proposedEntries)) return "same-start-time";
+  return null;
+}
+
+export function formatScheduleConstraintError(violation, actionLabel = "บันทึกไม่ได้") {
+  if (violation === "overlap-limit") {
+    return `${actionLabel}: ช่วงเวลานี้มีกิจกรรมซ้อนกันเกิน ${MAX_OVERLAP_STACKS} รายการ (ซ้อนกันได้สูงสุด ${MAX_OVERLAP_STACKS} กิจกรรม) — ${REMINDER_MODE_RECOMMENDATION}`;
+  }
+  if (violation === "same-start-time") {
+    return `${actionLabel}: ห้ามมีกิจกรรมที่มีเวลาเริ่มพร้อมกัน กรุณาปรับเวลาเริ่มให้ต่างกัน — ${REMINDER_MODE_RECOMMENDATION}`;
+  }
+  return "";
+}
+
+export function isReminderModeSuggestedError(message) {
+  return typeof message === "string" && message.includes("Reminder Mode");
 }
 
 /** Minutes since local midnight, clamped to the 0–1440 day range. */

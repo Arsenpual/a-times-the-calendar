@@ -15,7 +15,7 @@ function toCleanStringOrNull(val, maxLen = 240) {
   return trimmed ? trimmed.slice(0, maxLen) : null;
 }
 
-const STANDARD_HUAWEI_FIELDS_TOTAL = 10;
+const STANDARD_HUAWEI_FIELDS_TOTAL = 8;
 
 function sanitizeSleepStage(raw) {
   const obj = raw && typeof raw === "object" ? raw : {};
@@ -73,16 +73,83 @@ function parseThaiHeaderParts(dateIso, dateLabel) {
   };
 }
 
+function normalizeSingleTime24h(timeStr) {
+  if (!timeStr || typeof timeStr !== "string") return null;
+  const cleaned = timeStr
+    .trim()
+    .replace(/\s*น\.?\s*$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return null;
+
+  const amPmMatch = cleaned.match(/^(\d{1,2})[:.](\d{2})\s*(am|pm)$/i);
+  if (amPmMatch) {
+    let hour = Number(amPmMatch[1]);
+    const minute = Number(amPmMatch[2]);
+    const meridiem = amPmMatch[3].toLowerCase();
+    if (!Number.isFinite(hour) || !Number.isFinite(minute) || hour < 1 || hour > 12 || minute < 0 || minute > 59) {
+      return null;
+    }
+    if (meridiem === "am") {
+      hour = hour === 12 ? 0 : hour;
+    } else {
+      hour = hour === 12 ? 12 : hour + 12;
+    }
+    return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+  }
+
+  const match24 = cleaned.match(/^(\d{1,2})[:.](\d{2})$/);
+  if (!match24) return null;
+  let hour = Number(match24[1]);
+  const minute = Number(match24[2]);
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return null;
+  if (hour === 24 && minute === 0) {
+    hour = 0;
+  }
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+}
+
+function parseSleepTimeRangeInput(raw) {
+  if (!raw || typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(/^(.+?)\s*(?:[-–—~]|ถึง|to)\s*(.+)$/i);
+  if (!match) return null;
+  const bedtime = normalizeSingleTime24h(match[1]);
+  const wakeTime = normalizeSingleTime24h(match[2]);
+  if (!bedtime || !wakeTime) return null;
+  return { bedtime, wakeTime };
+}
+
+function calculateSleepWindowMinutes(bedtime, wakeTime) {
+  const startNorm = normalizeSingleTime24h(bedtime);
+  const wakeNorm = normalizeSingleTime24h(wakeTime);
+  if (!startNorm || !wakeNorm) return null;
+  const [startH, startM] = startNorm.split(":").map(Number);
+  const [wakeH, wakeM] = wakeNorm.split(":").map(Number);
+  const startTotal = startH * 60 + startM;
+  const wakeTotal = wakeH * 60 + wakeM;
+  if (startTotal === wakeTotal) return null;
+  return wakeTotal > startTotal
+    ? wakeTotal - startTotal
+    : 24 * 60 - startTotal + wakeTotal;
+}
+
 function parseTime24hParts(timeStr) {
   if (!timeStr || typeof timeStr !== "string") {
     return { time_24h: null, hour: null, minute: null };
   }
-  const match = timeStr.trim().match(/^(\d{1,2}):(\d{2})$/);
-  if (!match) return { time_24h: timeStr.trim(), hour: null, minute: null };
-  const hour = Number(match[1]);
-  const minute = Number(match[2]);
+  const normalized = normalizeSingleTime24h(timeStr);
+  if (!normalized) {
+    const trimmed = timeStr.trim();
+    return { time_24h: trimmed || null, hour: null, minute: null };
+  }
+  const [hourStr, minuteStr] = normalized.split(":");
+  const hour = Number(hourStr);
+  const minute = Number(minuteStr);
   return {
-    time_24h: `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`,
+    time_24h: normalized,
     hour: Number.isFinite(hour) ? hour : null,
     minute: Number.isFinite(minute) ? minute : null,
   };
@@ -180,9 +247,7 @@ function countStandardHuaweiFields(record) {
   if (!record || typeof record !== "object") return 0;
   let count = 0;
   if (Boolean(record.bedtime || record.wakeTime)) count += 1;
-  if (typeof record.totalSleepMinutes === "number" && record.totalSleepMinutes > 0) count += 1;
   if (typeof record.sleepScore === "number") count += 1;
-  if (typeof record.percentileBeat === "number") count += 1;
   if (
     typeof record.stages?.deep?.minutes === "number" ||
     typeof record.stages?.deep?.percent === "number"
@@ -246,10 +311,6 @@ function buildRawSleepInfographic(record, starRatingHint = null) {
     : record.date;
   const start = parseTime24hParts(record.bedtime);
   const wake = parseTime24hParts(record.wakeTime);
-  const totalMins =
-    typeof record.totalSleepMinutes === "number" && Number.isFinite(record.totalSleepMinutes)
-      ? Math.max(0, Math.round(record.totalSleepMinutes))
-      : null;
 
   const scoreVal = typeof record.sleepScore === "number" ? record.sleepScore : null;
   const existingStarRating = toFiniteNumberOrNull(
@@ -315,28 +376,9 @@ function buildRawSleepInfographic(record, starRatingHint = null) {
       wake_up_minute: wake.minute,
       wake_up_raw_label: wake.time_24h ? `${wakeMmdd} ตื่นนอน ${wake.time_24h} น.` : null,
     },
-    total_sleep_duration: {
-      hours: totalMins != null ? Math.floor(totalMins / 60) : null,
-      minutes: totalMins != null ? totalMins % 60 : null,
-      total_minutes: totalMins,
-      total_seconds: totalMins != null ? totalMins * 60 : null,
-      decimal_hours: totalMins != null ? Number((totalMins / 60).toFixed(4)) : null,
-      raw_text:
-        record.totalSleepText || (totalMins != null ? formatThaiFullDuration(totalMins) : null),
-      status_label_th: record.totalSleepStatus ?? null,
-      reference_range: record.totalSleepReference
-        ? parseReferenceRangeObj(record.totalSleepReference, "hour", "unit")
-        : null,
-    },
     sleep_score_raw: {
       score_value: scoreVal,
       score_unit_th: "คะแนน",
-      better_than_users: {
-        percent_value: record.percentileBeat ?? null,
-        unit: "%",
-        raw_text:
-          record.percentileBeat != null ? `ดีกว่า ${record.percentileBeat}% ของผู้ใช้` : null,
-      },
       star_rating_raw: {
         full_stars: fullStars,
         half_stars: halfStars,
@@ -403,13 +445,27 @@ function sanitizeSleepRecord(raw, fallbackDate = new Date().toISOString().slice(
   const light = sanitizeSleepStage(stagesObj.light);
   const rem = sanitizeSleepStage(stagesObj.rem);
 
-  const stageValues = [deep.minutes, light.minutes, rem.minutes].filter(
-    (v) => typeof v === "number" && v >= 0
-  );
-  const stageSum = stageValues.reduce((sum, v) => sum + v, 0);
-  const totalSleepMinutes =
-    toFiniteNumberOrNull(obj.totalSleepMinutes) ??
-    (stageValues.length > 0 && stageSum > 0 ? stageSum : null);
+  const rawBedtime = toCleanStringOrNull(obj.bedtime, 40);
+  const rawWakeTime = toCleanStringOrNull(obj.wakeTime, 40);
+  let bedtime = rawBedtime;
+  let wakeTime = rawWakeTime;
+
+  const bedRange = parseSleepTimeRangeInput(rawBedtime);
+  const wakeRange = parseSleepTimeRangeInput(rawWakeTime);
+  if (bedRange) {
+    bedtime = bedRange.bedtime;
+    wakeTime = bedRange.wakeTime;
+  } else if (wakeRange && !rawBedtime) {
+    bedtime = wakeRange.bedtime;
+    wakeTime = wakeRange.wakeTime;
+  } else {
+    if (rawBedtime) {
+      bedtime = normalizeSingleTime24h(rawBedtime) ?? rawBedtime;
+    }
+    if (rawWakeTime) {
+      wakeTime = normalizeSingleTime24h(rawWakeTime) ?? rawWakeTime;
+    }
+  }
 
   let aiAnalysis = null;
   if (obj.aiAnalysis && typeof obj.aiAnalysis === "object") {
@@ -441,17 +497,8 @@ function sanitizeSleepRecord(raw, fallbackDate = new Date().toISOString().slice(
     sourceApp: toCleanStringOrNull(obj.sourceApp, 80) ?? "Health App",
     userLabel: null,
     sleepScore: toFiniteNumberOrNull(obj.sleepScore),
-    percentileBeat: toFiniteNumberOrNull(obj.percentileBeat),
-    bedtime: toCleanStringOrNull(obj.bedtime, 20),
-    wakeTime: toCleanStringOrNull(obj.wakeTime, 20),
-    totalSleepMinutes,
-    totalSleepText:
-      toCleanStringOrNull(obj.totalSleepText, 80) ??
-      (totalSleepMinutes != null
-        ? `${Math.floor(totalSleepMinutes / 60)} ชั่วโมง ${totalSleepMinutes % 60} นาที`
-        : null),
-    totalSleepStatus: toCleanStringOrNull(obj.totalSleepStatus, 40),
-    totalSleepReference: toCleanStringOrNull(obj.totalSleepReference, 60),
+    bedtime,
+    wakeTime,
     stages: { deep, light, rem },
     deepSleepContinuityScore: toFiniteNumberOrNull(obj.deepSleepContinuityScore),
     deepSleepContinuityStatus: toCleanStringOrNull(obj.deepSleepContinuityStatus, 40),
@@ -509,14 +556,9 @@ const SLEEP_EXTRACT_RESPONSE_SCHEMA = {
     dateLabel: { type: "STRING" },
     sourceApp: { type: "STRING" },
     sleepScore: { type: "NUMBER" },
-    percentileBeat: { type: "NUMBER" },
     starRating: { type: "NUMBER" },
     bedtime: { type: "STRING" },
     wakeTime: { type: "STRING" },
-    totalSleepMinutes: { type: "NUMBER" },
-    totalSleepText: { type: "STRING" },
-    totalSleepStatus: { type: "STRING" },
-    totalSleepReference: { type: "STRING" },
     deepMinutes: { type: "NUMBER" },
     deepText: { type: "STRING" },
     deepPercent: { type: "NUMBER" },
@@ -557,6 +599,17 @@ const SLEEP_ANALYZE_RESPONSE_SCHEMA = {
   required: ["summary", "strengths", "concerns", "circadianNote", "actionableTips"],
 };
 
+function deriveSleepDurationMinutes(log) {
+  if (!log || typeof log !== "object") return null;
+  const fromWindow = calculateSleepWindowMinutes(log.bedtime, log.wakeTime);
+  if (fromWindow != null) return fromWindow;
+  const deep = typeof log.stages?.deep?.minutes === "number" ? log.stages.deep.minutes : 0;
+  const light = typeof log.stages?.light?.minutes === "number" ? log.stages.light.minutes : 0;
+  const rem = typeof log.stages?.rem?.minutes === "number" ? log.stages.rem.minutes : 0;
+  const stageSum = deep + light + rem;
+  return stageSum > 0 ? stageSum : null;
+}
+
 function formatSleepLogsContext(sleepLogs) {
   const logs = Array.isArray(sleepLogs) ? sleepLogs : [];
   if (logs.length === 0) {
@@ -566,11 +619,11 @@ function formatSleepLogsContext(sleepLogs) {
     ].join("\n");
   }
   const lines = logs.map((log) => {
+    const derivedMins = deriveSleepDurationMinutes(log);
     const dur =
-      log.totalSleepText ||
-      (typeof log.totalSleepMinutes === "number"
-        ? `${Math.floor(log.totalSleepMinutes / 60)} ชม. ${log.totalSleepMinutes % 60} นาที`
-        : "ไม่ระบุ");
+      derivedMins != null
+        ? `${Math.floor(derivedMins / 60)} ชม. ${derivedMins % 60} นาที`
+        : "ไม่ระบุ";
     const score = typeof log.sleepScore === "number" ? `${log.sleepScore} คะแนน` : "ไม่ระบุคะแนน";
     const windowStr = log.bedtime && log.wakeTime ? `เวลานอน ${log.bedtime}–${log.wakeTime}` : "ไม่ระบุช่วงเวลา";
     const deep = log.stages?.deep;
@@ -663,7 +716,7 @@ function buildDeterministicSleepSummary(sleepLogs) {
 
   const scores = logs.map((l) => l.sleepScore).filter((n) => typeof n === "number");
   const durations = logs
-    .map((l) => l.totalSleepMinutes)
+    .map((l) => deriveSleepDurationMinutes(l))
     .filter((n) => typeof n === "number" && n > 0);
   const deepMins = logs.map((l) => l.stages?.deep?.minutes).filter((n) => typeof n === "number" && n > 0);
   const deepPcts = logs.map((l) => l.stages?.deep?.percent).filter((n) => typeof n === "number");
@@ -731,7 +784,7 @@ function buildDeterministicSleepSummary(sleepLogs) {
 
   logs.forEach((log, idx) => {
     const scoreStr = typeof log.sleepScore === "number" ? `${log.sleepScore} คะแนน` : "—";
-    const durStr = log.totalSleepText || formatThaiMinutesText(log.totalSleepMinutes);
+    const durStr = formatThaiMinutesText(deriveSleepDurationMinutes(log));
     const timeStr =
       log.bedtime && log.wakeTime ? `เข้านอน ${log.bedtime} น. – ตื่นนอน ${log.wakeTime} น.` : "—";
     const deep = log.stages?.deep;
@@ -774,6 +827,9 @@ module.exports = {
   STANDARD_HUAWEI_FIELDS_TOTAL,
   toFiniteNumberOrNull,
   toCleanStringOrNull,
+  normalizeSingleTime24h,
+  parseSleepTimeRangeInput,
+  calculateSleepWindowMinutes,
   shiftIsoDateDays,
   resolveSleepStartDate,
   sanitizeSleepStage,

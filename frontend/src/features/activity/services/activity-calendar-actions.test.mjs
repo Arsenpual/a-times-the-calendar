@@ -199,3 +199,104 @@ assert.equal(lockedWrites.length, 0);
 assert.equal(await lockedDraftActions.handleSaveTimes(lockedDraft, { allowLockedDrafts: true }), true);
 assert.equal(lockedWrites.length, 1);
 assert.equal(lockedWrites[0].start.dateTime, lockedDraft[0].start.toISOString());
+
+// Deleting a 28-occurrence series batches notification cleanup into a single request
+// and skips metadata deletes when no category, tag, or lock exists.
+const seriesCalls = [];
+const twentyEightOccurrences = Array.from({ length: 28 }, (_, index) => ({
+  id: `series1_202611${String(index + 1).padStart(2, "0")}T090000Z`,
+  recurringEventId: "series1",
+  start: { dateTime: "2026-11-01T09:00:00Z" },
+  end: { dateTime: "2026-11-01T10:00:00Z" }
+}));
+const seriesActions = createActivityCalendarActions({
+  ...common,
+  activities: twentyEightOccurrences,
+  activityCategoryMap: {},
+  activityTagMap: {},
+  lockedActivities: {},
+  deleteActivity: async (_token, id) => { seriesCalls.push(["delete", id]); },
+  deleteActivityNotification: async (id) => { seriesCalls.push(["delete-notification", id]); },
+  deleteActivityNotificationsBatch: async (ids) => { seriesCalls.push(["batch-delete-notifications", ids.length]); },
+  assignActivityCategory: async (id, cat) => { seriesCalls.push(["category", id, cat]); },
+  setActivityTags: async (id, tags) => { seriesCalls.push(["tags", id, tags]); },
+  setActivityLocked: async (id, locked) => { seriesCalls.push(["lock", id, locked]); },
+  loadActivities: async () => {},
+  refreshTagSearchIfActive: () => {}
+});
+await seriesActions.handleDeleteSeries("series1");
+assert.deepEqual(seriesCalls, [
+  ["delete", "series1"],
+  ["batch-delete-notifications", 29]
+]);
+
+// Single delete skips unused category/tag/lock cleanups and all-day notification delete.
+const singleDeleteCalls = [];
+const singleDeleteActions = createActivityCalendarActions({
+  ...common,
+  activities: [{ id: "all-day-1", start: { date: "2026-11-01" }, end: { date: "2026-11-02" } }],
+  activityCategoryMap: {},
+  activityTagMap: {},
+  lockedActivities: {},
+  deleteActivity: async (_token, id) => { singleDeleteCalls.push(["delete", id]); },
+  deleteActivityNotification: async (id) => { singleDeleteCalls.push(["delete-notification", id]); },
+  assignActivityCategory: async (id, cat) => { singleDeleteCalls.push(["category", id, cat]); },
+  setActivityTags: async (id, tags) => { singleDeleteCalls.push(["tags", id, tags]); },
+  setActivityLocked: async (id, locked) => { singleDeleteCalls.push(["lock", id, locked]); },
+  loadActivities: async () => {},
+  refreshTagSearchIfActive: () => {}
+});
+await singleDeleteActions.handleDeleteActivity("all-day-1");
+assert.deepEqual(singleDeleteCalls, [["delete", "all-day-1"]]);
+
+// Same-start-time rule, max 3 staggered overlaps, duplicate shifting, and move validation.
+const staggeredActivities = [
+  calendarEvent("slot-1", "10:00", "11:30"),
+  calendarEvent("slot-2", "10:15", "11:30")
+];
+const ruleCreated = [];
+const ruleActions = createActivityCalendarActions({
+  ...common,
+  activities: staggeredActivities,
+  createActivity: async (_token, body) => { ruleCreated.push(body); return { id: `rule-${ruleCreated.length}`, ...body }; },
+  updateActivity: async (_token, id, body) => ({ id, ...body }),
+  syncActivityNotification: async () => {},
+  assignActivityCategory: async () => {},
+  setActivityTags: async () => {},
+  loadActivities: async () => {},
+  refreshTagSearchIfActive: () => {}
+});
+await ruleActions.handleSaveActivity({
+  activityBody: calendarEvent("slot-3", "10:30", "11:30"),
+  categoryId: null,
+  tags: [],
+  existingId: null
+});
+assert.equal(ruleCreated.length, 1, "3 overlapping activities with distinct start times must be allowed");
+await assert.rejects(
+  ruleActions.handleSaveActivity({
+    activityBody: calendarEvent("same-start", "10:15", "11:00"),
+    categoryId: null,
+    tags: [],
+    existingId: null
+  }),
+  /เวลาเริ่มพร้อมกัน.*Reminder Mode/
+);
+await ruleActions.handleDuplicateActivity(staggeredActivities[0]);
+assert.equal(ruleCreated.length, 2, "duplicate without explicit timeOverride must pick a non-conflicting slot");
+assert.notEqual(ruleCreated[1].start.dateTime, staggeredActivities[0].start.dateTime);
+const moveConflictActions = createActivityCalendarActions({
+  ...common,
+  activities: [
+    { id: "day1", summary: "Day 1", start: { dateTime: "2027-09-02T09:00:00" }, end: { dateTime: "2027-09-02T10:00:00" } },
+    { id: "day2", summary: "Day 2", start: { dateTime: "2027-09-03T09:00:00" }, end: { dateTime: "2027-09-03T10:00:00" } }
+  ],
+  syncActivityNotification: async () => {},
+  loadActivities: async () => {},
+  refreshTagSearchIfActive: () => {}
+});
+await assert.rejects(
+  moveConflictActions.handleMoveActivityToDay("day1", "2027-09-03"),
+  /เวลาเริ่มพร้อมกัน.*Reminder Mode/
+);
+

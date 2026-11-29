@@ -13,17 +13,21 @@ import {
 } from '../api/driveApi';
 import {
   buildRawSleepInfographic,
+  calculateSleepWindowMinutes,
   countStandardHuaweiFields,
   extractSleepRecordFromImage,
   formatMinutesToThaiDuration,
+  formatThaiFullDuration,
   getLocalIsoDate,
   isRawSleepInfographicShape,
   isValidSleepRecordShape,
   loadSleepScanBackups,
+  normalizeSleepDraftBeforeSave,
   parseRawSleepInfographicToRecord,
   prepareImageForSleepExtraction,
   saveSleepScanBackup,
   STANDARD_HUAWEI_FIELDS_TOTAL,
+  validateManualSleepDraft,
   type SleepScanBackupEntry,
   type SleepSyncResult,
 } from '../api/sleepLogsApi';
@@ -156,7 +160,7 @@ export function SleepQuestModal({
       .map((l) => l.sleepScore)
       .filter((n): n is number => typeof n === 'number');
     const durations = logs
-      .map((l) => l.totalSleepMinutes)
+      .map((l) => calculateSleepWindowMinutes(l.bedtime, l.wakeTime))
       .filter((n): n is number => typeof n === 'number' && n > 0);
     const deepPcts = logs
       .map((l) => l.stages.deep.percent)
@@ -277,7 +281,8 @@ export function SleepQuestModal({
             `วันที่ ${dupDate} เคยสแกนบันทึกไว้แล้ว จึงข้ามการสแกนซ้ำ และโหลดข้อมูลเดิมขึ้นมาให้ตรวจสอบด้านขวา`
           );
         } else if (existingBackup) {
-          setDraftRecord(parseRawSleepInfographicToRecord(existingBackup.payload));
+          const parsedBackup = parseRawSleepInfographicToRecord(existingBackup.payload);
+          setDraftRecord(parsedBackup);
           setStatusTone('warning');
           setStatusMessage(
             `วันที่ ${dupDate} เคยสแกนไว้แล้ว จึงข้ามการสแกนซ้ำและดึงข้อมูลเดิมขึ้นมาด้านขวาให้พร้อมบันทึก`
@@ -407,39 +412,64 @@ export function SleepQuestModal({
 
   const handleSaveDraft = async () => {
     if (!draftRecord || isSaving) return;
-    setIsSaving(true);
     setExtractError(null);
+
+    const isManualMode = !draftRecord.scanSummary;
+    let organizedDraft: DailySleepRecord;
+
+    if (isManualMode) {
+      const validation = validateManualSleepDraft(draftRecord);
+      if (!validation.valid) {
+        const problems = [...validation.missingFields, ...validation.invalidFields];
+        setExtractError(
+          `กรุณากรอกข้อมูลสำคัญให้ครบและถูกต้องก่อนบันทึก: ${problems.join(', ')}`
+        );
+        return;
+      }
+      organizedDraft = validation.normalized;
+    } else {
+      organizedDraft = normalizeSleepDraftBeforeSave(draftRecord).record;
+    }
+
+    setIsSaving(true);
     try {
       const nowIso = new Date().toISOString();
-      const normalizedId = `sleep_${draftRecord.date}`;
-      const nextDraft: DailySleepRecord = {
-        ...draftRecord,
-        id: normalizedId,
-        sourceApp: draftRecord.sourceApp.trim() || 'Health App',
-        userLabel: null,
-        previousDayStressScore: null,
-        appInsights: [],
-        appRecommendation: null,
-      };
       const recordToSave: DailySleepRecord = {
-        ...nextDraft,
-        rawInfographic: buildRawSleepInfographic(nextDraft),
+        ...organizedDraft,
+        rawInfographic: buildRawSleepInfographic(organizedDraft),
         createdAt: draftRecord.createdAt || nowIso,
         updatedAt: nowIso,
       };
+      setDraftRecord(recordToSave);
+
       const syncResult = await onSaveLog(recordToSave);
       setSelectedId(recordToSave.id);
       soundEngine.playMessageReceived();
 
+      const derivedWindowMinutes = calculateSleepWindowMinutes(
+        recordToSave.bedtime,
+        recordToSave.wakeTime
+      );
+      const summaryBits = [
+        recordToSave.bedtime && recordToSave.wakeTime
+          ? `${recordToSave.bedtime}–${recordToSave.wakeTime}`
+          : null,
+        derivedWindowMinutes != null
+          ? formatMinutesToThaiDuration(derivedWindowMinutes)
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+
       if (syncResult && !syncResult.synced) {
         setStatusTone('warning');
         setStatusMessage(
-          `บันทึก ${recordToSave.date}.json ไว้ในเครื่องแล้ว แต่ยังซิงก์ขึ้นคลาวด์ไม่สำเร็จ (${syncResult.syncError || 'ตรวจสอบการเชื่อมต่อ'})`
+          `จัดระเบียบและบันทึก ${recordToSave.date}.json ไว้ในเครื่องแล้ว${summaryBits ? ` (${summaryBits})` : ''} แต่ยังซิงก์ขึ้นคลาวด์ไม่สำเร็จ (${syncResult.syncError || 'ตรวจสอบการเชื่อมต่อ'})`
         );
       } else {
         setStatusTone('success');
         setStatusMessage(
-          `บันทึกไฟล์ข้อมูลประจำวัน ${recordToSave.date}.json เรียบร้อยแล้ว สะสมข้อมูลแล้วกดส่งให้มีน่าสรุปภาพรวมทางแชท AI ได้เลย`
+          `จัดระเบียบและบันทึกไฟล์ข้อมูลประจำวัน ${recordToSave.date}.json เรียบร้อยแล้ว${summaryBits ? ` (${summaryBits})` : ''} สะสมข้อมูลแล้วกดส่งให้มีน่าสรุปภาพรวมทางแชท AI ได้เลย`
         );
       }
       setActiveTab('history');
@@ -551,6 +581,14 @@ export function SleepQuestModal({
     });
   };
 
+  const updateSleepTimeField = (field: 'bedtime' | 'wakeTime', rawValue: string) => {
+    setExtractError(null);
+    setDraftRecord((prev) => ({
+      ...prev,
+      [field]: rawValue ? rawValue : null,
+    }));
+  };
+
   const resetManualDraft = () => {
     setDraftRecord(createEmptyManualSleepDraft());
     setPreviewUrl(null);
@@ -580,7 +618,7 @@ export function SleepQuestModal({
       };
       if (field === 'minutes') {
         nextStage.durationText =
-          nextMinutes !== null ? formatMinutesToThaiDuration(nextMinutes) : null;
+          nextMinutes !== null ? formatThaiFullDuration(nextMinutes) : null;
       }
       return {
         ...prev,
@@ -588,21 +626,6 @@ export function SleepQuestModal({
           ...prev.stages,
           [stageKey]: nextStage,
         },
-      };
-    });
-  };
-
-  const recalcTotalFromStages = () => {
-    setDraftRecord((prev) => {
-      const sum =
-        (prev.stages.deep.minutes ?? 0) +
-        (prev.stages.light.minutes ?? 0) +
-        (prev.stages.rem.minutes ?? 0);
-      if (sum <= 0) return prev;
-      return {
-        ...prev,
-        totalSleepMinutes: sum,
-        totalSleepText: formatMinutesToThaiDuration(sum),
       };
     });
   };
@@ -629,7 +652,7 @@ export function SleepQuestModal({
         />
 
         {/* Body Content */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="cozy-sleep-scroll flex-1 overflow-y-auto p-6">
           {activeTab === 'upload' && (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
               <div className="flex flex-col gap-4 lg:col-span-5">
@@ -703,8 +726,8 @@ export function SleepQuestModal({
                 handleCopyJson={handleCopyJson}
                 copiedId={copiedId}
                 updateDraftField={updateDraftField}
+                updateSleepTimeField={updateSleepTimeField}
                 updateDraftStage={updateDraftStage}
-                recalcTotalFromStages={recalcTotalFromStages}
                 onResetDraft={resetManualDraft}
                 isSaving={isSaving}
                 handleSaveDraft={handleSaveDraft}

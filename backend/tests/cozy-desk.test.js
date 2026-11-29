@@ -362,7 +362,6 @@ test("Cozy Desk sleep extraction uses Huawei Health as canonical standard and se
                   dateLabel: "ศ. 20 พ.ย.",
                   sourceApp: "Huawei Health",
                   sleepScore: 89,
-                  percentileBeat: 99,
                   starRating: 4.5,
                   bedtime: "06:43",
                   wakeTime: "14:47",
@@ -418,10 +417,14 @@ test("Cozy Desk sleep extraction uses Huawei Health as canonical standard and se
     const data = await res.json();
     assert.equal(data.ok, true);
     assert.equal(data.record.sourceApp, "Huawei Health");
-    assert.equal(countStandardHuaweiFields(data.record), 10);
+    assert.equal(countStandardHuaweiFields(data.record), 8);
+    assert.equal("percentileBeat" in data.record, false);
+    assert.equal("totalSleepMinutes" in data.record, false);
+    assert.equal("total_sleep_duration" in data.record.rawInfographic, false);
+    assert.equal("better_than_users" in data.record.rawInfographic.sleep_score_raw, false);
     assert.equal(data.record.rawInfographic.schema_version, "2.1-huawei-standard");
     assert.equal(data.record.rawInfographic.scan_metadata.standard, "huawei_health_v1");
-    assert.equal(data.record.rawInfographic.scan_metadata.standard_fields_found, 10);
+    assert.equal(data.record.rawInfographic.scan_metadata.standard_fields_found, 8);
     assert.equal(data.record.rawInfographic.sleep_score_raw.star_rating_raw.derived_numeric_rating, 4.5);
     assert.equal(data.record.rawInfographic.sub_metrics_raw.deep_sleep_continuity.reference_range.min_value, 70);
     assert.equal(data.record.rawInfographic.sub_metrics_raw.awakenings_count.reference_range.max_value, 1);
@@ -448,7 +451,6 @@ test("Cozy Desk sleep extraction uses Huawei Health as canonical standard and se
                   dateLabel: "Wed 25 Nov",
                   sourceApp: "Apple Health",
                   sleepScore: -1,
-                  percentileBeat: -1,
                   starRating: -1,
                   bedtime: "23:30",
                   wakeTime: "07:00",
@@ -505,7 +507,7 @@ test("Cozy Desk sleep extraction uses Huawei Health as canonical standard and se
     assert.equal(data.ok, true);
     assert.equal(data.record.sourceApp, "Apple Health");
     assert.equal(data.record.sleepScore, null);
-    assert.equal(data.record.percentileBeat, null);
+    assert.equal("percentileBeat" in data.record, false);
     assert.equal(data.record.stages.rem.minutes, null);
     assert.equal(data.record.deepSleepContinuityScore, null);
     assert.equal(data.record.breathingQualityScore, null);
@@ -516,7 +518,8 @@ test("Cozy Desk sleep extraction uses Huawei Health as canonical standard and se
     assert.equal(data.record.rawInfographic.sleep_stages_raw.rem_sleep.duration_total_minutes, null);
     assert.equal("extracted_numeric_metrics" in data.record.rawInfographic, false);
     assert.equal("awake_time" in data.record.rawInfographic.sleep_stages_raw, false);
-    assert.equal(data.record.scanSummary.standardFieldsFound, 4);
+    assert.equal("total_sleep_duration" in data.record.rawInfographic, false);
+    assert.equal(data.record.scanSummary.standardFieldsFound, 3);
     assert.equal(data.record.scanSummary.skippedSections.length, 3);
   } finally {
     await srvApple.close();
@@ -527,6 +530,7 @@ test("Cozy Desk sleep extraction uses Huawei Health as canonical standard and se
     date: "2026-03-01",
     sourceApp: "Garmin Connect",
     sleepScore: 86,
+    percentileBeat: 95,
     bedtime: "23:15",
     wakeTime: "06:45",
     totalSleepMinutes: 430,
@@ -535,6 +539,10 @@ test("Cozy Desk sleep extraction uses Huawei Health as canonical standard and se
   });
   assert.equal("detectedMetrics" in sanitized, false);
   assert.equal("awakeMinutes" in sanitized, false);
+  assert.equal("percentileBeat" in sanitized, false);
+  assert.equal("totalSleepMinutes" in sanitized, false);
+  assert.equal("total_sleep_duration" in sanitized.rawInfographic, false);
+  assert.equal("better_than_users" in sanitized.rawInfographic.sleep_score_raw, false);
   assert.equal(sanitized.stages.deep.minutes, null);
 });
 
@@ -673,7 +681,6 @@ test("Cozy Desk /sleep/extract handles real Huawei Health prototype (sporthealth
                   dateLabel: "จ. 23 พ.ย.",
                   sourceApp: "Huawei Health",
                   sleepScore: 84,
-                  percentileBeat: 91,
                   starRating: 4.5,
                   bedtime: "11:02",
                   wakeTime: "18:06",
@@ -731,11 +738,12 @@ test("Cozy Desk /sleep/extract handles real Huawei Health prototype (sporthealth
     assert.equal(data.record.date, "2026-11-23");
     assert.equal(data.record.dateLabel, "จ. 23 พ.ย.");
     assert.equal(data.record.sleepScore, 84);
-    assert.equal(data.record.percentileBeat, 91);
+    assert.equal("percentileBeat" in data.record, false);
+    assert.equal("totalSleepMinutes" in data.record, false);
     assert.equal(data.record.awakeCount, 0);
     assert.equal(data.record.deepSleepContinuityScore, 67);
     assert.equal(data.record.deepSleepContinuityStatus, "ต่ำ");
-    assert.equal(data.record.scanSummary.standardFieldsFound, 10);
+    assert.equal(data.record.scanSummary.standardFieldsFound, 8);
     assert.equal(data.record.rawInfographic.sleep_window.sleep_start_date, "2026-11-23");
     assert.equal(data.record.rawInfographic.sleep_stages_raw.light_sleep.label_th, "นอนหลับตื้น");
     assert.equal(data.record.rawInfographic.sub_metrics_raw.awakenings_count.numeric_value, 0);
@@ -970,6 +978,65 @@ test("Cozy Desk /sleep/extract scans date first and skips full extraction when d
     await srv.close();
   }
 });
+
+test("Cozy Desk manual sleep record normalizes time range (22.00 - 06.00) without storing redundant duration fields", async () => {
+  const {
+    normalizeSingleTime24h,
+    parseSleepTimeRangeInput,
+    calculateSleepWindowMinutes,
+    sanitizeSleepRecord,
+  } = require("../lib/cozy-desk-sleep.js");
+
+  assert.equal(normalizeSingleTime24h("22.00"), "22:00");
+  assert.equal(normalizeSingleTime24h("06.00 น."), "06:00");
+  assert.deepEqual(parseSleepTimeRangeInput("22.00 - 06.00"), {
+    bedtime: "22:00",
+    wakeTime: "06:00",
+  });
+  assert.equal(calculateSleepWindowMinutes("22.00", "06.00"), 480);
+
+  const sanitized = sanitizeSleepRecord({
+    id: "sleep_2026-11-27",
+    date: "2026-11-27",
+    sourceApp: "Manual",
+    bedtime: "22.00 - 06.00",
+    wakeTime: null,
+    totalSleepMinutes: 480,
+  });
+  assert.equal(sanitized.bedtime, "22:00");
+  assert.equal(sanitized.wakeTime, "06:00");
+  assert.equal("totalSleepMinutes" in sanitized, false);
+  assert.equal("totalSleepText" in sanitized, false);
+  assert.equal(sanitized.sleepScore, null);
+  assert.equal(sanitized.rawInfographic.sleep_window.sleep_start_date, "2026-11-26");
+  assert.equal("total_sleep_duration" in sanitized.rawInfographic, false);
+
+  const srv = await createTestServer({ generateContent: async () => ({}) });
+  try {
+    const saveRes = await fetch(`${srv.baseUrl}/api/cozy-desk/sleep/logs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user": "manual-user" },
+      body: JSON.stringify({
+        record: {
+          id: "sleep_2026-11-27",
+          date: "2026-11-27",
+          sourceApp: "Manual",
+          bedtime: "22.00 - 06.00",
+        },
+      }),
+    });
+    assert.equal(saveRes.status, 200);
+    const saved = await saveRes.json();
+    assert.equal(saved.ok, true);
+    assert.equal(saved.record.bedtime, "22:00");
+    assert.equal(saved.record.wakeTime, "06:00");
+    assert.equal("totalSleepMinutes" in saved.record, false);
+    assert.equal("total_sleep_duration" in saved.record.rawInfographic, false);
+  } finally {
+    await srv.close();
+  }
+});
+
 
 
 

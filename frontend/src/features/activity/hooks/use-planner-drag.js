@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { activityDate } from "../../../shared/lib/date-utils.js";
+import { detectScheduleConstraintViolation } from "../../../shared/lib/timeline-layout.js";
+import { overlapEntriesFromActivities } from "../lib/activity-mutation-logic.js";
 
-export function usePlannerDrag({ day, changes }) {
+export function usePlannerDrag({ day, activities = [], changes }) {
   const cleanup = useRef(() => {});
   const suppressClick = useRef(false);
   const [preview, setPreview] = useState("");
@@ -72,7 +74,17 @@ export function usePlannerDrag({ day, changes }) {
       const format = date => date.toLocaleString("th-TH", { day: "numeric", month: "short", ...(item.isAllDay ? {} : { hour: "2-digit", minute: "2-digit", hour12: false }) });
       const changeMinutes = Math.round(((edge === "end" ? +newEnd - +end : +newStart - +start) / 60000));
       const deltaLabel = `${changeMinutes > 0 ? "+" : ""}${changeMinutes} นาที`;
-      setPreview(`${item.title}: ${format(newStart)} – ${format(newEnd)} (${deltaLabel}) · ปล่อยเพื่อใช้ฉบับร่าง · Esc ยกเลิก`);
+      const existingEntries = overlapEntriesFromActivities(activities);
+      const candidateEntries = existingEntries.map((entry) => (
+        entry.id === item.calendarId ? { ...entry, start: newStart, end: newEnd } : entry
+      ));
+      const violation = item.isAllDay ? null : detectScheduleConstraintViolation(existingEntries, candidateEntries);
+      const violationHint = violation === "same-start-time"
+        ? " · ⚠ เวลาเริ่มซ้ำกับกิจกรรมอื่น"
+        : violation === "overlap-limit"
+          ? " · ⚠ ซ้อนกันเกิน 3 กิจกรรม"
+          : "";
+      setPreview(`${item.title}: ${format(newStart)} – ${format(newEnd)} (${deltaLabel})${violationHint} · ปล่อยเพื่อใช้ฉบับร่าง · Esc ยกเลิก`);
     };
     const finish = e => {
       if (e.type === "pointerup" && moved && next && (+next.start !== +start || +next.end !== +end)) changes.queueTimeChanges([next]);

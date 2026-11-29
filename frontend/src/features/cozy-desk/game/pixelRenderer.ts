@@ -9,6 +9,8 @@ import type {
   InteractableObject,
   MinaNpcState,
   PlayerState,
+  RoomNotebookRoomId,
+  RoomNotebookStatusSummary,
   RovingAssistantNpcState,
   TaskAssistantId,
   TimeOfDay,
@@ -26,12 +28,14 @@ import {
   DOOR_ROW_END,
   DOOR_ROW_START,
   getRoomZone,
+  isRoomNotebookInteractableId,
   KITCHEN_DINING_RECT,
   MAILBOX_RECT,
   MID_WALL_ROW,
   MINA_APPROACH_RADIUS,
   MINA_POS,
   OFFICE_EAST_WALL_COL,
+  ROOM_NOTEBOOK_INTERACTABLE_TO_ROOM,
   TILE,
   VIEW_H,
   VIEW_W,
@@ -65,6 +69,7 @@ import {
   drawWestBedroomFurniture,
   drawWestBedroomWalls,
 } from './southRoomsRenderer';
+import { drawRoomNotebookReminderBadges } from './southBadgesAndMailboxRenderer';
 
 import {
   drawAiStudioProximityZone,
@@ -108,6 +113,7 @@ export interface RenderContextState {
   assistantMood: AssistantMood;
   minaBubbleText: string | null;
   nearestInteractable: InteractableObject | null;
+  showInteractPrompt?: boolean;
   clickTarget: { x: number; y: number; ttl: number } | null;
   tick: number;
   isWorking: boolean;
@@ -127,6 +133,7 @@ export interface RenderContextState {
   characterStatuses?: CharacterStatusMap;
   clockAnnouncement?: { title: string; startTimeLabel: string; triggeredAt: number } | null;
   clockCountdown?: { title: string; startTimeLabel: string; hmsLabel: string } | null;
+  roomNotebookStatuses?: Partial<Record<RoomNotebookRoomId, RoomNotebookStatusSummary>>;
   camera: CameraTransform;
   inspectHover?: InspectHoverRenderState | null;
   viewW?: number;
@@ -141,14 +148,16 @@ function drawInteractableHighlight(
   suppressFloatingLabel = false
 ) {
   const pulse = 0.55 + Math.sin(tick * 0.12) * 0.25;
+  const isNotebook = isRoomNotebookInteractableId(item.id);
+  const pad = isNotebook ? 0 : 2;
   ctx.save();
   ctx.strokeStyle = `rgba(245, 184, 65, ${pulse.toFixed(2)})`;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = isNotebook ? 1.5 : 2;
   ctx.strokeRect(
-    Math.round(item.x) - 2,
-    Math.round(item.y) - 2,
-    Math.round(item.w) + 4,
-    Math.round(item.h) + 4
+    Math.round(item.x) - pad,
+    Math.round(item.y) - pad,
+    Math.round(item.w) + pad * 2,
+    Math.round(item.h) + pad * 2
   );
 
   if (suppressFloatingLabel) {
@@ -673,23 +682,28 @@ export function renderHouseScene(
   }
 
   // 7. Interactable highlight (suppresses duplicate floating [E] tag for AI characters whose plate includes [E])
+  const showInteractPrompt = state.showInteractPrompt !== false;
   const mailboxUnread = state.mailboxUnreadCount ?? 0;
   const isNearMailbox =
+    showInteractPrompt &&
     Boolean(state.nearestInteractable) &&
     state.nearestInteractable?.id === 'mailbox' &&
     !state.isWorking &&
     !state.isTvOn;
   const isNearSleepLog =
+    showInteractPrompt &&
     Boolean(state.nearestInteractable) &&
     state.nearestInteractable?.id === 'sleep_log' &&
     !state.isWorking &&
     !state.isTvOn;
   const isNearPorchPlants =
+    showInteractPrompt &&
     Boolean(state.nearestInteractable) &&
     state.nearestInteractable?.id === 'porch_plants' &&
     !state.isWorking &&
     !state.isTvOn;
   const isNearClock =
+    showInteractPrompt &&
     Boolean(state.nearestInteractable) &&
     state.nearestInteractable?.id === 'clock' &&
     !state.isWorking &&
@@ -701,7 +715,7 @@ export function renderHouseScene(
       state.nearestInteractable.id === 'mina_desk' ||
       state.nearestInteractable.id === 'antigravity_desk' ||
       state.nearestInteractable.id === 'ai_studio_desk';
-    const suppressLabel = isCharacterStation || (isNearClock && hasClockPlate);
+    const suppressLabel = !showInteractPrompt || isCharacterStation || (isNearClock && hasClockPlate);
     const displayItem =
       state.nearestInteractable.id === 'mailbox' && mailboxUnread > 0
         ? {
@@ -724,7 +738,22 @@ export function renderHouseScene(
                   ? 'รดน้ำแล้ววันนี้ · รดน้ำเพิ่มอีกครั้ง'
                   : 'รดน้ำต้นไม้ทั้ง 5 ต้น (ภารกิจประจำวัน)',
               }
-            : state.nearestInteractable;
+            : isRoomNotebookInteractableId(state.nearestInteractable.id)
+              ? (() => {
+                  const roomId = ROOM_NOTEBOOK_INTERACTABLE_TO_ROOM[state.nearestInteractable.id];
+                  const nbStatus = state.roomNotebookStatuses?.[roomId];
+                  const actionLabel =
+                    nbStatus && nbStatus.dueCount > 0
+                      ? `แจ้งเตือนถึงเวลา ${nbStatus.dueCount} รายการ · เปิดสมุด`
+                      : nbStatus && nbStatus.activeCount > 0
+                        ? `เปิดสมุดแจ้งเตือน (${nbStatus.activeCount} รายการ)`
+                        : state.nearestInteractable.actionLabel;
+                  return {
+                    ...state.nearestInteractable,
+                    actionLabel,
+                  };
+                })()
+              : state.nearestInteractable;
     drawInteractableHighlight(ctx, displayItem, state.tick, suppressLabel);
   }
 
@@ -781,6 +810,15 @@ export function renderHouseScene(
       isNearClock
     );
   }
+
+  // 7f. Room Reminder Notebook floating badges across the 7 non-bedroom rooms
+  drawRoomNotebookReminderBadges(
+    ctx,
+    state.tick,
+    state.roomNotebookStatuses,
+    state.nearestInteractable?.id ?? null,
+    showInteractPrompt && !state.isWorking && !state.isTvOn
+  );
 
   // 8. Proximity-only, single-character, bottom-to-top non-overlapping overhead status plate & bubble
   drawActiveCharacterOverlay(ctx, state);

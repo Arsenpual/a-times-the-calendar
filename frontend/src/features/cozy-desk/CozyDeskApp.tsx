@@ -16,6 +16,7 @@ import type {
   CharacterId,
   CharacterStatusMap,
   ChatMessage,
+  CozyReminderBridge,
   DailySleepRecord,
   DrivingHudState,
   GameState,
@@ -24,6 +25,7 @@ import type {
   MinaPinMission,
   MinaSummonCommand,
   PlayerSeatId,
+  RoomNotebookRoomId,
   RoomZone,
   SavedDraft,
   TimeOfDay,
@@ -32,7 +34,7 @@ import type {
   WorldToast,
 } from './types/game';
 import { loadLocalSleepLogs } from './api/sleepLogsApi';
-import { getYouTubeAccessToken } from './api/youtubeAuth';
+import { getCurrentCozyGoogleUser, getYouTubeAccessToken } from './api/youtubeAuth';
 import { soundEngine } from './lib/sound';
 import type { GoogleTaskListWithTasks } from './api/tasksApi';
 import {
@@ -58,6 +60,7 @@ import {
   type ActivityModeCategory,
   type ActivityModeEvent,
 } from './hooks/useGrandfatherClockActivities';
+import { useRoomNotebookReminders } from './hooks/useRoomNotebookReminders';
 
 export interface CozyDeskAppProps {
   isVisible?: boolean;
@@ -68,6 +71,8 @@ export interface CozyDeskAppProps {
   activityCategoryMap?: Record<string, string>;
   calendarAccessToken?: string | null;
   onSwitchToActivityMode?: () => void;
+  cozyReminderBridge?: CozyReminderBridge | null;
+  onSwitchToReminderMode?: () => void;
   navigationExpanded?: boolean;
   onToggleNavigation?: () => void;
 }
@@ -81,6 +86,8 @@ export default function CozyDeskApp({
   activityCategoryMap,
   calendarAccessToken = null,
   onSwitchToActivityMode,
+  cozyReminderBridge = null,
+  onSwitchToReminderMode,
   navigationExpanded = false,
   onToggleNavigation,
 }: CozyDeskAppProps) {
@@ -130,6 +137,7 @@ export default function CozyDeskApp({
   const [isAiStudioOpen, setIsAiStudioOpen] = useState(false);
   const [isMailboxOpen, setIsMailboxOpen] = useState(false);
   const [isSleepLogOpen, setIsSleepLogOpen] = useState(false);
+  const [activeNotebookRoom, setActiveNotebookRoom] = useState<RoomNotebookRoomId | null>(null);
   const [sleepLogs, setSleepLogs] = useState<DailySleepRecord[]>(() =>
     loadLocalSleepLogs()
   );
@@ -148,10 +156,12 @@ export default function CozyDeskApp({
   const allTvFeed = [...customTvFeed, ...DEFAULT_TV_FEED];
   const [activeTvItem, setActiveTvItem] = useState<TvFeedItem | null>(null);
 
-  // Google Auth for personalized YouTube feed, Google Tasks, Google Drive & Gmail (persisted per uid until expiry)
-  const [googleUser, setGoogleUser] = useState<User | null>(firebaseUser);
+  // Google Auth for personalized YouTube feed, Google Tasks, Google Drive & Gmail (isolated session per Cozy Desk)
+  const [googleUser, setGoogleUser] = useState<User | null>(() =>
+    getCurrentCozyGoogleUser(firebaseUser?.uid)
+  );
   const [youtubeToken, setYoutubeToken] = useState<string | null>(() =>
-    getYouTubeAccessToken(firebaseUser?.uid)
+    getYouTubeAccessToken(undefined, firebaseUser?.uid)
   );
   const [isSigningInGoogle, setIsSigningInGoogle] = useState(false);
   const [googleAuthError, setGoogleAuthError] = useState<string | null>(null);
@@ -211,6 +221,17 @@ export default function CozyDeskApp({
   });
 
   const {
+    roomNotebookStatuses,
+    nowMs: notebookNowMs,
+    acknowledgeIntervalAlert,
+  } = useRoomNotebookReminders({
+    cozyReminderBridge,
+    isVisible,
+    gameState,
+    showToast,
+  });
+
+  const {
     enterFullscreenMap, exitFullscreenMap, toggleFullscreenMap, handleStartGame, handleZoneChange,
     handleMinaProximityEvent, handleAntigravityProximityEvent, handleAiStudioProximityEvent, handleRequestMinaMenu,
     handleDismissMinaMenu, handleSelectMinaSummonMode, handleMinaSummonArrived, handleInteract, handleCarWrapHome,
@@ -220,14 +241,15 @@ export default function CozyDeskApp({
     runningMinaTaskIdsRef, isScanningMinaTasksRef, pendingDeliveriesRef, inFlightDeliveryRef, uiBlockersRef,
   } = useCozyWorldInteractions({
     appRootRef, enteredNativeFullscreenRef, isFullscreenMap, setIsFullscreenMap, showHelp, setShowHelp, isVisible,
-    isClockScheduleOpen, setIsClockScheduleOpen, isSleepLogOpen, setIsSleepLogOpen, isMailboxOpen, setIsMailboxOpen,
-    isAiStudioOpen, setIsAiStudioOpen, isAntigravityOpen, setIsAntigravityOpen, isDriveOpen, setIsDriveOpen,
-    isPinboardOpen, setIsPinboardOpen, isTvOpen, setIsTvOpen, minaActionMenu, setMinaActionMenu, gameState,
-    setGameState, playerSeat, setPlayerSeat, showMinaBubble, showToast, setZone, setAssistantMood,
-    setMinaSummonCommand, setTimeOfDay, tipIndex, setTipIndex, setGmailFreshArrival, handleWaterPorchPlants,
-    handleInteractClock, setCustomTvFeed, setActiveTvItem, setIsSigningInGoogle, setGoogleAuthError, setGoogleUser,
-    setYoutubeToken, setGmailScopeMissing, firebaseUser, setSyncedTaskLists, setTasksSyncError, setGmailUnreadTotal,
-    setLocallyReadMailIds, setLocallyReadUnreadIds, setSuppressedUnreadBaseline, knownGmailUnreadIdsRef, hasPolledGmailOnceRef,
+    isClockScheduleOpen, setIsClockScheduleOpen, activeNotebookRoom, setActiveNotebookRoom, isSleepLogOpen,
+    setIsSleepLogOpen, isMailboxOpen, setIsMailboxOpen, isAiStudioOpen, setIsAiStudioOpen, isAntigravityOpen,
+    setIsAntigravityOpen, isDriveOpen, setIsDriveOpen, isPinboardOpen, setIsPinboardOpen, isTvOpen, setIsTvOpen,
+    minaActionMenu, setMinaActionMenu, gameState, setGameState, playerSeat, setPlayerSeat, showMinaBubble, showToast,
+    setZone, setAssistantMood, setMinaSummonCommand, setTimeOfDay, tipIndex, setTipIndex, setGmailFreshArrival,
+    handleWaterPorchPlants, handleInteractClock, setCustomTvFeed, setActiveTvItem, setIsSigningInGoogle,
+    setGoogleAuthError, setGoogleUser, setYoutubeToken, setGmailScopeMissing, firebaseUser, setSyncedTaskLists,
+    setTasksSyncError, setGmailUnreadTotal, setLocallyReadMailIds, setLocallyReadUnreadIds,
+    setSuppressedUnreadBaseline, knownGmailUnreadIdsRef, hasPolledGmailOnceRef,
   });
 
   const {
@@ -426,6 +448,7 @@ export default function CozyDeskApp({
             {!isFullscreenMap && (
               <CozyCameraToolbar
                 cameraUi={cameraUi}
+                roomNotebookStatuses={roomNotebookStatuses}
                 onCommand={setCameraCommand}
                 onEnterFullscreen={enterFullscreenMap}
               />
@@ -469,6 +492,7 @@ export default function CozyDeskApp({
                         }
                       : null
                   }
+                  roomNotebookStatuses={roomNotebookStatuses}
                   isModalOpen={
                     !isVisible ||
                     isTvOpen ||
@@ -479,6 +503,7 @@ export default function CozyDeskApp({
                     isMailboxOpen ||
                     isSleepLogOpen ||
                     isClockScheduleOpen ||
+                    Boolean(activeNotebookRoom) ||
                     Boolean(saveToDriveRequest)
                   }
                   isFullscreenMap={isFullscreenMap}
@@ -509,7 +534,8 @@ export default function CozyDeskApp({
                   !isAntigravityOpen &&
                   !isAiStudioOpen &&
                   !isMailboxOpen &&
-                  !isSleepLogOpen && (
+                  !isSleepLogOpen &&
+                  !activeNotebookRoom && (
                   <div
                     role="menu"
                     aria-label="เลือกวิธีเริ่มสนทนากับมีน่า"
@@ -555,6 +581,7 @@ export default function CozyDeskApp({
                 todaySleepHudLabel={todaySleepSummary?.hudLabel ?? null}
                 hasWateredPlantsToday={hasWateredPlantsToday}
                 todayPlantWaterLabel={todayPlantWaterLabel}
+                roomNotebookStatuses={roomNotebookStatuses}
                 zone={zone}
                 onClearSeat={() => setPlayerSeat(null)}
                 onInteract={handleInteract}
@@ -574,6 +601,7 @@ export default function CozyDeskApp({
               todaySleepHudLabel={todaySleepSummary?.hudLabel ?? null}
               hasWateredPlantsToday={hasWateredPlantsToday}
               todayPlantWaterLabel={todayPlantWaterLabel}
+              roomNotebookStatuses={roomNotebookStatuses}
               onExitFullscreen={exitFullscreenMap}
               onClearSeat={() => setPlayerSeat(null)}
               onInteract={handleInteract}
@@ -695,6 +723,13 @@ export default function CozyDeskApp({
         onRefreshTodayActivities={() => void refreshTodayActivities()}
         onPreviewActivityChime={triggerActivityPreviewChime}
         onSwitchToActivityMode={onSwitchToActivityMode}
+        activeNotebookRoom={activeNotebookRoom}
+        setActiveNotebookRoom={setActiveNotebookRoom}
+        roomNotebookStatuses={roomNotebookStatuses}
+        cozyReminderBridge={cozyReminderBridge}
+        notebookNowMs={notebookNowMs}
+        onAcknowledgeIntervalAlert={acknowledgeIntervalAlert}
+        onSwitchToReminderMode={onSwitchToReminderMode}
       />
     </div>
   );

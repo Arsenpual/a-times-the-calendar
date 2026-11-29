@@ -113,7 +113,7 @@ export function useCozyQuestsAndStatuses({
     }
   }, [customTvFeed]);
 
-  // Listen to Firebase Auth state and clear cached token on sign-out
+  // Listen to Cozy Desk Google Auth state and clear state on sign-out or expiry
   useEffect(() => {
     const unsubscribe = initYouTubeAuth(
       (user, token) => {
@@ -121,12 +121,12 @@ export function useCozyQuestsAndStatuses({
         setYoutubeToken(token);
       },
       () => {
-        setGoogleUser(firebaseUser);
+        setGoogleUser(null);
         setYoutubeToken(null);
       }
     );
     return unsubscribe;
-  }, [firebaseUser, setGoogleUser, setYoutubeToken]);
+  }, [firebaseUser?.uid, setGoogleUser, setYoutubeToken]);
 
   const lastStatusFetchAtRef = useRef(0);
 

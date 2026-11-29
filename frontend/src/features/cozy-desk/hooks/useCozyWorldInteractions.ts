@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isDiningChairSeatId } from '../game/houseMap';
+import {
+  isDiningChairSeatId,
+  isRoomNotebookInteractableId,
+  ROOM_NOTEBOOK_INTERACTABLE_TO_ROOM,
+} from '../game/houseMap';
 import type {
   AssistantTaskDelivery,
   InteractableId,
@@ -29,6 +33,8 @@ export function useCozyWorldInteractions(ctx: any) {
     isVisible,
     isClockScheduleOpen,
     setIsClockScheduleOpen,
+    activeNotebookRoom,
+    setActiveNotebookRoom,
     isSleepLogOpen,
     setIsSleepLogOpen,
     isMailboxOpen,
@@ -127,6 +133,11 @@ export function useCozyWorldInteractions(ctx: any) {
     if (!isVisible) return;
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      if (activeNotebookRoom) {
+        setActiveNotebookRoom?.(null);
+        soundEngine.playInteract();
+        return;
+      }
       if (isClockScheduleOpen) {
         setIsClockScheduleOpen?.(false);
         soundEngine.playInteract();
@@ -198,6 +209,7 @@ export function useCozyWorldInteractions(ctx: any) {
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
   }, [
+    activeNotebookRoom,
     exitFullscreenMap,
     gameState,
     isAiStudioOpen,
@@ -212,6 +224,7 @@ export function useCozyWorldInteractions(ctx: any) {
     isVisible,
     minaActionMenu,
     playerSeat,
+    setActiveNotebookRoom,
     showHelp,
     showMinaBubble,
   ]);
@@ -238,7 +251,8 @@ export function useCozyWorldInteractions(ctx: any) {
         isAiStudioOpen ||
         isMailboxOpen ||
         isSleepLogOpen ||
-        isClockScheduleOpen
+        isClockScheduleOpen ||
+        Boolean(activeNotebookRoom)
       ) {
         return;
       }
@@ -248,6 +262,7 @@ export function useCozyWorldInteractions(ctx: any) {
     window.addEventListener('keydown', handleFullscreenKey);
     return () => window.removeEventListener('keydown', handleFullscreenKey);
   }, [
+    activeNotebookRoom,
     gameState,
     isAiStudioOpen,
     isAntigravityOpen,
@@ -522,6 +537,12 @@ export function useCozyWorldInteractions(ctx: any) {
         return;
       }
 
+      if (isRoomNotebookInteractableId(id)) {
+        soundEngine.playInteract();
+        setActiveNotebookRoom?.(ROOM_NOTEBOOK_INTERACTABLE_TO_ROOM[id]);
+        return;
+      }
+
       if (id === 'bedroom_bed') {
         soundEngine.playInteract();
         setPlayerSeat((curr) => {
@@ -582,7 +603,7 @@ export function useCozyWorldInteractions(ctx: any) {
         );
       }
     },
-    [handleWaterPorchPlants, showMinaBubble, showToast, tipIndex]
+    [handleInteractClock, handleWaterPorchPlants, setActiveNotebookRoom, showMinaBubble, showToast, tipIndex]
   );
 
   const handleCarWrapHome = useCallback(
@@ -620,14 +641,39 @@ export function useCozyWorldInteractions(ctx: any) {
     setActiveTvItem((curr) => (curr?.id === id ? null : curr));
   };
 
+  const [minaReadyReviewCount, setMinaReadyReviewCount] = useState(0);
+
+  const resetCozyGoogleAccountCaches = useCallback(() => {
+    setSyncedTaskLists(null);
+    setTasksSyncError(null);
+    setGmailUnreadTotal(0);
+    setGmailScopeMissing(false);
+    setGmailFreshArrival(false);
+    setLocallyReadMailIds(new Set());
+    setLocallyReadUnreadIds(new Set());
+    setSuppressedUnreadBaseline?.(null);
+    setMinaReadyReviewCount(0);
+    knownGmailUnreadIdsRef.current = new Set();
+    hasPolledGmailOnceRef.current = false;
+  }, [
+    setGmailFreshArrival,
+    setGmailScopeMissing,
+    setGmailUnreadTotal,
+    setLocallyReadMailIds,
+    setLocallyReadUnreadIds,
+    setSuppressedUnreadBaseline,
+    setSyncedTaskLists,
+    setTasksSyncError,
+  ]);
+
   const handleGoogleSignIn = async () => {
     setIsSigningInGoogle(true);
     setGoogleAuthError(null);
     try {
       const { user, accessToken } = await signInWithGoogleForYouTube();
+      resetCozyGoogleAccountCaches();
       setGoogleUser(user);
       setYoutubeToken(accessToken);
-      setGmailScopeMissing(false);
       soundEngine.playInteract();
       showToast(
         `เชื่อมต่อบัญชี Google (${user.displayName || user.email || 'Google'}) สำหรับ Gmail, Drive, Tasks และ YouTube เรียบร้อยแล้วครับ`,
@@ -635,7 +681,7 @@ export function useCozyWorldInteractions(ctx: any) {
       );
     } catch (err) {
       const errCode = (err as { code?: string })?.code ?? '';
-      if (errCode === 'auth/popup-closed-by-user') {
+      if (errCode === 'auth/popup-closed-by-user' || errCode === 'auth/cancelled-popup-request') {
         setGoogleAuthError('ยกเลิกหน้าต่างเข้าสู่ระบบ Google แล้ว สามารถกดเชื่อมต่อใหม่ได้ทุกเมื่อ');
       } else if (errCode === 'auth/popup-blocked') {
         setGoogleAuthError('เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป กรุณาอนุญาตป๊อปอัปแล้วลองกด Sign in with Google อีกครั้ง');
@@ -658,15 +704,12 @@ export function useCozyWorldInteractions(ctx: any) {
       setGoogleUser(null);
       setYoutubeToken(null);
       setGoogleAuthError(null);
-      setGmailUnreadTotal(0);
-      setGmailScopeMissing(false);
-      setGmailFreshArrival(false);
-      setLocallyReadMailIds(new Set());
-      setLocallyReadUnreadIds(new Set());
-      setSuppressedUnreadBaseline?.(null);
-      knownGmailUnreadIdsRef.current = new Set();
-      hasPolledGmailOnceRef.current = false;
+      resetCozyGoogleAccountCaches();
       soundEngine.playInteract();
+      showToast(
+        'ออกจากระบบบัญชี Google แล้ว สามารถกดเข้าสู่ระบบใหม่เพื่อสลับไปยังบัญชีอื่นได้ครับ',
+        'house'
+      );
     }
   };
 
@@ -694,21 +737,14 @@ export function useCozyWorldInteractions(ctx: any) {
 
   const handleYouTubeTokenExpired = useCallback(() => {
     clearYouTubeAccessToken();
+    setGoogleUser(null);
     setYoutubeToken(null);
-    setSyncedTaskLists(null);
-    setTasksSyncError(null);
-    setGmailUnreadTotal(0);
-    setGmailFreshArrival(false);
-    setSuppressedUnreadBaseline?.(null);
-    setMinaReadyReviewCount(0);
-    knownGmailUnreadIdsRef.current = new Set();
-    hasPolledGmailOnceRef.current = false;
-  }, []);
+    resetCozyGoogleAccountCaches();
+  }, [resetCozyGoogleAccountCaches, setGoogleUser, setYoutubeToken]);
 
   // Scheduled Google Tasks executor across Mina / Antigravity / AI Studio (walks to player & delivers in chat)
   const [runningMinaTaskIds, setRunningMinaTaskIds] = useState<string[]>([]);
   const [tasksBoardRefreshNonce, setTasksBoardRefreshNonce] = useState(0);
-  const [minaReadyReviewCount, setMinaReadyReviewCount] = useState(0);
   const runningMinaTaskIdsRef = useRef<Set<string>>(new Set());
   const isScanningMinaTasksRef = useRef(false);
   const pendingDeliveriesRef = useRef<AssistantTaskDelivery[]>([]);
@@ -719,6 +755,7 @@ export function useCozyWorldInteractions(ctx: any) {
     isDriveOpen,
     isMailboxOpen,
     isSleepLogOpen,
+    isNotebookOpen: Boolean(activeNotebookRoom),
     isAntigravityOpen,
     isAiStudioOpen,
     isPinboardOpen,
@@ -729,6 +766,7 @@ export function useCozyWorldInteractions(ctx: any) {
     isDriveOpen,
     isMailboxOpen,
     isSleepLogOpen,
+    isNotebookOpen: Boolean(activeNotebookRoom),
     isAntigravityOpen,
     isAiStudioOpen,
     isPinboardOpen,

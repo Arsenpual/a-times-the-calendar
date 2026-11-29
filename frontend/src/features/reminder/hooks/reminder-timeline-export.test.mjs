@@ -108,3 +108,229 @@ test("export uses fresh reminders and filters; resets busy state on success/fail
   assert.match(alertMessage, /offline/);
   assert.equal(h.render(props).isExporting, false);
 });
+
+test("now-indicator aligns to exact real time across 60m, 15m, 5m, and 1m scales including visibility and programmatic scroll", () => {
+  const RealDate = Date;
+  let fakeNow = new RealDate(2026, 8, 12, 1, 30, 0, 0).getTime(); // 01:30:00 (early morning edge case on tall 800px viewport)
+  class FakeDate extends RealDate {
+    constructor(...args) {
+      super(...(args.length ? args : [fakeNow]));
+    }
+    static now() {
+      return fakeNow;
+    }
+  }
+  let rafCallback = null;
+  let idleCallback = null;
+  const h = harness("./use-reminder-timeline.js", "useReminderTimeline", {
+    Date: FakeDate,
+    reminderSlotsOnDate, localDateKey, REMINDER_TYPE, activityDate, getDisplayColor, layoutOverlaps,
+    requestAnimationFrame: (fn) => { rafCallback = fn; return 1; },
+    cancelAnimationFrame: () => {},
+    setTimeout: (fn) => { idleCallback = fn; return 2; },
+    clearTimeout: () => {}
+  });
+
+    const day = new Date(fakeNow);
+    const baseProps = {
+      reminders: [],
+      activities: [],
+      categories: [],
+      activityCategoryMap: {},
+      selectedDate: day,
+      selectedDateKey: localDateKey(day),
+      activeTypeFilter: null,
+      activeGroupFilter: null,
+      nowTick: fakeNow,
+      defaultLineColor: "#123456",
+      formatDurationClock: String,
+      nowIndicatorResetSeconds: 3,
+      isVisible: false
+    };
+
+    // Simulate integer-quantized DOM scrollTop on a tall 800px viewport
+    let rawScrollTop = 0;
+    const container = {
+      clientHeight: 0,
+      offsetHeight: 0,
+      get scrollTop() { return rawScrollTop; },
+      set scrollTop(value) { rawScrollTop = Math.round(value); }
+    };
+
+    // 1) Mounted hidden (Activity Mode active): must not lock scrollTop at 0
+    let result = h.render(baseProps);
+    result.tapeScrollRef.current = container;
+    h.effects.splice(0).forEach((effect) => effect());
+    assert.equal(container.scrollTop, 0);
+
+    // 2) Switch to Reminder Mode (visible, 800px viewport): measure updates spacer and snaps
+    container.clientHeight = 800;
+    container.offsetHeight = 800;
+    result = h.render({ ...baseProps, isVisible: true });
+    h.effects.splice(0).forEach((effect) => effect());
+    result = h.render({ ...baseProps, isVisible: true }); // apply measured viewportHeight -> spacerHeight
+    h.effects.splice(0).forEach((effect) => effect());
+    assert.ok(result.SPACER_HEIGHT_PX >= 416, `expected dynamic spacer >= 416, got ${result.SPACER_HEIGHT_PX}`);
+
+    const assertAlignedAtCurrentScale = (label) => {
+      const minutes = (new Date(fakeNow).getHours() * 60) + new Date(fakeNow).getMinutes() + (new Date(fakeNow).getSeconds() / 60);
+      const singleDayHeight = (1440 / result.minutesPerRow) * 32;
+      const expectedScrollTop = Math.round(result.SPACER_HEIGHT_PX + (minutes / 1440) * singleDayHeight - 400);
+      assert.ok(
+        Math.abs(container.scrollTop - expectedScrollTop) <= 1,
+        `${label} (${result.minutesPerRow}m): scrollTop=${container.scrollTop}, expected=${expectedScrollTop}`
+      );
+    };
+
+    // Default 15m scale
+    assert.equal(result.minutesPerRow, 15);
+    assertAlignedAtCurrentScale("initial-visible-15m");
+
+    // 3) Programmatic scroll event must NOT pause auto-follow
+    result.handleTapeScroll();
+    fakeNow += 5 * 60 * 1000; // +5 minutes -> 01:35:00
+    rafCallback();
+    assertAlignedAtCurrentScale("after-programmatic-scroll-15m");
+
+    // 4) Zoom out to 60m (early morning 01:35 must still center cleanly without clamping!)
+    result.zoomOut();
+    result = h.render({ ...baseProps, isVisible: true, nowTick: fakeNow });
+    h.effects.splice(0).forEach((effect) => effect());
+    assert.equal(result.minutesPerRow, 60);
+    assertAlignedAtCurrentScale("zoom-60m-early-morning");
+
+    // Late night 23:40 at 60m must also center cleanly without clamping!
+    fakeNow = new Date(2026, 8, 12, 23, 40, 0, 0).getTime();
+    rafCallback();
+    assertAlignedAtCurrentScale("zoom-60m-late-night");
+
+    // 5) Zoom in through 15m -> 5m -> 1m: each scale must immediately point to exact real time
+    for (const expectedScale of [15, 5, 1]) {
+      result.zoomIn();
+      result = h.render({ ...baseProps, isVisible: true, nowTick: fakeNow });
+      h.effects.splice(0).forEach((effect) => effect());
+      assert.equal(result.minutesPerRow, expectedScale);
+      assertAlignedAtCurrentScale(`zoom-${expectedScale}m`);
+    }
+
+    // 6) Real user scroll pauses tracking, then returns to real time after idle timeout
+    const realScrollBeforeUser = container.scrollTop;
+    container.scrollTop = realScrollBeforeUser - 500;
+    result.handleTapeScroll();
+    rafCallback();
+    assert.equal(container.scrollTop, realScrollBeforeUser - 500, "auto-scroll must stay paused during user scroll");
+
+    idleCallback();
+    for (let i = 0; i < 60; i++) rafCallback();
+    assertAlignedAtCurrentScale("returned-after-user-scroll-1m");
+
+    // 7) Zooming out from 1m -> 5m -> 15m -> 60m with a simulated browser layout-clamp scroll event
+    // firing before effects commit must still snap immediately to exact real time.
+    for (const expectedScale of [5, 15, 60]) {
+      result.zoomOut();
+      container.scrollTop = 0; // browser layout clamp before effect runs
+      result.handleTapeScroll();
+      result = h.render({ ...baseProps, isVisible: true, nowTick: fakeNow });
+      h.effects.splice(0).forEach((effect) => effect());
+      assert.equal(result.minutesPerRow, expectedScale);
+      assertAlignedAtCurrentScale(`zoom-out-clamp-${expectedScale}m`);
+    }
+});
+
+test("timeline snaps immediately to realtime after 2-hour sleep/background pause using DOM geometry and wake listeners", () => {
+  const RealDate = Date;
+  let fakeNow = new RealDate(2026, 8, 12, 12, 0, 0, 0).getTime(); // 12:00:00
+  class FakeDate extends RealDate {
+    constructor(...args) {
+      super(...(args.length ? args : [fakeNow]));
+    }
+    static now() {
+      return fakeNow;
+    }
+  }
+
+  let backupIntervalFn = null;
+  let clearedInterval = false;
+  const docListeners = new Map();
+  const winListeners = new Map();
+  const fakeDocument = {
+    visibilityState: "visible",
+    addEventListener: (event, fn) => docListeners.set(event, fn),
+    removeEventListener: (event) => docListeners.delete(event)
+  };
+  const fakeWindow = {
+    addEventListener: (event, fn) => winListeners.set(event, fn),
+    removeEventListener: (event) => winListeners.delete(event)
+  };
+
+  const h = harness("./use-reminder-timeline.js", "useReminderTimeline", {
+    Date: FakeDate,
+    document: fakeDocument,
+    window: fakeWindow,
+    reminderSlotsOnDate, localDateKey, REMINDER_TYPE, activityDate, getDisplayColor, layoutOverlaps,
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+    setInterval: (fn) => { backupIntervalFn = fn; return 9; },
+    clearInterval: () => { clearedInterval = true; },
+    setTimeout: () => 2,
+    clearTimeout: () => {}
+  });
+
+  const day = new Date(fakeNow);
+  const props = {
+    reminders: [], activities: [], categories: [], activityCategoryMap: {},
+    selectedDate: day, selectedDateKey: localDateKey(day),
+    activeTypeFilter: null, activeGroupFilter: null, nowTick: fakeNow,
+    defaultLineColor: "#123456", formatDurationClock: String,
+    nowIndicatorResetSeconds: 3, isVisible: true
+  };
+
+  // DOM container with real-like measured row offsets (e.g., 125% zoom -> 3078px 24h track)
+  let rawScrollTop = 0;
+  const indicatorEl = {
+    hidden: false,
+    getBoundingClientRect: () => ({ top: 449, height: 2, width: 240 })
+  };
+  const container = {
+    clientHeight: 700,
+    offsetHeight: 700,
+    scrollHeight: 3878,
+    get scrollTop() { return rawScrollTop; },
+    set scrollTop(value) { rawScrollTop = Math.round(value); },
+    getBoundingClientRect: () => ({ top: 100, bottom: 800, height: 700 }),
+    querySelector: (selector) => {
+      if (selector === ".time-row") return { offsetTop: 400 };
+      if (selector === ".tape-spacer-bottom") return { offsetTop: 3478 };
+      return null;
+    },
+    parentElement: {
+      querySelector: (selector) => (selector === ".now-indicator" ? indicatorEl : null)
+    }
+  };
+
+  const result = h.render(props);
+  result.tapeScrollRef.current = container;
+  const cleanups = h.effects.splice(0).map((effect) => effect());
+
+  // At 12:00:00 -> dayStartY(400) + 0.5 * dayHeight(3078) - indicatorOffsetY(350) = 1589
+  assert.equal(container.scrollTop, 1589);
+
+  // Simulate 2 hours passing while rAF was paused, then tab wakes up via visibilitychange
+  fakeNow = new RealDate(2026, 8, 12, 14, 0, 0, 0).getTime(); // 14:00:00 (+2h)
+  docListeners.get("visibilitychange")();
+  const expectedAt14 = Math.round(400 + (14 / 24) * 3078 - 350);
+  assert.equal(container.scrollTop, expectedAt14);
+
+  // Backup 1s interval keeps tracking realtime even if rAF stays throttled
+  fakeNow = new RealDate(2026, 8, 12, 14, 30, 0, 0).getTime(); // 14:30:00
+  backupIntervalFn();
+  const expectedAt1430 = Math.round(400 + (14.5 / 24) * 3078 - 350);
+  assert.equal(container.scrollTop, expectedAt1430);
+
+  cleanups.forEach((cleanup) => cleanup?.());
+  assert.equal(clearedInterval, true);
+  assert.equal(docListeners.size, 0);
+  assert.equal(winListeners.size, 0);
+});
+
+

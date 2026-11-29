@@ -1,4 +1,5 @@
 import type { GreenCarState, TimeOfDay } from '../types/game';
+import { drawRoomNotebook } from './upperRoomsFurnitureRenderer';
 import {
   BEDROOM_DOOR_ROW_END,
   BEDROOM_DOOR_ROW_START,
@@ -362,13 +363,19 @@ export function drawWestBedroomFurniture(
     pxRect(ctx, nx + 3, ny + 3, nw - 6, 2, '#AD7B54');
     pxRect(ctx, nx + 3, ny + nh - 8, nw - 6, 6, '#754D30');
     pxRect(ctx, nx + 14, ny + nh - 6, 4, 2, '#E8C57B');
-    const lx = side === 'left' ? nx + 5 : nx + 16;
+    const lx = side === 'left' ? nx + 3 : nx + 16;
     pxRect(ctx, lx + 3, ny + 9, 6, 8, isSleepingInBed ? '#7A6345' : '#C89E68');
     pxRect(ctx, lx, ny + 2, 12, 8, isSleepingInBed ? '#6E665E' : '#FAF0DA');
     pxRect(ctx, lx + 2, ny + 3, 8, 5, isSleepingInBed ? '#56504A' : '#FFF5C2');
     if (side === 'left') {
-      pxRect(ctx, nx + 20, ny + 11, 7, 7, '#5E8A78');
-      pxRect(ctx, nx + 21, ny + 13, 5, 3, '#FAF6F0');
+      // Master Bedroom Reminder Notebook on the left oak nightstand
+      drawRoomNotebook(ctx, nx + 14, ny + 10, {
+        coverDark: '#5C3A21',
+        coverMain: '#8B5A2B',
+        coverLight: '#A8713E',
+        ribbon: '#F6D365',
+        penColor: '#4A2E1B',
+      });
     } else {
       // Smart Sleep Tracker Dock + Sleep Diary on the right nightstand
       const pulse = Math.floor(tick / 18) % 2 === 0;

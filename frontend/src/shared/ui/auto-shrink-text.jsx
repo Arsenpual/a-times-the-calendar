@@ -70,9 +70,23 @@ export default function AutoShrinkText({ text, minScale = 0.72, className, style
     // size), causing an infinite/flickering loop.
     const target = el.parentElement;
     if (!target || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
+    let rafId = null;
+    let lastParentWidth = Math.round(target.clientWidth);
+    const observer = new ResizeObserver(() => {
+      const nextWidth = Math.round(target.clientWidth);
+      if (nextWidth === lastParentWidth) return;
+      lastParentWidth = nextWidth;
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        measure();
+      });
+    });
     observer.observe(target);
-    return () => observer.disconnect();
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
   }, [text, minScale]);
 
   return (

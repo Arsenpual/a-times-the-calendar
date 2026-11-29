@@ -19,6 +19,8 @@ const SCHEDULE_FIELD_KEYS = [
   // (groupId: null) การ sync จะไม่ส่งฟิลด์นี้ไปเลย (เพราะ !== undefined
   // เช็คไม่ผ่าน) ทำให้ backend ไม่รู้ว่าต้องเคลียร์ค่าเดิมทิ้ง
   "groupId",
+  // ห้องใน Cozy Desk ที่มีสมุดบันทึกแจ้งเตือน reminder นี้ (null = ไม่ระบุห้อง)
+  "cozyRoom",
   // 1:1 link กับ Google Calendar activity; Activity เป็นเจ้าของ title/เวลา
   // ร่วม ส่วน reminder เก็บกติกาการแจ้งเตือนของตัวเอง
   "activityId",

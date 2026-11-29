@@ -20,6 +20,12 @@ import { useWeekSpineSelection } from "../hooks/use-week-spine-selection.js";
 import { useWeekSpineUiState } from "../hooks/use-week-spine-ui-state.js";
 
 import { useActivityArchive } from "../hooks/use-activity-archive.js";
+import {
+  detectScheduleConstraintViolation,
+  formatScheduleConstraintError,
+  isReminderModeSuggestedError
+} from "../../../shared/lib/timeline-layout.js";
+import { overlapEntriesFromActivities } from "../lib/activity-mutation-logic.js";
 
 function toDateTimeLocalValue(value) {
   if (!value) return "";
@@ -104,6 +110,7 @@ function WeekSpineContent({
   onOpenOverviewWeekView,
   onFocusOverviewSummary,
   onFocusWeekSummary,
+  onSwitchToReminderMode,
   cycleData = { activities: [], loading: false, error: "" },
   weekNamesState = null,
 }) {
@@ -223,7 +230,7 @@ function WeekSpineContent({
     return next;
   });
   const { activities: fourWeekActivities, loading: fourWeekLoading, error: fourWeekError } = cycleData;
-  const timeChanges = useWeekSpineTimeChanges({ onSaveTimes, onError: showInteractionWarning });
+  const timeChanges = useWeekSpineTimeChanges({ activities, onSaveTimes, onError: showInteractionWarning });
   const timelineActivities = useMemo(() => activities.map(activity => applyTimeDraft(activity, (timeChanges.dragPreview?.id === activity.id ? timeChanges.dragPreview : timeChanges.pendingTimeChanges.get(activity.id)))), [activities, timeChanges.pendingTimeChanges, timeChanges.dragPreview]);
   const { timedSegments, allDayActivities } = useMemo(
     () => buildWeekSpineData({ activities: timelineActivities, weekStart: visibleWeekStart, weekEnd: visibleWeekEnd, activityCategoryMap, categories, lockedActivities }),
@@ -347,7 +354,27 @@ function WeekSpineContent({
         ) : <>
         <section ref={timelineRef} className={`week-spine-timeline-surface${timelineFullscreen ? " is-fullscreen" : ""}`} aria-label="ปฏิทิน 7 วัน" tabIndex={0}>
         <PlannerGuideBridges draft={timeChanges.dragPreview} />
-        {interactionWarning && <PopupLayerItem id="week-spine-interaction-warning" region="bottom-center" priority={65}><p className="error-banner" role="alert">{interactionWarning}</p></PopupLayerItem>}
+        {interactionWarning && (
+          <PopupLayerItem id="week-spine-interaction-warning" region="bottom-center" priority={65}>
+            <div className="error-banner" role="alert">
+              <span>{interactionWarning}</span>
+              {onSwitchToReminderMode && isReminderModeSuggestedError(interactionWarning) && (
+                <button
+                  type="button"
+                  className="error-banner-action"
+                  onClick={() => {
+                    if (typeof document !== "undefined" && document.fullscreenElement) {
+                      document.exitFullscreen?.().catch(() => {});
+                    }
+                    onSwitchToReminderMode();
+                  }}
+                >
+                  ไปที่ Reminder Mode
+                </button>
+              )}
+            </div>
+          </PopupLayerItem>
+        )}
       <div className="week-spine-grid-wrap week-spine-list-grid">
         <div ref={navigationRef} className={`week-spine-edge-nav${nearNavigation ? " is-near" : ""}`} aria-label="เปลี่ยนสัปดาห์">
           <button type="button" className="week-spine-edge-nav-prev" onClick={() => navigateWeekBy(-1)} aria-label="สัปดาห์ก่อนหน้า">‹</button>
@@ -383,9 +410,18 @@ function WeekSpineContent({
                 if (timeChanges.pendingTimeChanges.has(activity.calendarId)) {
                   showInteractionWarning("กิจกรรมนี้มีการปรับเวลาที่ยังไม่ได้บันทึก กรุณาบันทึกหรือย้อนกลับใน planner ก่อนย้าย");
                 } else if (onSaveTimes) {
-                  Promise.resolve(onSaveTimes([{ id: activity.calendarId, start, end }])).then(saved => {
-                    if (saved === false) showInteractionWarning("ย้ายกิจกรรมไม่สำเร็จ กรุณาลองอีกครั้ง");
-                  }).catch(error => showInteractionWarning(error?.message || "ย้ายกิจกรรมไม่สำเร็จ"));
+                  const existingEntries = overlapEntriesFromActivities(summaryActivities);
+                  const candidateEntries = existingEntries.map((entry) => (
+                    entry.id === activity.calendarId ? { ...entry, start, end } : entry
+                  ));
+                  const dropViolation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
+                  if (dropViolation) {
+                    showInteractionWarning(formatScheduleConstraintError(dropViolation, "ย้ายกิจกรรมไม่ได้"));
+                  } else {
+                    Promise.resolve(onSaveTimes([{ id: activity.calendarId, start, end }])).then(saved => {
+                      if (saved === false) showInteractionWarning("ย้ายกิจกรรมไม่สำเร็จ กรุณาลองอีกครั้ง");
+                    }).catch(error => showInteractionWarning(error?.message || "ย้ายกิจกรรมไม่สำเร็จ"));
+                  }
                 } else showInteractionWarning("ไม่พบคำสั่งบันทึกกิจกรรม");
               }
               setSummaryDrag(null);
@@ -453,7 +489,7 @@ function WeekSpineContent({
         onDelete={() => onDeleteActivity?.(contextMenu.segment.calendarId)}
         onDeleteSeries={() => onDeleteSeries?.(contextMenu.segment.source.recurringEventId)}
               onSelectSeriesDrag={() => addActivitySelection(contextMenu.segment.calendarId)}
-        onDuplicate={() => onDuplicateActivity?.(contextMenu.segment.source, { start: contextMenu.segment.source.start, end: contextMenu.segment.source.end })}
+        onDuplicate={() => onDuplicateActivity?.(contextMenu.segment.source)}
         onMoveToDay={(date) => onMoveActivityToDay?.(contextMenu.segment.calendarId, date)}
         onFetchSeriesCount={() => onFetchSeriesCount?.(contextMenu.segment.source.recurringEventId)}
         onArchive={() => archiveActivity(contextMenu.segment)}

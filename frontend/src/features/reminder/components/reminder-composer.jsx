@@ -1,15 +1,6 @@
 import React from "react";
-import { REMINDER_TYPE, supportsEventAnchorSession } from "../lib/reminder-due-logic.js";
+import { COZY_REMINDER_ROOMS } from "../lib/reminder-config.js";
 import { useLanguage } from "../../../shared/i18n/i18n.jsx";
-
-function ColorPicker({ draft, setDraft, options }) {
-  return <div className="color-picker-group">
-    {options.map((color) => <button key={color.value} type="button" className={`color-swatch-btn ${draft.lineColor === color.value ? "selected" : ""}`} style={{ backgroundColor: color.value }} title={color.label} aria-label={color.label} onClick={() => setDraft((current) => ({ ...current, lineColor: color.value }))} />)}
-    <label className="color-swatch-btn color-swatch-custom" title="เลือกสีเอง" style={{ backgroundColor: draft.lineColor }}>
-      <input type="color" value={draft.lineColor} onChange={(event) => setDraft((current) => ({ ...current, lineColor: event.target.value }))} />
-    </label>
-  </div>;
-}
 
 function ComposerPreview({ preview }) {
   const quota = preview.notificationQuota;
@@ -62,9 +53,9 @@ function EventAnchorSessionFields({ draft, update, t }) {
   </section>;
 }
 
-/** The complete add/edit surface. Draft state and mutations are injected by the feature shell. */
+/** The complete add/edit surface (weekly reminders only). */
 export default function ReminderComposer({
-  open, draft, setDraft, editingId, groups, typeOptions, daysOfWeek, lineColorOptions,
+  open, draft, setDraft, editingId, groups, daysOfWeek,
   preview, cardRef, onSubmit, onCancel, onDelete, onToggleDay
 }) {
   const { t } = useLanguage();
@@ -76,12 +67,6 @@ export default function ReminderComposer({
         <label htmlFor="reminder-title">{t("reminder.title")}</label>
         <input id="reminder-title" className="form-input" value={draft.title} onChange={(event) => update({ title: event.target.value })} placeholder={t("reminder.titlePlaceholder")} />
       </div>
-      <div className="form-field">
-        <label htmlFor="reminder-type">{t("reminder.type")}</label>
-        <select id="reminder-type" className="form-select" value={draft.type} onChange={(event) => update({ type: event.target.value })}>
-          {typeOptions.map((option) => <option key={option.type} value={option.type}>{t(option.labelKey)}</option>)}
-        </select>
-      </div>
       {groups.length > 0 && <div className="form-field">
         <label htmlFor="reminder-group">{t("reminder.groupOptional")}</label>
         <select id="reminder-group" className="form-select" value={draft.groupId ?? ""} onChange={(event) => update({ groupId: event.target.value || null })}>
@@ -89,30 +74,19 @@ export default function ReminderComposer({
           {groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
         </select>
       </div>}
-      {draft.type === REMINDER_TYPE.INTERVAL && <>
-        <div className="form-field"><label htmlFor="reminder-amount">{t("reminder.frequency")}</label>
-          <div className="freq-inline-group"><input id="reminder-amount" className="form-input" type="number" min="1" value={draft.amount} onChange={(event) => update({ amount: event.target.value })} />
-            <select className="form-select" value={draft.unit} onChange={(event) => update({ unit: event.target.value })}><option value="minutes">{t("reminder.minutes")}</option><option value="hours">{t("reminder.hours")}</option></select>
-          </div>
-        </div>
-        <div className="form-field">
-          <button type="button" role="switch" aria-checked={draft.runAllDay} className={`interval-window-toggle${draft.runAllDay ? " is-active" : ""}`} onClick={() => setDraft((current) => ({ ...current, runAllDay: !current.runAllDay, ...(!current.runAllDay ? { windowStart: "", windowEnd: "" } : {}) }))}><span className="interval-window-toggle-track" aria-hidden="true" /><span>{t("reminder.runAllDay")}</span></button>
-          {!draft.runAllDay && <><label>{t("reminder.activeWindow")}</label><div className="composer-row"><input className="form-input" type="time" value={draft.windowStart} onChange={(event) => update({ windowStart: event.target.value })} /><input className="form-input" type="time" value={draft.windowEnd} onChange={(event) => update({ windowEnd: event.target.value })} /></div></>}
-        </div>
-      </>}
-      {draft.type === REMINDER_TYPE.WEEKLY && <>
-        <div className="form-field"><label>{t("reminder.selectWeekdays")}</label><div className="day-selector">{daysOfWeek.map((day) => <button key={day.value} type="button" className={`day-btn ${draft.days.includes(day.value) ? "selected" : ""}`} onClick={() => onToggleDay(day.value)}>{t(day.labelKey)}</button>)}</div></div>
-        <div className="form-field"><label>{t("reminder.time")}</label>
-          {(draft.times || [draft.time]).map((time, index) => <div className="weekly-time-row" key={`${time}-${index}`}><input className="form-input" type="time" value={time} onChange={(event) => setDraft((current) => ({ ...current, times: current.times.map((value, itemIndex) => itemIndex === index ? event.target.value : value) }))} /><button type="button" className="icon-btn" disabled={draft.times.length === 1} onClick={() => setDraft((current) => ({ ...current, times: current.times.filter((_, itemIndex) => itemIndex !== index) }))}>✕</button></div>)}
-          <button type="button" className="btn-text weekly-add-time" onClick={() => setDraft((current) => ({ ...current, times: [...current.times, "12:00"] }))}>{t("reminder.addTime")}</button>
-        </div>
-      </>}
-      {draft.type === REMINDER_TYPE.EVENT_ANCHORED && <><div className="form-field"><label>{t("reminder.eventReference")}</label><input className="form-input" value={draft.eventName} onChange={(event) => update({ eventName: event.target.value })} placeholder={t("reminder.eventReferencePlaceholder")} /></div><div className="form-field"><label>{t("reminder.afterEvent")}</label><div className="freq-inline-group"><input className="form-input" type="number" min="1" value={draft.afterAmount} onChange={(event) => update({ afterAmount: event.target.value })} /><select className="form-select" value={draft.afterUnit} onChange={(event) => update({ afterUnit: event.target.value })}><option value="minutes">{t("reminder.minutes")}</option><option value="hours">{t("reminder.hours")}</option></select></div></div></>}
-      {draft.type === REMINDER_TYPE.ROUTINE && <div className="form-field"><label>{t("reminder.steps")}</label><input className="form-input" value={draft.routineSteps} onChange={(event) => update({ routineSteps: event.target.value })} placeholder={t("reminder.stepsPlaceholder")} /></div>}
-      {draft.type === REMINDER_TYPE.ONCE_AT && <div className="composer-row form-field"><div><label htmlFor="at-date">{t("reminder.date")}</label><input id="at-date" className="form-input" type="date" value={draft.atDate} onChange={(event) => update({ atDate: event.target.value })} /></div><div><label htmlFor="at-time">{t("reminder.time")}</label><input id="at-time" className="form-input" type="time" value={draft.atTime} onChange={(event) => update({ atTime: event.target.value })} /></div></div>}
-      {draft.type === REMINDER_TYPE.COUNTDOWN && <><div className="form-field"><label htmlFor="countdown-minutes">{t("reminder.durationMinutes")}</label><input id="countdown-minutes" className="form-input" type="number" min="1" max="1440" value={draft.countdownMinutes} onChange={(event) => update({ countdownMinutes: event.target.value })} /></div><div className="form-field"><label>{t("reminder.timelineColor")}</label><ColorPicker draft={draft} setDraft={setDraft} options={lineColorOptions} /></div></>}
-      {draft.type === REMINDER_TYPE.STOPWATCH && <><p className="form-hint">{t("reminder.stopwatchHint")}</p><div className="form-field"><label>{t("reminder.timelineColor")}</label><ColorPicker draft={draft} setDraft={setDraft} options={lineColorOptions} /></div></>}
-      {supportsEventAnchorSession(draft.type) && <EventAnchorSessionFields draft={draft} update={update} t={t} />}
+      <div className="form-field">
+        <label htmlFor="reminder-cozy-room">สมุดบันทึกแจ้งเตือนในบ้าน (Cozy Desk)</label>
+        <select id="reminder-cozy-room" className="form-select" value={draft.cozyRoom ?? ""} onChange={(event) => update({ cozyRoom: event.target.value || null })}>
+          <option value="">ไม่ระบุห้อง (ไม่แจ้งเตือนบนสมุด)</option>
+          {COZY_REMINDER_ROOMS.map((room) => <option key={room.id} value={room.id}>{room.label}</option>)}
+        </select>
+      </div>
+      <div className="form-field"><label>{t("reminder.selectWeekdays")}</label><div className="day-selector">{daysOfWeek.map((day) => <button key={day.value} type="button" className={`day-btn ${draft.days.includes(day.value) ? "selected" : ""}`} onClick={() => onToggleDay(day.value)}>{t(day.labelKey)}</button>)}</div></div>
+      <div className="form-field"><label>{t("reminder.time")}</label>
+        {(draft.times || [draft.time]).map((time, index) => <div className="weekly-time-row" key={`${time}-${index}`}><input className="form-input" type="time" value={time} onChange={(event) => setDraft((current) => ({ ...current, times: current.times.map((value, itemIndex) => itemIndex === index ? event.target.value : value) }))} /><button type="button" className="icon-btn" disabled={draft.times.length === 1} onClick={() => setDraft((current) => ({ ...current, times: current.times.filter((_, itemIndex) => itemIndex !== index) }))}>✕</button></div>)}
+        <button type="button" className="btn-text weekly-add-time" onClick={() => setDraft((current) => ({ ...current, times: [...current.times, "12:00"] }))}>{t("reminder.addTime")}</button>
+      </div>
+      <EventAnchorSessionFields draft={draft} update={update} t={t} />
       <ComposerPreview preview={preview} />
       <div className="composer-actions">
         {editingId && <button className="btn-text btn-delete-reminder" type="button" onClick={onDelete}>{t("reminder.delete")}</button>}

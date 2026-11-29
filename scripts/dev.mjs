@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -44,10 +44,35 @@ function computePublicEnvHash() {
   return crypto.createHash("sha256").update(payload).digest("hex");
 }
 
+function getLatestMtimeMs(targetPath) {
+  if (!existsSync(targetPath)) return 0;
+  const stats = statSync(targetPath);
+  if (!stats.isDirectory()) return stats.mtimeMs;
+  let latest = stats.mtimeMs;
+  for (const entry of readdirSync(targetPath, { withFileTypes: true })) {
+    const childLatest = getLatestMtimeMs(path.join(targetPath, entry.name));
+    if (childLatest > latest) latest = childLatest;
+  }
+  return latest;
+}
+
+function isFrontendDistFresh() {
+  if (!existsSync(distIndexHtml)) return false;
+  const distMtimeMs = statSync(distIndexHtml).mtimeMs;
+  const watchedPaths = [
+    path.join(frontendDir, "src"),
+    path.join(frontendDir, "public"),
+    path.join(frontendDir, "index.html"),
+    path.join(frontendDir, "package.json"),
+    path.join(frontendDir, "vite.config.js")
+  ];
+  return watchedPaths.every((watchedPath) => getLatestMtimeMs(watchedPath) <= distMtimeMs);
+}
+
 function ensureFrontendBuilt() {
   const currentHash = computePublicEnvHash();
   const previousHash = existsSync(envHashFile) ? readFileSync(envHashFile, "utf8").trim() : "";
-  if (existsSync(distIndexHtml) && previousHash === currentHash) {
+  if (existsSync(distIndexHtml) && previousHash === currentHash && isFrontendDistFresh()) {
     return;
   }
 

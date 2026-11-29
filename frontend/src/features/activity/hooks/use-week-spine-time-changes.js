@@ -1,8 +1,13 @@
 import { useRef, useState } from "react";
 import { createTimeChangeState, timeChangeReducer } from "../lib/week-spine-time-changes.js";
+import {
+  detectScheduleConstraintViolation,
+  formatScheduleConstraintError
+} from "../../../shared/lib/timeline-layout.js";
+import { overlapEntriesFromActivities } from "../lib/activity-mutation-logic.js";
 
 // Draft history belongs to the planner where a gesture began, including cross-day moves.
-export function useWeekSpineTimeChanges({ onSaveTimes, onError }) {
+export function useWeekSpineTimeChanges({ activities = [], onSaveTimes, onError }) {
   const [states, setStates] = useState({});
   const statesRef = useRef(states);
   const [dragPreview, setDragPreview] = useState(null);
@@ -43,7 +48,18 @@ export function useWeekSpineTimeChanges({ onSaveTimes, onError }) {
         savingRef.current.add(day); setSaving(current => ({ ...current, [day]: true }));
         try {
           if (!onSaveTimes) throw new Error("ไม่พบคำสั่งบันทึกกิจกรรม");
-          const saved = await onSaveTimes([...submitted].map(([id, value]) => ({ id, ...value })), { allowLockedDrafts: true });
+          const submittedChanges = [...submitted].map(([id, value]) => ({ id, ...value }));
+          if (activities.length > 0) {
+            const changesById = new Map(submittedChanges.map((change) => [change.id, change]));
+            const existingEntries = overlapEntriesFromActivities(activities);
+            const candidateEntries = existingEntries.map((entry) => {
+              const change = changesById.get(entry.id);
+              return change ? { ...entry, start: change.start, end: change.end } : entry;
+            });
+            const violation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
+            if (violation) throw new Error(formatScheduleConstraintError(violation, "บันทึกไม่ได้"));
+          }
+          const saved = await onSaveTimes(submittedChanges, { allowLockedDrafts: true });
           if (saved === false) throw new Error("บันทึกการปรับเวลาไม่สำเร็จ — กรุณาลองใหม่อีกครั้ง");
           dispatch(day, { type: "saved", submitted }); return true;
         } catch (error) { onError?.(error?.message || "บันทึกการปรับเวลาไม่สำเร็จ"); return false; }

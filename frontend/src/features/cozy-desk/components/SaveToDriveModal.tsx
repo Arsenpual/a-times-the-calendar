@@ -128,7 +128,12 @@ export function SaveToDriveModal({
   }, [isOpen, initialContent, initialTitle]);
 
   useEffect(() => {
-    if (!isOpen || !accessToken) return;
+    if (!isOpen) return;
+    if (!accessToken) {
+      setFolders([]);
+      setTargetFolder('cozy_folder');
+      return;
+    }
     let active = true;
     setIsLoadingFolders(true);
     fetchDriveFolders(accessToken)
