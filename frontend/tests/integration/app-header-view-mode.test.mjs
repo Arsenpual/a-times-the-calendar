@@ -121,7 +121,7 @@ await act(async () => {
   }));
 });
 
-assert.equal(root.findAllByProps({ className: "tag-search-wrap" }).length, 0, "Month view should NOT display tag search");
+assert.equal(root.findAllByProps({ className: "tag-search-wrap" }).length, 1, "Month view should display tag search");
 assert.equal(root.findAll((el) => el.type === "button" && el.props.children === "+ เพิ่มกิจกรรม").length, 0, "Month view should NOT display + เพิ่มกิจกรรม button");
 assert.equal(root.findAll((el) => el.type === "button" && el.props.className?.includes("btn-outline")).length, 0, "Month view should NOT display วันนี้ (btn btn-outline)");
 assert.equal(root.findAllByProps({ className: "app-title" }).length, 0, "Month view should NOT display app-title");
@@ -132,7 +132,7 @@ await act(async () => {
   renderer.update(React.createElement(AppHeader, { ...baseProps, weekSpineViewMode: "four-weeks" }));
 });
 
-assert.equal(root.findAllByProps({ className: "tag-search-wrap" }).length, 0, "Lonth view should NOT display tag search");
+assert.equal(root.findAllByProps({ className: "tag-search-wrap" }).length, 1, "Lonth view should display tag search");
 assert.equal(root.findAll((el) => el.type === "button" && el.props.children === "+ เพิ่มกิจกรรม").length, 0, "Lonth view should NOT display + เพิ่มกิจกรรม button");
 assert.equal(root.findAll((el) => el.type === "button" && el.props.className?.includes("btn-outline")).length, 0, "Lonth view should NOT display วันนี้ (btn btn-outline)");
 assert.equal(root.findAllByProps({ className: "app-title" }).length, 0, "Lonth view should NOT display app-title");

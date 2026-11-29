@@ -182,7 +182,7 @@ export function useReminderTimeline({
     () => Math.max(1, ...tapeRows.map((row) => row.flags.length)),
     [tapeRows]
   );
-  const timelineTrackMinWidth = 84 + (maxConcurrentReminderChips * 204) + 8;
+  const timelineTrackMinWidth = 48 + (maxConcurrentReminderChips * 204) + 8;
 
   // Activity Mode และ Reminder Mode ใช้ข้อมูล Google Calendar ชุดเดียวกัน:
   // timeline นี้จึงแสดงเฉพาะกิจกรรมที่ทับกับ "วันนี้" และคำนวณตำแหน่งจาก

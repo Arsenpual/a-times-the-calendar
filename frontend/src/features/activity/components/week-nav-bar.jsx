@@ -26,6 +26,7 @@ export default function WeekNavBar({
   onNavigateWeek
 }) {
   const labels = weekdayShortLabels(language);
+  const isCurrentWeek = Boolean(weekStart && weekEnd && today >= weekStart && today <= weekEnd);
 
   return (
     <nav className="lonth-nav-bar week-nav-bar" aria-label="แถบนำทางรายสัปดาห์">
@@ -73,9 +74,10 @@ export default function WeekNavBar({
 
         <button
           type="button"
-          className="lonth-pill month-nav-today-btn"
+          className={`lonth-pill month-nav-today-btn week-nav-today-pill${isCurrentWeek ? " is-today" : ""}`}
           onClick={onGoToday}
-          title="ไปยังสัปดาห์ปัจจุบัน"
+          aria-current={isCurrentWeek ? "date" : undefined}
+          title={isCurrentWeek ? "สัปดาห์ปัจจุบัน" : "ไปยังสัปดาห์ปัจจุบัน"}
         >
           วันนี้
         </button>

@@ -1,73 +1,94 @@
 import React, { useMemo } from "react";
-import { getCachedYearLonths, findLonthByDate, formatLonthRange } from "../../../shared/lib/date-utils.js";
+import { findLonthByDate, formatLonthRange } from "../../../shared/lib/date-utils.js";
 
 /**
- * Navigation strip for the 14 Lonth system (TIMES-CAL-001).
- * Displays L01 through L14 with indicators for the active Lonth and today's Lonth.
+ * Top navigation header for Lonth view (TIMES-CAL-001):
+ * Mirrors Week and Month view's .week-spine-view-header.
  */
 export default function LonthNavBar({
   activeDate,
+  today: todayProp,
+  totalCount = 0,
+  timelineFullscreen = false,
+  onToggleFullscreen,
   onNavigate,
   onSelectDate,
+  onAddActivity,
   language = "th"
 }) {
   const safeDate = activeDate instanceof Date && !Number.isNaN(activeDate.getTime()) ? activeDate : new Date();
-  const year = safeDate.getFullYear();
-  const yearLonths = useMemo(() => getCachedYearLonths(year), [year]);
+  const today = todayProp instanceof Date && !Number.isNaN(todayProp.getTime()) ? todayProp : new Date();
   const activeLonth = useMemo(() => findLonthByDate(safeDate), [safeDate]);
-  const todayLonth = useMemo(() => findLonthByDate(new Date()), []);
-  const isThisYear = todayLonth.year === year;
+  const todayLonth = useMemo(() => findLonthByDate(today), [today]);
+  const isCurrentLonth = activeLonth.year === todayLonth.year && activeLonth.id === todayLonth.id;
+  const lonthNumber = activeLonth.id.replace(/^L/i, "");
+  const rangeLabel = formatLonthRange(activeLonth, language);
 
   return (
-    <nav className="lonth-nav-bar" aria-label="แถบเลือก Lonth ประจำปี">
-      <div className="lonth-nav-controls">
-        <button
-          type="button"
-          className="lonth-nav-arrow"
-          onClick={() => onNavigate?.(-1)}
-          aria-label="Lonth ก่อนหน้า"
-          title="Lonth ก่อนหน้า"
-        >
-          ‹
-        </button>
-        <span className="lonth-nav-current-badge">
-          <strong>{activeLonth.id}</strong>
-          <small>{formatLonthRange(activeLonth, language)}</small>
-        </span>
-        <button
-          type="button"
-          className="lonth-nav-arrow"
-          onClick={() => onNavigate?.(1)}
-          aria-label="Lonth ถัดไป"
-          title="Lonth ถัดไป"
-        >
-          ›
-        </button>
-      </div>
-
-      <div className="lonth-pill-strip" role="tablist" aria-label="14 Lonths">
-        {yearLonths.map((lonth) => {
-          const isActive = lonth.id === activeLonth.id;
-          const isToday = isThisYear && lonth.id === todayLonth.id;
-          const rangeLabel = formatLonthRange(lonth, language);
-
-          return (
+    <header className="lonth-nav-bar lonth-view-header" aria-label="แถบนำทาง Lonth">
+      <div className="week-spine-view-heading">
+        <div className={`week-spine-view-date-badge${isCurrentLonth ? " is-today" : ""}`}>
+          <span className="week-spine-view-badge-kicker">L</span>
+          <span className="week-spine-view-date-num">{lonthNumber}</span>
+        </div>
+        <div className="week-spine-view-date-meta">
+          <div className="week-spine-view-date-title-row">
+            <h2>Lonth {activeLonth.id}</h2>
             <button
-              key={lonth.id}
               type="button"
-              role="tab"
-              aria-selected={isActive}
-              aria-current={isActive ? "date" : undefined}
-              className={`lonth-pill${isActive ? " is-active" : ""}${isToday ? " is-today" : ""}${!lonth.isStandard28 ? " is-boundary" : ""}`}
-              onClick={() => onSelectDate?.(lonth.startDate)}
-              title={`${lonth.id}: ${rangeLabel} (${lonth.dayCount} วัน)`}
+              className={`week-spine-view-today-pill${isCurrentLonth ? " is-today" : ""}`}
+              onClick={() => onSelectDate?.(todayLonth.startDate)}
+              aria-current={isCurrentLonth ? "date" : undefined}
+              title={isCurrentLonth ? "Lonth ปัจจุบัน" : "กลับไปยัง Lonth ปัจจุบัน"}
             >
-              <span className="lonth-pill-id">{lonth.id}</span>
-              {isToday && <span className="lonth-pill-dot" aria-label="Lonth ปัจจุบัน" />}
+              Lonth นี้
             </button>
-          );
-        })}
+            <span className="week-spine-view-count">{totalCount} กิจกรรม</span>
+          </div>
+          <p>{rangeLabel} · {activeLonth.dayCount} วัน</p>
+        </div>
       </div>
-    </nav>
+
+      <div className="week-spine-view-actions">
+        {onAddActivity && (
+          <button
+            type="button"
+            className="week-spine-view-add-btn"
+            onClick={onAddActivity}
+          >
+            + เพิ่มกิจกรรม
+          </button>
+        )}
+
+        <div className="week-spine-view-step-group" role="group" aria-label="เปลี่ยน Lonth">
+          <button
+            type="button"
+            onClick={() => onNavigate?.(-1)}
+            aria-label="Lonth ก่อนหน้า"
+            title="Lonth ก่อนหน้า"
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate?.(1)}
+            aria-label="Lonth ถัดไป"
+            title="Lonth ถัดไป"
+          >
+            ›
+          </button>
+          {onToggleFullscreen && (
+            <button
+              type="button"
+              onClick={onToggleFullscreen}
+              aria-label={timelineFullscreen ? "ออกจากเต็มจอ" : "แสดงปฏิทินเต็มจอ"}
+              title={timelineFullscreen ? "ออกจากเต็มจอ" : "แสดงปฏิทินเต็มจอ"}
+            >
+              {timelineFullscreen ? "×" : "⛶"}
+            </button>
+          )}
+        </div>
+      </div>
+    </header>
   );
 }

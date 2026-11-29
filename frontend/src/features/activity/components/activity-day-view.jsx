@@ -53,6 +53,7 @@ export default function ActivityDayView({
   selectedActivityIds,
   timelineFullscreen = false,
   onToggleFullscreen,
+  onGoToday,
   onSelectDay,
   onNavigateDay,
   onAddActivity,
@@ -246,7 +247,15 @@ export default function ActivityDayView({
           <div className="activity-day-view-date-meta">
             <div className="activity-day-view-date-title-row">
               <h2>{weekdayText}</h2>
-              {isToday && <span className="activity-day-view-today-pill">วันนี้</span>}
+              <button
+                type="button"
+                className={`activity-day-view-today-pill${isToday ? " is-today" : ""}`}
+                onClick={() => (onGoToday ? onGoToday() : onSelectDay?.(new Date(today)))}
+                aria-current={isToday ? "date" : undefined}
+                title={isToday ? "วันนี้" : "กลับไปยังวันปัจจุบัน"}
+              >
+                วันนี้
+              </button>
               <span className="activity-day-view-count">{totalCount} กิจกรรม</span>
             </div>
             <p>{monthYearText}</p>
@@ -506,23 +515,23 @@ export default function ActivityDayView({
                       onContextMenu={(event) => onOpenContextMenu?.(event, entry)}
                       title={`${entry.title} · ${formatTime(entry.start, language)}–${formatTime(entry.end, language)} (${durationLabel(entry.durationMin)})`}
                     >
-                      <span className="activity-day-view-event-head">
+                      <span className="activity-day-view-event-time">
+                        {formatTime(entry.start, language)} – {formatTime(entry.end, language)}
+                      </span>
+                      <span className="activity-day-view-event-body">
                         <strong className="activity-day-view-event-title">
                           {entry.isLocked ? "🔒 " : ""}
                           {entry.continuesFromPreviousDay ? "↳ " : ""}
                           {entry.title}
                           {entry.continuesIntoNextDay ? " ↳" : ""}
                         </strong>
-                        <span className="activity-day-view-event-time">
-                          {formatTime(entry.start, language)}–{formatTime(entry.end, language)}
-                        </span>
+                        {!isCompact && heightPx >= 76 && (
+                          <span className="activity-day-view-event-meta">
+                            <span>{durationLabel(entry.durationMin)}</span>
+                            {entry.categoryName && <span>· {entry.categoryName}</span>}
+                          </span>
+                        )}
                       </span>
-                      {!isCompact && (
-                        <span className="activity-day-view-event-meta">
-                          <span>{durationLabel(entry.durationMin)}</span>
-                          {entry.categoryName && <span>· {entry.categoryName}</span>}
-                        </span>
-                      )}
                       {placement.hiddenCount > 0 && (
                         <span className="activity-day-view-overflow-badge">+{placement.hiddenCount}</span>
                       )}

@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   formatTime,
   getWeekRange,
@@ -74,9 +74,21 @@ export default function FourWeekOverview({
     };
   }), [cycleWeeks, activities, activityCategoryMap, categories, lockedActivities, isMonthMode, cycleStart, cycleEnd]);
 
-  const displayWeeks = useMemo(() => {
-    const targetWeekCount = isMonthMode ? 6 : 4;
-    if (weeks.length >= targetWeekCount || weeks.length === 0) return weeks;
+  const [overflowDrawerOpen, setOverflowDrawerOpen] = useState(false);
+  const cycleResetKey = `${calendarMode}:${cycleStart instanceof Date ? cycleStart.getTime() : ""}`;
+  useEffect(() => {
+    setOverflowDrawerOpen(false);
+  }, [cycleResetKey]);
+
+  const { primaryWeeks, overflowWeeks } = useMemo(() => {
+    const targetWeekCount = isMonthMode ? 5 : 4;
+    if (weeks.length === 0) return { primaryWeeks: [], overflowWeeks: [] };
+    if (isMonthMode && weeks.length > targetWeekCount) {
+      return {
+        primaryWeeks: weeks.slice(0, targetWeekCount),
+        overflowWeeks: weeks.slice(targetWeekCount)
+      };
+    }
     const result = [...weeks];
     while (result.length < targetWeekCount) {
       const prevWeek = result[result.length - 1];
@@ -100,8 +112,182 @@ export default function FourWeekOverview({
         isOutsideCycleWeek: true
       });
     }
-    return result;
+    return { primaryWeeks: result, overflowWeeks: [] };
   }, [weeks, isMonthMode]);
+
+  const overflowDays = useMemo(() => {
+    if (!isMonthMode || overflowWeeks.length === 0) return [];
+    return overflowWeeks.flatMap((week) =>
+      week.days.filter((day) => day >= week.visibleStart && day <= week.visibleEnd)
+    );
+  }, [isMonthMode, overflowWeeks]);
+
+  const extraRangeLabel = overflowDays.length > 0
+    ? formatVisibleRange(overflowDays[0], overflowDays[overflowDays.length - 1], language)
+    : "";
+
+  const renderWeekRow = (week, weekIndex, extraClassName = "") => (
+    <section
+      className={`week-spine-overview-week lonth-gcal-week-row${week.isOutsideCycleWeek ? " is-outside-cycle-week" : ""}${!week.isOutsideCycleWeek && isSameDay(week.start, focusedWeekStart) ? " is-focus-week" : ""}${extraClassName}`}
+      key={week.start.toISOString()}
+      aria-current={!week.isOutsideCycleWeek && isSameDay(week.start, focusedWeekStart) ? "true" : undefined}
+      onDoubleClick={week.isOutsideCycleWeek ? undefined : () => onOpenWeekView?.(week.visibleStart, { start: week.visibleStart, end: week.visibleEnd })}
+    >
+      {!isMonthMode && (
+      <header className="week-spine-overview-week-header lonth-gcal-week-header">
+        {!week.isOutsideCycleWeek && (
+          <>
+            <button
+              type="button"
+              className="lonth-gcal-week-btn"
+              onClick={(e) => { e.stopPropagation(); onSelectWeek?.(week.visibleStart); }}
+              title="คลิกเพื่อเลือกสัปดาห์นี้"
+            >
+              <span className="lonth-gcal-week-tag">สัปดาห์ {weekIndex + 1}</span>
+              <span className="lonth-gcal-week-dates">{formatVisibleRange(week.visibleStart, week.visibleEnd, language)}</span>
+            </button>
+            <WeekNameField
+              className="week-spine-overview-week-name lonth-gcal-week-name"
+              weekStart={week.start}
+              weekNames={weekNames}
+              editingWeekKey={editingWeekKey}
+              weekNameDraft={weekNameDraft}
+              onStartEditing={onStartEditingWeekName}
+              onDraftChange={onWeekNameDraftChange}
+              onCommit={onCommitWeekName}
+              onCancel={onCancelWeekName}
+            />
+            <button
+              type="button"
+              className="week-spine-overview-fullscreen-btn lonth-gcal-fullscreen-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenWeekEditor?.(week.visibleStart, { start: week.visibleStart, end: week.visibleEnd });
+              }}
+              aria-label={`เปิดและแก้ไขสัปดาห์ ${formatVisibleRange(week.visibleStart, week.visibleEnd, language)}`}
+              title="เปิดสัปดาห์เพื่อแก้ไข"
+            >
+              ↗
+            </button>
+          </>
+        )}
+      </header>
+      )}
+
+      <div className="week-spine-overview-days lonth-gcal-days-row">
+        {week.days.map((day) => {
+          const isOutsideMonth = isMonthMode && (day < week.visibleStart || day > week.visibleEnd);
+          const isOutsideCycle = !isMonthMode && (day < week.visibleStart || day > week.visibleEnd);
+          const isOutsidePeriod = isOutsideCycle || isOutsideMonth;
+          const isToday = isSameDay(day, new Date());
+
+          // Timed activities
+          const timedItems = week.timedSegments
+            .filter((seg) => isSameDay(seg.day, day))
+            .sort((a, b) => a.start - b.start);
+
+          // All-day activities
+          const nextDay = new Date(day);
+          nextDay.setDate(nextDay.getDate() + 1);
+          const allDayItems = week.allDayActivities.filter((item) => item.start < nextDay && item.end > day);
+
+          // Combined list: all-day first, then timed
+          const allEvents = [
+            ...allDayItems.map((item) => ({
+              id: item.calendarId || item.id,
+              title: item.title,
+              isAllDay: true,
+              timeStr: "ทั้งวัน",
+              color: item.color?.border || item.color?.bg || "#4285f4",
+              raw: item.source || item
+            })),
+            ...timedItems.map((item) => ({
+              id: item.calendarId || item.id,
+              title: item.title,
+              isAllDay: false,
+              timeStr: formatTime(item.start, language),
+              color: item.color?.border || item.color?.bg || "#4285f4",
+              raw: item.source || item
+            }))
+          ];
+
+          const maxDisplay = 3;
+          const visibleEvents = allEvents.slice(0, maxDisplay);
+          const overflowCount = allEvents.length - maxDisplay;
+
+          return (
+            <button
+              type="button"
+              disabled={isOutsidePeriod}
+              className={`week-spine-overview-day lonth-gcal-day-cell${isOutsideCycle ? " is-outside-cycle" : ""}${isOutsideMonth ? " is-outside-month" : ""}${isToday ? " is-today" : ""}`}
+              key={day.toISOString()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectDay?.(day);
+              }}
+              aria-label={isOutsidePeriod ? (isMonthMode ? "อยู่นอกเดือนนี้" : "อยู่นอกขอบเขต Lonth") : `${labels[day.getDay()]} ${day.getDate()} (${allEvents.length} กิจกรรม)`}
+            >
+              <div className="lonth-gcal-day-top">
+                {!isOutsidePeriod && day.getDate() === 1 && (
+                  <span className="lonth-gcal-month-prefix">
+                    {day.toLocaleDateString(language === "th" ? "th-TH" : "en-US", { month: "short" })}
+                  </span>
+                )}
+                {!isOutsidePeriod && (
+                  <span className={`lonth-gcal-day-num${isToday ? " is-today-badge" : ""}`}>
+                    {day.getDate()}
+                  </span>
+                )}
+              </div>
+
+              {!isOutsidePeriod && allEvents.length > 0 && (
+                <div className="lonth-gcal-events-wrap">
+                  {visibleEvents.map((event) => (
+                    <div
+                      key={event.id}
+                      className={`lonth-gcal-event-chip${event.isAllDay ? " is-all-day" : " is-timed"}`}
+                      style={{
+                        "--event-color": event.color,
+                        backgroundColor: event.isAllDay ? event.color : undefined
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (onEditActivity && event.raw) {
+                          onEditActivity(event.raw);
+                        } else {
+                          onSelectDay?.(day);
+                        }
+                      }}
+                      title={`${event.isAllDay ? "[ทั้งวัน]" : event.timeStr} ${event.title}`}
+                    >
+                      {!event.isAllDay && <span className="lonth-gcal-event-dot" style={{ backgroundColor: event.color }} />}
+                      {!event.isAllDay && <span className="lonth-gcal-event-time">{event.timeStr}</span>}
+                      <span className="lonth-gcal-event-title">{event.title}</span>
+                    </div>
+                  ))}
+
+                  {overflowCount > 0 && (
+                    <span
+                      className="lonth-gcal-more-link"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectDay?.(day);
+                      }}
+                    >
+                      +{overflowCount} เพิ่มเติม
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Hidden tabs for backward compatibility with tests */}
+              <span className="week-spine-overview-tabs" aria-hidden="true" style={{ display: "none" }} />
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
 
   return (
     <section
@@ -122,170 +308,43 @@ export default function FourWeekOverview({
         ))}
       </div>
 
-      {/* 4 Weeks Calendar Grid */}
+      {/* Calendar Grid (4 rows in Lonth, 5+1 drawer in Month) */}
       <div className="week-spine-four-week-grid lonth-gcal-grid">
-        {displayWeeks.map((week, weekIndex) => (
-          <section
-            className={`week-spine-overview-week lonth-gcal-week-row${week.isOutsideCycleWeek ? " is-outside-cycle-week" : ""}${!week.isOutsideCycleWeek && isSameDay(week.start, focusedWeekStart) ? " is-focus-week" : ""}`}
-            key={week.start.toISOString()}
-            aria-current={!week.isOutsideCycleWeek && isSameDay(week.start, focusedWeekStart) ? "true" : undefined}
-            onDoubleClick={week.isOutsideCycleWeek ? undefined : () => onOpenWeekView?.(week.visibleStart, { start: week.visibleStart, end: week.visibleEnd })}
-          >
-            {!isMonthMode && (
-            <header className="week-spine-overview-week-header lonth-gcal-week-header">
-              {!week.isOutsideCycleWeek && (
-                <>
-                  <button
-                    type="button"
-                    className="lonth-gcal-week-btn"
-                    onClick={(e) => { e.stopPropagation(); onSelectWeek?.(week.visibleStart); }}
-                    title="คลิกเพื่อเลือกสัปดาห์นี้"
-                  >
-                    <span className="lonth-gcal-week-tag">สัปดาห์ {weekIndex + 1}</span>
-                    <span className="lonth-gcal-week-dates">{formatVisibleRange(week.visibleStart, week.visibleEnd, language)}</span>
-                  </button>
-                  <WeekNameField
-                    className="week-spine-overview-week-name lonth-gcal-week-name"
-                    weekStart={week.start}
-                    weekNames={weekNames}
-                    editingWeekKey={editingWeekKey}
-                    weekNameDraft={weekNameDraft}
-                    onStartEditing={onStartEditingWeekName}
-                    onDraftChange={onWeekNameDraftChange}
-                    onCommit={onCommitWeekName}
-                    onCancel={onCancelWeekName}
-                  />
-                  <button
-                    type="button"
-                    className="week-spine-overview-fullscreen-btn lonth-gcal-fullscreen-btn"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onOpenWeekEditor?.(week.visibleStart, { start: week.visibleStart, end: week.visibleEnd });
-                    }}
-                    aria-label={`เปิดและแก้ไขสัปดาห์ ${formatVisibleRange(week.visibleStart, week.visibleEnd, language)}`}
-                    title="เปิดสัปดาห์เพื่อแก้ไข"
-                  >
-                    ↗
-                  </button>
-                </>
-              )}
-            </header>
+        {primaryWeeks.map((week, weekIndex) => renderWeekRow(week, weekIndex))}
+
+        {isMonthMode && (
+          <div className={`month-overflow-drawer${overflowWeeks.length === 0 ? " is-empty" : ""}${overflowDrawerOpen ? " is-open" : ""}`}>
+            {overflowWeeks.length > 0 ? (
+              <>
+                <button
+                  type="button"
+                  className="month-overflow-drawer-toggle"
+                  onClick={() => setOverflowDrawerOpen((open) => !open)}
+                  aria-expanded={overflowDrawerOpen}
+                  aria-controls="month-overflow-drawer-panel"
+                >
+                  <span className="month-overflow-drawer-badge">+{overflowDays.length}</span>
+                  <span className="month-overflow-drawer-label">
+                    {overflowDrawerOpen
+                      ? `ซ่อนวันเพิ่มเติม (${extraRangeLabel})`
+                      : `วันเพิ่มเติมอีก ${overflowDays.length} วัน (${extraRangeLabel})`}
+                  </span>
+                  <span className="month-overflow-drawer-chevron" aria-hidden="true">
+                    {overflowDrawerOpen ? "▴" : "▾"}
+                  </span>
+                </button>
+
+                {overflowDrawerOpen && (
+                  <div id="month-overflow-drawer-panel" className="month-overflow-drawer-panel">
+                    {overflowWeeks.map((week, idx) => renderWeekRow(week, primaryWeeks.length + idx, " is-overflow-week"))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="month-overflow-drawer-placeholder" aria-hidden="true" />
             )}
-
-            <div className="week-spine-overview-days lonth-gcal-days-row">
-              {week.days.map((day) => {
-                const isOutsideMonth = isMonthMode && (day < week.visibleStart || day > week.visibleEnd);
-                const isOutsideCycle = !isMonthMode && (day < week.visibleStart || day > week.visibleEnd);
-                const isOutsidePeriod = isOutsideCycle || isOutsideMonth;
-                const isToday = isSameDay(day, new Date());
-
-                // Timed activities
-                const timedItems = week.timedSegments
-                  .filter((seg) => isSameDay(seg.day, day))
-                  .sort((a, b) => a.start - b.start);
-
-                // All-day activities
-                const nextDay = new Date(day);
-                nextDay.setDate(nextDay.getDate() + 1);
-                const allDayItems = week.allDayActivities.filter((item) => item.start < nextDay && item.end > day);
-
-                // Combined list: all-day first, then timed
-                const allEvents = [
-                  ...allDayItems.map((item) => ({
-                    id: item.calendarId || item.id,
-                    title: item.title,
-                    isAllDay: true,
-                    timeStr: "ทั้งวัน",
-                    color: item.color?.border || item.color?.bg || "#4285f4",
-                    raw: item.source || item
-                  })),
-                  ...timedItems.map((item) => ({
-                    id: item.calendarId || item.id,
-                    title: item.title,
-                    isAllDay: false,
-                    timeStr: formatTime(item.start, language),
-                    color: item.color?.border || item.color?.bg || "#4285f4",
-                    raw: item.source || item
-                  }))
-                ];
-
-                const maxDisplay = 3;
-                const visibleEvents = allEvents.slice(0, maxDisplay);
-                const overflowCount = allEvents.length - maxDisplay;
-
-                return (
-                  <button
-                    type="button"
-                    disabled={isOutsidePeriod}
-                    className={`week-spine-overview-day lonth-gcal-day-cell${isOutsideCycle ? " is-outside-cycle" : ""}${isOutsideMonth ? " is-outside-month" : ""}${isToday ? " is-today" : ""}`}
-                    key={day.toISOString()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onSelectDay?.(day);
-                    }}
-                    aria-label={isOutsidePeriod ? (isMonthMode ? "อยู่นอกเดือนนี้" : "อยู่นอกขอบเขต Lonth") : `${labels[day.getDay()]} ${day.getDate()} (${allEvents.length} กิจกรรม)`}
-                  >
-                    <div className="lonth-gcal-day-top">
-                      {!isOutsidePeriod && day.getDate() === 1 && (
-                        <span className="lonth-gcal-month-prefix">
-                          {day.toLocaleDateString(language === "th" ? "th-TH" : "en-US", { month: "short" })}
-                        </span>
-                      )}
-                      {!isOutsidePeriod && (
-                        <span className={`lonth-gcal-day-num${isToday ? " is-today-badge" : ""}`}>
-                          {day.getDate()}
-                        </span>
-                      )}
-                    </div>
-
-                    {!isOutsidePeriod && allEvents.length > 0 && (
-                      <div className="lonth-gcal-events-wrap">
-                        {visibleEvents.map((event) => (
-                          <div
-                            key={event.id}
-                            className={`lonth-gcal-event-chip${event.isAllDay ? " is-all-day" : " is-timed"}`}
-                            style={{
-                              "--event-color": event.color,
-                              backgroundColor: event.isAllDay ? event.color : undefined
-                            }}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (onEditActivity && event.raw) {
-                                onEditActivity(event.raw);
-                              } else {
-                                onSelectDay?.(day);
-                              }
-                            }}
-                            title={`${event.isAllDay ? "[ทั้งวัน]" : event.timeStr} ${event.title}`}
-                          >
-                            {!event.isAllDay && <span className="lonth-gcal-event-dot" style={{ backgroundColor: event.color }} />}
-                            {!event.isAllDay && <span className="lonth-gcal-event-time">{event.timeStr}</span>}
-                            <span className="lonth-gcal-event-title">{event.title}</span>
-                          </div>
-                        ))}
-
-                        {overflowCount > 0 && (
-                          <span
-                            className="lonth-gcal-more-link"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onSelectDay?.(day);
-                            }}
-                          >
-                            +{overflowCount} เพิ่มเติม
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Hidden tabs for backward compatibility with tests */}
-                    <span className="week-spine-overview-tabs" aria-hidden="true" style={{ display: "none" }} />
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        ))}
+          </div>
+        )}
       </div>
     </section>
   );

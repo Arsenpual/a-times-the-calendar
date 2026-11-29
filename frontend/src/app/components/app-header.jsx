@@ -63,7 +63,7 @@ export default function AppHeader({
           )}
 
           <div className="app-header-right">
-            {mode === "activity" && !isCompactCalendarHeader ? (
+            {mode === "activity" ? (
               <>
                 <div className="tag-search-wrap">
                   <svg className="tag-search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">

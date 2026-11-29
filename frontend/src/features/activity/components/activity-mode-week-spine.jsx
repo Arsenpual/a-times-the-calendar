@@ -234,6 +234,25 @@ function WeekSpineContent({
 
   const weekNumber = weekOfYear(weekStart);
   const isCurrentWeek = today >= visibleWeekStart && today <= visibleWeekEnd;
+  const activeMonthDate = monthAnchorDate || anchorDate;
+  const isCurrentMonth = activeMonthDate.getFullYear() === today.getFullYear()
+    && activeMonthDate.getMonth() === today.getMonth();
+  const isCurrentLonth = today >= cycle.start && today <= cycle.end;
+  const overviewTotalCount = useMemo(() => {
+    if (viewMode !== "month" && viewMode !== "four-weeks") return 0;
+    const rangeStart = viewMode === "month" ? monthCycle.start : cycle.start;
+    const rangeEnd = viewMode === "month" ? monthCycle.end : cycle.end;
+    const ids = new Set();
+    for (const item of fourWeekActivities) {
+      if (!item || archivedCalendarIds.has(item.calendarId || item.id)) continue;
+      const start = activityDate(item.start);
+      const end = activityDate(item.end);
+      if (start <= rangeEnd && end >= rangeStart) {
+        ids.add(item.calendarId || item.id);
+      }
+    }
+    return ids.size;
+  }, [viewMode, fourWeekActivities, archivedCalendarIds, monthCycle.start, monthCycle.end, cycle.start, cycle.end]);
   const weekTotalCount = useMemo(() => {
     const ids = new Set();
     for (const item of visibleAllDayActivities) ids.add(item.calendarId);
@@ -299,7 +318,38 @@ function WeekSpineContent({
       {(viewMode === "four-weeks" || viewMode === "month") && <ActivitySummaryHero period={viewMode === "month" ? "month" : "lonth"} header={summaryHeader} visibleStart={viewMode === "month" ? monthCycle.start : cycle.start} visibleEnd={viewMode === "month" ? monthCycle.end : cycle.end} activities={fourWeekActivities} activityCategoryMap={activityCategoryMap} loading={fourWeekLoading} error={fourWeekError} />}
       <section className={`week-spine${isSummaryTargetHovered ? " is-summary-target-hovered" : ""}`} aria-label="Activity Week Spine" onClick={focusSummaryFromWeekSpine} onPointerMove={updateSummaryHover} onPointerLeave={() => setIsSummaryTargetHovered(false)}>
         {viewMode === "four-weeks" || viewMode === "month" ? (
-          <>
+          <section
+            ref={timelineRef}
+            className={`week-spine-timeline-surface${timelineFullscreen ? " is-fullscreen" : ""}`}
+            aria-label={viewMode === "month" ? "ปฏิทินรายเดือน" : "ปฏิทิน Lonth"}
+            tabIndex={0}
+          >
+            {viewMode === "month" && (
+              <MonthNavBar
+                activeDate={activeMonthDate}
+                today={today}
+                totalCount={overviewTotalCount}
+                timelineFullscreen={timelineFullscreen}
+                onToggleFullscreen={toggleTimelineFullscreen}
+                onNavigate={onNavigateMonth}
+                onSelectDate={onSelectMonthDate}
+                onAddActivity={() => onAddActivity?.(isCurrentMonth ? today : activeMonthDate)}
+                language={language}
+              />
+            )}
+            {viewMode === "four-weeks" && (
+              <LonthNavBar
+                activeDate={cycleStartDate || anchorDate}
+                today={today}
+                totalCount={overviewTotalCount}
+                timelineFullscreen={timelineFullscreen}
+                onToggleFullscreen={toggleTimelineFullscreen}
+                onNavigate={onNavigateCycle}
+                onSelectDate={onSelectLonthDate}
+                onAddActivity={() => onAddActivity?.(isCurrentLonth ? today : cycle.start)}
+                language={language}
+              />
+            )}
             {fourWeekLoading ? <p className="week-spine-overview-state">{viewMode === "month" ? "กำลังโหลดกิจกรรมรายเดือน…" : "กำลังโหลดกิจกรรม 4 สัปดาห์…"}</p>
               : fourWeekError ? <p className="week-spine-overview-state is-error">{fourWeekError}</p>
                 : <FourWeekOverview
@@ -329,23 +379,7 @@ function WeekSpineContent({
                     onEditActivity={onEditActivity}
                     onAddActivity={onAddActivity}
                   />}
-            {viewMode === "four-weeks" && (
-              <LonthNavBar
-                activeDate={cycleStartDate || anchorDate}
-                onNavigate={onNavigateCycle}
-                onSelectDate={onSelectLonthDate}
-                language={language}
-              />
-            )}
-            {viewMode === "month" && (
-              <MonthNavBar
-                activeDate={monthAnchorDate || anchorDate}
-                onNavigate={onNavigateMonth}
-                onSelectDate={onSelectMonthDate}
-                language={language}
-              />
-            )}
-          </>
+          </section>
         ) : viewMode === "day" ? <>
         <section ref={timelineRef} className={`week-spine-timeline-surface${timelineFullscreen ? " is-fullscreen" : ""}`} aria-label="ปฏิทินรายวัน" tabIndex={0}>
           <PlannerGuideBridges draft={timeChanges.dragPreview} />
@@ -386,6 +420,7 @@ function WeekSpineContent({
             selectedActivityIds={selectedActivityIds}
             timelineFullscreen={timelineFullscreen}
             onToggleFullscreen={toggleTimelineFullscreen}
+            onGoToday={onGoToday}
             onSelectDay={(nextDay) => {
               if (onSelectDayDate) onSelectDayDate(nextDay);
               selectDay(nextDay);
@@ -494,7 +529,18 @@ function WeekSpineContent({
                     onCancel={cancelWeekNameEdit}
                   />
                 </h2>
-                {isCurrentWeek && <span className="week-spine-view-today-pill">สัปดาห์นี้</span>}
+                <button
+                  type="button"
+                  className={`week-spine-view-today-pill${isCurrentWeek ? " is-today" : ""}`}
+                  onClick={() => {
+                    onGoToday?.();
+                    selectDay(new Date(today));
+                  }}
+                  aria-current={isCurrentWeek ? "date" : undefined}
+                  title={isCurrentWeek ? "สัปดาห์ปัจจุบัน" : "กลับไปยังสัปดาห์ปัจจุบัน"}
+                >
+                  สัปดาห์นี้
+                </button>
                 <span className="week-spine-view-count">{weekTotalCount} กิจกรรม</span>
               </div>
               <p>{weekRangeText}</p>

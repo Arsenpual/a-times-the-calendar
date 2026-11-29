@@ -165,7 +165,7 @@
 
         .now-indicator {
           position: absolute;
-          left: 76px;
+          left: 44px;
           right: 0;
           top: 50%;
           transform: translateY(-50%);
@@ -315,7 +315,7 @@
         .tape-spacer-bottom {
           align-items: flex-start;
           justify-content: flex-start;
-          padding-left: 12px;
+          padding-left: 0;
           border-top: 1px solid var(--g-outline);
         }
 
@@ -328,7 +328,7 @@
           z-index: 20;
           pointer-events: none;
           border-top: 1px solid var(--g-outline-variant);
-          padding-left: 12px;
+          padding-left: 0;
           display: flex;
           align-items: flex-start;
           user-select: none;
@@ -340,13 +340,14 @@
         }
 
         .time-label {
-          flex: 0 0 60px;
+          flex: 0 0 42px;
           font-family: 'Roboto Mono', monospace;
           font-size: 11px;
           line-height: 1;
           color: var(--g-on-surface-variant);
-          text-align: right;
-          margin-right: 12px;
+          text-align: left;
+          margin-right: 6px;
+          padding-left: 6px;
           padding-right: 4px;
           background: var(--g-surface);
           transform: translateY(-50%);
@@ -360,7 +361,7 @@
 
         .event-chip-group {
           position: absolute;
-          left: 84px;
+          left: 48px;
           right: 8px;
           top: 3px;
           display: flex;
