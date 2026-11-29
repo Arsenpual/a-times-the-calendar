@@ -436,6 +436,7 @@ function WeekSpineContent({
             }}
             onAddActivity={onAddActivity}
             onEditActivity={onEditActivity}
+            onSaveTimes={onSaveTimes}
             onToggleActivitySelection={toggleActivitySelection}
             onOpenContextMenu={openContextMenu}
             onShowWarning={showInteractionWarning}

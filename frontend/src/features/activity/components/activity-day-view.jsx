@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { formatTime, isSameDay, weekdayShortLabels } from "../../../shared/lib/date-utils.js";
+import { formatTime, isSameDay } from "../../../shared/lib/date-utils.js";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
-import { layoutOverlaps, MAX_OVERLAP_STACKS } from "../../../shared/lib/timeline-layout.js";
+import { layoutOverlaps } from "../../../shared/lib/timeline-layout.js";
 import { durationLabel, minuteLabel } from "../lib/daily-planner-layout.js";
+import { useDayViewScheduleDrag } from "../hooks/use-day-view-schedule-drag.js";
+import { DAY_VIEW_ZOOM_SCALES, buildTimeSlots, getHourHeightForZoom } from "./day-view-zoom-bar.jsx";
+import DayViewEventBlock from "./day-view-event-block.jsx";
+import DayViewTabs, { fromDayTabKey, reorderDayTabKeys, toDayTabKey } from "./day-view-tabs.jsx";
 import "../styles/activity-day-view.css";
 
-const HOUR_HEIGHT = 56;
-const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 const ARCHIVE_WIDTH_STORAGE_KEY = "times-day-view-archive-width";
 const DEFAULT_ARCHIVE_WIDTH = 292;
 const MIN_ARCHIVE_WIDTH = 216;
@@ -58,6 +60,7 @@ export default function ActivityDayView({
   onNavigateDay,
   onAddActivity,
   onEditActivity,
+  onSaveTimes,
   onToggleActivitySelection,
   onOpenContextMenu,
   onShowWarning,
@@ -65,13 +68,44 @@ export default function ActivityDayView({
 }) {
   const gridScrollRef = useRef(null);
   const bodyRef = useRef(null);
+  const pendingZoomMinuteRef = useRef(null);
+  const zoomToastTimerRef = useRef(null);
+  const [zoomIndex, setZoomIndex] = useState(0);
+  const [showZoomIndicator, setShowZoomIndicator] = useState(false);
+  const todayTabKey = toDayTabKey(today);
+  const activeTabKey = toDayTabKey(day);
+  const [openTabKeys, setOpenTabKeys] = useState(() => (
+    activeTabKey === todayTabKey ? [todayTabKey] : [todayTabKey, activeTabKey]
+  ));
+  useEffect(() => {
+    setOpenTabKeys((current) => (current.includes(activeTabKey) ? current : [...current, activeTabKey]));
+  }, [activeTabKey]);
+  const handleSelectDayTab = (key) => onSelectDay?.(fromDayTabKey(key));
+  const handleAddDayTab = (key) => {
+    setOpenTabKeys((current) => (current.includes(key) ? current : [...current, key]));
+    onSelectDay?.(fromDayTabKey(key));
+  };
+  const handleCloseDayTab = (key) => {
+    setOpenTabKeys((current) => {
+      if (current.length <= 1) return current;
+      const idx = current.indexOf(key);
+      const next = current.filter((item) => item !== key);
+      if (key === activeTabKey) {
+        const fallbackKey = next[Math.min(idx, next.length - 1)] || next[0];
+        if (fallbackKey) onSelectDay?.(fromDayTabKey(fallbackKey));
+      }
+      return next;
+    });
+  };
   const [isArchiveOpen, setIsArchiveOpen] = useState(true);
   const [archiveWidth, setArchiveWidth] = useState(readInitialArchiveWidth);
   const [isResizingArchive, setIsResizingArchive] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const activeZoom = DAY_VIEW_ZOOM_SCALES[zoomIndex] || DAY_VIEW_ZOOM_SCALES[0];
+  const hourHeight = getHourHeightForZoom(zoomIndex);
+  const timeSlots = useMemo(() => buildTimeSlots(activeZoom.minutes), [activeZoom.minutes]);
   const showArchivePanel = Boolean(archive && isArchiveOpen);
   const locale = language === "th" ? "th-TH-u-ca-gregory" : "en-US";
-  const weekdayLabels = weekdayShortLabels(language);
   const isToday = isSameDay(day, today);
 
   useEffect(() => {
@@ -154,12 +188,10 @@ export default function ActivityDayView({
     [categories]
   );
 
-  const dayTimedEntries = useMemo(() => {
+  const baseTimedEntries = useMemo(() => {
     return timedSegments
       .filter((segment) => isSameDay(segment.day, day))
       .map((segment) => {
-        const startMin = minutesInDay(segment.start, dayStart);
-        const endMin = Math.max(startMin + 15, minutesInDay(segment.end, dayStart));
         const normalizedId = normalizeActivityId(segment.calendarId);
         const categoryId = activityCategoryMap[normalizedId] || segment.source?.categoryId || null;
         const category = categoryId ? categoryById.get(categoryId) : null;
@@ -167,15 +199,43 @@ export default function ActivityDayView({
         return {
           ...segment,
           id: segment.segmentId,
-          startMin,
-          endMin,
-          durationMin: Math.max(1, Math.round((segment.end.getTime() - segment.start.getTime()) / 60000)),
+          origStart: segment.start,
+          origEnd: segment.end,
           categoryName: category?.name || null,
           tags
         };
+      });
+  }, [timedSegments, day, activityCategoryMap, categoryById, activityTagMap]);
+
+  const scheduleDrag = useDayViewScheduleDrag({
+    dayStart,
+    hourHeight,
+    snapMinutes: activeZoom.minutes <= 15 ? 5 : 15,
+    dayTimedEntries: baseTimedEntries,
+    onSaveTimes,
+    onShowWarning
+  });
+
+  const dayTimedEntries = useMemo(() => {
+    return baseTimedEntries
+      .map((entry) => {
+        const draggingThis = scheduleDrag.activeDrag?.id === entry.calendarId ? scheduleDrag.activeDrag : null;
+        const draft = scheduleDrag.draftTimes.get(entry.calendarId) || null;
+        const effectiveStart = draggingThis?.start || draft?.start || entry.start;
+        const effectiveEnd = draggingThis?.end || draft?.end || entry.end;
+        const startMin = draggingThis ? draggingThis.startMin : minutesInDay(effectiveStart, dayStart);
+        const endMin = draggingThis ? draggingThis.endMin : Math.max(startMin + 15, minutesInDay(effectiveEnd, dayStart));
+        return {
+          ...entry,
+          start: effectiveStart,
+          end: effectiveEnd,
+          startMin,
+          endMin,
+          durationMin: Math.max(1, Math.round((effectiveEnd.getTime() - effectiveStart.getTime()) / 60000))
+        };
       })
       .sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin || a.title.localeCompare(b.title));
-  }, [timedSegments, day, dayStart, activityCategoryMap, categoryById, activityTagMap]);
+  }, [baseTimedEntries, scheduleDrag.activeDrag, scheduleDrag.draftTimes, dayStart]);
 
   const dayAllDayEntries = useMemo(() => {
     const dayEnd = new Date(dayStart);
@@ -196,6 +256,14 @@ export default function ActivityDayView({
   }, [allDayActivities, dayStart, activityCategoryMap, categoryById, activityTagMap]);
 
   const overlapLayout = useMemo(() => layoutOverlaps(dayTimedEntries), [dayTimedEntries]);
+  const maxOverlapCols = useMemo(() => {
+    let maxCols = 1;
+    for (const placement of Object.values(overlapLayout)) {
+      if (!placement.hidden) maxCols = Math.max(maxCols, Math.min(placement.columns || 1, 3));
+    }
+    return maxCols;
+  }, [overlapLayout]);
+  const gridMinWidth = maxOverlapCols > 1 ? `max(100%, ${58 + maxOverlapCols * 220}px)` : "100%";
   const totalCount = dayAllDayEntries.length + dayTimedEntries.length;
   const nowMinutes = today.getHours() * 60 + today.getMinutes();
 
@@ -207,12 +275,51 @@ export default function ActivityDayView({
       : dayTimedEntries.length > 0
         ? Math.max(0, dayTimedEntries[0].startMin - 60)
         : 7 * 60;
-    const top = Math.max(0, (focusMinute / 60) * HOUR_HEIGHT);
+    const top = Math.max(0, (focusMinute / 60) * hourHeight);
     container.scrollTo({ top, behavior: "smooth" });
   }, [dayStart.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    const targetMinute = pendingZoomMinuteRef.current;
+    if (targetMinute == null) return;
+    pendingZoomMinuteRef.current = null;
+    const container = gridScrollRef.current;
+    if (!container) return;
+    container.scrollTop = Math.max(0, (targetMinute / 60) * hourHeight - container.clientHeight / 2);
+  }, [hourHeight]);
+
+  useEffect(() => {
+    const container = gridScrollRef.current;
+    if (!container) return undefined;
+    const onNativeWheel = (event) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setZoomIndex((current) => {
+        const next = Math.max(0, Math.min(DAY_VIEW_ZOOM_SCALES.length - 1, current + (event.deltaY < 0 ? 1 : -1)));
+        if (next !== current) {
+          const currentHourHeight = getHourHeightForZoom(current);
+          pendingZoomMinuteRef.current = ((container.scrollTop + container.clientHeight / 2) / currentHourHeight) * 60;
+        }
+        return next;
+      });
+      setShowZoomIndicator(true);
+      if (zoomToastTimerRef.current) window.clearTimeout(zoomToastTimerRef.current);
+      zoomToastTimerRef.current = window.setTimeout(() => {
+        setShowZoomIndicator(false);
+        zoomToastTimerRef.current = null;
+      }, 1400);
+    };
+    container.addEventListener("wheel", onNativeWheel, { passive: false });
+    return () => {
+      container.removeEventListener("wheel", onNativeWheel);
+      if (zoomToastTimerRef.current) window.clearTimeout(zoomToastTimerRef.current);
+    };
+  }, []);
+
   const handleOpenActivity = (event, entry) => {
     event?.stopPropagation?.();
+    if (scheduleDrag.justDraggedRef.current) return;
     if (isSelectionMode || event?.ctrlKey || event?.metaKey) {
       onToggleActivitySelection?.(entry.calendarId);
       return;
@@ -228,9 +335,9 @@ export default function ActivityDayView({
     onEditActivity?.(entry.source);
   };
 
-  const handleSlotClick = (hour) => {
+  const handleSlotClick = (startMinute) => {
     const slotDate = new Date(dayStart);
-    slotDate.setHours(hour, 0, 0, 0);
+    slotDate.setHours(Math.floor(startMinute / 60), startMinute % 60, 0, 0);
     onAddActivity?.(slotDate, { preserveTime: true });
   };
 
@@ -263,35 +370,6 @@ export default function ActivityDayView({
         </div>
 
         <div className="activity-day-view-actions">
-          {weekDays.length > 0 && (
-            <div className="activity-day-view-day-strip" role="tablist" aria-label="เลือกวันในสัปดาห์นี้">
-              {weekDays.map((optionDay) => {
-                const isOutsideYear = (weekStart && optionDay < weekStart) || (weekEnd && optionDay > weekEnd);
-                const isSelected = isSameDay(optionDay, day);
-                const isOptionToday = isSameDay(optionDay, today);
-                return (
-                  <button
-                    key={optionDay.toISOString()}
-                    type="button"
-                    role="tab"
-                    disabled={isOutsideYear}
-                    aria-selected={Boolean(isSelected)}
-                    aria-current={isOptionToday ? "date" : undefined}
-                    className={`activity-day-view-day-pill${isSelected ? " is-active" : ""}${isOptionToday ? " is-today" : ""}${isOutsideYear ? " is-outside" : ""}`}
-                    onClick={() => onSelectDay?.(optionDay)}
-                    title={
-                      isOutsideYear
-                        ? "อยู่นอกปีปฏิทิน"
-                        : optionDay.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "short" })
-                    }
-                  >
-                    <span>{weekdayLabels[optionDay.getDay()]}</span>
-                    {!isOutsideYear && <span>{optionDay.getDate()}</span>}
-                  </button>
-                );
-              })}
-            </div>
-          )}
           {archive && (
             <button
               type="button"
@@ -441,40 +519,54 @@ export default function ActivityDayView({
             </div>
           )}
 
+          <DayViewTabs
+            tabKeys={openTabKeys}
+            activeKey={activeTabKey}
+            todayKey={todayTabKey}
+            language={language}
+            showZoomIndicator={showZoomIndicator}
+            zoomLabel={activeZoom.label}
+            onSelectTab={handleSelectDayTab}
+            onCloseTab={handleCloseDayTab}
+            onAddTab={handleAddDayTab}
+            onReorderTabs={(src, dst, pos) => setOpenTabKeys((cur) => reorderDayTabKeys(cur, src, dst, pos))}
+            onSortTabs={() => setOpenTabKeys((cur) => [...cur].sort())}
+          />
+
           <div ref={gridScrollRef} className="activity-day-view-grid-scroll">
             <div
               className="activity-day-view-grid"
-              style={{ height: `${24 * HOUR_HEIGHT}px` }}
+              style={{ height: `${24 * hourHeight}px`, minWidth: gridMinWidth }}
             >
               <div className="activity-day-view-hours" aria-hidden="true">
-                {HOURS.map((hour) => (
+                {timeSlots.map((startMin) => (
                   <div
-                    key={hour}
-                    className="activity-day-view-hour-label"
-                    style={{ top: `${hour * HOUR_HEIGHT}px` }}
+                    key={startMin}
+                    className={`activity-day-view-hour-label${startMin % 60 !== 0 ? " is-subhour" : ""}`}
+                    style={{ top: `${(startMin / 60) * hourHeight}px` }}
                   >
-                    {minuteLabel(hour * 60)}
+                    {minuteLabel(startMin)}
                   </div>
                 ))}
               </div>
 
               <div className="activity-day-view-canvas" role="region" aria-label="ตารางเวลารายชั่วโมง 00:00 ถึง 24:00">
-                {HOURS.map((hour) => (
+                {timeSlots.map((startMin) => (
                   <button
-                    key={hour}
+                    key={startMin}
                     type="button"
-                    className="activity-day-view-hour-slot"
-                    style={{ top: `${hour * HOUR_HEIGHT}px`, height: `${HOUR_HEIGHT}px` }}
-                    onClick={() => handleSlotClick(hour)}
-                    aria-label={`เพิ่มกิจกรรมเวลา ${minuteLabel(hour * 60)}`}
-                    title={`คลิกเพื่อเพิ่มกิจกรรมเวลา ${minuteLabel(hour * 60)}`}
+                    className={`activity-day-view-hour-slot${startMin % 60 !== 0 ? " is-subhour" : ""}${activeZoom.minutes < 60 ? " is-zoomed" : ""}`}
+                    style={{ top: `${(startMin / 60) * hourHeight}px`, height: `${activeZoom.slotHeight}px` }}
+                    onClick={() => handleSlotClick(startMin)}
+                    aria-label={`เพิ่มกิจกรรมเวลา ${minuteLabel(startMin)}`}
+                    title={`คลิกเพื่อเพิ่มกิจกรรมเวลา ${minuteLabel(startMin)}`}
                   />
                 ))}
 
                 {isToday && (
                   <div
                     className="activity-day-view-now-line"
-                    style={{ top: `${(nowMinutes / 60) * HOUR_HEIGHT}px` }}
+                    style={{ top: `${(nowMinutes / 60) * hourHeight}px` }}
                     aria-hidden="true"
                   >
                     <span className="activity-day-view-now-pill">{minuteLabel(nowMinutes)}</span>
@@ -491,51 +583,24 @@ export default function ActivityDayView({
                     stackZ: 1
                   };
                   if (placement.hidden) return null;
-                  const visibleCols = Math.min(Math.max(placement.columns, 1), MAX_OVERLAP_STACKS);
-                  const colWidth = 100 / visibleCols;
-                  const leftPct = placement.stackIndex * colWidth;
-                  const topPx = (entry.startMin / 60) * HOUR_HEIGHT;
-                  const heightPx = Math.max(24, ((entry.endMin - entry.startMin) / 60) * HOUR_HEIGHT - 2);
-                  const isCompact = heightPx < 44;
-
                   return (
-                    <button
+                    <DayViewEventBlock
                       key={entry.segmentId}
-                      type="button"
-                      className={`activity-day-view-event${isCompact ? " is-compact" : ""}${entry.isLocked ? " is-locked" : ""}${selectedActivityIds?.has(entry.calendarId) ? " is-series-selected" : ""}`}
-                      style={{
-                        top: `${topPx}px`,
-                        height: `${heightPx}px`,
-                        left: `calc(${leftPct}% + 4px)`,
-                        width: `calc(${colWidth}% - 8px)`,
-                        zIndex: 2 + placement.stackIndex,
-                        "--block-color": entry.color.border
-                      }}
-                      onClick={(event) => handleOpenActivity(event, entry)}
-                      onContextMenu={(event) => onOpenContextMenu?.(event, entry)}
-                      title={`${entry.title} · ${formatTime(entry.start, language)}–${formatTime(entry.end, language)} (${durationLabel(entry.durationMin)})`}
-                    >
-                      <span className="activity-day-view-event-time">
-                        {formatTime(entry.start, language)} – {formatTime(entry.end, language)}
-                      </span>
-                      <span className="activity-day-view-event-body">
-                        <strong className="activity-day-view-event-title">
-                          {entry.isLocked ? "🔒 " : ""}
-                          {entry.continuesFromPreviousDay ? "↳ " : ""}
-                          {entry.title}
-                          {entry.continuesIntoNextDay ? " ↳" : ""}
-                        </strong>
-                        {!isCompact && heightPx >= 76 && (
-                          <span className="activity-day-view-event-meta">
-                            <span>{durationLabel(entry.durationMin)}</span>
-                            {entry.categoryName && <span>· {entry.categoryName}</span>}
-                          </span>
-                        )}
-                      </span>
-                      {placement.hiddenCount > 0 && (
-                        <span className="activity-day-view-overflow-badge">+{placement.hiddenCount}</span>
-                      )}
-                    </button>
+                      entry={entry}
+                      placement={placement}
+                      hourHeight={hourHeight}
+                      language={language}
+                      isSelected={Boolean(selectedActivityIds?.has(entry.calendarId))}
+                      isDirty={scheduleDrag.draftTimes.has(entry.calendarId)}
+                      isDragging={scheduleDrag.activeDrag?.id === entry.calendarId}
+                      isConflicting={scheduleDrag.activeDrag?.id === entry.calendarId && Boolean(scheduleDrag.activeDrag?.isConflicting)}
+                      isSaving={scheduleDrag.savingIds.has(entry.calendarId)}
+                      onOpen={handleOpenActivity}
+                      onContextMenu={onOpenContextMenu}
+                      onStartDrag={scheduleDrag.startDrag}
+                      onSaveDraft={scheduleDrag.saveDraft}
+                      onDiscardDraft={scheduleDrag.discardDraft}
+                    />
                   );
                 })}
               </div>
