@@ -28,7 +28,7 @@ import "../styles/reminder-mode.css";
 import { STORAGE_KEY, REMINDER_STATUS_TAB, TYPE_FILTER_OPTIONS, REMINDER_DISPLAY_TYPE_OPTIONS, REMINDER_COMPOSER_TYPE_OPTIONS, DAYS_OF_WEEK, LINE_COLOR_OPTIONS, DEFAULT_LINE_COLOR } from "../lib/reminder-config.js";
 import { extractScheduleFields } from "../lib/reminder-sync-fields.js";
 import { createBlankDraft, DEFAULT_REMINDERS } from "../lib/reminder-defaults.js";
-import { formatDurationClock } from "../lib/reminder-formatters.js";
+import { describeReminder, formatDurationClock } from "../lib/reminder-formatters.js";
 import ReminderTimelineRows from "./reminder-timeline-rows.jsx";
 import ReminderTopbar from "./reminder-topbar.jsx";
 import ReminderAlerts from "./reminder-alerts.jsx";
@@ -230,7 +230,8 @@ export default function ReminderDashboard({
       scheduleNext: bridgeScheduleNext,
       assignRoom: bridgeAssignRoom,
       advanceRoutine: bridgeAdvanceRoutine,
-      toggleReminder: bridgeToggleReminder
+      toggleReminder: bridgeToggleReminder,
+      describeReminder
     });
   }, [
     reminders,

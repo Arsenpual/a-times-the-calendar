@@ -26,8 +26,12 @@ const errors = [];
 console.error = (...args) => errors.push(args);
 
 globalThis.phase1History = { createTimeChangeState, timeChangeReducer };
+const timelineLayoutUrl = new URL('../../src/shared/lib/timeline-layout.js', import.meta.url).href;
+const mutationLogicUrl = new URL('../../src/features/activity/lib/activity-mutation-logic.js', import.meta.url).href;
 const { useWeekSpineTimeChanges } = await load('use-week-spine-time-changes', {
-  'import { createTimeChangeState, timeChangeReducer } from "../lib/week-spine-time-changes.js";': 'const { createTimeChangeState, timeChangeReducer } = globalThis.phase1History;'
+  'import { createTimeChangeState, timeChangeReducer } from "../lib/week-spine-time-changes.js";': 'const { createTimeChangeState, timeChangeReducer } = globalThis.phase1History;',
+  'from "../../../shared/lib/timeline-layout.js"': `from "${timelineLayoutUrl}"`,
+  'from "../lib/activity-mutation-logic.js"': `from "${mutationLogicUrl}"`
 });
 let history, view, saveGate, saveResult = true, calls = [];
 const day1 = '2026-09-12', day2 = '2026-09-13';

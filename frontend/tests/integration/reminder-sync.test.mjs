@@ -27,23 +27,25 @@ const dataUrl = source => 'data:text/javascript;base64,' + Buffer.from(source).t
 const syncSource = readFileSync(new URL('../../src/features/reminder/hooks/use-reminders-sync.js', import.meta.url), 'utf8')
   .replace('from "react"', `from "${reactUrl}"`)
   .replace('import { fetchReminders, fetchReminderSync, saveReminder, deleteReminderRemote } from "../api/reminders.js";', 'const { fetchReminders, fetchReminderSync, saveReminder, deleteReminderRemote } = globalThis.syncTestApi;');
+const reminderDueLogicUrl = new URL('../../src/features/reminder/lib/reminder-due-logic.js', import.meta.url).href;
 const storeSource = readFileSync(new URL('../../src/features/reminder/hooks/use-reminder-store.js', import.meta.url), 'utf8')
   .replace('from "react"', `from "${reactUrl}"`)
-  .replace('from "./use-reminders-sync.js"', `from "${dataUrl(syncSource)}"`);
+  .replace('from "./use-reminders-sync.js"', `from "${dataUrl(syncSource)}"`)
+  .replace('from "../lib/reminder-due-logic.js"', `from "${reminderDueLogicUrl}"`);
 const { useReminderStore } = await import(dataUrl(storeSource));
 let store;
-const extractScheduleFields = ({ title, enabled }) => ({ title, enabled });
+const extractScheduleFields = ({ type, title, enabled }) => ({ type, title, enabled });
 function App({ uid = 'a' }) {
   store = useReminderStore({ firebaseUser: { uid }, storageKey: uid, defaultReminders: [], extractScheduleFields });
   return null;
 }
-cache.set('a', JSON.stringify([{ id: 'deleted', title: 'stale', enabled: true }]));
+cache.set('a', JSON.stringify([{ id: 'deleted', type: 'weekly', title: 'stale', enabled: true }]));
 let view;
 await act(async () => { view = Renderer.create(React.createElement(App)); });
 assert.deepEqual(store.reminders, []);
 assert.deepEqual(calls, []); // Empty cloud must not resurrect local-only IDs.
 assert.ok(cache.get('a:before-cloud-first').includes('deleted'));
-await act(async () => store.updateReminders(rows => [...rows, { id: 'one', title: 'new', enabled: true }]));
+await act(async () => store.updateReminders(rows => [...rows, { id: 'one', type: 'weekly', title: 'new', enabled: true }]));
 assert.equal(calls.length, 1);
 await act(async () => store.setReminders(rows => rows.map(r => ({ ...r, title: 'local repair' }))));
 assert.equal(calls.length, 1); // Automatic changes are local, no write effect.
@@ -64,15 +66,15 @@ const priorCalls = calls.length;
 await act(async () => { view = Renderer.create(React.createElement(App)); });
 assert.equal(calls.length, priorCalls);
 assert.deepEqual(store.reminders, []);
-cloud = { remote: { title: 'cloud version', enabled: true } };
-cache.set('b', JSON.stringify([{ id: 'remote', title: 'outdated', enabled: true }]));
+cloud = { remote: { type: 'weekly', title: 'cloud version', enabled: true } };
+cache.set('b', JSON.stringify([{ id: 'remote', type: 'weekly', title: 'outdated', enabled: true }]));
 await act(async () => view.update(React.createElement(App, { uid: 'b' })));
 assert.equal(store.reminders[0].title, 'cloud version');
 assert.equal(calls.length, priorCalls);
 await act(async () => view.unmount());
 holdSync = true;
 await act(async () => { view = Renderer.create(React.createElement(App, { uid: 'c' })); });
-await act(async () => store.updateReminders(rows => [...rows, { id: 'blocked', title: 'too early', enabled: true }]));
+await act(async () => store.updateReminders(rows => [...rows, { id: 'blocked', type: 'weekly', title: 'too early', enabled: true }]));
 assert.match(store.syncError, /ยังโหลดข้อมูล Reminder ไม่สำเร็จ/);
 assert.equal(calls.length, priorCalls, 'a blocked write never reaches the cloud');
 holdSync = false;

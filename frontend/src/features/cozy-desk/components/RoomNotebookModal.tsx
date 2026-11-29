@@ -11,7 +11,6 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { describeReminder } from '../../reminder/lib/reminder-formatters.js';
 import { ROOM_NOTEBOOK_IDS, ROOM_NOTEBOOK_META } from '../game/houseLayout';
 import { soundEngine } from '../lib/sound';
 import type {
@@ -35,6 +34,30 @@ interface RoomNotebookModalProps {
 const REMINDER_TYPE_LABELS: Record<string, string> = {
   weekly: 'เตือนประจำสัปดาห์',
 };
+
+function formatClockSeconds(totalSeconds: number): string {
+  const hh = Math.floor(totalSeconds / 3600);
+  const mm = Math.floor((totalSeconds % 3600) / 60);
+  const ss = totalSeconds % 60;
+  if (hh > 0) {
+    return `${hh}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+  }
+  return `${mm}:${String(ss).padStart(2, '0')}`;
+}
+
+function formatReminderFallback(reminder: CozyReminderItem, nowMs: number): string {
+  if (
+    reminder.snoozedUntil === reminder.nextDueAt &&
+    typeof reminder.snoozedUntil === 'number' &&
+    Number.isFinite(reminder.snoozedUntil)
+  ) {
+    const remainingMs = reminder.snoozedUntil - nowMs;
+    if (remainingMs > 0) {
+      return `เลื่อนเตือน · เหลือ ${formatClockSeconds(Math.ceil(remainingMs / 1000))}`;
+    }
+  }
+  return `วนสัปดาห์ · เวลา ${reminder.time ?? ''}`;
+}
 
 export function RoomNotebookModal({
   roomId,
@@ -78,6 +101,9 @@ export function RoomNotebookModal({
   const meta = ROOM_NOTEBOOK_META[roomId];
   const status = roomNotebookStatuses[roomId];
   const dueIds = new Set(status.dueItems.map((entry) => entry.reminder.id));
+  const formatReminderDescription = (reminder: CozyReminderItem) =>
+    cozyReminderBridge?.describeReminder?.(reminder, nowMs) ??
+    formatReminderFallback(reminder, nowMs);
 
   const handleAssign = (reminder: CozyReminderItem, targetRoom: RoomNotebookRoomId | null) => {
     if (!cozyReminderBridge) return;
@@ -234,7 +260,7 @@ export function RoomNotebookModal({
                                   <h3 className="text-sm font-semibold text-[#FAF6F0]">{r.title}</h3>
                                 </div>
                                 <p className="mt-0.5 text-xs text-[#FDE68A]/85">
-                                  {describeReminder(r, nowMs)}
+                                  {formatReminderDescription(r)}
                                 </p>
                               </div>
                               <span className="rounded border border-[#92651E] bg-[#3B2E18] px-2 py-0.5 text-[10px] font-semibold text-[#FEF3C7]">
@@ -349,7 +375,7 @@ export function RoomNotebookModal({
                                     ) : null}
                                   </div>
                                   <p className="mt-1 text-xs text-[#A89C90]">
-                                    {describeReminder(r, nowMs)}
+                                    {formatReminderDescription(r)}
                                   </p>
                                 </div>
 
@@ -442,7 +468,7 @@ export function RoomNotebookModal({
                           <div className="min-w-0">
                             <p className="truncate text-xs font-semibold text-[#FAF6F0]">{r.title}</p>
                             <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-[#9C9084]">
-                              <span className="truncate">{describeReminder(r, nowMs)}</span>
+                              <span className="truncate">{formatReminderDescription(r)}</span>
                               {prevRoom && (
                                 <span
                                   className="inline-flex items-center gap-1 rounded px-1.5 py-0.2 text-[10px] font-medium text-[#FAF6F0]"

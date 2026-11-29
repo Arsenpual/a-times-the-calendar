@@ -1,13 +1,17 @@
 import type {
   DiningChairSeatId,
   FacingDirection,
-  GreenCarState,
-  InteractableObject,
   Rect,
-  RoomNotebookInteractableId,
   RoomNotebookRoomId,
-  RoomZone,
 } from '../types/game';
+import { createRoomNotebookRects } from './roomNotebookLayout';
+
+export {
+  ROOM_NOTEBOOK_IDS,
+  ROOM_NOTEBOOK_INTERACTABLE_TO_ROOM,
+  ROOM_NOTEBOOK_META,
+  isRoomNotebookInteractableId,
+} from './roomNotebookLayout';
 
 export const TILE = 32;
 
@@ -191,165 +195,10 @@ export const GYM_SQUAT_RACK_STAND_POS = {
   y: Math.round(16.55 * TILE),
 };
 
-// 8 Room Reminder Notebooks (every room in the house, including left nightstand in Master Bedroom)
-export const ROOM_NOTEBOOK_META: Record<
-  RoomNotebookRoomId,
-  {
-    roomId: RoomNotebookRoomId;
-    interactableId: RoomNotebookInteractableId;
-    label: string;
-    shortLabel: string;
-    furnitureHint: string;
-    accentColor: string;
-  }
-> = {
-  bedroom: {
-    roomId: 'bedroom',
-    interactableId: 'notebook_bedroom',
-    label: 'ห้องนอน',
-    shortLabel: 'ห้องนอน',
-    furnitureHint: 'โต๊ะข้างเตียงฝั่งซ้าย',
-    accentColor: '#8B5A2B',
-  },
-  living: {
-    roomId: 'living',
-    interactableId: 'notebook_living',
-    label: 'ห้องนั่งเล่น',
-    shortLabel: 'นั่งเล่น',
-    furnitureHint: 'โต๊ะข้างโซฟา',
-    accentColor: '#D97736',
-  },
-  office: {
-    roomId: 'office',
-    interactableId: 'notebook_office',
-    label: 'ห้องทำงาน',
-    shortLabel: 'ทำงาน',
-    furnitureHint: 'ตู้คอนโซลวอลนัตฝั่งซ้าย',
-    accentColor: '#2563EB',
-  },
-  kitchen: {
-    roomId: 'kitchen',
-    interactableId: 'notebook_kitchen',
-    label: 'ห้องครัว',
-    shortLabel: 'ครัว',
-    furnitureHint: 'เคาน์เตอร์ครัวด้านบนซ้าย',
-    accentColor: '#3D8B63',
-  },
-  bathroom: {
-    roomId: 'bathroom',
-    interactableId: 'notebook_bathroom',
-    label: 'ห้องน้ำ',
-    shortLabel: 'ห้องน้ำ',
-    furnitureHint: 'ตู้ผ้าเช็ดตัวโซนแห้ง',
-    accentColor: '#0891B2',
-  },
-  entryway: {
-    roomId: 'entryway',
-    interactableId: 'notebook_entryway',
-    label: 'โถงทางเข้า',
-    shortLabel: 'โถง',
-    furnitureHint: 'โต๊ะคอนโซลหน้ากระจก',
-    accentColor: '#BE123C',
-  },
-  garage: {
-    roomId: 'garage',
-    interactableId: 'notebook_garage',
-    label: 'โรงจอดรถ',
-    shortLabel: 'โรงรถ',
-    furnitureHint: 'โต๊ะช่างไม้',
-    accentColor: '#475569',
-  },
-  gym: {
-    roomId: 'gym',
-    interactableId: 'notebook_gym',
-    label: 'ห้องยิม',
-    shortLabel: 'ยิม',
-    furnitureHint: 'ตู้ผ้าขนหนูข้างตู้น้ำดื่ม',
-    accentColor: '#EA580C',
-  },
-};
-
-export const ROOM_NOTEBOOK_IDS: RoomNotebookRoomId[] = [
-  'bedroom',
-  'living',
-  'office',
-  'kitchen',
-  'bathroom',
-  'entryway',
-  'garage',
-  'gym',
-];
-
-export const ROOM_NOTEBOOK_RECTS: Record<RoomNotebookRoomId, Rect> = {
-  bedroom: {
-    x: Math.round(1.85 * TILE) + 14,
-    y: Math.round(2.0 * TILE) + 10,
-    w: 17,
-    h: 13,
-  },
-  living: {
-    x: Math.round(1.15 * TILE) + CORE_OFFSET_X + 5,
-    y: Math.round(4.68 * TILE) + 5,
-    w: 17,
-    h: 13,
-  },
-  office: {
-    x: Math.round(11.15 * TILE) + CORE_OFFSET_X + 5,
-    y: Math.round(3.45 * TILE) + 40,
-    w: 17,
-    h: 13,
-  },
-  kitchen: {
-    x: Math.round(2.55 * TILE + CORE_OFFSET_X) + 4,
-    y: Math.round(13.9 * TILE) + 11,
-    w: 17,
-    h: 13,
-  },
-  bathroom: {
-    x: Math.round(7.55 * TILE) + 5,
-    y: Math.round(19.95 * TILE) - 6,
-    w: 17,
-    h: 13,
-  },
-  entryway: {
-    x: Math.round(5.55 * TILE + CORE_OFFSET_X) + 35,
-    y: Math.round(23.95 * TILE) + 7,
-    w: 17,
-    h: 13,
-  },
-  garage: {
-    x: Math.round(22.3 * TILE) + 49,
-    y: Math.round(22.0 * TILE) + 6,
-    w: 17,
-    h: 13,
-  },
-  gym: {
-    x: Math.round(30.35 * TILE) + 25,
-    y: Math.round(14.05 * TILE) - 6,
-    w: 17,
-    h: 13,
-  },
-};
-
-export const ROOM_NOTEBOOK_INTERACTABLE_TO_ROOM: Record<
-  RoomNotebookInteractableId,
-  RoomNotebookRoomId
-> = {
-  notebook_bedroom: 'bedroom',
-  notebook_living: 'living',
-  notebook_office: 'office',
-  notebook_kitchen: 'kitchen',
-  notebook_bathroom: 'bathroom',
-  notebook_entryway: 'entryway',
-  notebook_garage: 'garage',
-  notebook_gym: 'gym',
-};
-
-export function isRoomNotebookInteractableId(
-  id: string | null | undefined
-): id is RoomNotebookInteractableId {
-  return Boolean(id && id in ROOM_NOTEBOOK_INTERACTABLE_TO_ROOM);
-}
+export const ROOM_NOTEBOOK_RECTS: Record<RoomNotebookRoomId, Rect> = createRoomNotebookRects(
+  TILE,
+  CORE_OFFSET_X
+);
 
 export const PLAYER_START = {
   x: (6.1 + CORE_OFFSET_COLS) * TILE,

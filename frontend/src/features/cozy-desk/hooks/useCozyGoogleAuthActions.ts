@@ -1,0 +1,138 @@
+import { useCallback } from 'react';
+import { soundEngine } from '../lib/sound';
+import {
+  clearYouTubeAccessToken,
+  requestGoogleDriveWriteAccess,
+  signInWithGoogleForYouTube,
+  signOutGoogle,
+} from '../api/youtubeAuth';
+
+export function useCozyGoogleAuthActions(ctx: any) {
+  const {
+    showToast,
+    setGmailFreshArrival,
+    setIsSigningInGoogle,
+    setGoogleAuthError,
+    setGoogleUser,
+    setYoutubeToken,
+    setGmailScopeMissing,
+    setSyncedTaskLists,
+    setTasksSyncError,
+    setGmailUnreadTotal,
+    setLocallyReadMailIds,
+    setLocallyReadUnreadIds,
+    setSuppressedUnreadBaseline,
+    setMinaReadyReviewCount,
+    knownGmailUnreadIdsRef,
+    hasPolledGmailOnceRef,
+  } = ctx;
+
+  const resetCozyGoogleAccountCaches = useCallback(() => {
+    setSyncedTaskLists(null);
+    setTasksSyncError(null);
+    setGmailUnreadTotal(0);
+    setGmailScopeMissing(false);
+    setGmailFreshArrival(false);
+    setLocallyReadMailIds(new Set());
+    setLocallyReadUnreadIds(new Set());
+    setSuppressedUnreadBaseline?.(null);
+    setMinaReadyReviewCount(0);
+    knownGmailUnreadIdsRef.current = new Set();
+    hasPolledGmailOnceRef.current = false;
+  }, [
+    hasPolledGmailOnceRef,
+    knownGmailUnreadIdsRef,
+    setGmailFreshArrival,
+    setGmailScopeMissing,
+    setGmailUnreadTotal,
+    setLocallyReadMailIds,
+    setLocallyReadUnreadIds,
+    setMinaReadyReviewCount,
+    setSuppressedUnreadBaseline,
+    setSyncedTaskLists,
+    setTasksSyncError,
+  ]);
+
+  const handleGoogleSignIn = async () => {
+    setIsSigningInGoogle(true);
+    setGoogleAuthError(null);
+    try {
+      const { user, accessToken } = await signInWithGoogleForYouTube();
+      resetCozyGoogleAccountCaches();
+      setGoogleUser(user);
+      setYoutubeToken(accessToken);
+      soundEngine.playInteract();
+      showToast(
+        `เชื่อมต่อบัญชี Google (${user.displayName || user.email || 'Google'}) สำหรับ Gmail, Drive, Tasks และ YouTube เรียบร้อยแล้วครับ`,
+        'house'
+      );
+    } catch (err) {
+      const errCode = (err as { code?: string })?.code ?? '';
+      if (errCode === 'auth/popup-closed-by-user' || errCode === 'auth/cancelled-popup-request') {
+        setGoogleAuthError('ยกเลิกหน้าต่างเข้าสู่ระบบ Google แล้ว สามารถกดเชื่อมต่อใหม่ได้ทุกเมื่อ');
+      } else if (errCode === 'auth/popup-blocked') {
+        setGoogleAuthError('เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป กรุณาอนุญาตป๊อปอัปแล้วลองกด Sign in with Google อีกครั้ง');
+      } else {
+        setGoogleAuthError(
+          err instanceof Error
+            ? err.message
+            : 'ไม่สามารถเข้าสู่ระบบ Google ได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง'
+        );
+      }
+    } finally {
+      setIsSigningInGoogle(false);
+    }
+  };
+
+  const handleGoogleSignOut = async () => {
+    try {
+      await signOutGoogle();
+    } finally {
+      setGoogleUser(null);
+      setYoutubeToken(null);
+      setGoogleAuthError(null);
+      resetCozyGoogleAccountCaches();
+      soundEngine.playInteract();
+      showToast(
+        'ออกจากระบบบัญชี Google แล้ว สามารถกดเข้าสู่ระบบใหม่เพื่อสลับไปยังบัญชีอื่นได้ครับ',
+        'house'
+      );
+    }
+  };
+
+  const handleRequestDriveWriteAccess = async (): Promise<boolean> => {
+    setIsSigningInGoogle(true);
+    setGoogleAuthError(null);
+    try {
+      const { user, accessToken } = await requestGoogleDriveWriteAccess();
+      setGoogleUser(user);
+      setYoutubeToken(accessToken);
+      soundEngine.playInteract();
+      showToast('ได้รับสิทธิ์บันทึกไฟล์ลง Google Drive แล้วครับ', 'house');
+      return true;
+    } catch (err) {
+      setGoogleAuthError(
+        err instanceof Error
+          ? err.message
+          : 'ไม่สามารถขอสิทธิ์เขียน Google Drive ได้ (อาจถูกจำกัดโดย OAuth Client ของโปรเจกต์)'
+      );
+      return false;
+    } finally {
+      setIsSigningInGoogle(false);
+    }
+  };
+
+  const handleYouTubeTokenExpired = useCallback(() => {
+    clearYouTubeAccessToken();
+    setGoogleUser(null);
+    setYoutubeToken(null);
+    resetCozyGoogleAccountCaches();
+  }, [resetCozyGoogleAccountCaches, setGoogleUser, setYoutubeToken]);
+
+  return {
+    handleGoogleSignIn,
+    handleGoogleSignOut,
+    handleRequestDriveWriteAccess,
+    handleYouTubeTokenExpired,
+  };
+}

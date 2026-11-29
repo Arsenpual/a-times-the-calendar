@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import esbuild from "../../node_modules/esbuild/lib/main.js";
+import { createRequire } from "node:module";
+const esbuild = createRequire(new URL("../../package.json", import.meta.url))("esbuild");
 
 const reactUrl = import.meta.resolve("react");
 const { default: React } = await import(reactUrl);

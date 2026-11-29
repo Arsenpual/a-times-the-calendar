@@ -242,6 +242,7 @@ export interface CozyReminderBridge {
   assignRoom: (reminderId: string, roomId: RoomNotebookRoomId | null) => void;
   advanceRoutine: (reminderId: string) => void;
   toggleReminder: (reminderId: string) => void;
+  describeReminder?: (reminder: CozyReminderItem, nowMs?: number) => string;
 }
 
 export interface RoomNotebookDueEntry {
