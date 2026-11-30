@@ -720,12 +720,14 @@ html[data-theme="dark"] .lonth-nav-bar.lonth-view-header .week-spine-view-today-
 .activity-dashboard.has-summary-hero .activity-summary-hero.is-day .app-header .header-week-spine-view-switch { background: transparent; border: 0; padding: 0; }
 .activity-dashboard.has-summary-hero .activity-summary-hero.is-day .app-header .header-week-spine-view-switch button.is-active { background: #16a34a; color: #fff; }
 
-/* Fit Week view cleanly to full viewport height with no empty bottom gap,
-   and expand naturally downward when a day's Daily Planner is open. */
+/* Fit Week view cleanly to full viewport height at all times — whether 0, 1,
+   or all 7 days have Daily Planners open. */
 .activity-dashboard.has-summary-hero[data-view="week"] {
   grid-template-rows: auto minmax(0, 1fr);
   align-content: stretch;
   gap: 0;
+  height: 100%;
+  overflow: hidden;
 }
 .activity-dashboard.has-summary-hero[data-view="week"] .activity-summary-hero {
   border-radius: 0;
@@ -733,48 +735,126 @@ html[data-theme="dark"] .lonth-nav-bar.lonth-view-header .week-spine-view-today-
 .activity-dashboard.has-summary-hero[data-view="week"] .week-spine {
   display: flex;
   flex-direction: column;
-  min-height: 100%;
-  height: auto;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
   border-radius: 0;
 }
 .activity-dashboard.has-summary-hero[data-view="week"] .week-spine-timeline-surface:not(.is-fullscreen) {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  min-height: 100%;
-  height: auto;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
 }
 .activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  min-height: 100%;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
 }
 .activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid > .week-spine-view-header {
   flex: 0 0 auto;
 }
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid > .week-spine-days {
+.week-spine-view-archive-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 1px solid var(--border, #dce3ee);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text-primary, #0f1a2e);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.week-spine-view-archive-toggle:hover {
+  background: #f3f6fb;
+}
+.week-spine-view-archive-toggle.is-active {
+  border-color: color-mix(in srgb, #16a34a 55%, #fff);
+  background: color-mix(in srgb, #16a34a 10%, #fff);
+  color: #15803d;
+}
+.week-spine-view-archive-toggle span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #16a34a 15%, transparent);
+  color: #15803d;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.week-spine-body {
   flex: 1 1 auto;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
-  grid-auto-rows: minmax(72px, 1fr);
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
 }
-.activity-dashboard.has-summary-hero[data-view="week"]:has(.daily-planner) {
-  grid-template-rows: auto auto;
-  align-content: start;
+.week-spine-body.has-archive-open {
+  grid-template-columns: minmax(0, 1fr) var(--week-archive-width, 292px);
+  transition: grid-template-columns 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.activity-dashboard.has-summary-hero[data-view="week"]:has(.daily-planner) .week-spine,
-.activity-dashboard.has-summary-hero[data-view="week"]:has(.daily-planner) .week-spine-timeline-surface:not(.is-fullscreen),
-.activity-dashboard.has-summary-hero[data-view="week"]:has(.daily-planner) .week-spine-list-grid {
-  min-height: auto;
-  height: auto;
+.week-spine-body.is-resizing-archive {
+  transition: none;
+  user-select: none;
 }
-.activity-dashboard.has-summary-hero[data-view="week"]:has(.daily-planner) .week-spine-timeline-surface:not(.is-fullscreen) {
-  padding-bottom: 24px;
+.week-spine-body > .week-spine-days {
+  grid-column: 1;
+  min-width: 0;
 }
-.activity-dashboard.has-summary-hero[data-view="week"]:has(.daily-planner) .week-spine-list-grid > .week-spine-days {
-  flex: 0 0 auto;
-  grid-auto-rows: auto;
+.week-spine-archive-panel {
+  grid-column: 2;
+  min-width: 0;
+  height: 0;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-left: 1px solid var(--border, #e3e8f0);
+  background: #fafbfd;
+}
+.week-spine-archive-panel > .activity-day-view-archive-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid .week-spine-days {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid .week-spine-day {
+  flex: 1 0 auto;
+  min-height: 0;
+}
+@media (max-width: 960px) {
+  .week-spine-body.has-archive-open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .week-spine-archive-panel {
+    grid-column: 1;
+    border-left: 0;
+    border-top: 1px solid var(--border, #e3e8f0);
+  }
 }
 .activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid .week-spine-day:last-child {
   border-bottom: 0;

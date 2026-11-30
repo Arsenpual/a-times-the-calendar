@@ -8,14 +8,21 @@ import { buildWeekSpineData } from "../lib/week-spine-data.js";
 import { buildDailyPlannerLayout, canFitCenteredDuration, durationLabel, minuteLabel } from "../lib/daily-planner-layout.js";
 import "../styles/activity-daily-planner.css";
 
+const MIN_PLANNER_DURATION_LABEL_MINUTES = 180;
+
 function PlannerEventBar({ item, isAligned, timeText, isDisabled, onContextMenu, onPointerDown, onClick }) {
   const buttonRef = useRef(null);
   const titleRef = useRef(null);
   const durationRef = useRef(null);
-  const durationText = durationLabel(item.endMinute - item.startMinute);
+  const durationMinutes = item.endMinute - item.startMinute;
+  const durationText = durationLabel(durationMinutes);
   const [showDuration, setShowDuration] = useState(false);
 
   useLayoutEffect(() => {
+    if (durationMinutes < MIN_PLANNER_DURATION_LABEL_MINUTES) {
+      setShowDuration(false);
+      return undefined;
+    }
     const buttonEl = buttonRef.current;
     const titleEl = titleRef.current;
     const durationEl = durationRef.current;
@@ -49,7 +56,7 @@ function PlannerEventBar({ item, isAligned, timeText, isDisabled, onContextMenu,
       if (rafId !== null) cancelAnimationFrame(rafId);
       observer?.disconnect();
     };
-  }, [item.title, durationText, item.startMinute, item.endMinute]);
+  }, [item.title, durationMinutes, durationText, item.startMinute, item.endMinute]);
 
   return (
     <button
@@ -76,10 +83,10 @@ function PlannerEventBar({ item, isAligned, timeText, isDisabled, onContextMenu,
   );
 }
 
-export default function ActivityDailyPlanner({ id, embedded = false, timeChanges, day, activities, categories, activityCategoryMap, lockedActivities, loading, onClose, onAddActivity, onEditActivity, onContextMenu }) {
+export default function ActivityDailyPlanner({ id, embedded = false, timeChanges, day, activities, categories, activityCategoryMap, lockedActivities, loading, onClose, onAddActivity, onEditActivity, onContextMenu, onArchiveActivity = null, onArchiveHover = null, archiveDropPreview = null }) {
   const { timedSegments, allDayActivities } = useMemo(() => buildWeekSpineData({ activities, weekStart: day, weekEnd: day, categories, activityCategoryMap, lockedActivities }), [activities, day, categories, activityCategoryMap, lockedActivities]);
   const layout = useMemo(() => buildDailyPlannerLayout(timedSegments, day), [timedSegments, day]);
-  const { beginDrag, suppressClick, preview, ghost } = usePlannerDrag({ day, activities, changes: timeChanges });
+  const { beginDrag, suppressClick, preview, ghost } = usePlannerDrag({ day, activities, changes: timeChanges, onArchiveActivity, onArchiveHover });
   const all = [...allDayActivities, ...layout.items];
   const draft = timeChanges.dragPreview;
   const minute = date => date.getHours() * 60 + date.getMinutes();
@@ -93,15 +100,38 @@ export default function ActivityDailyPlanner({ id, embedded = false, timeChanges
   };
   const timeLabel = item => item.isAllDay ? "ทั้งวัน" : `${minuteLabel(item.startMinute)}–${minuteLabel(item.endMinute)}`;
   const dateLabel = day.toLocaleDateString("th-TH", { day: "numeric", month: "long" });
+  const baseLanes = layout.lanes.length ? layout.lanes : allDayActivities.length ? [] : [[]];
+  const previewLaneIndex = useMemo(() => {
+    if (!archiveDropPreview) return -1;
+    const freeLaneIndex = baseLanes.findIndex(
+      (lane) => !lane.some((item) => item.startMinute < archiveDropPreview.endMinute && item.endMinute > archiveDropPreview.startMinute)
+    );
+    return freeLaneIndex >= 0 ? freeLaneIndex : baseLanes.length;
+  }, [archiveDropPreview, baseLanes]);
+  const displayLanes = previewLaneIndex === baseLanes.length ? [...baseLanes, []] : baseLanes;
   return <section id={id} className="daily-planner" aria-label={`รายละเอียดวัน ${dateLabel}`}>
     {loading && <p role="status">กำลังโหลดกิจกรรม…</p>}
     <div className="daily-planner-axis" aria-hidden="true">{Array.from({ length: 23 }, (_, index) => { const hour = index + 1; return <span key={hour} style={{ left: `${hour / 24 * 100}%` }}>{minuteLabel(hour * 60)}</span>; })}</div>
     <div data-day={day.toISOString()} className="daily-planner-lanes" aria-label="เส้นเวลา 00:00 ถึง 24:00">
       {matchedMinutes.map(value => <span key={value} className="planner-alignment-guide" data-minute={value} style={{ left: `${value / 1440 * 100}%` }} aria-hidden="true" />)}
+      {archiveDropPreview && (
+        <>
+          <span
+            className="planner-alignment-guide is-archive-drop-guide"
+            style={{ left: `${(archiveDropPreview.startMinute / 1440) * 100}%` }}
+            aria-hidden="true"
+          />
+          <span
+            className="planner-alignment-guide is-archive-drop-guide"
+            style={{ left: `${(archiveDropPreview.endMinute / 1440) * 100}%` }}
+            aria-hidden="true"
+          />
+        </>
+      )}
       {allDayActivities.map(item => <div className="daily-planner-lane" key={`all-day:${item.calendarId}`}>
         <button type="button" className="daily-planner-event is-all-day" style={{ left: "0%", width: "100%", "--event-color": item.color.border }} onContextMenu={event => onContextMenu?.(event, item)} onPointerDown={event => beginDrag(event, item)} onClick={() => editActivity(item)} title={`${item.title} · ทั้งวัน 00:00–24:00`} aria-label={`${item.title} ทั้งวัน 00:00 ถึง 24:00`} aria-disabled={item.isLocked || timeChanges.isSavingTimeChanges}><span className="daily-planner-all-day-badge">ทั้งวัน</span><span>{item.title}</span></button>
       </div>)}
-      {(layout.lanes.length ? layout.lanes : allDayActivities.length ? [] : [[]]).map((lane, index) => <div className="daily-planner-lane" key={index}>
+      {displayLanes.map((lane, index) => <div className="daily-planner-lane" key={index}>
         {lane.map(item => (
           <PlannerEventBar
             key={item.segmentId}
@@ -114,6 +144,20 @@ export default function ActivityDailyPlanner({ id, embedded = false, timeChanges
             onClick={editActivity}
           />
         ))}
+        {archiveDropPreview && previewLaneIndex === index && (
+          <div
+            className="daily-planner-archive-drop-preview"
+            aria-live="polite"
+            style={{
+              left: `${(archiveDropPreview.startMinute / 1440) * 100}%`,
+              width: `${Math.max(2, ((archiveDropPreview.endMinute - archiveDropPreview.startMinute) / 1440) * 100)}%`,
+              "--event-color": archiveDropPreview.color || "#16a34a"
+            }}
+          >
+            <strong>{archiveDropPreview.title}</strong>
+            <small>{minuteLabel(archiveDropPreview.startMinute)}–{minuteLabel(archiveDropPreview.endMinute)}</small>
+          </div>
+        )}
       </div>)}
     </div>
 

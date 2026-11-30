@@ -63,5 +63,17 @@ export function useActivityArchiveEditor({ archiveState }) {
     setActivityArchive((current) => current.filter((item) => item.archiveId !== archiveId));
   };
 
-  return { addArchiveDraft, updateArchivedActivity, updateArchiveCategory, updateArchivedDate, updateArchivedDuration, deleteArchivedActivity };
+  const reorderArchivedActivity = (sourceArchiveId, targetIndex) => {
+    setActivityArchive((current) => {
+      const fromIndex = current.findIndex((item) => item.archiveId === sourceArchiveId);
+      if (fromIndex === -1) return current;
+      const next = [...current];
+      const [moved] = next.splice(fromIndex, 1);
+      const safeIndex = Math.max(0, Math.min(next.length, Number.isInteger(targetIndex) ? targetIndex : 0));
+      next.splice(safeIndex, 0, moved);
+      return next;
+    });
+  };
+
+  return { addArchiveDraft, updateArchivedActivity, updateArchiveCategory, updateArchivedDate, updateArchivedDuration, deleteArchivedActivity, reorderArchivedActivity };
 }

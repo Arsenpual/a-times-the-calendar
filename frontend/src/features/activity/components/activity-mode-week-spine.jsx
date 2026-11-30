@@ -17,6 +17,7 @@ import LonthNavBar from "./lonth-nav-bar.jsx";
 import MonthNavBar from "./month-nav-bar.jsx";
 import WeekNameField from "./week-name-field.jsx";
 import ActivityDayView from "./activity-day-view.jsx";
+import WeekArchivePanel from "./week-archive-panel.jsx";
 import { useWeekSpineSelection } from "../hooks/use-week-spine-selection.js";
 import { useWeekSpineUiState } from "../hooks/use-week-spine-ui-state.js";
 
@@ -156,7 +157,7 @@ function WeekSpineContent({
     activityArchive, restoringCalendarIds, archiveTagDrafts, setArchiveTagDrafts,
     archiveTitleToFocus, setArchiveTitleToFocus, addArchiveDraft, updateArchivedActivity,
     updateArchiveCategory,
-    deleteArchivedActivity, archiveActivity, restoreArchivedActivity
+    deleteArchivedActivity, reorderArchivedActivity, archiveActivity, restoreArchivedActivity
   } = useActivityArchive({
     userId, activityCategoryMap, activityTagMap, onDeleteActivity,
     onRestoreArchivedActivity, onFocusArchiveTimeline, onOpenArchiveDraft,
@@ -171,7 +172,74 @@ function WeekSpineContent({
     });
   }, [weekStart.getTime()]);
   const timelineRef = useRef(null);
+  const weekBodyRef = useRef(null);
   const [timelineFullscreen, setTimelineFullscreen] = useState(false);
+  const [isWeekArchiveOpen, setIsWeekArchiveOpen] = useState(false);
+  const [weekArchiveWidth, setWeekArchiveWidth] = useState(292);
+  const [isResizingWeekArchive, setIsResizingWeekArchive] = useState(false);
+  const [weekArchiveDrag, setWeekArchiveDrag] = useState(null);
+  const [plannerArchiveHover, setPlannerArchiveHover] = useState(null);
+  const [autoOpenedPlannerDayKey, setAutoOpenedPlannerDayKey] = useState(null);
+  const [archivePlannerPreview, setArchivePlannerPreview] = useState(null);
+
+  const resolveArchiveDurationMinutes = (item) => {
+    const rawStart = item?.start ? new Date(item.start) : null;
+    const rawEnd = item?.end ? new Date(item.end) : null;
+    if (rawStart && rawEnd && !Number.isNaN(rawStart.getTime()) && !Number.isNaN(rawEnd.getTime()) && rawEnd > rawStart) {
+      return Math.max(15, Math.min(1440, Math.round((rawEnd.getTime() - rawStart.getTime()) / 60000)));
+    }
+    return 60;
+  };
+
+  const computeArchivePlannerPreview = (event, item, dayKey) => {
+    const durationMin = resolveArchiveDurationMinutes(item);
+    const lanesEl = event.currentTarget?.querySelector?.(".daily-planner-lanes");
+    let startMinute;
+    if (lanesEl) {
+      const rect = lanesEl.getBoundingClientRect();
+      const ratio = rect.width > 0 ? Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)) : 0.5;
+      const rawStart = ratio * 1440 - durationMin / 2;
+      startMinute = Math.max(0, Math.min(1440 - durationMin, Math.round(rawStart / 15) * 15));
+    } else {
+      const rawStart = item?.start ? new Date(item.start) : null;
+      const now = new Date();
+      const baseMin = rawStart && !Number.isNaN(rawStart.getTime())
+        ? rawStart.getHours() * 60 + rawStart.getMinutes()
+        : now.getHours() * 60 + now.getMinutes();
+      startMinute = Math.max(0, Math.min(1440 - durationMin, baseMin));
+    }
+    const categoryColor = categories.find((category) => category.id === item.categoryId)?.color || item.color || "#16a34a";
+    return {
+      dayKey,
+      startMinute,
+      endMinute: Math.min(1440, startMinute + durationMin),
+      title: item.title || "กิจกรรมใหม่",
+      color: categoryColor
+    };
+  };
+
+  const handleDropArchiveOnWeekDay = (item, targetDay, previewSlot = null) => {
+    if (!item || !targetDay) return;
+    const durationMin = resolveArchiveDurationMinutes(item);
+    const start = new Date(targetDay);
+    if (previewSlot && Number.isFinite(previewSlot.startMinute)) {
+      start.setHours(Math.floor(previewSlot.startMinute / 60), previewSlot.startMinute % 60, 0, 0);
+    } else {
+      const rawStart = item.start ? new Date(item.start) : null;
+      const now = new Date();
+      if (rawStart && !Number.isNaN(rawStart.getTime())) {
+        start.setHours(rawStart.getHours(), rawStart.getMinutes(), 0, 0);
+      } else {
+        start.setHours(now.getHours(), now.getMinutes(), 0, 0);
+      }
+    }
+    const end = new Date(start.getTime() + durationMin * 60000);
+    restoreArchivedActivity({
+      ...item,
+      start: start.toISOString(),
+      end: end.toISOString()
+    });
+  };
   useEffect(() => {
     const sync = () => setTimelineFullscreen(document.fullscreenElement === timelineRef.current);
     document.addEventListener("fullscreenchange", sync);
@@ -450,6 +518,7 @@ function WeekSpineContent({
               onUpdateItem: updateArchivedActivity,
               onUpdateCategory: updateArchiveCategory,
               onDeleteItem: deleteArchivedActivity,
+              onReorderItem: reorderArchivedActivity,
               onRestoreItem: restoreArchivedActivity,
               onArchiveItem: archiveActivity,
               onEditItem: (item) => {
@@ -552,6 +621,16 @@ function WeekSpineContent({
           <div className="week-spine-view-actions">
             <button
               type="button"
+              className={`week-spine-view-archive-toggle${isWeekArchiveOpen ? " is-active" : ""}`}
+              onClick={() => setIsWeekArchiveOpen((current) => !current)}
+              aria-expanded={isWeekArchiveOpen}
+              aria-controls="week-spine-archive-panel"
+            >
+              คลังกิจกรรม
+              <span>{activityArchive.length}</span>
+            </button>
+            <button
+              type="button"
               className="week-spine-view-add-btn"
               onClick={() => onAddActivity?.(visibleSelectedDay)}
             >
@@ -585,6 +664,11 @@ function WeekSpineContent({
             </div>
           </div>
         </header>
+        <div
+          ref={weekBodyRef}
+          className={`week-spine-body${isWeekArchiveOpen ? " has-archive-open" : ""}${isResizingWeekArchive ? " is-resizing-archive" : ""}`}
+          style={isWeekArchiveOpen ? { "--week-archive-width": `${weekArchiveWidth}px` } : undefined}
+        >
         <div className="week-spine-days">
           {weekDays.map((day, index) => {
             const isOutsideVisibleYear = day < weekStart || day > weekEnd;
@@ -598,13 +682,58 @@ function WeekSpineContent({
             const featuredActivities = [...dayActivities].sort((a, b) => durationInDay(b) - durationInDay(a) || Math.max(+a.start, +day) - Math.max(+b.start, +day) || a.calendarId.localeCompare(b.calendarId))
               .slice(0, 6).sort((a, b) => Math.max(+a.start, +day) - Math.max(+b.start, +day) || a.calendarId.localeCompare(b.calendarId));
             const dayKey = day.toISOString();
-            const hasHiddenDraft = !openPlannerDays.has(dayKey) && timeChanges.forDay(dayKey).pendingTimeChanges.size > 0;
+            const isPlannerVisible = openPlannerDays.has(dayKey) || autoOpenedPlannerDayKey === dayKey;
+            const hasHiddenDraft = !isPlannerVisible && timeChanges.forDay(dayKey).pendingTimeChanges.size > 0;
             const isExpanded = expandedDays.has(dayKey);
             const dayListId = `week-spine-activities-${index}`;
             const isSelected = isSameDay(day, visibleSelectedDay);
             const isToday = isSameDay(day, today);
-            return <div onDragOver={event => { if (summaryDrag && !isOutsideVisibleYear) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; } }} onDrop={event => {
-              if (!summaryDrag || isOutsideVisibleYear) return;
+            return <div onDragOver={event => {
+              if (isOutsideVisibleYear) return;
+              if (weekArchiveDrag) {
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+                if (!openPlannerDays.has(dayKey)) {
+                  if (autoOpenedPlannerDayKey !== dayKey) setAutoOpenedPlannerDayKey(dayKey);
+                } else if (autoOpenedPlannerDayKey !== null) {
+                  setAutoOpenedPlannerDayKey(null);
+                }
+                const nextPreview = computeArchivePlannerPreview(event, weekArchiveDrag, dayKey);
+                setArchivePlannerPreview((current) => (
+                  current &&
+                  current.dayKey === nextPreview.dayKey &&
+                  current.startMinute === nextPreview.startMinute &&
+                  current.endMinute === nextPreview.endMinute
+                    ? current
+                    : nextPreview
+                ));
+                return;
+              }
+              if (summaryDrag) {
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+              }
+            }} onDrop={event => {
+              if (isOutsideVisibleYear) return;
+              if (weekArchiveDrag) {
+                event.preventDefault();
+                const finalPreview = archivePlannerPreview?.dayKey === dayKey
+                  ? archivePlannerPreview
+                  : computeArchivePlannerPreview(event, weekArchiveDrag, dayKey);
+                handleDropArchiveOnWeekDay(weekArchiveDrag, day, finalPreview);
+                // Keep the dropped day's planner open permanently so the user can adjust the timeline immediately.
+                setOpenPlannerDays((current) => {
+                  if (current.has(dayKey)) return current;
+                  const next = new Set(current);
+                  next.add(dayKey);
+                  return next;
+                });
+                setAutoOpenedPlannerDayKey(null);
+                setArchivePlannerPreview(null);
+                setWeekArchiveDrag(null);
+                return;
+              }
+              if (!summaryDrag) return;
               event.preventDefault();
               const { activity, sourceDay } = summaryDrag;
               if (+sourceDay !== +day) {
@@ -629,7 +758,7 @@ function WeekSpineContent({
                 } else showInteractionWarning("ไม่พบคำสั่งบันทึกกิจกรรม");
               }
               setSummaryDrag(null);
-            }} className={`week-spine-day${summaryDrag && +summaryDrag.sourceDay !== +day && !isOutsideVisibleYear ? " is-summary-drop-target" : ""}${day.getDay() === 0 || day.getDay() === 6 ? " is-weekend" : ""}${isOutsideVisibleYear ? " is-outside-year" : ""}${isSelected ? " is-selected" : ""}${isToday ? " is-today" : ""}`} key={day.toISOString()}>
+            }} className={`week-spine-day${((summaryDrag && +summaryDrag.sourceDay !== +day) || weekArchiveDrag) && !isOutsideVisibleYear ? " is-summary-drop-target" : ""}${day.getDay() === 0 || day.getDay() === 6 ? " is-weekend" : ""}${isOutsideVisibleYear ? " is-outside-year" : ""}${isSelected ? " is-selected" : ""}${isToday ? " is-today" : ""}`} key={day.toISOString()}>
               <div className="week-spine-day-heading-wrap">
               <button className={`week-spine-day-heading${hasHiddenDraft ? " has-unsaved-draft" : ""}`} type="button" disabled={isOutsideVisibleYear} onClick={() => selectDay(day)} aria-pressed={!isOutsideVisibleYear && isSelected} aria-current={isToday ? "date" : undefined} aria-label={isOutsideVisibleYear ? "อยู่นอกขอบเขตปีปฏิทิน" : undefined}>
                 {!isOutsideVisibleYear && (
@@ -640,10 +769,10 @@ function WeekSpineContent({
                   </>
                 )}
               </button>
-              {!isOutsideVisibleYear && dayActivities.length > 6 && <button type="button" className="week-spine-list-more" onClick={(event) => { event.stopPropagation(); toggleExpandedDay(dayKey); }} aria-expanded={isExpanded} aria-controls={dayListId} title={isExpanded ? "ย่อกลับเหลือ 6 กิจกรรม" : `ขยายดูทั้งหมด ${dayActivities.length} กิจกรรม`} aria-label={isExpanded ? "ย่อกลับเหลือ 6 กิจกรรม" : `แสดงอีก ${dayActivities.length - 6} กิจกรรม`}>{isExpanded ? "ย่อ" : `+${dayActivities.length - 6}`}</button>}
+              {!isOutsideVisibleYear && !isPlannerVisible && dayActivities.length > 6 && <button type="button" className="week-spine-list-more" onClick={(event) => { event.stopPropagation(); toggleExpandedDay(dayKey); }} aria-expanded={isExpanded} aria-controls={dayListId} title={isExpanded ? "ย่อกลับเหลือ 6 กิจกรรม" : `ขยายดูทั้งหมด ${dayActivities.length} กิจกรรม`} aria-label={isExpanded ? "ย่อกลับเหลือ 6 กิจกรรม" : `แสดงอีก ${dayActivities.length - 6} กิจกรรม`}>{isExpanded ? "ย่อ" : `+${dayActivities.length - 6}`}</button>}
               {hasHiddenDraft && <button type="button" className="week-spine-draft-save" disabled={timeChanges.forDay(dayKey).isSavingTimeChanges} onClick={() => timeChanges.forDay(dayKey).savePendingTimeChanges()} aria-label={`บันทึกการปรับเวลา ${day.toLocaleDateString("th-TH", { day: "numeric", month: "long" })}`} title="บันทึกการปรับเวลา"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 3h13l3 3v15H4z"/><path d="M8 3v6h8V3M8 21v-8h8v8"/></svg></button>}
               </div>
-              {!openPlannerDays.has(dayKey) && <div id={dayListId} className="week-spine-track week-spine-activity-list" data-day-index={index}>
+              {!isPlannerVisible && <div id={dayListId} className="week-spine-track week-spine-activity-list" data-day-index={index}>
                 {!isOutsideVisibleYear && (isExpanded ? dayActivities : featuredActivities).map((activity, activityIndex) => <button
                   type="button"
                   draggable={!activity.isLocked && !activity.source.isOnboardingSample}
@@ -663,13 +792,80 @@ function WeekSpineContent({
                   <span className="week-spine-block-time">{activity.isAllDay ? "ทั้งวัน" : `${activity.continuesFromPreviousDay ? "↳ " : ""}${formatTime(activity.start, language)}–${formatTime(activity.end, language)}${activity.continuesIntoNextDay ? " ↳" : ""}`}</span>
                   <span className="week-spine-block-title">{activity.isLocked ? "🔒 " : ""}{activity.title}</span>
                 </button>)}
-                {!isOutsideVisibleYear && <button type="button" className="week-spine-planner-open" id={`week-spine-planner-${dayKey}`} title="วางแผนรายวัน" aria-label={`วางแผนรายวัน ${day.toLocaleDateString("th-TH", { day: "numeric", month: "long" })}`} aria-expanded={openPlannerDays.has(dayKey)} aria-controls={`daily-drawer-${dayKey}`} onClick={() => togglePlanner(dayKey)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M7 2v4m10-4v4M3 9h18M7 13h5m-5 4h10" /></svg></button>}
+                {!isOutsideVisibleYear && <button type="button" className="week-spine-planner-open" id={`week-spine-planner-${dayKey}`} title="วางแผนรายวัน" aria-label={`วางแผนรายวัน ${day.toLocaleDateString("th-TH", { day: "numeric", month: "long" })}`} aria-expanded={isPlannerVisible} aria-controls={`daily-drawer-${dayKey}`} onClick={() => togglePlanner(dayKey)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M7 2v4m10-4v4M3 9h18M7 13h5m-5 4h10" /></svg></button>}
                 {!isOutsideVisibleYear && dayActivities.length === 0 && <span className="week-spine-list-empty">ไม่มีกิจกรรม</span>}
                 {!isOutsideVisibleYear && (isExpanded || dayActivities.length < 6) && <button type="button" className="week-spine-list-add" style={{ gridColumn: dayActivities.length % 6 + 1, gridRow: Math.floor(dayActivities.length / 6) + 1 }} onClick={() => onAddActivity?.(day)} aria-label={`เพิ่มกิจกรรม ${day.toLocaleDateString("th-TH", { day: "numeric", month: "long" })}` } title="เพิ่มกิจกรรม">+</button>}
               </div>}
-              {openPlannerDays.has(dayKey) && <ActivityDailyPlanner id={`daily-drawer-${dayKey}`} timeChanges={timeChanges.forDay(dayKey)} onContextMenu={openContextMenu} day={day} activities={summaryActivities} categories={categories} activityCategoryMap={activityCategoryMap} lockedActivities={lockedActivities} loading={activitiesLoading} onClose={() => closePlanner(dayKey)} onAddActivity={onAddActivity} onEditActivity={onEditActivity} />}
+              {isPlannerVisible && (
+                <ActivityDailyPlanner
+                  id={`daily-drawer-${dayKey}`}
+                  timeChanges={timeChanges.forDay(dayKey)}
+                  onContextMenu={openContextMenu}
+                  day={day}
+                  activities={summaryActivities}
+                  categories={categories}
+                  activityCategoryMap={activityCategoryMap}
+                  lockedActivities={lockedActivities}
+                  loading={activitiesLoading}
+                  onClose={() => closePlanner(dayKey)}
+                  onAddActivity={onAddActivity}
+                  onEditActivity={onEditActivity}
+                  onArchiveActivity={(item) => {
+                    setPlannerArchiveHover(null);
+                    archiveActivity(item);
+                  }}
+                  onArchiveHover={setPlannerArchiveHover}
+                  archiveDropPreview={archivePlannerPreview?.dayKey === dayKey ? archivePlannerPreview : null}
+                />
+              )}
             </div>;
           })}
+        </div>
+        {isWeekArchiveOpen && (
+          <WeekArchivePanel
+            archive={{
+              items: activityArchive,
+              tagDrafts: archiveTagDrafts,
+              setTagDrafts: setArchiveTagDrafts,
+              titleToFocus: archiveTitleToFocus,
+              setTitleToFocus: setArchiveTitleToFocus,
+              onAddDraft: addArchiveDraft,
+              onUpdateItem: updateArchivedActivity,
+              onUpdateCategory: updateArchiveCategory,
+              onDeleteItem: deleteArchivedActivity,
+              onReorderItem: reorderArchivedActivity,
+              onRestoreItem: restoreArchivedActivity,
+              onArchiveItem: archiveActivity,
+              onEditItem: (item) => {
+                if (item.isDraft) {
+                  onOpenArchiveDraft?.(item);
+                  return;
+                }
+                onEditArchivedActivity?.(item.calendarId);
+              }
+            }}
+            categories={categories}
+            language={language}
+            bodyRef={weekBodyRef}
+            summaryDrag={summaryDrag}
+            plannerArchiveHover={plannerArchiveHover}
+            onClearSummaryDrag={() => setSummaryDrag(null)}
+            draggingArchiveId={weekArchiveDrag?.archiveId || null}
+            onStartArchiveDrag={(item) => setWeekArchiveDrag(item)}
+            onEndArchiveDrag={() => {
+              setWeekArchiveDrag(null);
+              setAutoOpenedPlannerDayKey(null);
+              setArchivePlannerPreview(null);
+            }}
+            onArchiveDragEnterPanel={() => {
+              setAutoOpenedPlannerDayKey(null);
+              setArchivePlannerPreview(null);
+            }}
+            onWidthChange={setWeekArchiveWidth}
+            onResizingChange={setIsResizingWeekArchive}
+            onClose={() => setIsWeekArchiveOpen(false)}
+          />
+        )}
         </div>
       </div>
       {contextMenu && <ActivityPopup
