@@ -232,7 +232,7 @@ export function useDayViewArchiveDrop({ archive, activeTabKey, onOpenTargetTab, 
     } finally {
       setSavingStagedIds((current) => {
         if (!current.has(stagedId)) return current;
-        const next = new Map(current);
+        const next = new Set(current);
         next.delete(stagedId);
         return next;
       });
