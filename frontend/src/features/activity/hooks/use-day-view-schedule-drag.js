@@ -22,6 +22,10 @@ export function useDayViewScheduleDrag({
   hourHeight,
   snapMinutes = 15,
   dayTimedEntries = [],
+  bodyRef = null,
+  archivePanelRef = null,
+  archiveItemCount = 0,
+  onArchiveActivity = null,
   onSaveTimes,
   onShowWarning
 }) {
@@ -43,7 +47,12 @@ export function useDayViewScheduleDrag({
 
     event.preventDefault();
     event.stopPropagation();
+    const startX = event.clientX;
     const startY = event.clientY;
+    const sourceRect = event.currentTarget?.getBoundingClientRect?.();
+    const dragCardWidth = sourceRect ? Math.min(260, Math.max(160, sourceRect.width)) : 216;
+    const dragCardHeight = sourceRect ? Math.min(120, Math.max(48, sourceRect.height)) : 64;
+    const cardCenterY = sourceRect ? sourceRect.top + sourceRect.height / 2 : startY;
     const origStartMin = entry.startMin;
     const origEndMin = entry.endMin;
     const origDuration = Math.max(MIN_DURATION_MIN, origEndMin - origStartMin);
@@ -53,6 +62,41 @@ export function useDayViewScheduleDrag({
     let moved = false;
     let latestStartMin = origStartMin;
     let latestEndMin = origEndMin;
+    let latestOverArchive = false;
+    let latestArchiveIndex = 0;
+
+    const isPointOverArchive = (clientX, clientY) => {
+      if (mode !== "move" || !onArchiveActivity) return false;
+      const rect = archivePanelRef?.current?.getBoundingClientRect?.();
+      if (rect && rect.width > 0 && rect.height > 0) {
+        return clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom;
+      }
+      const bodyRect = bodyRef?.current?.getBoundingClientRect?.();
+      if (!bodyRect || bodyRect.width <= 0) return false;
+      return (
+        clientX >= bodyRect.right - 72 &&
+        clientX <= bodyRect.right + 24 &&
+        clientY >= bodyRect.top &&
+        clientY <= bodyRect.bottom
+      );
+    };
+
+    const computeArchiveInsertIndex = (clientX, clientY) => {
+      const listEl = archivePanelRef?.current?.querySelector?.(".activity-day-view-archive-list");
+      if (!listEl) return 0;
+      const rect = listEl.getBoundingClientRect();
+      const pad = 10;
+      const gap = 8;
+      const cardW = 216;
+      const cardH = 164;
+      const innerWidth = Math.max(cardW, rect.width - pad * 2);
+      const cols = Math.max(1, Math.floor((innerWidth + gap) / (cardW + gap)));
+      const relX = Math.max(0, clientX - rect.left - pad);
+      const relY = Math.max(0, clientY - rect.top - pad + listEl.scrollTop);
+      const col = Math.max(0, Math.min(cols - 1, Math.floor((relX + gap / 2) / (cardW + gap))));
+      const row = Math.max(0, Math.floor((relY + gap / 2) / (cardH + gap)));
+      return Math.max(0, Math.min(archiveItemCount, row * cols + col));
+    };
 
     const buildCandidateCheck = (nextStart, nextEnd) => {
       const existingEntries = dayTimedEntries.map((item) => {
@@ -71,10 +115,16 @@ export function useDayViewScheduleDrag({
     };
 
     const handlePointerMove = (moveEvent) => {
+      const dx = moveEvent.clientX - startX;
       const dy = moveEvent.clientY - startY;
-      if (!moved && Math.abs(dy) < DRAG_THRESHOLD_PX) return;
+      if (!moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
       moved = true;
-      const rawDeltaMin = (dy / hourHeight) * 60;
+      latestOverArchive = isPointOverArchive(moveEvent.clientX, moveEvent.clientY);
+      if (latestOverArchive) {
+        latestArchiveIndex = computeArchiveInsertIndex(moveEvent.clientX, moveEvent.clientY);
+      }
+      const effectiveDy = mode === "move" ? moveEvent.clientY - cardCenterY : dy;
+      const rawDeltaMin = (effectiveDy / hourHeight) * 60;
       const snappedDelta = Math.round(rawDeltaMin / snapMinutes) * snapMinutes;
 
       if (mode === "move") {
@@ -90,15 +140,26 @@ export function useDayViewScheduleDrag({
 
       const nextStart = dateFromMinute(dayStart, latestStartMin);
       const nextEnd = dateFromMinute(dayStart, latestEndMin);
-      const violation = buildCandidateCheck(nextStart, nextEnd);
+      const violation = latestOverArchive ? null : buildCandidateCheck(nextStart, nextEnd);
 
       setActiveDrag({
         id: entry.calendarId,
+        title: entry.title,
+        color: entry.color?.border || "#16a34a",
+        origStart: entry.start,
+        origEnd: entry.end,
         mode,
         start: nextStart,
         end: nextEnd,
         startMin: latestStartMin,
         endMin: latestEndMin,
+        clientX: moveEvent.clientX,
+        clientY: moveEvent.clientY,
+        dragCardWidth,
+        dragCardHeight,
+        isDetachedToCursor: mode === "move" && (latestOverArchive || Math.abs(dx) > 36),
+        isOverArchive: latestOverArchive,
+        archiveInsertIndex: latestArchiveIndex,
         isConflicting: Boolean(violation)
       });
     };
@@ -116,6 +177,17 @@ export function useDayViewScheduleDrag({
       if (!moved) return;
       justDraggedRef.current = true;
       window.setTimeout(() => { justDraggedRef.current = false; }, 120);
+
+      if (latestOverArchive) {
+        setDraftTimes((current) => {
+          if (!current.has(entry.calendarId)) return current;
+          const next = new Map(current);
+          next.delete(entry.calendarId);
+          return next;
+        });
+        onArchiveActivity?.(entry, latestArchiveIndex);
+        return;
+      }
 
       if (latestStartMin === origStartMin && latestEndMin === origEndMin) return;
       const nextStart = dateFromMinute(dayStart, latestStartMin);
@@ -140,7 +212,7 @@ export function useDayViewScheduleDrag({
     window.addEventListener("pointermove", handlePointerMove);
     window.addEventListener("pointerup", handlePointerUp);
     window.addEventListener("pointercancel", handlePointerCancel);
-  }, [dayStart, hourHeight, snapMinutes, dayTimedEntries, draftTimes, onShowWarning]);
+  }, [dayStart, hourHeight, snapMinutes, dayTimedEntries, draftTimes, bodyRef, archivePanelRef, archiveItemCount, onArchiveActivity, onShowWarning]);
 
   const discardDraft = useCallback((calendarId) => {
     setDraftTimes((current) => {

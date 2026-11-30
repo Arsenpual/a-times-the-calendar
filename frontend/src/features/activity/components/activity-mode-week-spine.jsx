@@ -451,6 +451,7 @@ function WeekSpineContent({
               onUpdateCategory: updateArchiveCategory,
               onDeleteItem: deleteArchivedActivity,
               onRestoreItem: restoreArchivedActivity,
+              onArchiveItem: archiveActivity,
               onEditItem: (item) => {
                 if (item.isDraft) {
                   onOpenArchiveDraft?.(item);

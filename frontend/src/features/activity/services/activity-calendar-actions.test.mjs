@@ -317,4 +317,49 @@ await assert.rejects(
   "Recurring series whose 2nd/3rd occurrence collides on 2027-09-02 / 2027-09-03 must be blocked"
 );
 
+// Option 1: handleSaveActivity with resetSeriesExceptions replaces old series cleanly (create new -> migrate metadata -> delete old)
+const resetLog = [];
+const resetState = {
+  activities: [
+    { id: "old-series_20271001T090000Z", recurringEventId: "old-series", start: { dateTime: "2027-10-01T09:00:00Z" }, end: { dateTime: "2027-10-01T10:00:00Z" } }
+  ],
+  categoryMap: { "old-series": "work" },
+  tagMap: { "old-series": ["weekly"] }
+};
+const resetActions = createActivityCalendarActions({
+  ...common,
+  activities: resetState.activities,
+  activityCategoryMap: resetState.categoryMap,
+  setActivityCategoryMap: (updater) => { resetState.categoryMap = updater(resetState.categoryMap); },
+  activityTagMap: resetState.tagMap,
+  setActivityTagMap: (updater) => { resetState.tagMap = updater(resetState.tagMap); },
+  createActivity: async (_token, body) => { resetLog.push(["create", body.summary]); return { id: "fresh-series", ...body }; },
+  updateActivity: async () => { throw new Error("should not PATCH when resetSeriesExceptions is true"); },
+  deleteActivity: async (_token, id) => { resetLog.push(["delete", id]); },
+  assignActivityCategory: async (id, cat) => { resetLog.push(["category", id, cat]); },
+  setActivityTags: async (id, tags) => { resetLog.push(["tags", id, tags]); },
+  syncActivityNotification: async (activity) => { resetLog.push(["sync-notif", activity.id]); },
+  deleteActivityNotification: async (id) => { resetLog.push(["del-notif", id]); },
+  loadActivities: async () => {},
+  refreshTagSearchIfActive: () => {}
+});
+await resetActions.handleSaveActivity({
+  activityBody: {
+    summary: "ชุดใหม่สะอาด",
+    start: { dateTime: "2027-10-01T09:00:00Z" },
+    end: { dateTime: "2027-10-01T10:00:00Z" },
+    recurrence: ["RRULE:FREQ=WEEKLY;COUNT=5"]
+  },
+  categoryId: "work",
+  tags: ["weekly"],
+  existingId: "old-series",
+  resetSeriesExceptions: true
+});
+assert.equal(resetLog[0][0], "create");
+assert.ok(resetLog.some(([op, id]) => op === "delete" && id === "old-series"), "Old series must be deleted after creating fresh series");
+assert.equal(resetState.categoryMap["fresh-series"], "work");
+assert.equal(resetState.categoryMap["old-series"], undefined);
+assert.deepEqual(resetState.tagMap["fresh-series"], ["weekly"]);
+assert.equal(resetState.tagMap["old-series"], undefined);
+
 

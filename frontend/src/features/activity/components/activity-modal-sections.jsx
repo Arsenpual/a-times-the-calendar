@@ -276,6 +276,8 @@ export function ActivityTagField({ tags, tagDraft, setTagDraft, maxCount, addTag
 export function ActivityRepeatFields({
   recurrenceEditable,
   isEditing,
+  isSeries = false,
+  isSingleOccurrenceEdit = false,
   wasUnlimitedRepeat,
   repeat,
   setRepeat,
@@ -286,6 +288,13 @@ export function ActivityRepeatFields({
   startTime
 }) {
   if (!recurrenceEditable) {
+    if (isSingleOccurrenceEdit) {
+      return (
+        <p className="allday-hint">
+          กำลังแก้ไขเฉพาะครั้งนี้เท่านั้น (ค่าชั่วคราว) — หากภายหลังมีการแก้ไขทั้งชุด ค่าที่แก้รายครั้งนี้จะถูกรีเซ็ตกลับตามชุดหลัก
+        </p>
+      );
+    }
     return isEditing ? (
       <p className="allday-hint">
         กิจกรรมนี้เป็นส่วนหนึ่งของชุดกิจกรรมที่ทำซ้ำอยู่แล้ว — การแก้ไขรูปแบบการทำซ้ำยังไม่รองรับในแอปนี้
@@ -297,6 +306,11 @@ export function ActivityRepeatFields({
   return (
     <div className="modal-field">
       <span className="field-label">ทำซ้ำ</span>
+      {isSeries && isEditing && (
+        <p className="allday-hint" style={{ marginBottom: "6px" }}>
+          ℹ การบันทึกการแก้ไขทั้งชุดจะคืนค่าทุกครั้งกลับมารวมเป็นชุดเดียวกัน และล้างการแก้ไข/การลบรายครั้งก่อนหน้าทั้งหมด
+        </p>
+      )}
       {wasUnlimitedRepeat && (
         <p className="modal-error" style={{ marginBottom: "6px" }}>
           ℹ กิจกรรมนี้เดิมตั้งไว้แบบ "ไม่มีวันสิ้นสุด" หรือเกิน {maxRepeatCount} ครั้ง — หากไม่ได้แก้ไขส่วนทำซ้ำ ค่าเดิมจะถูกคงไว้ตามปกติ แต่หากปรับแก้การทำซ้ำจะจำกัดไม่เกิน {maxRepeatCount} ครั้ง

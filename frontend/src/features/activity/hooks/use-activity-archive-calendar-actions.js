@@ -4,7 +4,7 @@ import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
 /** Calendar-facing archive commands with safe write/delete ordering. */
 export function useActivityArchiveCalendarActions({ archiveState, activityCategoryMap, activityTagMap, onDeleteActivity, onRestoreArchivedActivity, onFocusArchiveTimeline, onOpenArchiveDraft, showInteractionWarning }) {
   const { setActivityArchive, setRestoringCalendarIds, archiveSnapshotRef, pendingArchiveWritesRef, pendingArchiveDeletesRef, archiveSessionRef } = archiveState;
-  const archiveActivity = async (segment) => {
+  const archiveActivity = async (segment, { insertIndex = 0 } = {}) => {
     const session = archiveSessionRef.current;
     if (!session?.active) return;
     if (segment.isLocked) return showInteractionWarning("กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนเก็บเข้าคลัง");
@@ -17,7 +17,11 @@ export function useActivityArchiveCalendarActions({ archiveState, activityCatego
       if (!onDeleteActivity || await onDeleteActivity(segment.calendarId) === false) throw new Error("ลบกิจกรรมจากปฏิทินไม่สำเร็จ");
       if (!session.active) return;
       archiveSnapshotRef.current.set(archived.archiveId, JSON.stringify(archived));
-      setActivityArchive((current) => [archived, ...current.filter((item) => item.archiveId !== archived.archiveId)]);
+      setActivityArchive((current) => {
+        const filtered = current.filter((item) => item.archiveId !== archived.archiveId);
+        const safeIndex = Math.max(0, Math.min(filtered.length, Number.isInteger(insertIndex) ? insertIndex : 0));
+        return [...filtered.slice(0, safeIndex), archived, ...filtered.slice(safeIndex)];
+      });
     } catch (error) {
       if (!session.active) return;
       await deleteActivityArchiveItem(archived.archiveId).catch(() => {});

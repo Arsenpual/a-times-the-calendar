@@ -86,7 +86,14 @@ export function createActivityCalendarActions({
     }
   };
 
-  const handleSaveActivity = async ({ activityBody, categoryId, tags, existingId, knownUpdated }) => {
+  const handleSaveActivity = async ({
+    activityBody,
+    categoryId,
+    tags,
+    existingId,
+    knownUpdated,
+    resetSeriesExceptions = false
+  }) => {
     if (!calendarAccessToken) return false;
 
     const candidateEntries = activitySaveCandidateEntries({ activities, existingId, activityBody });
@@ -106,16 +113,61 @@ export function createActivityCalendarActions({
     }
 
     let savedActivity;
+    const shouldReplaceSeriesCleanly = Boolean(existingId && resetSeriesExceptions);
     try {
-      savedActivity = existingId
-        ? await updateActivity(calendarAccessToken, existingId, activityBody)
-        : await createActivity(calendarAccessToken, activityBody);
+      savedActivity = shouldReplaceSeriesCleanly
+        ? await createActivity(calendarAccessToken, activityBody)
+        : existingId
+          ? await updateActivity(calendarAccessToken, existingId, activityBody)
+          : await createActivity(calendarAccessToken, activityBody);
     } catch (error) {
       clearTokenIfExpired(error);
       throw error;
     }
 
     await persistCreatedActivityMetadata(savedActivity, categoryId, tags);
+
+    if (shouldReplaceSeriesCleanly && savedActivity?.id && savedActivity.id !== existingId) {
+      const oldSeriesActivities = activities.filter(
+        (activity) => activity.recurringEventId === existingId || activity.id === existingId
+      );
+      try {
+        await deleteActivity(calendarAccessToken, existingId);
+      } catch (error) {
+        clearTokenIfExpired(error);
+        setError(`สร้างชุดกิจกรรมใหม่สำเร็จ แต่ลบชุดเดิมไม่สำเร็จ: ${error.message}`);
+      }
+      const oldNotificationIds = [
+        ...new Set([existingId, ...oldSeriesActivities.filter((a) => !isAllDayActivity(a)).map((a) => a.id)].filter(Boolean))
+      ];
+      if (oldNotificationIds.length > 0) {
+        if (typeof deleteActivityNotificationsBatch === "function") {
+          await deleteActivityNotificationsBatch(oldNotificationIds).catch(() => {});
+        } else {
+          await Promise.all(oldNotificationIds.map((id) => deleteActivityNotification(id).catch(() => {})));
+        }
+      }
+      const oldNormalizedId = normalizeActivityId(existingId);
+      const newNormalizedId = normalizeActivityId(savedActivity.id);
+      if (oldNormalizedId && oldNormalizedId !== newNormalizedId) {
+        if (activityCategoryMap[oldNormalizedId]) {
+          setActivityCategoryMap((previous) => {
+            const next = { ...previous };
+            delete next[oldNormalizedId];
+            return next;
+          });
+          await assignActivityCategory(oldNormalizedId, null).catch(() => {});
+        }
+        if (activityTagMap[oldNormalizedId]?.length) {
+          setActivityTagMap((previous) => {
+            const next = { ...previous };
+            delete next[oldNormalizedId];
+            return next;
+          });
+          await setActivityTags(oldNormalizedId, []).catch(() => {});
+        }
+      }
+    }
 
     if (conflictDetected) {
       setError(`กิจกรรม "${activityBody.summary}" ถูกแก้ไขที่อื่นหลังจากเปิดฟอร์มนี้ — บันทึกทับข้อมูลล่าสุดแล้ว`);

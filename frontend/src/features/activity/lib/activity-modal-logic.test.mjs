@@ -127,4 +127,26 @@ assert.deepEqual(
   "BYDAY is ordered canonically and COUNT is strictly capped at 28"
 );
 
+// Option 1: editing whole series with resetSeriesExceptions strips old EXDATE lines
+const seriesResetBody = buildActivityCalendarBody({
+  title: "รีเซ็ตทั้งชุด",
+  notes: "",
+  isAllDay: false,
+  date: "2027-09-02",
+  endDate: "2027-09-02",
+  startTime: "09:00",
+  endTime: "10:00",
+  recurrenceEditable: true,
+  repeat: { mode: "custom", freq: "WEEKLY", interval: 1, byDay: ["TH"], end: "count", count: 10, until: "" },
+  isEditing: true,
+  resetSeriesExceptions: true,
+  initialRecurrence: ["RRULE:FREQ=WEEKLY;BYDAY=TH;COUNT=10", "EXDATE;TZID=Asia/Bangkok:20270909T090000"],
+  timeZone: "Asia/Bangkok"
+});
+assert.deepEqual(
+  seriesResetBody.recurrence,
+  ["RRULE:FREQ=WEEKLY;BYDAY=TH;COUNT=10"],
+  "Series edit with resetSeriesExceptions drops old EXDATE lines to restore unified series"
+);
+
 console.log("PASS: Activity modal dates, all-day payload, overnight payload and repeat normalization");

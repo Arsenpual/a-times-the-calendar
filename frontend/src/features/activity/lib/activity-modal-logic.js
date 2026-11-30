@@ -55,13 +55,16 @@ function applyRecurrenceToBody({
   repeat,
   isEditing,
   initialRecurrence,
+  resetSeriesExceptions = false,
   startDate,
   isAllDay
 }) {
   if (!recurrenceEditable) return;
   const rrule = buildRRule(repeat, startDate, { isAllDay });
   if (rrule) {
-    body.recurrence = mergeRecurrenceWithPreservedLines(rrule, initialRecurrence);
+    body.recurrence = resetSeriesExceptions
+      ? [rrule]
+      : mergeRecurrenceWithPreservedLines(rrule, initialRecurrence);
   } else if (isEditing && initialRecurrence?.length) {
     body.recurrence = [];
   }
@@ -79,6 +82,7 @@ export function buildActivityCalendarBody({
   repeat,
   isEditing,
   initialRecurrence,
+  resetSeriesExceptions = false,
   timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 }) {
   const body = {
@@ -105,6 +109,7 @@ export function buildActivityCalendarBody({
       repeat,
       isEditing,
       initialRecurrence,
+      resetSeriesExceptions,
       startDate: combineDateAndTime(startDate, "00:00"),
       isAllDay: true
     });
@@ -121,6 +126,7 @@ export function buildActivityCalendarBody({
     repeat,
     isEditing,
     initialRecurrence,
+    resetSeriesExceptions,
     startDate: start,
     isAllDay: false
   });

@@ -106,6 +106,7 @@ export default function ActivityModal({
   initialWarning = "",
   missingFields = [],
   initialActivity,
+  isSeries = false,
   activities,
   archivedActivityIds = new Set(),
   categories,
@@ -227,7 +228,10 @@ export default function ActivityModal({
   // whose recurrence we can fully represent in this simple UI (see
   // isRuleEditable) — otherwise we hide the section entirely rather than
   // show a form that can't round-trip the real rule.
-  const recurrenceEditable = !isEditing || isRuleEditable(initialActivity.recurrence);
+  const isSingleOccurrenceEdit = Boolean(
+    isEditing && !isSeries && initialActivity?.recurringEventId && initialActivity.id !== initialActivity.recurringEventId
+  );
+  const recurrenceEditable = !isSingleOccurrenceEdit && (!isEditing || isRuleEditable(initialActivity.recurrence));
   const rawInitialRepeat = isEditing
     ? parseRRule(initialActivity.recurrence, initialStart)
     : defaultRepeatState(initialStart);
@@ -480,6 +484,7 @@ export default function ActivityModal({
       repeat,
       repeatDirty,
       isEditing,
+      resetSeriesExceptions: Boolean(isSeries && isEditing),
       initialRecurrence: initialActivity?.recurrence
     });
   };
@@ -564,6 +569,7 @@ export default function ActivityModal({
         categoryId: categoryId || null,
         tags,
         existingId: initialActivity?.id || null,
+        resetSeriesExceptions: Boolean(isSeries && isEditing),
         // This metadata is not sent to Google Calendar. The app uses it only
         // after a successful save to detect a deliberate correction to an
         // MR.Zettascale proposal and offer a preference candidate later.
@@ -689,6 +695,8 @@ export default function ActivityModal({
           <ActivityRepeatFields
             recurrenceEditable={recurrenceEditable}
             isEditing={isEditing}
+            isSeries={isSeries}
+            isSingleOccurrenceEdit={isSingleOccurrenceEdit}
             wasUnlimitedRepeat={wasUnlimitedRepeat}
             repeat={repeat}
             setRepeat={updateRepeat}

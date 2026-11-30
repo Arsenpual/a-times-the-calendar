@@ -125,6 +125,11 @@ export function useDayViewArchiveDrop({ archive, activeTabKey, onOpenTargetTab, 
       event.dataTransfer.effectAllowed = "move";
       event.dataTransfer.setData("application/x-times-archive-id", item.archiveId);
       event.dataTransfer.setData("text/plain", item.title || "");
+      const cardEl = event.currentTarget;
+      if (cardEl && typeof event.dataTransfer.setDragImage === "function") {
+        const rect = cardEl.getBoundingClientRect();
+        event.dataTransfer.setDragImage(cardEl, Math.round(rect.width / 2), Math.round(rect.height / 2));
+      }
     }
   };
 
