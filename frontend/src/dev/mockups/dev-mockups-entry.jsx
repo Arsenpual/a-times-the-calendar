@@ -30,16 +30,13 @@ export function useDevMockupShortcut() {
         || target?.isContentEditable
         || !event.ctrlKey
         || !event.altKey
-        || !["KeyW", "KeyA", "Digit7", "KeyS", "KeyN"].includes(event.code)
+        || event.code !== "KeyW"
       ) return;
 
       event.preventDefault();
       const url = new URL(window.location.href);
       url.searchParams.set("activity-mode-mockup", "1");
-      if (event.code === "KeyA") url.searchParams.set("mockup", "activity-mode-ai-workspace-mockup");
-      if (event.code === "Digit7") url.searchParams.set("mockup", "activity-mode-seven-day-focus-mockup");
-      if (event.code === "KeyS") url.searchParams.set("mockup", "activity-mode-summary-hero-mockup");
-      if (event.code === "KeyN") url.searchParams.set("mockup", "activity-mode-week-nav-bar-mockup");
+      url.searchParams.delete("mockup");
       window.open(
         url.toString(),
         "times-activity-mode-mockups",

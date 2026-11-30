@@ -1,9 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { formatTime, isSameDay } from "../../../shared/lib/date-utils.js";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
-import { layoutOverlaps } from "../../../shared/lib/timeline-layout.js";
+import {
+  detectScheduleConstraintViolation,
+  formatScheduleConstraintError,
+  layoutOverlaps
+} from "../../../shared/lib/timeline-layout.js";
 import { durationLabel, minuteLabel } from "../lib/daily-planner-layout.js";
 import { useDayViewScheduleDrag } from "../hooks/use-day-view-schedule-drag.js";
+import { isStagedArchiveId, useDayViewArchiveDrop } from "../hooks/use-day-view-archive-drop.js";
 import { DAY_VIEW_ZOOM_SCALES, buildTimeSlots, getHourHeightForZoom } from "./day-view-zoom-bar.jsx";
 import DayViewEventBlock from "./day-view-event-block.jsx";
 import DayViewTabs, { fromDayTabKey, reorderDayTabKeys, toDayTabKey } from "./day-view-tabs.jsx";
@@ -11,7 +16,7 @@ import "../styles/activity-day-view.css";
 
 const ARCHIVE_WIDTH_STORAGE_KEY = "times-day-view-archive-width";
 const DEFAULT_ARCHIVE_WIDTH = 292;
-const MIN_ARCHIVE_WIDTH = 216;
+const MIN_ARCHIVE_WIDTH = 240;
 const MAX_ARCHIVE_WIDTH = 720;
 
 function readInitialArchiveWidth() {
@@ -188,8 +193,20 @@ export default function ActivityDayView({
     [categories]
   );
 
+  const archiveDrop = useDayViewArchiveDrop({
+    archive,
+    activeTabKey,
+    onOpenTargetTab: handleAddDayTab,
+    onScrollToMinute: (minute) => {
+      const container = gridScrollRef.current;
+      if (!container) return;
+      const top = Math.max(0, ((minute - 60) / 60) * hourHeight);
+      container.scrollTo({ top, behavior: "smooth" });
+    }
+  });
+
   const baseTimedEntries = useMemo(() => {
-    return timedSegments
+    const savedEntries = timedSegments
       .filter((segment) => isSameDay(segment.day, day))
       .map((segment) => {
         const normalizedId = normalizeActivityId(segment.calendarId);
@@ -205,7 +222,35 @@ export default function ActivityDayView({
           tags
         };
       });
-  }, [timedSegments, day, activityCategoryMap, categoryById, activityTagMap]);
+
+    const stagedEntries = [];
+    for (const staged of archiveDrop.stagedDrops.values()) {
+      if (!isSameDay(staged.start, day)) continue;
+      const latestItem = archive?.items?.find((item) => item.archiveId === staged.archiveId) || staged.item;
+      const category = latestItem.categoryId ? categoryById.get(latestItem.categoryId) : null;
+      stagedEntries.push({
+        id: staged.stagedId,
+        segmentId: staged.stagedId,
+        calendarId: staged.stagedId,
+        archiveId: staged.archiveId,
+        isStagedArchive: true,
+        isLocked: false,
+        title: latestItem.title || "กิจกรรมใหม่",
+        start: staged.start,
+        end: staged.end,
+        origStart: staged.start,
+        origEnd: staged.end,
+        day,
+        color: { border: category?.color || latestItem.color || "#16a34a" },
+        categoryName: category?.name || null,
+        tags: latestItem.tags || [],
+        continuesFromPreviousDay: false,
+        continuesIntoNextDay: false
+      });
+    }
+
+    return [...savedEntries, ...stagedEntries];
+  }, [timedSegments, day, activityCategoryMap, categoryById, activityTagMap, archiveDrop.stagedDrops, archive?.items]);
 
   const scheduleDrag = useDayViewScheduleDrag({
     dayStart,
@@ -319,7 +364,7 @@ export default function ActivityDayView({
 
   const handleOpenActivity = (event, entry) => {
     event?.stopPropagation?.();
-    if (scheduleDrag.justDraggedRef.current) return;
+    if (scheduleDrag.justDraggedRef.current || entry.isStagedArchive) return;
     if (isSelectionMode || event?.ctrlKey || event?.metaKey) {
       onToggleActivitySelection?.(entry.calendarId);
       return;
@@ -333,6 +378,53 @@ export default function ActivityDayView({
       return;
     }
     onEditActivity?.(entry.source);
+  };
+
+  const handleSaveEventDraft = async (calendarId) => {
+    if (!isStagedArchiveId(calendarId)) {
+      return scheduleDrag.saveDraft(calendarId);
+    }
+    const stagedEntry = dayTimedEntries.find((entry) => entry.calendarId === calendarId);
+    if (!stagedEntry) return false;
+
+    const existingEntries = dayTimedEntries
+      .filter((entry) => entry.calendarId !== calendarId)
+      .map((entry) => ({
+        id: entry.calendarId,
+        title: entry.title,
+        start: entry.start,
+        end: entry.end
+      }));
+    const candidateEntries = [
+      ...existingEntries,
+      {
+        id: calendarId,
+        title: stagedEntry.title,
+        start: stagedEntry.start,
+        end: stagedEntry.end
+      }
+    ];
+    const violation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
+    if (violation) {
+      onShowWarning?.(formatScheduleConstraintError(violation, "บันทึกไม่ได้"));
+      return false;
+    }
+
+    const saved = await archiveDrop.saveStagedDrop(calendarId, {
+      start: stagedEntry.start,
+      end: stagedEntry.end
+    });
+    if (saved) scheduleDrag.discardDraft(calendarId);
+    return saved;
+  };
+
+  const handleDiscardEventDraft = (calendarId) => {
+    if (isStagedArchiveId(calendarId)) {
+      archiveDrop.discardStagedDrop(calendarId);
+      scheduleDrag.discardDraft(calendarId);
+      return;
+    }
+    scheduleDrag.discardDraft(calendarId);
   };
 
   const handleSlotClick = (startMinute) => {
@@ -497,7 +589,22 @@ export default function ActivityDayView({
           )}
         </aside>
 
-        <div className="activity-day-view-schedule">
+        <div
+          className={`activity-day-view-schedule${archiveDrop.isScheduleDropActive ? " is-archive-drop-target" : ""}`}
+          onDragEnter={archiveDrop.handleScheduleDragEnter}
+          onDragOver={archiveDrop.handleScheduleDragOver}
+          onDragLeave={archiveDrop.handleScheduleDragLeave}
+          onDrop={archiveDrop.handleScheduleDrop}
+        >
+          {archiveDrop.isScheduleDropActive && archiveDrop.dropPreview && (
+            <div className="activity-day-view-archive-drop-hint" role="status" aria-live="polite">
+              <span>
+                {archiveDrop.dropPreview.usesCurrentTime
+                  ? `วางลงวันนี้ (${formatTime(archiveDrop.dropPreview.start, language)}–${formatTime(archiveDrop.dropPreview.end, language)} · 1 ชม. · รอบันทึก)`
+                  : `วางลงวันที่ ${archiveDrop.dropPreview.targetDate.toLocaleDateString(locale, { day: "numeric", month: "short" })} (${formatTime(archiveDrop.dropPreview.start, language)}–${formatTime(archiveDrop.dropPreview.end, language)} · รอบันทึก)`}
+              </span>
+            </div>
+          )}
           {dayAllDayEntries.length > 0 && (
             <div className="activity-day-view-all-day" aria-label="กิจกรรมทั้งวัน">
               <span className="activity-day-view-all-day-label">ทั้งวัน</span>
@@ -591,15 +698,15 @@ export default function ActivityDayView({
                       hourHeight={hourHeight}
                       language={language}
                       isSelected={Boolean(selectedActivityIds?.has(entry.calendarId))}
-                      isDirty={scheduleDrag.draftTimes.has(entry.calendarId)}
+                      isDirty={Boolean(entry.isStagedArchive || scheduleDrag.draftTimes.has(entry.calendarId))}
                       isDragging={scheduleDrag.activeDrag?.id === entry.calendarId}
                       isConflicting={scheduleDrag.activeDrag?.id === entry.calendarId && Boolean(scheduleDrag.activeDrag?.isConflicting)}
-                      isSaving={scheduleDrag.savingIds.has(entry.calendarId)}
+                      isSaving={Boolean(scheduleDrag.savingIds.has(entry.calendarId) || archiveDrop.savingStagedIds.has(entry.calendarId))}
                       onOpen={handleOpenActivity}
-                      onContextMenu={onOpenContextMenu}
+                      onContextMenu={entry.isStagedArchive ? undefined : onOpenContextMenu}
                       onStartDrag={scheduleDrag.startDrag}
-                      onSaveDraft={scheduleDrag.saveDraft}
-                      onDiscardDraft={scheduleDrag.discardDraft}
+                      onSaveDraft={handleSaveEventDraft}
+                      onDiscardDraft={handleDiscardEventDraft}
                     />
                   );
                 })}
@@ -631,7 +738,7 @@ export default function ActivityDayView({
             <div className="activity-day-view-archive-head">
               <div className="activity-day-view-archive-head-title">
                 <h3>คลังกิจกรรม</h3>
-                <span>{archive.items.length}</span>
+                <span>{archive.items.filter((item) => !archiveDrop.stagedArchiveIds.has(item.archiveId)).length}</span>
               </div>
               <div className="activity-day-view-archive-head-actions">
                 <button
@@ -653,7 +760,7 @@ export default function ActivityDayView({
               </div>
             </div>
 
-            {archive.items.length === 0 ? (
+            {archive.items.filter((item) => !archiveDrop.stagedArchiveIds.has(item.archiveId)).length === 0 ? (
               <div className="activity-day-view-empty">
                 <p>ยังไม่มีกิจกรรมที่เก็บไว้</p>
                 <button type="button" onClick={archive.onAddDraft}>
@@ -662,11 +769,20 @@ export default function ActivityDayView({
               </div>
             ) : (
               <ol className="activity-day-view-archive-list">
-                {archive.items.map((item) => {
+                {archive.items
+                  .filter((item) => !archiveDrop.stagedArchiveIds.has(item.archiveId))
+                  .map((item) => {
                   const categoryColor = categories.find((category) => category.id === item.categoryId)?.color || "transparent";
                   const isAddingTag = Object.hasOwn(archive.tagDrafts, item.archiveId);
                   return (
-                    <li key={item.archiveId} className="activity-day-view-archive-card">
+                    <li
+                      key={item.archiveId}
+                      className={`activity-day-view-archive-card${archiveDrop.draggingArchiveId === item.archiveId ? " is-dragging" : ""}`}
+                      draggable
+                      onDragStart={(event) => archiveDrop.handleCardDragStart(event, item)}
+                      onDragEnd={archiveDrop.handleCardDragEnd}
+                      title="ลากไปวางบน Timeline (รอบันทึก)"
+                    >
                       <div className="activity-day-view-archive-card-top">
                         <input
                           className="activity-day-view-archive-title"

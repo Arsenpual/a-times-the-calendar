@@ -26,16 +26,19 @@ export function useActivityArchiveCalendarActions({ archiveState, activityCatego
   };
   const restoreArchivedActivity = async (item) => {
     const session = archiveSessionRef.current;
-    if (!session?.active) return;
+    if (!session?.active) return false;
     if (!item.start || !item.end) {
       const missing = [!item.start && "วันที่/เวลาเริ่ม", !item.end && "วันที่/เวลาสิ้นสุด"].filter(Boolean).join(" และ ");
-      onOpenArchiveDraft?.(item, `กิจกรรมนี้ยังขาด ${missing} — กรุณากำหนดให้ครบก่อนบันทึก`); return;
+      onOpenArchiveDraft?.(item, `กิจกรรมนี้ยังขาด ${missing} — กรุณากำหนดให้ครบก่อนบันทึก`); return false;
     }
     const start = new Date(item.start); const end = new Date(item.end);
-    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) return showInteractionWarning("ส่งไป Timeline ไม่ได้: เวลาสิ้นสุดต้องอยู่หลังเวลาเริ่ม");
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) {
+      showInteractionWarning("ส่งไป Timeline ไม่ได้: เวลาสิ้นสุดต้องอยู่หลังเวลาเริ่ม");
+      return false;
+    }
     try {
       const saved = await onRestoreArchivedActivity?.({ calendarId: null, title: item.title, start, end, categoryId: item.categoryId || null, tags: item.tags || [] });
-      if (!session.active) return;
+      if (!session.active) return false;
       if (!saved) throw new Error("ส่งกิจกรรมไป Timeline ไม่สำเร็จ");
       const restoredId = saved?.id || item.calendarId;
       if (restoredId) setRestoringCalendarIds((current) => new Set(current).add(restoredId));
@@ -44,7 +47,8 @@ export function useActivityArchiveCalendarActions({ archiveState, activityCatego
       setActivityArchive((current) => current.filter((archived) => archived.archiveId !== item.archiveId));
       onFocusArchiveTimeline?.(start);
       requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector(".week-spine-timeline-surface")?.scrollIntoView({ behavior: "smooth", block: "center" })));
-    } catch (error) { showInteractionWarning(error?.message || "ส่งกิจกรรมไป Timeline ไม่สำเร็จ"); }
+      return true;
+    } catch (error) { showInteractionWarning(error?.message || "ส่งกิจกรรมไป Timeline ไม่สำเร็จ"); return false; }
   };
   return { archiveActivity, restoreArchivedActivity };
 }

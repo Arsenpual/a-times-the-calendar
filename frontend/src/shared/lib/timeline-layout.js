@@ -179,11 +179,32 @@ export function layoutOverlaps(entries) {
 
   const flushCluster = () => {
     if (cluster.length === 0) return;
-    const ordered = [...cluster].sort((a, b) => a.startMin - b.startMin || b.endMin - a.endMin);
+    const ordered = [...cluster].sort((a, b) => {
+      const durA = a.endMin - a.startMin;
+      const durB = b.endMin - b.startMin;
+      return durA - durB || a.startMin - b.startMin || a.endMin - b.endMin;
+    });
+    const byId = new Map(cluster.map((entry) => [entry.id, entry]));
     const columns = [];
     const assigned = new Map();
     for (const entry of ordered) {
-      let col = columns.findIndex((lane) => lane.every((other) => other.endMin <= entry.startMin || other.startMin >= entry.endMin));
+      const entryDuration = entry.endMin - entry.startMin;
+      let minCol = 0;
+      for (const [otherId, otherCol] of assigned.entries()) {
+        const other = byId.get(otherId);
+        if (other && other.endMin > entry.startMin && other.startMin < entry.endMin) {
+          if ((other.endMin - other.startMin) < entryDuration) {
+            minCol = Math.max(minCol, otherCol + 1);
+          }
+        }
+      }
+      let col = -1;
+      for (let i = minCol; i < columns.length; i += 1) {
+        if (columns[i].every((other) => other.endMin <= entry.startMin || other.startMin >= entry.endMin)) {
+          col = i;
+          break;
+        }
+      }
       if (col === -1) {
         col = columns.length;
         columns.push([]);
