@@ -300,3 +300,21 @@ await assert.rejects(
   /เวลาเริ่มพร้อมกัน.*Reminder Mode/
 );
 
+// Step 3 Gate: handleSaveActivity rejects a recurring series whose future occurrence collides
+await assert.rejects(
+  moveConflictActions.handleSaveActivity({
+    activityBody: {
+      summary: "Daily Standup",
+      start: { dateTime: "2027-09-01T09:00:00" },
+      end: { dateTime: "2027-09-01T10:00:00" },
+      recurrence: ["RRULE:FREQ=DAILY;COUNT=4"]
+    },
+    categoryId: null,
+    tags: [],
+    existingId: null
+  }),
+  /เวลาเริ่มพร้อมกัน.*Reminder Mode/,
+  "Recurring series whose 2nd/3rd occurrence collides on 2027-09-02 / 2027-09-03 must be blocked"
+);
+
+

@@ -76,6 +76,20 @@ function createCozyDeskRouter({
       : (...args) => require("../lib/gemini-api.js").generateContentStream(...args);
   const router = express.Router();
 
+  const isLocalhostRequest = (req) => {
+    if (hasCustomGenerateContent) return false;
+    const host = String(req.hostname || req.headers?.host || "").toLowerCase().split(":")[0];
+    if (host !== "localhost" && host !== "127.0.0.1" && host !== "::1" && host !== "[::1]") {
+      return false;
+    }
+    const remoteIp = String(req.socket?.remoteAddress || req.ip || "").toLowerCase();
+    return (
+      remoteIp === "127.0.0.1" ||
+      remoteIp === "::1" ||
+      remoteIp === "::ffff:127.0.0.1"
+    );
+  };
+
   const cozyAiLimiter = rateLimit({
     windowMs: aiRateLimitWindowMs,
     limit: aiRateLimitMax,
@@ -83,6 +97,7 @@ function createCozyDeskRouter({
     legacyHeaders: false,
     keyGenerator: (req) => req.userId || req.ip || "anonymous",
     validate: false,
+    skip: isLocalhostRequest,
     handler: (req, res, _next, options) => {
       const resetAt = req.rateLimit?.resetTime?.getTime?.() || Date.now() + options.windowMs;
       const retryAfterSeconds = Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));
@@ -103,6 +118,7 @@ function createCozyDeskRouter({
     legacyHeaders: false,
     keyGenerator: (req) => req.userId || req.ip || "anonymous",
     validate: false,
+    skip: isLocalhostRequest,
     handler: (req, res, _next, options) => {
       const resetAt = req.rateLimit?.resetTime?.getTime?.() || Date.now() + options.windowMs;
       const retryAfterSeconds = Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));

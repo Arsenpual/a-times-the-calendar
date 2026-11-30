@@ -25,28 +25,69 @@ function activityWeekStart(value) {
   return start;
 }
 
+function addMonthsClamped(value, months) {
+  const source = new Date(value);
+  const result = new Date(source.getFullYear(), source.getMonth() + months, 1);
+  const daysInTargetMonth = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate();
+  result.setDate(Math.min(source.getDate(), daysInTargetMonth));
+  return result;
+}
+
+function parseUntilDateOnly(rawUntil) {
+  const clean = String(rawUntil || "").trim();
+  const utcMatch = clean.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/);
+  if (utcMatch) {
+    const [, y, m, d, hh, mm, ss] = utcMatch.map(Number);
+    return dateOnly(new Date(Date.UTC(y, m - 1, d, hh, mm, ss)));
+  }
+  const untilDigits = clean.slice(0, 8);
+  if (!/^\d{8}$/.test(untilDigits)) return null;
+  return new Date(Number(untilDigits.slice(0, 4)), Number(untilDigits.slice(4, 6)) - 1, Number(untilDigits.slice(6, 8)));
+}
+
+function alignWeeklyStart(start, weekdays) {
+  if (weekdays.has(RRULE_WEEKDAYS[start.getDay()])) return new Date(start);
+  const aligned = new Date(start);
+  for (let offset = 1; offset <= 7; offset += 1) {
+    aligned.setDate(aligned.getDate() + 1);
+    if (weekdays.has(RRULE_WEEKDAYS[aligned.getDay()])) return aligned;
+  }
+  return new Date(start);
+}
+
 function occurrenceCountUntil(fields, startValue, limit) {
-  const start = dateOnly(startValue);
-  const untilDigits = String(fields.UNTIL || "").slice(0, 8);
-  if (!start || !/^\d{8}$/.test(untilDigits)) return limit + 1;
-  const until = new Date(Number(untilDigits.slice(0, 4)), Number(untilDigits.slice(4, 6)) - 1, Number(untilDigits.slice(6, 8)));
+  const rawStart = dateOnly(startValue);
+  const until = parseUntilDateOnly(fields.UNTIL);
+  if (!rawStart || !until) return limit + 1;
   const interval = Math.max(1, Number(fields.INTERVAL) || 1);
   const frequency = fields.FREQ;
-  let count = 0;
-  const cursor = new Date(start);
 
-  if (frequency === "DAILY" || frequency === "MONTHLY") {
+  if (frequency === "DAILY") {
+    let count = 0;
+    const cursor = new Date(rawStart);
     while (cursor <= until && count <= limit) {
       count += 1;
-      if (frequency === "DAILY") cursor.setDate(cursor.getDate() + interval);
-      else cursor.setMonth(cursor.getMonth() + interval);
+      cursor.setDate(cursor.getDate() + interval);
+    }
+    return count;
+  }
+
+  if (frequency === "MONTHLY") {
+    let count = 0;
+    for (let i = 0; count <= limit; i += 1) {
+      const cursor = addMonthsClamped(rawStart, i * interval);
+      if (cursor > until) break;
+      count += 1;
     }
     return count;
   }
 
   if (frequency !== "WEEKLY") return limit + 1;
-  const weekdays = new Set((fields.BYDAY || RRULE_WEEKDAYS[start.getDay()]).split(","));
+  const weekdays = new Set((fields.BYDAY || RRULE_WEEKDAYS[rawStart.getDay()]).split(",").filter(Boolean));
+  const start = alignWeeklyStart(rawStart, weekdays);
   const initialWeek = activityWeekStart(start);
+  const cursor = new Date(start);
+  let count = 0;
   while (cursor <= until && count <= limit) {
     const cursorWeek = activityWeekStart(cursor);
     const weeksApart = Math.round((cursorWeek - initialWeek) / (7 * 24 * 60 * 60 * 1000));
@@ -61,8 +102,13 @@ function assertRepeatOccurrenceLimit(event) {
   const line = event.recurrence.find((rule) => typeof rule === "string" && rule.startsWith("RRULE:"));
   if (!line) return;
   const fields = Object.fromEntries(line.slice("RRULE:".length).split(";").map((part) => part.split("=")));
+  if (!fields.COUNT && !fields.UNTIL) {
+    const error = new Error(`กิจกรรมทำซ้ำได้สูงสุด ${MAX_REPEAT_OCCURRENCES} ครั้งต่อชุด`);
+    error.status = 400;
+    throw error;
+  }
   const count = Number(fields.COUNT);
-  if (Number.isFinite(count) && count > MAX_REPEAT_OCCURRENCES) {
+  if (fields.COUNT !== undefined && (!Number.isFinite(count) || count < 1 || count > MAX_REPEAT_OCCURRENCES)) {
     const error = new Error(`กิจกรรมทำซ้ำได้สูงสุด ${MAX_REPEAT_OCCURRENCES} ครั้งต่อชุด`);
     error.status = 400;
     throw error;

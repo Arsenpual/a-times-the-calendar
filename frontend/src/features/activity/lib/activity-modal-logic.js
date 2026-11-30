@@ -1,5 +1,9 @@
 import { combineDateAndTime, toDateInputValue } from "../../../shared/lib/date-utils.js";
-import { buildRRule } from "./rrule-utils.js";
+import {
+  alignStartToRepeatRule,
+  buildRRule,
+  mergeRecurrenceWithPreservedLines
+} from "./rrule-utils.js";
 
 export function normalizeActivityRepeatState(state, maxRepeatCount) {
   if (state.end === "never") {
@@ -30,13 +34,37 @@ export function canonicalAllDayDate(dateValue) {
   return Number.isNaN(parsed.getTime()) || toDateInputValue(parsed) !== dateValue ? "" : dateValue;
 }
 
-export function computeActivityStartEnd({ date, startTime, endDate, endTime }) {
-  const start = combineDateAndTime(date, startTime);
-  let end = combineDateAndTime(endDate, endTime);
-  if (end <= start && endDate === date) {
-    end = new Date(end.getTime() + 24 * 60 * 60000);
+export function computeActivityStartEnd({ date, startTime, endDate, endTime, repeat = null }) {
+  const rawStart = combineDateAndTime(date, startTime);
+  let rawEnd = combineDateAndTime(endDate, endTime);
+  if (rawEnd <= rawStart && endDate === date) {
+    rawEnd = new Date(rawEnd.getTime() + 24 * 60 * 60000);
   }
-  return { start, end };
+  if (!repeat || repeat.mode !== "custom") {
+    return { start: rawStart, end: rawEnd };
+  }
+  const durationMs = rawEnd.getTime() - rawStart.getTime();
+  const alignedStart = alignStartToRepeatRule(repeat, rawStart);
+  const alignedEnd = new Date(alignedStart.getTime() + durationMs);
+  return { start: alignedStart, end: alignedEnd };
+}
+
+function applyRecurrenceToBody({
+  body,
+  recurrenceEditable,
+  repeat,
+  isEditing,
+  initialRecurrence,
+  startDate,
+  isAllDay
+}) {
+  if (!recurrenceEditable) return;
+  const rrule = buildRRule(repeat, startDate, { isAllDay });
+  if (rrule) {
+    body.recurrence = mergeRecurrenceWithPreservedLines(rrule, initialRecurrence);
+  } else if (isEditing && initialRecurrence?.length) {
+    body.recurrence = [];
+  }
 }
 
 export function buildActivityCalendarBody({
@@ -59,27 +87,43 @@ export function buildActivityCalendarBody({
   };
 
   if (isAllDay) {
-    const startDate = canonicalAllDayDate(date);
-    const endDateExclusive = canonicalAllDayDate(endDate);
+    let startDate = canonicalAllDayDate(date);
+    let endDateExclusive = canonicalAllDayDate(endDate);
+    if (repeat?.mode === "custom" && startDate && endDateExclusive) {
+      const rawStart = combineDateAndTime(startDate, "00:00");
+      const rawEnd = combineDateAndTime(endDateExclusive, "00:00");
+      const durationDays = Math.max(1, Math.round((rawEnd.getTime() - rawStart.getTime()) / 86400000));
+      const alignedStart = alignStartToRepeatRule(repeat, rawStart);
+      startDate = toDateInputValue(alignedStart);
+      endDateExclusive = activityDatePlusDays(startDate, durationDays);
+    }
     body.start = { date: startDate };
     body.end = { date: endDateExclusive };
-    if (recurrenceEditable) {
-      const rrule = buildRRule(repeat, combineDateAndTime(startDate, "00:00"));
-      if (rrule) body.recurrence = [rrule];
-      else if (isEditing && initialRecurrence?.length) body.recurrence = [];
-    }
+    applyRecurrenceToBody({
+      body,
+      recurrenceEditable,
+      repeat,
+      isEditing,
+      initialRecurrence,
+      startDate: combineDateAndTime(startDate, "00:00"),
+      isAllDay: true
+    });
     return body;
   }
 
-  const { start, end } = computeActivityStartEnd({ date, startTime, endDate, endTime });
+  const { start, end } = computeActivityStartEnd({ date, startTime, endDate, endTime, repeat });
   body.start = { dateTime: start.toISOString(), timeZone };
   body.end = { dateTime: end.toISOString(), timeZone };
 
-  if (recurrenceEditable) {
-    const rrule = buildRRule(repeat, start);
-    if (rrule) body.recurrence = [rrule];
-    else if (isEditing && initialRecurrence?.length) body.recurrence = [];
-  }
+  applyRecurrenceToBody({
+    body,
+    recurrenceEditable,
+    repeat,
+    isEditing,
+    initialRecurrence,
+    startDate: start,
+    isAllDay: false
+  });
 
   return body;
 }

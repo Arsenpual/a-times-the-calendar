@@ -9,11 +9,24 @@
 
 .activity-day-view.is-resizing-archive {
   user-select: none;
+  -webkit-user-select: none;
   cursor: col-resize;
 }
 
 .activity-day-view.is-resizing-archive * {
   cursor: col-resize !important;
+}
+
+.activity-day-view.is-dragging-event,
+.activity-day-view.is-dragging-event * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  cursor: grabbing !important;
+}
+
+.activity-day-view.is-resizing-event,
+.activity-day-view.is-resizing-event * {
+  cursor: ns-resize !important;
 }
 
 .activity-day-view-header {
@@ -731,6 +744,8 @@
   z-index: 15;
   border-right: 1px solid var(--border, #e3e8f0);
   background: #fafbfd;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .activity-day-view-hour-label {
@@ -831,6 +846,8 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
   box-shadow: 0 1px 2px rgb(15 26 46 / 6%);
   transition: filter 120ms ease, box-shadow 120ms ease;
 }

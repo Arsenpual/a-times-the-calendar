@@ -235,8 +235,13 @@ export default function ActivityModal({
   // normalizeRepeatState แปลงเงียบๆ เป็น "หลังจาก 12 ครั้ง") — ผู้ใช้ต้องรู้
   // ว่าถ้ากด "แก้ไข" (แม้แค่เปลี่ยนชื่อ) recurrence ของกิจกรรมจริงจะถูก
   // เปลี่ยนจาก "ไม่มีวันสิ้นสุด" เป็น "จบใน 12 ครั้ง" ไปด้วย ไม่ใช่แค่ UI
-  const wasUnlimitedRepeat = isEditing && rawInitialRepeat.end === "never";
+  const wasUnlimitedRepeat = isEditing && (rawInitialRepeat.end === "never" || (rawInitialRepeat.end === "count" && rawInitialRepeat.count > MAX_REPEAT_COUNT));
   const [repeat, setRepeat] = useState(() => normalizeActivityRepeatState(rawInitialRepeat, MAX_REPEAT_COUNT));
+  const [repeatDirty, setRepeatDirty] = useState(!isEditing);
+  const updateRepeat = (updater) => {
+    setRepeatDirty(true);
+    setRepeat(updater);
+  };
   const repeatMaximumUntil = useMemo(
     () => maxRepeatUntil(repeat, combineDateAndTime(date, startTime || "00:00")),
     [repeat, date, startTime]
@@ -397,9 +402,10 @@ export default function ActivityModal({
   if (!open) return null;
 
   const toggleWeekday = (code) => {
-    setRepeat((prev) => {
+    updateRepeat((prev) => {
       const has = prev.byDay.includes(code);
-      const byDay = has ? prev.byDay.filter((d) => d !== code) : [...prev.byDay, code];
+      const rawByDay = has ? prev.byDay.filter((d) => d !== code) : [...prev.byDay, code];
+      const byDay = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"].filter((d) => rawByDay.includes(d));
       return { ...prev, byDay };
     });
   };
@@ -458,7 +464,7 @@ export default function ActivityModal({
    * เที่ยงคืนด้านล่างที่ละเอียดอ่อน)
    */
   const computeStartEnd = () => {
-    return computeActivityStartEnd({ date, startTime, endDate, endTime });
+    return computeActivityStartEnd({ date, startTime, endDate, endTime, repeat });
   };
 
   const buildActivityBody = () => {
@@ -472,6 +478,7 @@ export default function ActivityModal({
       endTime,
       recurrenceEditable,
       repeat,
+      repeatDirty,
       isEditing,
       initialRecurrence: initialActivity?.recurrence
     });
@@ -504,9 +511,11 @@ export default function ActivityModal({
     const activeActivities = Array.isArray(activities)
       ? activities.filter((item) => !archivedActivityIds?.has?.(item.id))
       : [];
+    const builtBody = buildActivityBody();
     const candidateBody = {
       start: { dateTime: durationStart.toISOString() },
-      end: { dateTime: durationEnd.toISOString() }
+      end: { dateTime: durationEnd.toISOString() },
+      ...(builtBody.recurrence ? { recurrence: builtBody.recurrence } : {})
     };
     const scheduleViolation = detectScheduleConstraintViolation(
       overlapEntriesFromActivities(activeActivities),
@@ -682,7 +691,7 @@ export default function ActivityModal({
             isEditing={isEditing}
             wasUnlimitedRepeat={wasUnlimitedRepeat}
             repeat={repeat}
-            setRepeat={setRepeat}
+            setRepeat={updateRepeat}
             toggleWeekday={toggleWeekday}
             maxRepeatCount={MAX_REPEAT_COUNT}
             repeatMaximumUntil={repeatMaximumUntil}

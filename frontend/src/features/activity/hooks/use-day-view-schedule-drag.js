@@ -41,11 +41,15 @@ export function useDayViewScheduleDrag({
       return;
     }
 
+    event.preventDefault();
     event.stopPropagation();
     const startY = event.clientY;
     const origStartMin = entry.startMin;
     const origEndMin = entry.endMin;
     const origDuration = Math.max(MIN_DURATION_MIN, origEndMin - origStartMin);
+    const prevBodyUserSelect = document.body.style.userSelect;
+    document.body.style.userSelect = "none";
+    window.getSelection?.()?.removeAllRanges?.();
     let moved = false;
     let latestStartMin = origStartMin;
     let latestEndMin = origEndMin;
@@ -100,6 +104,7 @@ export function useDayViewScheduleDrag({
     };
 
     const cleanup = () => {
+      document.body.style.userSelect = prevBodyUserSelect;
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerup", handlePointerUp);
       window.removeEventListener("pointercancel", handlePointerCancel);

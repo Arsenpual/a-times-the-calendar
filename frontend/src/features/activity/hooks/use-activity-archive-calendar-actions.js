@@ -8,7 +8,8 @@ export function useActivityArchiveCalendarActions({ archiveState, activityCatego
     const session = archiveSessionRef.current;
     if (!session?.active) return;
     if (segment.isLocked) return showInteractionWarning("กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนเก็บเข้าคลัง");
-    const archived = { archiveId: `${segment.calendarId}:${segment.start.getTime()}:${Date.now()}`, calendarId: segment.calendarId, title: segment.title, start: segment.start.toISOString(), end: segment.end.toISOString(), categoryId: activityCategoryMap[segment.id] || activityCategoryMap[normalizeActivityId(segment.calendarId)] || null, tags: activityTagMap[segment.id] || activityTagMap[normalizeActivityId(segment.calendarId)] || [], color: segment.color.border, archivedAt: new Date().toISOString() };
+    const sourceRecurringEventId = segment.source?.recurringEventId || segment.recurringEventId || null;
+    const archived = { archiveId: `${segment.calendarId}:${segment.start.getTime()}:${Date.now()}`, calendarId: segment.calendarId, ...(sourceRecurringEventId ? { sourceRecurringEventId } : {}), title: segment.title, start: segment.start.toISOString(), end: segment.end.toISOString(), categoryId: activityCategoryMap[segment.id] || activityCategoryMap[normalizeActivityId(segment.calendarId)] || null, tags: activityTagMap[segment.id] || activityTagMap[normalizeActivityId(segment.calendarId)] || [], color: segment.color.border, archivedAt: new Date().toISOString() };
     try {
       pendingArchiveWritesRef.current.add(archived.archiveId);
       await saveActivityArchiveItem(archived);

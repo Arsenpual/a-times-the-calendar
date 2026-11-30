@@ -436,8 +436,10 @@ export default function ActivityDayView({
   const weekdayText = day.toLocaleDateString(locale, { weekday: "long" });
   const monthYearText = day.toLocaleDateString(locale, { month: "long", year: "numeric" });
 
+  const dragMode = scheduleDrag.activeDrag?.mode || null;
+
   return (
-    <div className={`activity-day-view${isResizingArchive ? " is-resizing-archive" : ""}`}>
+    <div className={`activity-day-view${isResizingArchive ? " is-resizing-archive" : ""}${dragMode ? " is-dragging-event" : ""}${dragMode && dragMode !== "move" ? " is-resizing-event" : ""}`}>
       <header className="activity-day-view-header">
         <div className="activity-day-view-heading">
           <div className={`activity-day-view-date-badge${isToday ? " is-today" : ""}`}>

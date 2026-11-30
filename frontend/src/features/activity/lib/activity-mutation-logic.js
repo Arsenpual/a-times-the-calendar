@@ -4,6 +4,7 @@ import {
   SNAP_MINUTES,
   detectScheduleConstraintViolation
 } from "../../../shared/lib/timeline-layout.js";
+import { expandRepeatOccurrences } from "./rrule-utils.js";
 
 function isAllDayShape(item) {
   return Boolean(item?.start?.date && !item?.start?.dateTime);
@@ -20,13 +21,33 @@ export function overlapEntriesFromActivities(items) {
 
 export function activitySaveCandidateEntries({ activities, existingId, activityBody }) {
   const entries = overlapEntriesFromActivities(
-    activities.filter((activity) => activity.id !== existingId)
+    activities.filter((activity) => (
+      activity.id !== existingId && (!existingId || activity.recurringEventId !== existingId)
+    ))
   );
+  const start = activityDate(activityBody.start);
+  const end = activityDate(activityBody.end);
+  const isAllDay = isAllDayShape(activityBody);
+  const baseId = existingId || "new-activity";
+
+  if (!isAllDay && Array.isArray(activityBody?.recurrence) && activityBody.recurrence.length > 0) {
+    const occurrences = expandRepeatOccurrences(activityBody.recurrence, start, end);
+    occurrences.forEach((occ, index) => {
+      entries.push({
+        id: index === 0 ? baseId : `${baseId}#occ-${index}`,
+        start: occ.start,
+        end: occ.end,
+        isAllDay: false
+      });
+    });
+    return entries;
+  }
+
   entries.push({
-    id: existingId || "new-activity",
-    start: activityDate(activityBody.start),
-    end: activityDate(activityBody.end),
-    isAllDay: isAllDayShape(activityBody)
+    id: baseId,
+    start,
+    end,
+    isAllDay
   });
   return entries;
 }

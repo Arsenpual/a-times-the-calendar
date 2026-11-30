@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import {
   detectScheduleConstraintViolation,
   formatScheduleConstraintError,
@@ -7,18 +6,7 @@ import {
   introducesSameStartTimeViolation,
   isReminderModeSuggestedError
 } from "../../../shared/lib/timeline-layout.js";
-
-const timelineLayoutUrl = new URL("../../../shared/lib/timeline-layout.js", import.meta.url).href;
-const source = readFileSync(new URL("./activity-mutation-logic.js", import.meta.url), "utf8")
-  .replace(
-    'import { activityDate } from "../../../shared/lib/date-utils.js";',
-    'const activityDate = (value) => new Date(value?.dateTime || `${value?.date}T00:00:00`);'
-  )
-  .replace(
-    '"../../../shared/lib/timeline-layout.js"',
-    JSON.stringify(timelineLayoutUrl)
-  );
-const logic = await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
+import * as logic from "./activity-mutation-logic.js";
 
 const activities = [
   { id: "a", summary: "Work", start: { dateTime: "2027-09-02T09:00:00+07:00" }, end: { dateTime: "2027-09-02T10:00:00+07:00" } },
@@ -89,5 +77,52 @@ assert.deepEqual(logic.buildActivityDuplicateBody({
 const timed = activities[0];
 const movedTimed = logic.buildActivityMoveBody({ activity: timed, dateStr: "2027-09-10" });
 assert.equal((new Date(movedTimed.end.dateTime) - new Date(movedTimed.start.dateTime)) / 3600000, 1);
+
+// Step 3 Gate: recurring event expansion checks future occurrences (up to 28) for collisions
+// and excludes existing occurrences of the same series when editing.
+const futureOccupiedActivities = [
+  { id: "future-busy", summary: "Future Meeting", start: { dateTime: "2027-09-04T09:00:00+07:00" }, end: { dateTime: "2027-09-04T10:00:00+07:00" } }
+];
+const recurringCandidates = logic.activitySaveCandidateEntries({
+  activities: futureOccupiedActivities,
+  existingId: null,
+  activityBody: {
+    start: { dateTime: "2027-09-02T09:00:00+07:00" },
+    end: { dateTime: "2027-09-02T10:00:00+07:00" },
+    recurrence: ["RRULE:FREQ=DAILY;COUNT=5"]
+  }
+});
+assert.equal(recurringCandidates.length, 6, "1 existing + 5 expanded recurring occurrences");
+assert.equal(
+  detectScheduleConstraintViolation(
+    logic.overlapEntriesFromActivities(futureOccupiedActivities),
+    recurringCandidates
+  ),
+  "same-start-time",
+  "Occurrence #3 on 2027-09-04 colliding with existing event at 09:00 must be detected"
+);
+
+// Editing an existing series must not collide with its own existing occurrences
+const existingSeriesOccurrences = [
+  { id: "series1_20270902", recurringEventId: "series1", start: { dateTime: "2027-09-02T09:00:00+07:00" }, end: { dateTime: "2027-09-02T10:00:00+07:00" } },
+  { id: "series1_20270903", recurringEventId: "series1", start: { dateTime: "2027-09-03T09:00:00+07:00" }, end: { dateTime: "2027-09-03T10:00:00+07:00" } }
+];
+const editSeriesCandidates = logic.activitySaveCandidateEntries({
+  activities: existingSeriesOccurrences,
+  existingId: "series1",
+  activityBody: {
+    start: { dateTime: "2027-09-02T09:00:00+07:00" },
+    end: { dateTime: "2027-09-02T10:00:00+07:00" },
+    recurrence: ["RRULE:FREQ=DAILY;COUNT=2"]
+  }
+});
+assert.equal(
+  detectScheduleConstraintViolation(
+    logic.overlapEntriesFromActivities(existingSeriesOccurrences),
+    editSeriesCandidates
+  ),
+  null,
+  "Editing a series must exclude its own occurrences from conflict checks"
+);
 
 console.log("PASS: Activity mutation overlap, same-start-time, copy naming, duplicate and timed/all-day move payloads");

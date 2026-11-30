@@ -299,8 +299,7 @@ export function ActivityRepeatFields({
       <span className="field-label">ทำซ้ำ</span>
       {wasUnlimitedRepeat && (
         <p className="modal-error" style={{ marginBottom: "6px" }}>
-          ⚠ กิจกรรมนี้เดิมตั้งไว้แบบ "ไม่มีวันสิ้นสุด" — ฟังก์ชันนี้ปิดไว้ก่อน
-          ถ้ากด "แก้ไข" ตอนนี้ การทำซ้ำจะถูกจำกัดเหลือ {repeat.count} ครั้งแทน
+          ℹ กิจกรรมนี้เดิมตั้งไว้แบบ "ไม่มีวันสิ้นสุด" หรือเกิน {maxRepeatCount} ครั้ง — หากไม่ได้แก้ไขส่วนทำซ้ำ ค่าเดิมจะถูกคงไว้ตามปกติ แต่หากปรับแก้การทำซ้ำจะจำกัดไม่เกิน {maxRepeatCount} ครั้ง
         </p>
       )}
       <div className="repeat-summary">

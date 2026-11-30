@@ -146,6 +146,19 @@ app.use((req, res, next) => {
 // route handler ทุกตัวใช้ scope query ของตัวเอง ถ้า token ไม่ถูกต้อง/ไม่มี
 // จะตอบ 401 ตั้งแต่ตรงนี้ ไม่ไปถึง route handler เลย — /api/health ไม่ผ่าน
 // middleware นี้ เพราะเป็น endpoint เช็คสถานะ server เฉยๆ ไม่แตะข้อมูล user
+function isLocalhostRequest(req) {
+  const host = String(req.hostname || req.headers?.host || "").toLowerCase().split(":")[0];
+  if (host !== "localhost" && host !== "127.0.0.1" && host !== "::1" && host !== "[::1]") {
+    return false;
+  }
+  const remoteIp = String(req.socket?.remoteAddress || req.ip || "").toLowerCase();
+  return (
+    remoteIp === "127.0.0.1" ||
+    remoteIp === "::1" ||
+    remoteIp === "::ffff:127.0.0.1"
+  );
+}
+
 const mutationLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 120,
@@ -153,7 +166,7 @@ const mutationLimiter = rateLimit({
   legacyHeaders: false,
   keyGenerator: (req) => req.userId || req.ip || "anonymous",
   validate: false,
-  skip: (req) => req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS",
+  skip: (req) => isLocalhostRequest(req) || req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS",
   handler: (req, res, _next, options) => {
     const resetAt = req.rateLimit?.resetTime?.getTime?.() || Date.now() + options.windowMs;
     const retryAfterSeconds = Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));
@@ -174,6 +187,7 @@ const dataLabLimiter = rateLimit({
   legacyHeaders: false,
   keyGenerator: (req) => req.userId || req.ip || "anonymous",
   validate: false,
+  skip: (req) => isLocalhostRequest(req),
   handler: (req, res, _next, options) => {
     const resetAt = req.rateLimit?.resetTime?.getTime?.() || Date.now() + options.windowMs;
     const retryAfterSeconds = Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));
@@ -194,7 +208,7 @@ const telegramActionLimiter = rateLimit({
   legacyHeaders: false,
   keyGenerator: (req) => req.userId || req.ip || "anonymous",
   validate: false,
-  skip: (req) => req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS" || req.path === "/messages/read",
+  skip: (req) => isLocalhostRequest(req) || req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS" || req.path === "/messages/read",
   handler: (req, res, _next, options) => {
     const resetAt = req.rateLimit?.resetTime?.getTime?.() || Date.now() + options.windowMs;
     const retryAfterSeconds = Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));
@@ -213,6 +227,7 @@ const telegramWebhookLimiter = rateLimit({
   limit: 120,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => isLocalhostRequest(req),
   message: { error: "Telegram webhook rate limit exceeded" }
 });
 
@@ -244,7 +259,7 @@ const aiLimiter = rateLimit({
   legacyHeaders: false,
   keyGenerator: (req) => req.userId || req.ip || "anonymous",
   validate: false,
-  skip: (req) => req.method === "GET" || req.path === "/product-knowledge" || req.path === "/activity-validate",
+  skip: (req) => isLocalhostRequest(req) || req.method === "GET" || req.path === "/product-knowledge" || req.path === "/activity-validate",
   handler: (req, res, next, options) => {
     const resetAt = req.rateLimit?.resetTime?.getTime?.() || Date.now() + options.windowMs;
     const retryAfterSeconds = Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));
