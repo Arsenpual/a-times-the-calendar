@@ -26,6 +26,7 @@ function harness(options = {}) {
   const controller = createWeatherController({
     authDoc: () => ({ get: async () => ({ data: () => stored }), set: async value => { stored = { ...stored, ...value }; } }),
     claimUsage: async () => ({ status: "claimed" }),
+    claimWeatherUsage: async () => ({ status: "claimed" }),
     releaseUsage: async () => { released++; },
     generate: async payload => { prompts.push(payload); return { text: "เตรียมร่มสำหรับช่วงที่มีโอกาสฝน" }; },
     aiText: payload => payload.text, quotaText: status => status,
@@ -196,7 +197,7 @@ test("expanded reports show more hours, split Telegram messages, and keep contro
   await h.controller.handle({ ...h.ctx, text: "/weather เชียงใหม่" });
   const start = h.replies.length;
   await h.controller.handle({ ...h.ctx, action: "view:details" });
-  const replies = h.replies.slice(start + 1); // Skip loading message.
+  const replies = h.replies.slice(start).filter(r => !r.text.includes("กำลังดึงข้อมูลอากาศ"));
   assert.ok(replies.length > 1);
   assert.ok(replies.every(reply => reply.text.length <= 3800));
   assert.match(replies.map(reply => reply.text).join("\n"), /ไทม์ไลน์รายชั่วโมง/);

@@ -404,7 +404,7 @@ function textFromGemini(payload) {
 
 async function generateActivityWithGemini(context) {
   const instruction = buildPrompt(context);
-  const payload = await generateContent({ systemInstruction: { parts: [{ text: instruction }] }, contents: [{ role: "user", parts: [{ text: JSON.stringify(context) }] }], generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0.25 } });
+  const payload = await generateContent({ systemInstruction: { parts: [{ text: instruction }] }, contents: [{ role: "user", parts: [{ text: JSON.stringify(context) }] }], generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0.25, maxOutputTokens: 1500 } });
   return jsonFromGemini(payload);
 }
 

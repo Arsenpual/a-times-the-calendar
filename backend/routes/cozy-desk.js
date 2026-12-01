@@ -23,6 +23,11 @@ const {
   normalizeGeminiModel,
 } = require("../lib/gemini-api.js");
 const {
+  enabledGlobally,
+  isDeveloperUser,
+  claimGeminiChatUsage,
+} = require("../lib/gemini-chat.js");
+const {
   toFiniteNumberOrNull,
   toCleanStringOrNull,
   countStandardHuaweiFields,
@@ -52,7 +57,8 @@ function shouldSkipFallbackRetry(err) {
   return (
     classified.code === "RESOURCE_EXHAUSTED" ||
     classified.code === "API_KEY_INVALID" ||
-    classified.code === "PERMISSION_DENIED"
+    classified.code === "PERMISSION_DENIED" ||
+    classified.code === "TIMEOUT"
   );
 }
 
@@ -60,6 +66,7 @@ function createCozyDeskRouter({
   generateContent,
   generateContentStream,
   sleepLogsCol = (...args) => require("../lib/firestore-db.js").cozySleepLogsCol(...args),
+  claimGlobalAiUsage,
   env = process.env,
   aiRateLimitMax = 25,
   aiRateLimitWindowMs = 15 * 60 * 1000,
@@ -109,6 +116,58 @@ function createCozyDeskRouter({
       code: "LOCAL_DEV_ONLY",
       error: "ฟีเจอร์ Antigravity และ Google AI Studio เปิดให้ใช้งานเฉพาะนักพัฒนาบน localhost เท่านั้นครับ",
     });
+  };
+
+  // Option A (Phase 2 Financial Shield):
+  // - Global kill switch GEMINI_CHAT_ENABLED=false stops every Cozy Desk AI call everywhere.
+  // - On public/hosted origins (non-localhost), Cozy Desk Gemini endpoints are strictly
+  //   developer-only (GEMINI_CHAT_DEVELOPER_UIDS) and backed by Firestore transactional quota.
+  const requireCozyAiAccess = async (req, res, next) => {
+    if (!enabledGlobally(env)) {
+      return res.status(503).json({
+        code: "AI_GLOBALLY_DISABLED",
+        error: "ผู้ช่วย AI ถูกปิดใช้งานชั่วคราวโดยผู้ดูแลระบบ",
+      });
+    }
+    if (isLocalDevRequest(req)) {
+      return next();
+    }
+    if (!isDeveloperUser(req.userId, env)) {
+      return res.status(403).json({
+        code: "DEVELOPER_ONLY",
+        error: "ฟีเจอร์ AI ใน Cozy Desk เปิดให้ใช้งานเฉพาะนักพัฒนาที่ได้รับอนุญาตเท่านั้นครับ",
+      });
+    }
+    if (typeof claimGlobalAiUsage === "function" || !hasCustomGenerateContent) {
+      const claimFn = typeof claimGlobalAiUsage === "function" ? claimGlobalAiUsage : claimGeminiChatUsage;
+      try {
+        const claim = await claimFn(req.userId);
+        if (claim?.status !== "claimed") {
+          const status =
+            claim?.status === "globally-disabled"
+              ? 503
+              : claim?.status === "not-allowed"
+                ? 403
+                : 429;
+          if (claim?.retryAfterSeconds) {
+            res.set("Retry-After", String(claim.retryAfterSeconds));
+          }
+          return res.status(status).json({
+            code: claim?.status === "globally-disabled" ? "AI_GLOBALLY_DISABLED" : "QUOTA_EXHAUSTED",
+            error:
+              status === 503
+                ? "ผู้ช่วย AI ถูกปิดใช้งานชั่วคราวโดยผู้ดูแลระบบ"
+                : status === 403
+                  ? "ฟีเจอร์ AI ใน Cozy Desk เปิดให้ใช้งานเฉพาะนักพัฒนาที่ได้รับอนุญาตเท่านั้นครับ"
+                  : "ใช้ AI ครบโควต้าชั่วคราวแล้ว กรุณาลองใหม่ภายหลัง",
+            ...(claim?.retryAfterSeconds ? { retryAfterSeconds: claim.retryAfterSeconds } : {}),
+          });
+        }
+      } catch (err) {
+        return next(err);
+      }
+    }
+    return next();
   };
 
   const isLocalhostRequest = (req) => {
@@ -234,7 +293,7 @@ function createCozyDeskRouter({
     }
   });
 
-  router.post("/sleep/extract", cozyAiLimiter, async (req, res) => {
+  router.post("/sleep/extract", requireCozyAiAccess, cozyAiLimiter, async (req, res) => {
     const body = req.body ?? {};
     const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64.trim() : "";
     const mimeType = typeof body.mimeType === "string" ? body.mimeType.trim() : "image/jpeg";
@@ -366,7 +425,9 @@ function createCozyDeskRouter({
               generationConfig: {
                 responseMimeType: "application/json",
                 responseSchema: SLEEP_DATE_DETECT_RESPONSE_SCHEMA,
+                maxOutputTokens: 256,
               },
+              thinkingLevel: "LOW",
             },
             { env: { ...env, GEMINI_MODEL: dateCheckModel }, model: dateCheckModel }
           );
@@ -414,6 +475,7 @@ function createCozyDeskRouter({
       let rawText;
       let usedModel = primaryModel;
 
+      let primaryTokensRecorded = false;
       try {
         payload = await resolvedGenerateContent(
           {
@@ -429,10 +491,16 @@ function createCozyDeskRouter({
             generationConfig: {
               responseMimeType: "application/json",
               responseSchema: SLEEP_EXTRACT_RESPONSE_SCHEMA,
+              maxOutputTokens: 2048,
             },
+            thinkingLevel: "LOW",
           },
           { env, model: primaryModel }
         );
+        if (payload?.usageMetadata?.totalTokenCount) {
+          recordTokenUsage(req.userId, payload.usageMetadata.totalTokenCount);
+          primaryTokensRecorded = true;
+        }
         ({ parsed, rawText } = parseGeminiJsonPayload(payload));
       } catch (primaryErr) {
         if (shouldSkipFallbackRetry(primaryErr)) {
@@ -464,10 +532,13 @@ function createCozyDeskRouter({
             ],
             generationConfig: {
               responseMimeType: "application/json",
+              maxOutputTokens: 2048,
             },
+            thinkingLevel: "LOW",
           },
           { env: { ...env, GEMINI_MODEL: fallbackModel }, model: fallbackModel }
         );
+        primaryTokensRecorded = false;
         ({ parsed, rawText } = parseGeminiJsonPayload(payload));
       }
 
@@ -536,10 +607,12 @@ function createCozyDeskRouter({
         },
       };
 
-      const usedTokens =
-        payload?.usageMetadata?.totalTokenCount ??
-        estimateFallbackTokens(extractPrompt.length + 1200, rawText.length);
-      recordTokenUsage(req.userId, usedTokens);
+      if (!primaryTokensRecorded) {
+        const usedTokens =
+          payload?.usageMetadata?.totalTokenCount ??
+          estimateFallbackTokens(extractPrompt.length + 1200, rawText.length);
+        recordTokenUsage(req.userId, usedTokens);
+      }
 
       const standardFieldsFound = countStandardHuaweiFields(baseExtracted);
       if (parsed.isSleepScreenshot === false && standardFieldsFound === 0) {
@@ -567,7 +640,7 @@ function createCozyDeskRouter({
     }
   });
 
-  router.post("/sleep/analyze", cozyAiLimiter, async (req, res) => {
+  router.post("/sleep/analyze", requireCozyAiAccess, cozyAiLimiter, async (req, res) => {
     const body = req.body ?? {};
     if (!body.targetRecord || typeof body.targetRecord !== "object") {
       return res.status(400).json({ error: "กรุณาเลือกข้อมูลการนอนที่ต้องการวิเคราะห์" });
@@ -625,6 +698,7 @@ function createCozyDeskRouter({
       let rawText;
       const primaryModel = normalizeGeminiModel(env.GEMINI_MODEL || PRIMARY_MODEL);
       let usedModel = primaryModel;
+      let analyzeTokensRecorded = false;
       try {
         payload = await resolvedGenerateContent(
           {
@@ -632,10 +706,16 @@ function createCozyDeskRouter({
             generationConfig: {
               responseMimeType: "application/json",
               responseSchema: SLEEP_ANALYZE_RESPONSE_SCHEMA,
+              maxOutputTokens: 1500,
             },
+            thinkingLevel: "LOW",
           },
           { env, model: primaryModel }
         );
+        if (payload?.usageMetadata?.totalTokenCount) {
+          recordTokenUsage(req.userId, payload.usageMetadata.totalTokenCount);
+          analyzeTokensRecorded = true;
+        }
         ({ parsed, rawText } = parseAnalyzePayload(payload));
       } catch (primaryErr) {
         if (shouldSkipFallbackRetry(primaryErr)) {
@@ -649,10 +729,13 @@ function createCozyDeskRouter({
             contents: [{ role: "user", parts: [{ text: analyzePrompt }] }],
             generationConfig: {
               responseMimeType: "application/json",
+              maxOutputTokens: 1500,
             },
+            thinkingLevel: "LOW",
           },
           { env: { ...env, GEMINI_MODEL: fallbackModel }, model: fallbackModel }
         );
+        analyzeTokensRecorded = false;
         ({ parsed, rawText } = parseAnalyzePayload(payload));
       }
 
@@ -671,10 +754,12 @@ function createCozyDeskRouter({
         analyzedAt: new Date().toISOString(),
         model: usedModel,
       };
-      const usedTokens =
-        payload?.usageMetadata?.totalTokenCount ??
-        estimateFallbackTokens(analyzePrompt.length, rawText.length);
-      recordTokenUsage(req.userId, usedTokens);
+      if (!analyzeTokensRecorded) {
+        const usedTokens =
+          payload?.usageMetadata?.totalTokenCount ??
+          estimateFallbackTokens(analyzePrompt.length, rawText.length);
+        recordTokenUsage(req.userId, usedTokens);
+      }
       res.json({ ok: true, analysis });
     } catch (err) {
       console.error("[cozy-desk] /sleep/analyze failed:", err);
@@ -695,7 +780,7 @@ function createCozyDeskRouter({
     });
   });
 
-  router.post("/characters/quota-config", cozyMutationLimiter, (req, res) => {
+  router.post("/characters/quota-config", requireLocalDevOnly, cozyMutationLimiter, (req, res) => {
     ensureQuotaWindowFresh(req.userId);
     const { quotaState, characterRuntime } = getUserState(req.userId);
     const body = req.body ?? {};
@@ -745,7 +830,7 @@ function createCozyDeskRouter({
     return sanitized;
   }
 
-  router.post("/aistudio/chat", requireLocalDevOnly, cozyAiLimiter, async (req, res) => {
+  router.post("/aistudio/chat", requireLocalDevOnly, requireCozyAiAccess, cozyAiLimiter, async (req, res) => {
     const body = req.body ?? {};
     const mode = body.mode === "build" || body.mode === "schema" ? body.mode : "prompt";
     const selectedModel =
@@ -796,6 +881,7 @@ function createCozyDeskRouter({
           {
             systemInstruction: { parts: [{ text: systemInstruction }] },
             contents: sanitizedMessages,
+            generationConfig: { maxOutputTokens: 4096 },
             thinkingLevel: selectedModel === "gemini-4-hydrogen" ? selectedThinkingLevel : undefined,
           },
           { env, model: selectedModel }
@@ -817,6 +903,7 @@ function createCozyDeskRouter({
               model: targetModel,
               systemInstruction,
               contents: sanitizedMessages,
+              maxOutputTokens: 4096,
               thinkingLevel: targetModel === "gemini-4-hydrogen" ? selectedThinkingLevel : undefined,
             },
             { env }
@@ -877,7 +964,7 @@ function createCozyDeskRouter({
     });
   });
 
-  router.post("/antigravity/chat", requireLocalDevOnly, cozyAiLimiter, async (req, res) => {
+  router.post("/antigravity/chat", requireLocalDevOnly, requireCozyAiAccess, cozyAiLimiter, async (req, res) => {
     const body = req.body ?? {};
     const mode = body.mode === "workspace" || body.mode === "arch" ? body.mode : "code";
     const requestedFiles = Array.isArray(body.focusFiles)
@@ -949,6 +1036,7 @@ function createCozyDeskRouter({
         {
           systemInstruction: { parts: [{ text: systemInstruction }] },
           contents: sanitizedMessages,
+          generationConfig: { maxOutputTokens: 4096 },
         },
         { env }
       );
@@ -999,7 +1087,7 @@ function createCozyDeskRouter({
     }
   });
 
-  router.post("/assistant/chat", cozyAiLimiter, async (req, res) => {
+  router.post("/assistant/chat", requireCozyAiAccess, cozyAiLimiter, async (req, res) => {
     const body = req.body ?? {};
     const mode = body.mode === "brainstorm" || body.mode === "draft" ? body.mode : "qa";
     const timeOfDay = body.timeOfDay === "morning" || body.timeOfDay === "evening" ? body.timeOfDay : "afternoon";
@@ -1047,6 +1135,8 @@ function createCozyDeskRouter({
           systemInstruction: { parts: [{ text: systemInstruction }] },
           contents: sanitizedMessages,
           tools: [{ functionDeclarations: [PROPOSE_GOOGLE_TASK_TOOL] }],
+          generationConfig: { maxOutputTokens: 2048 },
+          thinkingLevel: "LOW",
         },
         { env }
       );
@@ -1121,16 +1211,21 @@ function createCozyDeskRouter({
     }
   });
 
-  router.post("/assistant/execute-task", cozyAiLimiter, async (req, res) => {
-    const body = req.body ?? {};
-    const assistantId =
-      body.assistantId === "antigravity" || body.assistantId === "ai_studio" ? body.assistantId : "mina";
-    if ((assistantId === "antigravity" || assistantId === "ai_studio") && !isLocalDevRequest(req)) {
+  const requireLocalDevForDevAssistants = (req, res, next) => {
+    const requested = req.body?.assistantId;
+    if ((requested === "antigravity" || requested === "ai_studio") && !isLocalDevRequest(req)) {
       return res.status(403).json({
         code: "LOCAL_DEV_ONLY",
         error: "ฟีเจอร์ Antigravity และ Google AI Studio เปิดให้ใช้งานเฉพาะนักพัฒนาบน localhost เท่านั้นครับ",
       });
     }
+    return next();
+  };
+
+  router.post("/assistant/execute-task", requireLocalDevForDevAssistants, requireCozyAiAccess, cozyAiLimiter, async (req, res) => {
+    const body = req.body ?? {};
+    const assistantId =
+      body.assistantId === "antigravity" || body.assistantId === "ai_studio" ? body.assistantId : "mina";
     const rawTitle = typeof body.title === "string" ? body.title.trim().slice(0, 200) : "";
     if (!rawTitle) {
       return res.status(400).json({ error: "กรุณาระบุชื่องานที่ต้องการให้ผู้ช่วย AI ทำครับ" });
@@ -1233,6 +1328,8 @@ function createCozyDeskRouter({
             {
               systemInstruction: { parts: [{ text: systemInstruction }] },
               contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+              generationConfig: { maxOutputTokens: 2048 },
+              thinkingLevel: "LOW",
             },
             { env }
           );
@@ -1256,6 +1353,8 @@ function createCozyDeskRouter({
                 {
                   systemInstruction: { parts: [{ text: systemInstruction }] },
                   contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+                  generationConfig: { maxOutputTokens: 2048 },
+                  thinkingLevel: "LOW",
                 },
                 { env: { ...env, GEMINI_MODEL: fallbackModel }, model: fallbackModel }
               );

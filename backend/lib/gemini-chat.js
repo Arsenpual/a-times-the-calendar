@@ -1,14 +1,24 @@
 const { db, telegramAuthDoc } = require("./firestore-db.js");
 
+function positiveIntEnv(rawValue, fallback) {
+  const trimmed = String(rawValue ?? "").trim();
+  if (!trimmed) return fallback;
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed) || parsed <= 0) return fallback;
+  return Math.floor(parsed);
+}
+
 const WINDOW_MS = 15 * 60 * 1000;
-const USER_WINDOW_LIMIT = Number(process.env.GEMINI_CHAT_WINDOW_LIMIT || 20);
-const USER_DAILY_LIMIT = Number(process.env.GEMINI_CHAT_DAILY_LIMIT || 100);
-const GLOBAL_DAILY_LIMIT = Number(process.env.GEMINI_CHAT_GLOBAL_DAILY_LIMIT || 1000);
-const DEVELOPER_WINDOW_LIMIT = Number(process.env.GEMINI_CHAT_DEVELOPER_WINDOW_LIMIT || 120);
-const DEVELOPER_DAILY_LIMIT = Number(process.env.GEMINI_CHAT_DEVELOPER_DAILY_LIMIT || 1000);
+const USER_WINDOW_LIMIT = positiveIntEnv(process.env.GEMINI_CHAT_WINDOW_LIMIT, 20);
+const USER_DAILY_LIMIT = positiveIntEnv(process.env.GEMINI_CHAT_DAILY_LIMIT, 100);
+const GLOBAL_DAILY_LIMIT = positiveIntEnv(process.env.GEMINI_CHAT_GLOBAL_DAILY_LIMIT, 1000);
+const DEVELOPER_WINDOW_LIMIT = positiveIntEnv(process.env.GEMINI_CHAT_DEVELOPER_WINDOW_LIMIT, 120);
+const DEVELOPER_DAILY_LIMIT = positiveIntEnv(process.env.GEMINI_CHAT_DEVELOPER_DAILY_LIMIT, 1000);
 // AI-assisted final drafts are paid by the application, never by a person's
 // daily chat allowance. Keep a separate hard cap to protect the owner.
-const DRAFT_GLOBAL_DAILY_LIMIT = Number(process.env.GEMINI_DRAFT_GLOBAL_DAILY_LIMIT || 300);
+const DRAFT_GLOBAL_DAILY_LIMIT = positiveIntEnv(process.env.GEMINI_DRAFT_GLOBAL_DAILY_LIMIT, 300);
+const WEATHER_USER_DAILY_LIMIT = positiveIntEnv(process.env.GOOGLE_WEATHER_USER_DAILY_LIMIT, 40);
+const WEATHER_GLOBAL_DAILY_LIMIT = positiveIntEnv(process.env.GOOGLE_WEATHER_GLOBAL_DAILY_LIMIT, 150);
 
 function bangkokDayKey(now = new Date()) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
@@ -25,24 +35,28 @@ function waitDetails(status, now = Date.now()) {
   return { status, resetAt, retryAfterSeconds: Math.max(1, Math.ceil((resetAt - now) / 1000)) };
 }
 
-function isAllowedUser(userId) {
+function isAllowedUser(userId, env = process.env) {
   // Developer-only on every host. Legacy pilot/local bypass flags no longer
   // grant access to ordinary accounts.
-  return isDeveloperUser(userId);
+  return isDeveloperUser(userId, env);
 }
 
-function isDeveloperUser(userId) {
-  const developers = String(process.env.GEMINI_CHAT_DEVELOPER_UIDS || "").split(",").map((value) => value.trim()).filter(Boolean);
+function isDeveloperUser(userId, env = process.env) {
+  const developers = String(env?.GEMINI_CHAT_DEVELOPER_UIDS || "").split(",").map((value) => value.trim()).filter(Boolean);
   return developers.includes(userId);
 }
-function userLimits(userId) {
-  return isDeveloperUser(userId)
+function userLimits(userId, env = process.env) {
+  return isDeveloperUser(userId, env)
     ? { window: DEVELOPER_WINDOW_LIMIT, day: DEVELOPER_DAILY_LIMIT }
     : { window: USER_WINDOW_LIMIT, day: USER_DAILY_LIMIT };
 }
 
-function enabledGlobally() {
-  return String(process.env.GEMINI_CHAT_ENABLED || "true").toLowerCase() !== "false";
+function enabledGlobally(env = process.env) {
+  return String(env?.GEMINI_CHAT_ENABLED ?? "true").trim().toLowerCase() !== "false";
+}
+
+function isWeatherEnabled(env = process.env) {
+  return String(env?.GOOGLE_WEATHER_ENABLED ?? "true").trim().toLowerCase() !== "false";
 }
 
 async function getGeminiChatStatus(userId) {
@@ -132,4 +146,50 @@ async function releaseGeminiDraftUsage(claim) {
   });
 }
 
-module.exports = { getGeminiChatStatus, claimGeminiChatUsage, releaseGeminiChatUsage, claimGeminiDraftUsage, releaseGeminiDraftUsage, isDeveloperUser, userLimits };
+async function claimWeatherUsage(userId, env = process.env) {
+  if (!isWeatherEnabled(env)) return { status: "globally-disabled" };
+  if (!isDeveloperUser(userId, env)) return { status: "not-allowed" };
+  const now = Date.now();
+  const dayKey = bangkokDayKey();
+  const authRef = telegramAuthDoc(userId);
+  const dayRef = authRef.collection("weather-usage-days").doc(dayKey);
+  const globalRef = db.collection("app-usage").doc(`google-weather-${dayKey}`);
+  const userDailyLimit = positiveIntEnv(env?.GOOGLE_WEATHER_USER_DAILY_LIMIT, WEATHER_USER_DAILY_LIMIT);
+  const globalDailyLimit = positiveIntEnv(env?.GOOGLE_WEATHER_GLOBAL_DAILY_LIMIT, WEATHER_GLOBAL_DAILY_LIMIT);
+  return db.runTransaction(async (transaction) => {
+    const [day, global] = await Promise.all([transaction.get(dayRef), transaction.get(globalRef)]);
+    if (!isWeatherEnabled(env)) return { status: "globally-disabled" };
+    if (!isDeveloperUser(userId, env)) return { status: "not-allowed" };
+    const dayCount = Number(day.data()?.count || 0);
+    const globalCount = Number(global.data()?.count || 0);
+    if (dayCount >= userDailyLimit) return waitDetails("day-limited", now);
+    if (globalCount >= globalDailyLimit) return waitDetails("global-limited", now);
+    transaction.set(dayRef, { count: dayCount + 1, dayKey, updatedAt: now }, { merge: true });
+    transaction.set(globalRef, { count: globalCount + 1, dayKey, updatedAt: now }, { merge: true });
+    return { status: "claimed", refs: { dayRef, globalRef }, dayKey };
+  });
+}
+
+async function releaseWeatherUsage(claim) {
+  if (claim?.status !== "claimed") return;
+  await db.runTransaction(async (transaction) => {
+    const [day, global] = await Promise.all([transaction.get(claim.refs.dayRef), transaction.get(claim.refs.globalRef)]);
+    transaction.set(claim.refs.dayRef, { count: Math.max(0, Number(day.data()?.count || 0) - 1), updatedAt: Date.now() }, { merge: true });
+    transaction.set(claim.refs.globalRef, { count: Math.max(0, Number(global.data()?.count || 0) - 1), updatedAt: Date.now() }, { merge: true });
+  });
+}
+
+module.exports = {
+  positiveIntEnv,
+  enabledGlobally,
+  isWeatherEnabled,
+  getGeminiChatStatus,
+  claimGeminiChatUsage,
+  releaseGeminiChatUsage,
+  claimGeminiDraftUsage,
+  releaseGeminiDraftUsage,
+  claimWeatherUsage,
+  releaseWeatherUsage,
+  isDeveloperUser,
+  userLimits
+};

@@ -1,3 +1,14 @@
+const crypto = require("crypto");
+
+function isValidWebhookSecret(providedHeader, expectedEnv) {
+  const expected = typeof expectedEnv === "string" ? expectedEnv.trim() : "";
+  if (!expected) return { configured: false, valid: false };
+  if (typeof providedHeader !== "string" || !providedHeader) return { configured: true, valid: false };
+  const expectedDigest = crypto.createHash("sha256").update(expected, "utf8").digest();
+  const providedDigest = crypto.createHash("sha256").update(providedHeader, "utf8").digest();
+  return { configured: true, valid: crypto.timingSafeEqual(providedDigest, expectedDigest) };
+}
+
 function createTelegramWebhookHandlers(deps) {
   const {
     announcementDoc,
@@ -319,7 +330,12 @@ async function handleNewsCommandCallback(callbackQuery) {
 }
 
 async function telegramWebhook(req, res, next) {
-  if (req.get("X-Telegram-Bot-Api-Secret-Token") !== process.env.TELEGRAM_WEBHOOK_SECRET) return res.sendStatus(401);
+  const secretCheck = isValidWebhookSecret(
+    req.get("X-Telegram-Bot-Api-Secret-Token"),
+    process.env.TELEGRAM_WEBHOOK_SECRET
+  );
+  if (!secretCheck.configured) return res.sendStatus(503);
+  if (!secretCheck.valid) return res.sendStatus(401);
   try {
     const callbackQuery = req.body?.callback_query;
     const incomingChatId = callbackQuery?.message?.chat?.id || req.body?.message?.chat?.id;
@@ -638,4 +654,4 @@ async function telegramWebhook(req, res, next) {
   };
 }
 
-module.exports = { createTelegramWebhookHandlers };
+module.exports = { createTelegramWebhookHandlers, isValidWebhookSecret };

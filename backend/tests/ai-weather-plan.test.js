@@ -21,7 +21,10 @@ async function withServer(dependencies, run) {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => { req.userId = "test-user"; next(); });
-  app.use(createAiWeatherPlanRouter(dependencies));
+  app.use(createAiWeatherPlanRouter({
+    claimWeatherUsage: async () => ({ status: "claimed" }),
+    ...dependencies
+  }));
   const server = http.createServer(app);
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   try { await run(`http://127.0.0.1:${server.address().port}`); }

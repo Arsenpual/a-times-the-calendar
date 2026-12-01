@@ -46,8 +46,42 @@ function reportData(weather, mode, activity = "outdoor", duration = 1, expanded 
   return { details, recommendation, timeZone, asOf: now, location: weather.location.name, header: `☁️ ${MODES[mode]} — ${weather.location.name}\nข้อมูล ณ ${stamp(now, timeZone)} (${timeZone})` };
 }
 
-function createWeatherController({ authDoc, claimUsage, releaseUsage, generate, aiText, quotaText, lookup = lookupGoogleWeather, find = findGoogleWeatherLocation }) {
+function createWeatherController({
+  authDoc,
+  claimUsage,
+  releaseUsage,
+  claimWeatherUsage = (...args) => require("./gemini-chat.js").claimWeatherUsage(...args),
+  generate,
+  aiText,
+  quotaText,
+  lookup = lookupGoogleWeather,
+  find = findGoogleWeatherLocation,
+  weatherCacheTtlMs = 15 * 60 * 1000
+}) {
   const sessions = new Map();
+  function locationCacheKey(loc) {
+    if (!loc) return "";
+    if (loc.query) return `q:${String(loc.query).trim().toLowerCase()}`;
+    return `c:${Number(loc.latitude).toFixed(2)},${Number(loc.longitude).toFixed(2)}`;
+  }
+  async function ensureWeatherAllowed(ctx, state) {
+    let claim;
+    try {
+      claim = await claimWeatherUsage(ctx.userId);
+    } catch {
+      await ctx.reply("ตรวจสอบสิทธิ์การใช้งานพยากรณ์อากาศไม่สำเร็จ กรุณาลองใหม่ภายหลัง", { reply_markup: keyboard(state) });
+      return false;
+    }
+    if (claim?.status === "claimed") return true;
+    const message =
+      claim?.status === "globally-disabled"
+        ? "☁️ บริการพยากรณ์อากาศถูกปิดใช้งานชั่วคราวโดยผู้ดูแลระบบ"
+        : claim?.status === "not-allowed"
+          ? "☁️ ฟีเจอร์พยากรณ์อากาศเปิดให้ใช้งานเฉพาะนักพัฒนาที่ได้รับอนุญาตเท่านั้นครับ"
+          : "☁️ ใช้งานพยากรณ์อากาศครบโควต้าประจำวันแล้ว กรุณาลองใหม่ภายหลังครับ";
+    await ctx.reply(message, { reply_markup: keyboard(state) });
+    return false;
+  }
   function session(chatId, userId) {
     for (const [key, value] of sessions) if (value.expiresAt < Date.now()) sessions.delete(key);
     const key = String(chatId);
@@ -85,12 +119,25 @@ function createWeatherController({ authDoc, claimUsage, releaseUsage, generate, 
       return "คำแนะนำ AI ยังไม่พร้อม กรุณาลองใหม่ภายหลัง";
     }
   }
-  async function show(ctx, state, question, resolved) {
+  async function show(ctx, state, question, resolved, { forceRefresh = false, weatherAlreadyClaimed = false } = {}) {
     if (!state.location) return prompt(ctx, state, "place");
-    await ctx.reply("☁️ กำลังดึงข้อมูลอากาศ…");
-    // Persist only user-supplied queries/GPS and favorite labels, never weather responses.
-    const location = resolved || (state.location.query ? await find(state.location.query) : state.location);
-    const weather = await lookup(location, { days: 3, hours: 48 });
+    const cacheKey = locationCacheKey(state.location);
+    const cached =
+      !forceRefresh &&
+      state.cachedWeather &&
+      state.cachedWeather.key === cacheKey &&
+      state.cachedWeather.expiresAt > Date.now()
+        ? state.cachedWeather.weather
+        : null;
+    let weather = cached;
+    if (!weather) {
+      if (!weatherAlreadyClaimed && !(await ensureWeatherAllowed(ctx, state))) return;
+      await ctx.reply("☁️ กำลังดึงข้อมูลอากาศ…");
+      // Persist only user-supplied queries/GPS and favorite labels, never weather responses.
+      const location = resolved || (state.location.query ? await find(state.location.query) : state.location);
+      weather = await lookup(location, { days: 3, hours: 48 });
+      state.cachedWeather = { key: cacheKey, weather, expiresAt: Date.now() + weatherCacheTtlMs };
+    }
     const data = reportData(weather, state.mode, state.activity, state.duration, state.expanded);
     const adviceData = question ? {
       ...data, current: weather.current, daily: weather.daily, hourly: weather.hourly
@@ -154,6 +201,7 @@ function createWeatherController({ authDoc, claimUsage, releaseUsage, generate, 
         const { action: inputAction } = state.pending;
         delete state.pending;
         if (inputAction === "place") {
+          if (!(await ensureWeatherAllowed(ctx, state))) return true;
           let resolved;
           if (ctx.location) state.location = { name: "พิกัดที่ส่งมา", ...coordinates(ctx.location.latitude, ctx.location.longitude) };
           else {
@@ -161,7 +209,7 @@ function createWeatherController({ authDoc, claimUsage, releaseUsage, generate, 
             resolved = await find(query);
             state.location = { query, name: resolved.name };
           }
-          await show(ctx, state, undefined, resolved);
+          await show(ctx, state, undefined, resolved, { forceRefresh: true, weatherAlreadyClaimed: true });
         } else if (inputAction === "ask") await show(ctx, state, ctx.text.slice(0, 500));
         else if (inputAction === "save" && state.location) {
           const ref = authDoc(ctx.userId);
@@ -186,10 +234,11 @@ function createWeatherController({ authDoc, claimUsage, releaseUsage, generate, 
           else if (command[2]) await show(ctx, state, command[2].slice(0, 500));
           else await prompt(ctx, state, "ask");
         } else if (command[2]) {
+          if (!(await ensureWeatherAllowed(ctx, state))) return true;
           const query = command[2].trim().slice(0, 200);
           const resolved = await find(query);
           state.location = { query, name: resolved.name };
-          await show(ctx, state, undefined, resolved);
+          await show(ctx, state, undefined, resolved, { forceRefresh: true, weatherAlreadyClaimed: true });
         } else await ctx.reply(`☁️ Weather Controller\n📍 ${state.location?.name || "ยังไม่ได้เลือกสถานที่"}\n🤖 รายงานจะมีคำแนะนำจาก AI เมื่อบัญชีมีสิทธิ์\nเลือกสถานที่และช่วงเวลาจากปุ่มด้านล่าง`, { reply_markup: keyboard(state) });
       } else if (action === "panel") {
         delete state.pending;
@@ -203,7 +252,7 @@ function createWeatherController({ authDoc, claimUsage, releaseUsage, generate, 
         const [kind, index] = action.split(":");
         const selected = state.favorites?.[Number(index)];
         if (!selected) await ctx.reply("รายการนี้หมดอายุ เปิดสถานที่โปรดใหม่ครับ");
-        else if (kind === "favorite") { state.location = selected.location; await show(ctx, state); }
+        else if (kind === "favorite") { state.location = selected.location; await show(ctx, state, undefined, undefined, { forceRefresh: true }); }
         else {
           const ref = authDoc(ctx.userId);
           const list = (await ref.get()).data()?.telegramWeatherFavorites || [];
@@ -233,7 +282,7 @@ function createWeatherController({ authDoc, claimUsage, releaseUsage, generate, 
           if (!["details", "compact"].includes(view)) return true;
           state.expanded = view === "details";
         }
-        await show(ctx, state);
+        await show(ctx, state, undefined, undefined, { forceRefresh: action === "refresh" });
       }
     } catch (error) {
       console.error("[telegram] Weather Controller failed:", error.message);

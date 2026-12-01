@@ -26,7 +26,10 @@ const { createDataLabExportRouter } = require("./routes/data-lab-export.js");
 const cozyDeskRouter = require("./routes/cozy-desk.js");
 const { firestoreQuotaExhaustedPayload } = require("./lib/firestore-quota.js");
 const { startStartupTask } = require("./lib/startup-task.js");
-const { isFirebaseAdminConfigured } = require("./lib/firestore-db.js");
+const {
+  isFirebaseAdminConfigured,
+  assertProductionFirebaseConfigured
+} = require("./lib/firestore-db.js");
 
 const app = express();
 const PORT =
@@ -89,7 +92,14 @@ app.use(
     credentials: false
   })
 );
-app.use(express.json({ limit: "15mb" }));
+const defaultJsonParser = express.json({ limit: "256kb" });
+const sleepUploadJsonParser = express.json({ limit: "6mb" });
+app.use((req, res, next) => {
+  if (req.method === "POST" && req.path === "/api/cozy-desk/sleep/extract") {
+    return sleepUploadJsonParser(req, res, next);
+  }
+  return defaultJsonParser(req, res, next);
+});
 
 // จำกัดจำนวน request ต่อ IP ต่อ 15 นาที — เดิมไม่มี rate limiting เลยสัก
 // จุดเดียว (ระบุไว้เป็นงานค้างใน overview.md) ทำให้ user ที่ login ถูกต้อง
@@ -271,8 +281,7 @@ const aiLimiter = rateLimit({
     });
   }
 });
-app.use("/api/ai", requireAuth, aiLimiter, aiActivityDraftRouter);
-app.use("/api/ai", requireAuth, aiLimiter, createAiWeatherPlanRouter());
+app.use("/api/ai", requireAuth, aiLimiter, aiActivityDraftRouter, createAiWeatherPlanRouter());
 // Telegram ไม่มี Firebase token; ยืนยันด้วย secret header ที่ setWebhook
 // กำหนดไว้แทน จึงต้องประกาศก่อน 404 handler.
 app.post("/api/telegram/webhook", telegramWebhookLimiter, telegramRouter.webhook);
@@ -350,6 +359,8 @@ app.use((err, req, res, next) => {
 // ใต้ users/{userId}/... จึงไม่มี "collection กลาง" ให้ seed ล่วงหน้าได้อีก
 // ต่อไป — seed เกิดขึ้นต่อ user แบบ lazy เมื่อเรียก GET /api/categories
 // เท่านั้น เพื่อไม่เพิ่ม Firestore read ให้ทุก authenticated endpoint
+assertProductionFirebaseConfigured();
+
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`times-the-calendar backend รันที่ http://0.0.0.0:${PORT}`);
   if (isFirebaseAdminConfigured && process.env.TELEGRAM_BOT_TOKEN) {

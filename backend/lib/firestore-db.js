@@ -245,6 +245,29 @@ function createInMemoryFirestoreStub() {
   return stubDb;
 }
 
+function isHostedOrProductionEnv(env = process.env) {
+  return (
+    String(env?.NODE_ENV || "").trim().toLowerCase() === "production" ||
+    Boolean(env?.RENDER || env?.RENDER_SERVICE_ID || env?.K_SERVICE || env?.FIREBASE_CONFIG)
+  );
+}
+
+function isSandboxFallbackAllowed(env = process.env) {
+  return (
+    !isHostedOrProductionEnv(env) &&
+    String(env?.ALLOW_IN_MEMORY_SANDBOX || "").trim().toLowerCase() === "true"
+  );
+}
+
+function createFailClosedAuth() {
+  return {
+    isFailClosed: true,
+    async verifyIdToken() {
+      throw new Error("Firebase Admin Auth is not configured");
+    }
+  };
+}
+
 function createInMemoryAuthStub() {
   return {
     isInMemoryFallback: true,
@@ -267,6 +290,18 @@ function createInMemoryAuthStub() {
       throw new Error("Invalid token in sandbox fallback mode");
     }
   };
+}
+
+function resolveFallbackAuth(env = process.env) {
+  return isSandboxFallbackAllowed(env) ? createInMemoryAuthStub() : createFailClosedAuth();
+}
+
+function assertProductionFirebaseConfigured(env = process.env, configured = isFirebaseAdminConfigured) {
+  if (isHostedOrProductionEnv(env) && !configured) {
+    throw new Error(
+      "[firestore-db] FATAL: Firebase Admin credentials are missing or invalid in a hosted/production environment. Refusing to start in fail-open mode."
+    );
+  }
 }
 
 let app;
@@ -299,14 +334,16 @@ if (hasFirebaseAdminCreds) {
 }
 
 if (!hasFirebaseAdminCreds) {
-  console.log(
-    "[firestore-db] ยังไม่ได้ตั้งค่า Firebase Admin credentials ที่ใช้งานได้ — เริ่มทำงานในโหมด In-Memory Sandbox ชั่วคราวจนกว่าจะตั้งค่า Secret ใน AI Studio"
+  console.warn(
+    isSandboxFallbackAllowed(process.env)
+      ? "[firestore-db] ยังไม่ได้ตั้งค่า Firebase Admin credentials — ทำงานในโหมด local sandbox ตาม ALLOW_IN_MEMORY_SANDBOX=true"
+      : "[firestore-db] ยังไม่ได้ตั้งค่า Firebase Admin credentials — ระบบยืนยันตัวตนทำงานแบบ fail-closed (ปฏิเสธทุก token)"
   );
 }
 
 const isFirebaseAdminConfigured = Boolean(hasFirebaseAdminCreds && app);
 const db = isFirebaseAdminConfigured ? getFirestore(app) : createInMemoryFirestoreStub();
-const auth = isFirebaseAdminConfigured ? getAuth(app) : createInMemoryAuthStub();
+const auth = isFirebaseAdminConfigured ? getAuth(app) : resolveFallbackAuth(process.env);
 
 // ---- Collection references (Phase 2: per-user, nested under users/{userId}) ----
 // เดิม (Phase 0-1) เป็น collection กลางระดับ root: categories/{categoryId},
@@ -708,6 +745,11 @@ module.exports = {
   db,
   auth,
   isFirebaseAdminConfigured,
+  isHostedOrProductionEnv,
+  isSandboxFallbackAllowed,
+  createFailClosedAuth,
+  resolveFallbackAuth,
+  assertProductionFirebaseConfigured,
   reminderModeDoc,
   activityModeDoc,
   cozyDeskModeDoc,

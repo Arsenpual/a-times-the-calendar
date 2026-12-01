@@ -13,8 +13,11 @@ secrets/
 client_secret_*.json
 application_default_credentials.json
 *.key
+*.pem
 *.p12
 *.pfx
+*-firebase-adminsdk-*.json
+*service-account*.json
 
 # Build output and caches
 dist/

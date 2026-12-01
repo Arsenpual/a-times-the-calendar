@@ -610,8 +610,14 @@ function deriveSleepDurationMinutes(log) {
   return stageSum > 0 ? stageSum : null;
 }
 
+const MAX_SLEEP_CONTEXT_LOGS = 14;
+
 function formatSleepLogsContext(sleepLogs) {
-  const logs = Array.isArray(sleepLogs) ? sleepLogs : [];
+  const rawLogs = Array.isArray(sleepLogs) ? sleepLogs : [];
+  const logs = rawLogs
+    .filter((entry) => entry && typeof entry === "object")
+    .slice(0, MAX_SLEEP_CONTEXT_LOGS)
+    .map((entry) => sanitizeSleepRecord(entry));
   if (logs.length === 0) {
     return [
       "ข้อมูลบันทึกการนอนประจำวัน (จากภารกิจในห้องนอน): ยังไม่มีข้อมูลการนอนที่บันทึกไว้",

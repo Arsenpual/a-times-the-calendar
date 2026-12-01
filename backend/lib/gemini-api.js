@@ -166,6 +166,15 @@ function resolveThinkingLevel(rawLevel) {
   return undefined;
 }
 
+const DEFAULT_MAX_OUTPUT_TOKENS = 4096;
+const HARD_MAX_OUTPUT_TOKENS = 8192;
+
+function clampMaxOutputTokens(rawValue, fallback = DEFAULT_MAX_OUTPUT_TOKENS) {
+  const num = Number(rawValue);
+  if (!Number.isFinite(num) || num <= 0) return fallback;
+  return Math.max(1, Math.min(HARD_MAX_OUTPUT_TOKENS, Math.floor(num)));
+}
+
 function buildSdkConfigFromBody(body = {}, model = DEFAULT_MODEL) {
   const config = {};
   const sysText = extractSystemInstructionText(body.systemInstruction);
@@ -179,7 +188,7 @@ function buildSdkConfigFromBody(body = {}, model = DEFAULT_MODEL) {
   const genCfg = body.generationConfig && typeof body.generationConfig === "object" ? body.generationConfig : {};
   if (genCfg.responseMimeType) config.responseMimeType = genCfg.responseMimeType;
   if (genCfg.responseSchema) config.responseSchema = genCfg.responseSchema;
-  if (Number.isFinite(genCfg.maxOutputTokens)) config.maxOutputTokens = genCfg.maxOutputTokens;
+  config.maxOutputTokens = clampMaxOutputTokens(genCfg.maxOutputTokens ?? body.maxOutputTokens);
   if (Number.isFinite(genCfg.seed)) config.seed = genCfg.seed;
 
   if (!isGemini4Model(model)) {
@@ -281,17 +290,20 @@ async function generateContent(body, { fetchImpl, env = process.env, model: expl
 
   try {
     const ai = createGeminiClient({ env });
-    const config = buildSdkConfigFromBody(body, model);
+    const config = buildSdkConfigFromBody(body, model) || {};
     const timeoutMs = Number.isFinite(body?.timeoutMs) ? body.timeoutMs : 50_000;
+    const controller = new AbortController();
+    config.abortSignal = controller.signal;
     let timerId;
     const response = await Promise.race([
       ai.models.generateContent({
         model,
         contents: body?.contents ?? [],
-        ...(config ? { config } : {}),
+        config,
       }),
       new Promise((_, reject) => {
         timerId = setTimeout(() => {
+          controller.abort();
           const timeoutErr = new Error("การเชื่อมต่อ Gemini API ใช้เวลานานเกินกำหนด กรุณาลองใหม่อีกครั้ง");
           timeoutErr.status = 504;
           reject(timeoutErr);
@@ -307,12 +319,14 @@ async function generateContent(body, { fetchImpl, env = process.env, model: expl
 }
 
 async function generateContentStream(
-  { model: explicitModel, contents, systemInstruction, thinkingLevel, tools } = {},
+  { model: explicitModel, contents, systemInstruction, thinkingLevel, tools, maxOutputTokens, timeoutMs } = {},
   { env = process.env } = {}
 ) {
   const key = resolveApiKey(env);
   const model = normalizeGeminiModel(explicitModel || env.GEMINI_MODEL || DEFAULT_MODEL);
-  const config = {};
+  const config = {
+    maxOutputTokens: clampMaxOutputTokens(maxOutputTokens),
+  };
 
   const sysText = extractSystemInstructionText(systemInstruction);
   if (sysText) {
@@ -326,12 +340,17 @@ async function generateContentStream(
     config.thinkingConfig = { thinkingLevel: resolvedThinking };
   }
 
+  const effectiveTimeoutMs = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 60_000;
+  const controller = new AbortController();
+  config.abortSignal = controller.signal;
+  const timerId = setTimeout(() => controller.abort(), effectiveTimeoutMs);
+
   try {
     const ai = createGeminiClient({ env });
     const stream = await ai.models.generateContentStream({
       model,
       contents: contents ?? [],
-      ...(Object.keys(config).length > 0 ? { config } : {}),
+      config,
     });
     return (async function* () {
       try {
@@ -340,9 +359,12 @@ async function generateContentStream(
         }
       } catch (streamErr) {
         throw normalizeSdkError(streamErr, key);
+      } finally {
+        clearTimeout(timerId);
       }
     })();
   } catch (err) {
+    clearTimeout(timerId);
     throw normalizeSdkError(err, key);
   }
 }
@@ -350,6 +372,10 @@ async function generateContentStream(
 module.exports = {
   DEFAULT_MODEL,
   FALLBACK_MODEL,
+  DEFAULT_MAX_OUTPUT_TOKENS,
+  HARD_MAX_OUTPUT_TOKENS,
+  clampMaxOutputTokens,
+  buildSdkConfigFromBody,
   normalizeGeminiModel,
   createGeminiClient,
   generateContent,

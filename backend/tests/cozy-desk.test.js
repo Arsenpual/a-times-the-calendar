@@ -1037,8 +1037,9 @@ test("Cozy Desk manual sleep record normalizes time range (22.00 - 06.00) withou
   }
 });
 
-test("cozy-desk: blocks Antigravity and AI Studio for non-localhost/public requests while keeping Mina open", async () => {
+test("cozy-desk: blocks Antigravity/AI Studio on public hosts and enforces Option A developer-only for Mina", async () => {
   const srv = await createTestServer({
+    env: { GEMINI_API_KEY: "test-key", GEMINI_CHAT_DEVELOPER_UIDS: "dev-user" },
     generateContent: async () => ({
       candidates: [{ content: { parts: [{ text: "ok" }] } }],
       usageMetadata: { totalTokenCount: 10 },
@@ -1052,16 +1053,20 @@ test("cozy-desk: blocks Antigravity and AI Studio for non-localhost/public reque
       "x-forwarded-host": "times-the-calendar.web.app",
       "x-forwarded-for": "203.0.113.10",
     };
+    const publicDevHeaders = {
+      ...publicHeaders,
+      "x-test-user": "dev-user",
+    };
 
     const agyStatusPublic = await fetch(`${srv.baseUrl}/api/cozy-desk/antigravity/status`, {
-      headers: publicHeaders,
+      headers: publicDevHeaders,
     });
     assert.equal(agyStatusPublic.status, 403);
     assert.equal((await agyStatusPublic.json()).code, "LOCAL_DEV_ONLY");
 
     const agyChatPublic = await fetch(`${srv.baseUrl}/api/cozy-desk/antigravity/chat`, {
       method: "POST",
-      headers: publicHeaders,
+      headers: publicDevHeaders,
       body: JSON.stringify({ messages: [{ role: "user", text: "hi" }] }),
     });
     assert.equal(agyChatPublic.status, 403);
@@ -1069,7 +1074,7 @@ test("cozy-desk: blocks Antigravity and AI Studio for non-localhost/public reque
 
     const aiStudioPublic = await fetch(`${srv.baseUrl}/api/cozy-desk/aistudio/chat`, {
       method: "POST",
-      headers: publicHeaders,
+      headers: publicDevHeaders,
       body: JSON.stringify({ messages: [{ role: "user", text: "hi" }] }),
     });
     assert.equal(aiStudioPublic.status, 403);
@@ -1077,7 +1082,7 @@ test("cozy-desk: blocks Antigravity and AI Studio for non-localhost/public reque
 
     const execAgyPublic = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/execute-task`, {
       method: "POST",
-      headers: publicHeaders,
+      headers: publicDevHeaders,
       body: JSON.stringify({ assistantId: "antigravity", title: "Review code" }),
     });
     assert.equal(execAgyPublic.status, 403);
@@ -1085,18 +1090,28 @@ test("cozy-desk: blocks Antigravity and AI Studio for non-localhost/public reque
 
     const execAiStudioPublic = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/execute-task`, {
       method: "POST",
-      headers: publicHeaders,
+      headers: publicDevHeaders,
       body: JSON.stringify({ assistantId: "ai_studio", title: "Design prompt" }),
     });
     assert.equal(execAiStudioPublic.status, 403);
     assert.equal((await execAiStudioPublic.json()).code, "LOCAL_DEV_ONLY");
 
+    // Non-developer on public host is blocked from Mina (Option A)
     const execMinaPublic = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/execute-task`, {
       method: "POST",
       headers: publicHeaders,
       body: JSON.stringify({ assistantId: "mina", title: "Summarize my day" }),
     });
-    assert.equal(execMinaPublic.status, 200);
+    assert.equal(execMinaPublic.status, 403);
+    assert.equal((await execMinaPublic.json()).code, "DEVELOPER_ONLY");
+
+    // Developer UID on public host can still use Mina
+    const execMinaDevPublic = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/execute-task`, {
+      method: "POST",
+      headers: publicDevHeaders,
+      body: JSON.stringify({ assistantId: "mina", title: "Summarize my day" }),
+    });
+    assert.equal(execMinaDevPublic.status, 200);
 
     const agyStatusLocal = await fetch(`${srv.baseUrl}/api/cozy-desk/antigravity/status`, {
       headers: { "x-test-user": "local-dev" },

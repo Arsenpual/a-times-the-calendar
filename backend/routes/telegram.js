@@ -5,7 +5,7 @@ const { db, telegramAuthDoc, telegramLinkDoc, telegramMessagesCol, telegramChatO
 const { normalizeAnnouncementConfig } = require("../lib/announcement-config.js");
 const { answerTimesQuestion } = require("../skills/activity-creation/times-knowledge.js");
 const { generateContent } = require("../lib/gemini-api.js");
-const { claimGeminiChatUsage, releaseGeminiChatUsage, isDeveloperUser } = require("../lib/gemini-chat.js");
+const { claimGeminiChatUsage, releaseGeminiChatUsage, claimWeatherUsage, isDeveloperUser } = require("../lib/gemini-chat.js");
 const { searchGoogleNews, getGoogleNewsTopStories } = require("../lib/google-news.js");
 const { createWeatherController } = require("../lib/telegram-weather.js");
 const { buildZettascaleInstruction } = require("../lib/zettascale-persona.js");
@@ -63,7 +63,7 @@ const pendingAnnouncementMessageEdits = new Map();
 const pendingTelegramNewsInputs = new Map();
 const weatherController = createWeatherController({
   authDoc: telegramAuthDoc, claimUsage: claimGeminiChatUsage, releaseUsage: releaseGeminiChatUsage,
-  generate: generateContent, aiText: telegramFreeAiText, quotaText: freeAiQuotaReply
+  claimWeatherUsage, generate: generateContent, aiText: telegramFreeAiText, quotaText: freeAiQuotaReply
 });
 // Public Telegram commands have one source of truth. Add each new command here:
 // its entry is then published to Bot Menu and appears in /cmd automatically.
@@ -691,14 +691,29 @@ async function cleanupLegacyBotCommands() {
 router.get("/status", async (req, res, next) => {
   try {
     const data = (await telegramAuthDoc(req.userId).get()).data();
-    // Repair legacy chat ownership once, not on every status request.
+    let connected = Boolean(data?.chatId);
+    // Repair legacy chat ownership once, not on every status request, and never
+    // overwrite a chat ownership record that already belongs to another user.
     if (data?.chatId && data.chatOwnerIndexedFor !== String(data.chatId)) {
-      const batch = db.batch();
-      batch.set(telegramChatOwnerDoc(data.chatId), { userId: req.userId, updatedAt: Date.now() }, { merge: true });
-      batch.set(telegramAuthDoc(req.userId), { chatOwnerIndexedFor: String(data.chatId) }, { merge: true });
-      await batch.commit();
+      const chatIdStr = String(data.chatId);
+      const ownerRef = telegramChatOwnerDoc(chatIdStr);
+      const authRef = telegramAuthDoc(req.userId);
+      const repaired = await db.runTransaction(async (transaction) => {
+        const ownerSnap = await transaction.get(ownerRef);
+        const existingOwner = ownerSnap.data()?.userId;
+        if (ownerSnap.exists && existingOwner && existingOwner !== req.userId) {
+          return false;
+        }
+        transaction.set(ownerRef, { userId: req.userId, updatedAt: Date.now() }, { merge: true });
+        transaction.set(authRef, { chatOwnerIndexedFor: chatIdStr }, { merge: true });
+        return true;
+      });
+      if (!repaired) {
+        connected = false;
+        console.warn("[telegram] skipped legacy chat owner repair because chatId is owned by another user");
+      }
     }
-    res.json({ connected: Boolean(data?.chatId), username: process.env.TELEGRAM_BOT_USERNAME || null });
+    res.json({ connected, username: process.env.TELEGRAM_BOT_USERNAME || null });
   } catch (error) { next(error); }
 });
 

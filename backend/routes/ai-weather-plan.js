@@ -26,6 +26,7 @@ async function generateWeatherAdvice({ location, weather, recommendation, day, a
 function createAiWeatherPlanRouter({
   find = findGoogleWeatherLocation,
   lookup = lookupGoogleWeather,
+  claimWeatherUsage = (...args) => require("../lib/gemini-chat.js").claimWeatherUsage(...args),
   claimUsage = (...args) => require("../lib/gemini-chat.js").claimGeminiChatUsage(...args),
   releaseUsage = (...args) => require("../lib/gemini-chat.js").releaseGeminiChatUsage(...args),
   generateAdvice = generateWeatherAdvice
@@ -39,6 +40,31 @@ function createAiWeatherPlanRouter({
     const durationHours = req.body?.durationHours;
     if (!locationQuery || locationQuery.length > 120 || !ACTIVITIES[activity] || !["today", "tomorrow"].includes(day) || ![1, 2, 3].includes(durationHours)) {
       return res.status(400).json({ error: "ระบุสถานที่ กิจกรรม วัน และระยะเวลาให้ถูกต้อง" });
+    }
+    let weatherClaim;
+    try {
+      weatherClaim = await claimWeatherUsage(req.userId);
+    } catch {
+      return res.status(503).json({ code: "WEATHER_UNAVAILABLE", error: "ตรวจสอบสิทธิ์การใช้งานพยากรณ์อากาศไม่สำเร็จ กรุณาลองใหม่ภายหลัง" });
+    }
+    if (weatherClaim?.status !== "claimed") {
+      if (weatherClaim?.retryAfterSeconds) res.set("Retry-After", String(weatherClaim.retryAfterSeconds));
+      const status =
+        weatherClaim?.status === "globally-disabled"
+          ? 503
+          : weatherClaim?.status === "not-allowed"
+            ? 403
+            : 429;
+      return res.status(status).json({
+        code: weatherClaim?.status === "globally-disabled" ? "WEATHER_DISABLED" : weatherClaim?.status === "not-allowed" ? "DEVELOPER_ONLY" : "WEATHER_QUOTA_EXCEEDED",
+        error:
+          status === 503
+            ? "บริการพยากรณ์อากาศถูกปิดใช้งานชั่วคราวโดยผู้ดูแลระบบ"
+            : status === 403
+              ? "ฟีเจอร์พยากรณ์อากาศเปิดให้ใช้งานเฉพาะนักพัฒนาที่ได้รับอนุญาตเท่านั้นครับ"
+              : "ใช้งานพยากรณ์อากาศครบโควต้าชั่วคราวแล้ว กรุณาลองใหม่ภายหลัง",
+        ...(weatherClaim?.retryAfterSeconds ? { retryAfterSeconds: weatherClaim.retryAfterSeconds } : {})
+      });
     }
     let location;
     let raw;

@@ -1,5 +1,39 @@
 const WEATHER_API_BASE = "https://weather.googleapis.com/v1";
 const GEOCODING_API_URL = "https://geocode.googleapis.com/v4/geocode/address";
+const GEOCODE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const WEATHER_CACHE_TTL_MS = 15 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 200;
+
+const geocodeCache = new Map();
+const weatherCache = new Map();
+
+function readCache(cache, key, now = Date.now()) {
+  const entry = cache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= now) {
+    cache.delete(key);
+    return null;
+  }
+  return entry.value;
+}
+
+function writeCache(cache, key, value, ttlMs, now = Date.now()) {
+  if (cache.size >= MAX_CACHE_ENTRIES) {
+    for (const [k, v] of cache) {
+      if (v.expiresAt <= now) cache.delete(k);
+    }
+    if (cache.size >= MAX_CACHE_ENTRIES) {
+      const oldestKey = cache.keys().next().value;
+      if (oldestKey !== undefined) cache.delete(oldestKey);
+    }
+  }
+  cache.set(key, { value, expiresAt: now + ttlMs });
+}
+
+function clearGoogleWeatherCaches() {
+  geocodeCache.clear();
+  weatherCache.clear();
+}
 
 function weatherApiKey() {
   const key = String(process.env.GOOGLE_WEATHER_API_KEY || "").trim();
@@ -40,9 +74,14 @@ function coordinates(latitude, longitude) {
   return { latitude: lat, longitude: lng };
 }
 
-async function findGoogleWeatherLocation(query) {
+async function findGoogleWeatherLocation(query, { bypassCache = false } = {}) {
   const address = String(query || "").trim();
   if (!address) throw new Error("ระบุสถานที่ที่ต้องการพยากรณ์อากาศก่อนครับ");
+  const cacheKey = address.toLowerCase();
+  if (!bypassCache) {
+    const cached = readCache(geocodeCache, cacheKey);
+    if (cached) return { ...cached };
+  }
   // Maps Demo Keys support v4, not the legacy /maps/api/geocode/json endpoint.
   const params = new URLSearchParams({ languageCode: "th" });
   const payload = await googleJson(`${GEOCODING_API_URL}/${encodeURIComponent(address)}?${params}`, "Google Geocoding API v4", {
@@ -52,18 +91,27 @@ async function findGoogleWeatherLocation(query) {
   if (!result) throw new Error("ไม่พบสถานที่นี้จาก Google Maps");
   if (!result.location) throw new Error("Google Geocoding API v4 ส่งพิกัดที่อ่านไม่ได้");
   if (payload.results.length > 1) throw new Error("พบสถานที่ไม่ชัดเจน กรุณาระบุอำเภอ จังหวัด หรือส่งพิกัด");
-  return {
+  const resolved = {
     name: result.formattedAddress || address,
     ...coordinates(result.location.latitude, result.location.longitude)
   };
+  writeCache(geocodeCache, cacheKey, resolved, GEOCODE_CACHE_TTL_MS);
+  return { ...resolved };
 }
 
-async function lookupGoogleWeather(location, { days = 3, hours = 0 } = {}) {
+async function lookupGoogleWeather(location, { days = 3, hours = 0, bypassCache = false } = {}) {
   const { latitude, longitude } = coordinates(location.latitude, location.longitude);
+  const clampedDays = Math.max(1, Math.min(Number(days) || 3, 10));
+  const clampedHours = Math.max(0, Math.min(Number(hours) || 0, 48));
+  const cacheKey = `${latitude.toFixed(2)},${longitude.toFixed(2)}|${clampedDays}|${clampedHours}`;
+  if (!bypassCache) {
+    const cached = readCache(weatherCache, cacheKey);
+    if (cached) return { ...cached, location: { ...location, latitude, longitude } };
+  }
   const key = weatherApiKey();
   const query = { key, "location.latitude": String(latitude), "location.longitude": String(longitude), languageCode: "th", unitsSystem: "METRIC" };
   const currentParams = new URLSearchParams(query);
-  const forecastParams = new URLSearchParams({ ...query, days: String(Math.max(1, Math.min(Number(days) || 3, 10))) });
+  const forecastParams = new URLSearchParams({ ...query, days: String(clampedDays) });
   const [current, daily] = await Promise.all([
     googleJson(`${WEATHER_API_BASE}/currentConditions:lookup?${currentParams}`, "Google Weather API"),
     googleJson(`${WEATHER_API_BASE}/forecast/days:lookup?${forecastParams}`, "Google Weather API")
@@ -71,9 +119,9 @@ async function lookupGoogleWeather(location, { days = 3, hours = 0 } = {}) {
   const hourly = [];
   let pageToken;
   const seenTokens = new Set();
-  if (hours > 0) {
+  if (clampedHours > 0) {
     do {
-      const params = new URLSearchParams({ ...query, hours: String(Math.min(hours, 48)), pageSize: "24" });
+      const params = new URLSearchParams({ ...query, hours: String(clampedHours), pageSize: "24" });
       if (pageToken) params.set("pageToken", pageToken);
       const page = await googleJson(`${WEATHER_API_BASE}/forecast/hours:lookup?${params}`, "Google Weather API");
       hourly.push(...(page?.forecastHours || []));
@@ -81,9 +129,11 @@ async function lookupGoogleWeather(location, { days = 3, hours = 0 } = {}) {
       if (pageToken && seenTokens.has(pageToken)) throw new Error("Google Weather API ส่งหน้าข้อมูลซ้ำ กรุณาลองใหม่ภายหลัง");
       if (pageToken) seenTokens.add(pageToken);
       if (seenTokens.size > 48) throw new Error("Google Weather API ส่งข้อมูลไม่ครบ กรุณาลองใหม่ภายหลัง");
-    } while (pageToken && hourly.length < Math.min(hours, 48));
+    } while (pageToken && hourly.length < clampedHours);
   }
-  return { location: { ...location, latitude, longitude }, current, daily: daily?.forecastDays || [], hourly, retrievedAt: new Date().toISOString() };
+  const result = { location: { ...location, latitude, longitude }, current, daily: daily?.forecastDays || [], hourly, retrievedAt: new Date().toISOString() };
+  writeCache(weatherCache, cacheKey, result, WEATHER_CACHE_TTL_MS);
+  return result;
 }
 
-module.exports = { findGoogleWeatherLocation, lookupGoogleWeather, coordinates };
+module.exports = { findGoogleWeatherLocation, lookupGoogleWeather, coordinates, clearGoogleWeatherCaches };

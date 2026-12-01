@@ -260,8 +260,12 @@ function formatGoogleTasksContext(tasksContext, localDate) {
     ].join("\n");
   }
   if (status === "unavailable") {
+    const safeErrorDetail =
+      typeof tasksContext.errorDetail === "string"
+        ? tasksContext.errorDetail.replace(/\s+/g, " ").trim().slice(0, 200)
+        : "";
     return [
-      `สถานะ Google Tasks ปัจจุบัน: ไม่สามารถดึงข้อมูลจาก Google Tasks ได้ชั่วคราว${tasksContext.errorDetail ? ` (${tasksContext.errorDetail})` : ""}`,
+      `สถานะ Google Tasks ปัจจุบัน: ไม่สามารถดึงข้อมูลจาก Google Tasks ได้ชั่วคราว${safeErrorDetail ? ` (${safeErrorDetail})` : ""}`,
       '- หากผู้ใช้ถามถึงรายการงาน ให้แนะนำให้กดปุ่ม "ซิงค์" ในแถบ Google Tasks หรือเปิดดูที่กระดานโน้ตในห้องทำงานแล้วลองถามใหม่อีกครั้ง',
     ].join("\n");
   }
