@@ -63,8 +63,15 @@ export default function ActivityModeMockupPreview({ mockups }) {
   const controlStyle = controlPosition ? { ...controlPosition, right: "auto" } : undefined;
   const pickerStyle = controlPosition ? { left: controlPosition.left, top: controlPosition.top + 48, right: "auto" } : undefined;
 
+  const exitMockupMode = () => {
+    const exitUrl = new URL(window.location.href);
+    exitUrl.searchParams.delete("activity-mode-mockup");
+    exitUrl.searchParams.delete("mockup");
+    window.location.assign(exitUrl.toString());
+  };
+
   return (
-    <main className="mockup-preview-mode">
+    <main className={`mockup-preview-mode${selected?.fullBleed ? " is-full-bleed" : ""}`}>
       <button
         className="mockup-preview-toggle"
         type="button"
@@ -78,12 +85,21 @@ export default function ActivityModeMockupPreview({ mockups }) {
         Mockup
       </button>
       {controlsOpen && (
-        <label className="mockup-preview-picker" style={pickerStyle}>
-          <span>เลือก mockup</span>
-          <select value={selected?.id || ""} onChange={changeMockup}>
-            {mockups.map((mockup) => <option key={mockup.id} value={mockup.id}>{mockup.label}</option>)}
-          </select>
-      </label>
+        <div className="mockup-preview-picker" style={pickerStyle}>
+          <label className="mockup-preview-picker-field">
+            <span>เลือก mockup</span>
+            <select value={selected?.id || ""} onChange={changeMockup}>
+              {mockups.map((mockup) => <option key={mockup.id} value={mockup.id}>{mockup.label}</option>)}
+            </select>
+          </label>
+          <button
+            type="button"
+            className="mockup-preview-exit"
+            onClick={exitMockupMode}
+          >
+            กลับหน้าหลัก
+          </button>
+        </div>
       )}
       <section className="mockup-preview-canvas">
         <Suspense fallback={<p>กำลังโหลด mockup…</p>}>

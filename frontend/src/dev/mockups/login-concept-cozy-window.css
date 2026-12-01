@@ -1,0 +1,648 @@
+/* Concept 2: Cozy Desk Window login screen + Classic/Concept toggle */
+
+.login-variant-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--portal-control-radius);
+  background: var(--bg-muted);
+  flex-shrink: 0;
+}
+
+.login-variant-btn {
+  min-height: 32px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: "IBM Plex Sans Thai", "Google Sans", sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.login-variant-btn:hover:not(.is-active) {
+  background: var(--hover);
+  color: var(--text-primary);
+}
+
+.login-variant-btn.is-active {
+  background: var(--portal-action);
+  color: var(--portal-on-action);
+}
+
+.login-classic-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100%;
+}
+
+.login-classic-switcher {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto 12px;
+}
+
+/* Concept 2 canvas */
+.cozy-window-screen {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  min-height: 100%;
+  padding: clamp(18px, 3vw, 36px) clamp(16px, 4vw, 48px);
+  background-color: var(--bg);
+  background-image: linear-gradient(var(--portal-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--portal-grid) 1px, transparent 1px);
+  background-size: 40px 40px;
+  font-family: "IBM Plex Sans Thai", "Google Sans", sans-serif;
+}
+
+.cozy-window-shell {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(20px, 2.8vw, 28px);
+  width: 100%;
+  max-width: 1220px;
+  margin: auto;
+}
+
+.cozy-window-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cozy-window-brand {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.cozy-window-wordmark {
+  width: 128px;
+}
+
+.cozy-window-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.cozy-window-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cozy-window-clock time {
+  color: var(--text-primary);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-weight: 600;
+}
+
+/* Main 62 / 38 split */
+.cozy-window-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(320px, 0.92fr);
+  gap: clamp(24px, 3.6vw, 40px);
+  align-items: stretch;
+}
+
+.cozy-window-stage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cozy-window-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--portal-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--portal-radius);
+  overflow: hidden;
+}
+
+.cozy-window-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-muted);
+}
+
+.cozy-window-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.cozy-window-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cozy-window-time-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--portal-control-radius);
+  background: var(--bg);
+}
+
+.cozy-window-time-btn {
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.cozy-window-time-btn:hover:not(.is-active) {
+  background: var(--hover);
+  color: var(--text-primary);
+}
+
+.cozy-window-time-btn.is-active {
+  background: var(--portal-raised);
+  color: var(--blue-dark);
+  box-shadow: inset 0 -2px var(--brand-accent);
+}
+
+.cozy-window-lamp-btn {
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--portal-control-radius);
+  background: var(--bg);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.cozy-window-lamp-btn:hover {
+  background: var(--hover);
+  color: var(--text-primary);
+}
+
+.cozy-window-lamp-btn.is-on {
+  border-color: color-mix(in srgb, var(--brand-accent) 55%, var(--border));
+  background: var(--blue-tint);
+  color: var(--blue-dark);
+}
+
+/* Pixel-art Window Viewport */
+.cozy-window-viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #1b1613;
+  overflow: hidden;
+}
+
+.cozy-window-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: auto;
+  animation: cozy-scene-fade 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes cozy-scene-fade {
+  from {
+    opacity: 0.72;
+    transform: scale(1.012);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.cozy-window-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, #241c17 0%, #3a2a1f 55%, #1c222d 100%);
+  color: #f4ece3;
+}
+
+.cozy-window-fallback strong {
+  font-family: "Prompt", "IBM Plex Sans Thai", sans-serif;
+  font-size: 20px;
+}
+
+.cozy-window-fallback span {
+  font-size: 13px;
+  color: #d6c5b3;
+}
+
+/* Warm ambient desk lamp glow (compositor opacity only) */
+.cozy-window-lamp-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 68% 58%,
+    rgba(255, 193, 94, 0.34) 0%,
+    rgba(232, 134, 62, 0.14) 34%,
+    transparent 68%
+  );
+  mix-blend-mode: screen;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cozy-window-viewport.is-lamp-on .cozy-window-lamp-glow {
+  opacity: 1;
+}
+
+/* Measured bottom scrim for >= 4.5:1 text readability across all 3 lighting moods */
+.cozy-window-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(18, 14, 12, 0.9) 0%,
+    rgba(18, 14, 12, 0.56) 34%,
+    rgba(18, 14, 12, 0.08) 64%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.cozy-window-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding: clamp(16px, 2.4vw, 26px);
+  color: #f8f4ee;
+}
+
+.cozy-window-overlay-copy {
+  min-width: 0;
+  max-width: 52ch;
+}
+
+.cozy-window-overlay-copy h1 {
+  margin: 0 0 6px;
+  color: #ffffff;
+  font-family: "Prompt", "IBM Plex Sans Thai", sans-serif;
+  font-size: clamp(20px, 2.3vw, 28px);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.cozy-window-overlay-copy p {
+  margin: 0;
+  color: rgba(248, 244, 238, 0.88);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.cozy-window-overlay-time {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cozy-window-overlay-time time {
+  color: #ffffff;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: clamp(24px, 2.8vw, 34px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.cozy-window-overlay-time span {
+  margin-top: 4px;
+  color: rgba(248, 244, 238, 0.8);
+  font-size: 12px;
+}
+
+/* 3-Station Mode Explorer beneath the window */
+.cozy-window-stations {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  border-top: 1px solid var(--border);
+  background: var(--bg-muted);
+}
+
+.cozy-window-station-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border);
+}
+
+.cozy-window-station-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 0;
+  border-right: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.cozy-window-station-tab:last-child {
+  border-right: 0;
+}
+
+.cozy-window-station-tab:hover:not(.is-active) {
+  background: var(--hover);
+  color: var(--text-primary);
+}
+
+.cozy-window-station-tab.is-active {
+  background: var(--portal-raised);
+  color: var(--blue-dark);
+  box-shadow: inset 0 -2px var(--brand-accent);
+}
+
+.cozy-window-station-num {
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.78;
+}
+
+.cozy-window-station-detail {
+  padding: 16px 18px 18px;
+  background: var(--portal-raised);
+  flex: 1;
+}
+
+.cozy-window-station-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-bottom: 6px;
+}
+
+.cozy-window-station-head strong {
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cozy-window-station-head span {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.cozy-window-station-detail p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+/* Right Column: Clean Auth Panel */
+.cozy-window-auth {
+  display: flex;
+  flex-direction: column;
+}
+
+.cozy-window-auth-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  height: 100%;
+  padding: clamp(24px, 3vw, 36px);
+  background: var(--portal-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--portal-radius);
+}
+
+.cozy-window-auth-kicker {
+  margin: 0;
+  color: var(--blue-dark);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cozy-window-auth-title {
+  margin: -10px 0 0;
+  color: var(--text-primary);
+  font-family: "Prompt", "IBM Plex Sans Thai", sans-serif;
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.cozy-window-auth-desc {
+  margin: -6px 0 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.cozy-window-steps {
+  display: grid;
+  gap: 14px;
+  padding: 18px 0;
+  border-block: 1px solid var(--border);
+}
+
+.cozy-window-step {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.cozy-window-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--blue-dark);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cozy-window-step strong {
+  display: block;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.cozy-window-step span {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.cozy-window-google-btn {
+  min-height: 48px;
+  padding: 12px 18px;
+  border-radius: var(--portal-control-radius);
+  border: 1px solid var(--border);
+  background: var(--bg-muted);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cozy-window-google-btn:hover {
+  border-color: var(--brand-accent);
+  background: var(--hover);
+}
+
+.cozy-window-privacy {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.cozy-window-privacy a {
+  color: var(--blue-dark);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Responsive */
+@media (max-width: 980px) {
+  .cozy-window-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .cozy-window-topbar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .cozy-window-topbar-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .cozy-window-overlay {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .cozy-window-overlay-time {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .cozy-window-station-tabs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cozy-window-station-tab {
+    justify-content: flex-start;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .cozy-window-station-tab:last-child {
+    border-bottom: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cozy-window-art {
+    animation: none;
+  }
+
+  .login-variant-btn,
+  .cozy-window-time-btn,
+  .cozy-window-lamp-btn,
+  .cozy-window-lamp-glow,
+  .cozy-window-station-tab {
+    transition: none;
+  }
+}

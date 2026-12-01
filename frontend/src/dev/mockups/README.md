@@ -6,11 +6,11 @@
 
 รันด้วย `npm run dev` แล้วกด `Ctrl + Alt + W` บนหน้าหลักขณะที่ไม่ได้พิมพ์ในช่อง input/textarea หรือพื้นที่แก้ไขข้อความ จะเปิด preview ในหน้าต่างใหม่ กดปุ่ม Mockup เพื่อเลือกตัวอย่างที่มีอยู่
 
-กด `Ctrl + Alt + A` เพื่อเปิดตัวอย่าง AI Mode โดยตรง (นอกช่องพิมพ์เช่นกัน)
+กด `Ctrl + Alt + L` เพื่อสลับเข้า/ออกหน้าตัวอย่าง Login Mockup (เปิด Concept 2 เป็นค่าเริ่มต้น และกดซ้ำเพื่อกลับหน้า Login ปกติ)
 
-กด `Ctrl + Alt + 7` เพื่อเปิดตัวอย่าง Focus 7 วันโดยตรง หรือเลือก `seven day focus` จากรายการ Mockup ตัวอย่างนี้แสดงไฟล์ HTML ต้นฉบับในกรอบแยก เพื่อรักษารูปแบบและการโต้ตอบของต้นฉบับ
+กด `Ctrl + Alt + 2` เพื่อเปิด **Login Concept 2 (Cozy Desk)** โดยตรง และกด `Ctrl + Alt + 5` เพื่อเปิด **Login Concept 5 (Bento Gateway)** โดยตรง
 
-เพิ่ม Activity mockup ด้วยชื่อ `activity-mode-<ชื่อ>-mockup.jsx` ในโฟลเดอร์นี้ โดย export default component ระบบ lazy `import.meta.glob` ใน `dev-mockups-entry.jsx` จะพบให้อัตโนมัติ และโหลดไฟล์เมื่อเปิดตัวอย่างนั้นเท่านั้น
+เพิ่ม Activity mockup ด้วยชื่อ `activity-mode-<ชื่อ>-mockup.jsx` หรือ Login mockup ด้วยชื่อ `login-<ชื่อ>-mockup.jsx` ในโฟลเดอร์นี้ โดย export default component ระบบ lazy `import.meta.glob` ใน `dev-mockups-entry.jsx` จะพบให้อัตโนมัติ และโหลดไฟล์เมื่อเปิดตัวอย่างนั้นเท่านั้น
 
 ## ขอบเขต production
 

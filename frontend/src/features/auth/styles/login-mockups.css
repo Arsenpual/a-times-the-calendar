@@ -1,0 +1,1433 @@
+/* Interactive Login Concept Mockups (scoped strictly to .lm-* and .login-screen--mockup).
+   Original .login-screen, .login-layout, and .login-card rules stay completely untouched. */
+
+.login-screen--mockup {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  min-height: 100%;
+  padding: clamp(20px, 3.6vw, 44px) clamp(16px, 4vw, 48px) 92px;
+  font-family: "IBM Plex Sans Thai", "Google Sans", sans-serif;
+}
+
+.lm-shell {
+  width: 100%;
+  max-width: 1180px;
+  margin: auto;
+  animation: lm-fade-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes lm-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Shared typography & sign-in controls across concepts */
+.lm-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.lm-headline {
+  margin: 0;
+  color: var(--text-primary);
+  font-family: "Prompt", "IBM Plex Sans Thai", sans-serif;
+  font-size: clamp(26px, 3vw, 38px);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.lm-lead {
+  margin: 12px 0 0;
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 1.7;
+  max-width: 52ch;
+}
+
+.lm-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.lm-mono {
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.lm-wordmark {
+  width: 128px;
+  display: block;
+}
+
+.lm-wordmark--lg {
+  width: 168px;
+}
+
+.lm-signin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--portal-control-radius);
+  background: var(--portal-raised);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.lm-signin-btn:hover {
+  background: var(--hover);
+  border-color: var(--text-secondary);
+}
+
+.lm-signin-btn:active {
+  transform: translateY(1px);
+}
+
+.lm-signin-btn--primary {
+  border-color: var(--portal-action);
+  background: var(--portal-action);
+  color: var(--portal-on-action);
+}
+
+.lm-signin-btn--primary:hover {
+  background: color-mix(in srgb, var(--portal-action) 88%, var(--brand-ink));
+  border-color: color-mix(in srgb, var(--portal-action) 88%, var(--brand-ink));
+}
+
+.lm-signin-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: #ffffff;
+  flex-shrink: 0;
+}
+
+.lm-signin-icon {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.lm-privacy {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.lm-privacy a {
+  color: var(--blue-dark);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.lm-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+}
+
+.lm-segmented button {
+  min-height: 32px;
+  padding: 5px 11px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.lm-segmented button:hover {
+  color: var(--text-primary);
+}
+
+.lm-segmented button.is-active {
+  background: var(--portal-raised);
+  color: var(--text-primary);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}
+
+/* ============================================================================
+   CONCEPT 1: LIVING TIME SPINE
+   ============================================================================ */
+.lm-spine-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(320px, 400px);
+  gap: clamp(24px, 4vw, 56px);
+  align-items: stretch;
+}
+
+.lm-spine-stage {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  padding: clamp(22px, 3vw, 32px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--portal-raised);
+  transition: background-color 200ms ease, border-color 200ms ease;
+}
+
+.lm-spine-stage[data-period="morning"] {
+  background: linear-gradient(155deg, color-mix(in srgb, #f59e0b 8%, var(--portal-raised)) 0%, var(--portal-raised) 55%);
+}
+
+.lm-spine-stage[data-period="afternoon"] {
+  background: linear-gradient(155deg, color-mix(in srgb, var(--brand-accent) 7%, var(--portal-raised)) 0%, var(--portal-raised) 55%);
+}
+
+.lm-spine-stage[data-period="evening"] {
+  background: linear-gradient(155deg, color-mix(in srgb, #6366f1 9%, var(--portal-raised)) 0%, var(--portal-raised) 60%);
+}
+
+.lm-spine-stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.lm-spine-clock-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.lm-spine-clock-readout strong {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+
+.lm-spine-clock-readout span {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.lm-spine-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  padding: 6px 0 4px;
+}
+
+.lm-spine-hours {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-top: 26px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  text-align: right;
+  padding-right: 6px;
+}
+
+.lm-spine-day-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lm-spine-day-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-secondary);
+  padding: 0 2px;
+}
+
+.lm-spine-day-label.is-today {
+  color: var(--brand-accent);
+  font-weight: 700;
+}
+
+.lm-spine-track {
+  position: relative;
+  height: 224px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  overflow: hidden;
+}
+
+.lm-spine-block {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 5px 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), border-color 150ms ease, opacity 150ms ease;
+}
+
+.lm-spine-block:hover {
+  transform: translateY(-1px);
+  border-color: var(--text-primary);
+}
+
+.lm-spine-block.is-selected {
+  border-color: var(--text-primary);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+}
+
+.lm-spine-block-title {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lm-spine-block-time {
+  font-size: 10px;
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+.lm-spine-block--focus {
+  background: color-mix(in srgb, var(--brand-accent) 20%, var(--portal-raised));
+  color: var(--text-primary);
+}
+
+.lm-spine-block--work {
+  background: color-mix(in srgb, #2563eb 15%, var(--portal-raised));
+  color: var(--text-primary);
+}
+
+.lm-spine-block--health {
+  background: color-mix(in srgb, #16a34a 17%, var(--portal-raised));
+  color: var(--text-primary);
+}
+
+.lm-spine-block--rest {
+  background: color-mix(in srgb, #7c3aed 14%, var(--portal-raised));
+  color: var(--text-primary);
+}
+
+.lm-spine-now-line {
+  position: absolute;
+  left: 44px;
+  right: 0;
+  height: 2px;
+  background: var(--brand-accent);
+  pointer-events: none;
+  transition: top 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 3;
+}
+
+.lm-spine-now-tag {
+  position: absolute;
+  left: 0;
+  top: -9px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--brand-accent);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.lm-spine-inspector {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.lm-spine-inspector h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.lm-spine-inspector p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.lm-spine-ratio {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 190px;
+}
+
+.lm-spine-ratio-bar {
+  display: flex;
+  height: 7px;
+  border-radius: 3px;
+  overflow: hidden;
+  gap: 2px;
+}
+
+.lm-spine-ratio-legend {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.lm-spine-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  padding: clamp(26px, 3.2vw, 38px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--portal-raised);
+  box-shadow: var(--portal-shadow);
+}
+
+.lm-spine-meta-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 16px 0;
+  border-block: 1px solid var(--border);
+  list-style: none;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.lm-spine-meta-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lm-spine-meta-list strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* ============================================================================
+   CONCEPT 2: MULTI-MODE PORTAL SWITCHER
+   ============================================================================ */
+.lm-modes-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(320px, 390px);
+  gap: clamp(24px, 4vw, 52px);
+  align-items: stretch;
+}
+
+.lm-modes-showcase {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: clamp(22px, 3vw, 30px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--portal-raised);
+}
+
+.lm-modes-tabbar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.lm-modes-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.lm-modes-tab:hover {
+  color: var(--text-primary);
+}
+
+.lm-modes-tab.is-active {
+  background: var(--portal-raised);
+  color: var(--brand-accent);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}
+
+.lm-modes-canvas {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  min-height: 310px;
+}
+
+.lm-modes-summary-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.lm-modes-summary-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.lm-modes-summary-head span {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.lm-modes-bars {
+  display: grid;
+  gap: 12px;
+}
+
+.lm-modes-bar-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.lm-modes-bar-track {
+  height: 10px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--border) 55%, transparent);
+  overflow: hidden;
+}
+
+.lm-modes-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+}
+
+.lm-modes-reminder-list {
+  display: grid;
+  gap: 8px;
+}
+
+.lm-modes-reminder-item {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--portal-raised);
+  color: var(--text-primary);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.lm-modes-reminder-item:hover {
+  border-color: var(--brand-accent);
+}
+
+.lm-modes-reminder-item.is-done {
+  opacity: 0.65;
+}
+
+.lm-modes-reminder-item.is-done strong {
+  text-decoration: line-through;
+}
+
+.lm-modes-checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  border: 1.5px solid var(--brand-accent);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.lm-modes-reminder-item.is-done .lm-modes-checkbox {
+  background: var(--brand-accent);
+}
+
+.lm-modes-mini-room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 176px;
+  gap: 16px;
+  align-items: stretch;
+}
+
+.lm-modes-room-svg-wrap {
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #232a36;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 196px;
+}
+
+.lm-modes-room-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lm-modes-room-btn {
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--portal-raised);
+  color: var(--text-primary);
+  text-align: left;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.lm-modes-room-btn strong {
+  display: block;
+  font-size: 13px;
+}
+
+.lm-modes-room-btn span {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-secondary);
+}
+
+.lm-modes-room-btn.is-active {
+  border-color: var(--brand-accent);
+  background: color-mix(in srgb, var(--brand-accent) 9%, var(--portal-raised));
+}
+
+.lm-modes-ai-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lm-modes-ai-prompt-btn {
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--portal-raised);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lm-modes-ai-prompt-btn.is-active {
+  border-color: var(--brand-accent);
+  color: var(--brand-accent);
+}
+
+.lm-modes-ai-reply {
+  padding: 14px 16px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--portal-raised);
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text-primary);
+}
+
+.lm-modes-ai-reply ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--text-secondary);
+}
+
+.lm-modes-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.lm-modes-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 22px;
+  padding: clamp(26px, 3vw, 36px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--portal-raised);
+  box-shadow: var(--portal-shadow);
+}
+
+/* ============================================================================
+   CONCEPT 3: COZY DESK WINDOW (100% Code-Crafted Pixel/Architectural Scene)
+   ============================================================================ */
+.lm-cozy-frame {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 400px);
+  gap: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, #1c1c1a 22%, var(--border));
+  box-shadow: 0 20px 54px rgb(15 23 42 / 18%);
+  min-height: 540px;
+}
+
+.lm-cozy-room {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24px 28px;
+  color: #f8fafc;
+  overflow: hidden;
+  transition: background 240ms ease;
+}
+
+.lm-cozy-room[data-time="morning"] {
+  background: linear-gradient(180deg, #3c546e 0%, #2d3e50 56%, #29231f 56%, #1f1a17 100%);
+}
+
+.lm-cozy-room[data-time="sunset"] {
+  background: linear-gradient(180deg, #4b3143 0%, #3a2733 56%, #281f1b 56%, #1c1513 100%);
+}
+
+.lm-cozy-room[data-time="night"] {
+  background: linear-gradient(180deg, #1b2236 0%, #151b2b 56%, #1c1816 56%, #12100f 100%);
+}
+
+.lm-cozy-room-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lm-cozy-clock {
+  font-family: "Silkscreen", ui-monospace, monospace;
+  font-size: 20px;
+  letter-spacing: 0.04em;
+  color: #fff7ed;
+}
+
+.lm-cozy-clock small {
+  display: block;
+  margin-top: 3px;
+  font-family: "IBM Plex Sans Thai", sans-serif;
+  font-size: 12px;
+  color: rgb(255 247 237 / 72%);
+  letter-spacing: 0;
+}
+
+.lm-cozy-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.lm-cozy-btn-group {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 7px;
+  background: rgb(15 23 42 / 48%);
+  border: 1px solid rgb(255 255 255 / 14%);
+}
+
+.lm-cozy-btn-group button,
+.lm-cozy-lamp-btn {
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: rgb(248 250 252 / 78%);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lm-cozy-btn-group button.is-active {
+  background: #e8703f;
+  color: #171c19;
+}
+
+.lm-cozy-lamp-btn {
+  background: rgb(15 23 42 / 48%);
+  border: 1px solid rgb(255 255 255 / 14%);
+  color: #fde68a;
+}
+
+.lm-cozy-lamp-btn[aria-pressed="false"] {
+  color: rgb(248 250 252 / 70%);
+}
+
+.lm-cozy-scene-wrap {
+  position: relative;
+  z-index: 2;
+  margin: 14px 0;
+}
+
+.lm-cozy-scene-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid rgb(255 255 255 / 12%);
+}
+
+.lm-cozy-room-foot {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: rgb(248 250 252 / 76%);
+}
+
+.lm-cozy-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  padding: clamp(28px, 3.4vw, 40px);
+  background: var(--portal-raised);
+  border-left: 1px solid var(--border);
+}
+
+/* ============================================================================
+   CONCEPT 4: SWISS HOROLOGY BLUEPRINT
+   ============================================================================ */
+.lm-horology {
+  border: 1px solid var(--horo-border);
+  border-radius: 8px;
+  background: var(--horo-bg);
+  color: var(--horo-ink);
+  --horo-bg: #faf9f5;
+  --horo-surface: #ffffff;
+  --horo-ink: #141413;
+  --horo-muted: #64635c;
+  --horo-border: #d8d6ce;
+  --horo-accent: #c84b24;
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+
+.lm-horology[data-surface="dark"] {
+  --horo-bg: #141715;
+  --horo-surface: #1b201d;
+  --horo-ink: #f3f2ed;
+  --horo-muted: #a6aba3;
+  --horo-border: #313934;
+  --horo-accent: #ee7a49;
+}
+
+.lm-horology-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 28px;
+  border-bottom: 1px solid var(--horo-border);
+  font-size: 12px;
+  color: var(--horo-muted);
+}
+
+.lm-horology-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lm-horology-toggle {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--horo-border);
+  border-radius: 4px;
+  background: var(--horo-surface);
+  color: var(--horo-ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lm-horology-toggle:hover {
+  border-color: var(--horo-accent);
+}
+
+.lm-horology-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 410px);
+}
+
+.lm-horology-left {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 28px;
+  padding: clamp(28px, 4vw, 48px);
+  border-right: 1px solid var(--horo-border);
+}
+
+.lm-horology-time {
+  margin: 0;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: clamp(46px, 6.2vw, 76px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--horo-ink);
+}
+
+.lm-horology-date-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--horo-muted);
+}
+
+.lm-horology-week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-top: 1px solid var(--horo-border);
+  border-bottom: 1px solid var(--horo-border);
+}
+
+.lm-horology-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 4px;
+  border: 0;
+  border-right: 1px solid var(--horo-border);
+  background: transparent;
+  color: var(--horo-muted);
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.lm-horology-day:last-child {
+  border-right: 0;
+}
+
+.lm-horology-day:hover {
+  background: color-mix(in srgb, var(--horo-ink) 4%, transparent);
+  color: var(--horo-ink);
+}
+
+.lm-horology-day.is-selected {
+  background: var(--horo-accent);
+  color: #ffffff;
+}
+
+.lm-horology-day strong {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lm-horology-day span {
+  font-size: 11px;
+}
+
+.lm-horology-day-note {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--horo-muted);
+}
+
+.lm-horology-day-note strong {
+  color: var(--horo-ink);
+}
+
+.lm-horology-right {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  padding: clamp(28px, 4vw, 44px);
+  background: var(--horo-surface);
+}
+
+.lm-horology-title {
+  margin: 0;
+  font-family: "Prompt", "IBM Plex Sans Thai", sans-serif;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--horo-ink);
+  text-wrap: balance;
+}
+
+.lm-horology-desc {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--horo-muted);
+}
+
+.lm-horology-signin {
+  border-color: var(--horo-border);
+  background: var(--horo-bg);
+  color: var(--horo-ink);
+}
+
+.lm-horology-signin:hover {
+  border-color: var(--horo-accent);
+  background: var(--horo-surface);
+}
+
+.lm-horology-privacy {
+  color: var(--horo-muted);
+}
+
+.lm-horology-privacy a {
+  color: var(--horo-accent);
+}
+
+/* ============================================================================
+   CONCEPT 5: DAILY BRIEFING CHECK-IN
+   ============================================================================ */
+.lm-briefing-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(330px, 420px);
+  gap: clamp(24px, 4vw, 56px);
+  align-items: start;
+}
+
+.lm-briefing-desk {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: clamp(24px, 3.2vw, 36px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--portal-raised);
+}
+
+.lm-briefing-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.lm-briefing-cycles {
+  display: grid;
+  gap: 8px;
+}
+
+.lm-briefing-cycle-btn {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-primary);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.lm-briefing-cycle-btn:hover {
+  border-color: var(--text-secondary);
+}
+
+.lm-briefing-cycle-btn.is-active {
+  border-color: var(--brand-accent);
+  background: color-mix(in srgb, var(--brand-accent) 7%, var(--portal-raised));
+}
+
+.lm-briefing-cycle-num {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--brand-accent);
+}
+
+.lm-briefing-cycle-btn strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.lm-briefing-cycle-btn small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.lm-briefing-cycle-time {
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.lm-briefing-detail {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.lm-briefing-detail h4 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.lm-briefing-detail p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--text-secondary);
+}
+
+.lm-briefing-card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: clamp(26px, 3vw, 36px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--portal-raised);
+  box-shadow: var(--portal-shadow);
+}
+
+.lm-briefing-steps {
+  display: grid;
+  gap: 12px;
+  padding: 16px 0;
+  border-block: 1px solid var(--border);
+}
+
+.lm-briefing-step {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.lm-briefing-step-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.lm-briefing-step.is-current .lm-briefing-step-index {
+  border-color: var(--brand-accent);
+  background: var(--brand-accent);
+  color: #ffffff;
+}
+
+.lm-briefing-step strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+
+.lm-briefing-step span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.lm-briefing-disclosure-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lm-briefing-disclosure-btn:hover {
+  color: var(--text-primary);
+}
+
+.lm-briefing-disclosure-body {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+
+/* ============================================================================
+   FLOATING TOGGLE DOCK (Switches between Original Login & Mockups 1-5)
+   ============================================================================ */
+.lm-toggle-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100vw - 24px);
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--portal-raised) 94%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 30px rgb(28 28 26 / 14%);
+  font-family: "IBM Plex Sans Thai", "Google Sans", sans-serif;
+}
+
+.lm-toggle-dock.is-collapsed {
+  left: auto;
+  right: 16px;
+  transform: none;
+}
+
+.lm-toggle-scroll {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.lm-toggle-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.lm-toggle-btn {
+  min-height: 34px;
+  padding: 6px 11px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.lm-toggle-btn:hover {
+  background: var(--hover);
+  color: var(--text-primary);
+}
+
+.lm-toggle-btn.is-active {
+  background: var(--portal-action);
+  color: var(--portal-on-action);
+}
+
+.lm-toggle-btn--switch {
+  border-color: var(--border);
+  background: var(--bg);
+  color: var(--text-primary);
+}
+
+.lm-toggle-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--border);
+  flex-shrink: 0;
+}
+
+.lm-toggle-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 34px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.lm-toggle-icon-btn:hover {
+  background: var(--hover);
+  color: var(--text-primary);
+}
+
+/* Responsive adjustments */
+@media (max-width: 960px) {
+  .lm-spine-layout,
+  .lm-modes-layout,
+  .lm-cozy-frame,
+  .lm-horology-grid,
+  .lm-briefing-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lm-cozy-card {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .lm-horology-left {
+    border-right: 0;
+    border-bottom: 1px solid var(--horo-border);
+  }
+}
+
+@media (max-width: 640px) {
+  .login-screen--mockup {
+    padding: 16px 12px 88px;
+  }
+
+  .lm-modes-tabbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lm-modes-mini-room {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lm-spine-board {
+    grid-template-columns: 34px repeat(5, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .lm-spine-inspector {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lm-toggle-dock {
+    bottom: 10px;
+    padding: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lm-shell,
+  .lm-spine-now-line,
+  .lm-spine-block,
+  .lm-signin-btn {
+    animation: none;
+    transition: none;
+  }
+}
