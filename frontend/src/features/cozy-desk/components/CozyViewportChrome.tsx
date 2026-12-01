@@ -16,6 +16,7 @@ import {
   isRoomNotebookInteractableId,
   ROOM_NOTEBOOK_INTERACTABLE_TO_ROOM,
 } from '../game/houseMap';
+import { isLocalDevAssistantsEnabled } from '../lib/devAssistantsGate';
 import type {
   CameraCommand,
   CameraPresetId,
@@ -292,7 +293,9 @@ export function CozyBottomActionBar({
               : zone === 'living'
                 ? 'นั่งพักบนโซฟา ดูทีวี YouTube เดินไปฝั่งซ้ายเข้าห้องนอนใหญ่ หรือเดินลงด้านล่างเข้าห้องครัว'
                 : zone === 'office'
-                  ? 'ห้องทำงาน — เดินเข้าใกล้ มีน่า, Antigravity หรือ Google AI Studio เพื่อคุยงาน หรือเดินลงด้านล่างเข้าห้องออกกำลังกาย'
+                  ? isLocalDevAssistantsEnabled()
+                    ? 'ห้องทำงาน — เดินเข้าใกล้ มีน่า, Antigravity หรือ Google AI Studio เพื่อคุยงาน หรือเดินลงด้านล่างเข้าห้องออกกำลังกาย'
+                    : 'ห้องทำงาน — เดินเข้าใกล้ มีน่า เพื่อคุยงาน เปิดกระดานโน้ต หรือเดินลงด้านล่างเข้าห้องออกกำลังกาย'
                   : zone === 'gym'
                     ? 'ห้องออกกำลังกาย — กด E หรือคลิกที่แร็คบาร์เบลฝั่งซ้ายบนเพื่อยกน้ำหนัก หรือเดินสำรวจอุปกรณ์ออกกำลังกายรอบห้อง'
                     : zone === 'kitchen'
@@ -526,7 +529,12 @@ export function CozyWorldToastAndHelp({
               <strong className="text-[#FAF6F0]">ปุ่ม E หรือคลิกสิ่งของ:</strong> โต้ตอบกาแฟ โซฟา ทีวี (YouTube) กระดานโน้ต (Google Tasks) โต๊ะเอกสารกลางห้อง (Google Drive) ตู้ไปรษณีย์ริมถนน (Gmail) โต๊ะข้างเตียงห้องนอน (ภารกิจการนอน .json + AI) หน้าต่าง หรือชั้นหนังสือ
             </li>
             <li>
-              <strong className="text-[#FAF6F0]">ทีม AI ในห้องทำงาน (มีน่า / Antigravity / Google AI Studio):</strong> เดินเข้าใกล้รัศมีตัวละครเพื่อดูป้ายสถานะ Token, งานที่กำลังทำ หรือเหตุผลเมื่อใช้งานไม่ได้ แล้วกด E หรือคลิกที่โต๊ะเพื่อเปิดใช้งาน
+              <strong className="text-[#FAF6F0]">
+                {isLocalDevAssistantsEnabled()
+                  ? 'ทีม AI ในห้องทำงาน (มีน่า / Antigravity / Google AI Studio):'
+                  : 'ผู้ช่วย AI ในห้องทำงาน (มีน่า):'}
+              </strong>{' '}
+              เดินเข้าใกล้รัศมีตัวละครเพื่อดูป้ายสถานะ Token, งานที่กำลังทำ หรือเหตุผลเมื่อใช้งานไม่ได้ แล้วกด E หรือคลิกที่โต๊ะเพื่อเปิดใช้งาน
             </li>
             <li>
               <strong className="text-[#FAF6F0]">ซูมและเลือกจุดโฟกัสกล้อง:</strong> หมุนลูกกลิ้งเมาส์ (หรือปุ่ม +/-) เพื่อซูม, ลากบนแผนที่หรือคลิกขวาเพื่อเลือกจุดโฟกัสเอง, กด 0 ดูทั้งบ้าน, กด F แสดงแมพทั้งแมพแบบเต็มจอ หรือกด C เพื่อกลับมาตามตัวละคร

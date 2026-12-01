@@ -22,6 +22,11 @@ import {
   type GoogleTaskListWithTasks,
 } from '../api/tasksApi';
 import { cozyApiFetch } from '../api/cozyApi';
+import {
+  isAssistantAvailableInCurrentEnv,
+  isLocalDevAssistantsEnabled,
+  LOCAL_DEV_ONLY_MESSAGE,
+} from '../lib/devAssistantsGate';
 
 
 export function useCozyTaskDeliveryAndScheduler(ctx: any) {
@@ -106,9 +111,11 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
           setAssistantMood((curr) => (curr === 'greeting' ? 'idle' : curr));
         }, 2000);
       } else if (delivery.assistantId === 'antigravity') {
+        if (!isLocalDevAssistantsEnabled()) return;
         setDeliveredChatTaskAgy(delivery);
         setIsAntigravityOpen(true);
       } else {
+        if (!isLocalDevAssistantsEnabled()) return;
         setDeliveredChatTaskAiStudio(delivery);
         setIsAiStudioOpen(true);
       }
@@ -226,6 +233,8 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
       if (assistantId === 'mina') {
         setGameState('WORKING');
         setMinaSummonCommand({ id: Date.now(), mode: 'chat_then_walk' });
+      } else if (!isLocalDevAssistantsEnabled()) {
+        showToast(LOCAL_DEV_ONLY_MESSAGE, 'house');
       } else if (assistantId === 'antigravity') {
         setIsAntigravityOpen(true);
       } else {
@@ -264,6 +273,12 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
 
       const shortTitle = task.title.length > 36 ? `${task.title.slice(0, 36)}…` : task.title;
       const meta = parseMinaTaskMeta(task);
+      if (!isAssistantAvailableInCurrentEnv(meta.assistantId)) {
+        if (options?.triggerSource === 'manual') {
+          showToast(LOCAL_DEV_ONLY_MESSAGE, 'house');
+        }
+        return false;
+      }
       const assistantLabel = meta.assistantName;
       const refineInstruction = options?.refineInstruction?.trim() || '';
 

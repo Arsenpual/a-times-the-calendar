@@ -14,6 +14,10 @@ import type {
 } from '../types/game';
 import { soundEngine } from '../lib/sound';
 import { BOOKSHELF_TIPS } from '../lib/cozyDeskDefaults';
+import {
+  isLocalDevAssistantsEnabled,
+  LOCAL_DEV_ONLY_MESSAGE,
+} from '../lib/devAssistantsGate';
 import { useCozyGoogleAuthActions } from './useCozyGoogleAuthActions';
 
 
@@ -487,12 +491,22 @@ export function useCozyWorldInteractions(ctx: any) {
       }
 
       if (id === 'antigravity_desk') {
+        if (!isLocalDevAssistantsEnabled()) {
+          soundEngine.playInteract();
+          showToast(LOCAL_DEV_ONLY_MESSAGE, 'house');
+          return;
+        }
         soundEngine.playEnterOffice();
         setIsAntigravityOpen(true);
         return;
       }
 
       if (id === 'ai_studio_desk') {
+        if (!isLocalDevAssistantsEnabled()) {
+          soundEngine.playInteract();
+          showToast(LOCAL_DEV_ONLY_MESSAGE, 'house');
+          return;
+        }
         soundEngine.playEnterOffice();
         setIsAiStudioOpen(true);
         return;

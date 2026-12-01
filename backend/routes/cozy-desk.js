@@ -76,18 +76,44 @@ function createCozyDeskRouter({
       : (...args) => require("../lib/gemini-api.js").generateContentStream(...args);
   const router = express.Router();
 
+  const isLoopbackAddress = (addr) => {
+    const clean = String(addr || "").trim().toLowerCase();
+    return clean === "127.0.0.1" || clean === "::1" || clean === "::ffff:127.0.0.1";
+  };
+
+  const isLocalhostHost = (rawHost) => {
+    const host = String(rawHost || "")
+      .trim()
+      .toLowerCase()
+      .replace(/^\[([^\]]+)\](:\d+)?$/, "$1")
+      .split(":")[0];
+    return host === "localhost" || host === "127.0.0.1" || host === "::1";
+  };
+
+  const isLocalDevRequest = (req) => {
+    if (env.RENDER || env.K_SERVICE || env.FIREBASE_CONFIG) return false;
+    const rawHost = req.headers?.["x-forwarded-host"] || req.hostname || req.headers?.host || "";
+    if (!isLocalhostHost(rawHost)) return false;
+    const forwardedFor = req.headers?.["x-forwarded-for"];
+    if (forwardedFor) {
+      const ips = String(forwardedFor).split(",").map((s) => s.trim()).filter(Boolean);
+      if (ips.length === 0 || !ips.every(isLoopbackAddress)) return false;
+    }
+    const remoteIp = req.socket?.remoteAddress || req.ip || "";
+    return isLoopbackAddress(remoteIp);
+  };
+
+  const requireLocalDevOnly = (req, res, next) => {
+    if (isLocalDevRequest(req)) return next();
+    return res.status(403).json({
+      code: "LOCAL_DEV_ONLY",
+      error: "ฟีเจอร์ Antigravity และ Google AI Studio เปิดให้ใช้งานเฉพาะนักพัฒนาบน localhost เท่านั้นครับ",
+    });
+  };
+
   const isLocalhostRequest = (req) => {
     if (hasCustomGenerateContent) return false;
-    const host = String(req.hostname || req.headers?.host || "").toLowerCase().split(":")[0];
-    if (host !== "localhost" && host !== "127.0.0.1" && host !== "::1" && host !== "[::1]") {
-      return false;
-    }
-    const remoteIp = String(req.socket?.remoteAddress || req.ip || "").toLowerCase();
-    return (
-      remoteIp === "127.0.0.1" ||
-      remoteIp === "::1" ||
-      remoteIp === "::ffff:127.0.0.1"
-    );
+    return isLocalDevRequest(req);
   };
 
   const cozyAiLimiter = rateLimit({
@@ -719,7 +745,7 @@ function createCozyDeskRouter({
     return sanitized;
   }
 
-  router.post("/aistudio/chat", cozyAiLimiter, async (req, res) => {
+  router.post("/aistudio/chat", requireLocalDevOnly, cozyAiLimiter, async (req, res) => {
     const body = req.body ?? {};
     const mode = body.mode === "build" || body.mode === "schema" ? body.mode : "prompt";
     const selectedModel =
@@ -837,7 +863,7 @@ function createCozyDeskRouter({
     }
   });
 
-  router.get("/antigravity/status", async (_req, res) => {
+  router.get("/antigravity/status", requireLocalDevOnly, async (_req, res) => {
     const files = await listSafeWorkspaceFiles();
     res.json({
       ok: true,
@@ -851,7 +877,7 @@ function createCozyDeskRouter({
     });
   });
 
-  router.post("/antigravity/chat", cozyAiLimiter, async (req, res) => {
+  router.post("/antigravity/chat", requireLocalDevOnly, cozyAiLimiter, async (req, res) => {
     const body = req.body ?? {};
     const mode = body.mode === "workspace" || body.mode === "arch" ? body.mode : "code";
     const requestedFiles = Array.isArray(body.focusFiles)
@@ -1037,7 +1063,10 @@ function createCozyDeskRouter({
             const rawNotes = typeof args.notes === "string" && args.notes.trim() ? args.notes.trim().slice(0, 1000) : undefined;
             const rawDue = typeof args.dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(args.dueDate.trim()) ? args.dueDate.trim() : undefined;
             const assignToMina = args.assignToMina === true;
-            const rawAssistantId = args.assistantId === "antigravity" || args.assistantId === "ai_studio" ? args.assistantId : "mina";
+            const rawAssistantId =
+              isLocalDevRequest(req) && (args.assistantId === "antigravity" || args.assistantId === "ai_studio")
+                ? args.assistantId
+                : "mina";
             const rawScheduledTime =
               typeof args.scheduledTime === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(args.scheduledTime.trim())
                 ? args.scheduledTime.trim()
@@ -1096,6 +1125,12 @@ function createCozyDeskRouter({
     const body = req.body ?? {};
     const assistantId =
       body.assistantId === "antigravity" || body.assistantId === "ai_studio" ? body.assistantId : "mina";
+    if ((assistantId === "antigravity" || assistantId === "ai_studio") && !isLocalDevRequest(req)) {
+      return res.status(403).json({
+        code: "LOCAL_DEV_ONLY",
+        error: "ฟีเจอร์ Antigravity และ Google AI Studio เปิดให้ใช้งานเฉพาะนักพัฒนาบน localhost เท่านั้นครับ",
+      });
+    }
     const rawTitle = typeof body.title === "string" ? body.title.trim().slice(0, 200) : "";
     if (!rawTitle) {
       return res.status(400).json({ error: "กรุณาระบุชื่องานที่ต้องการให้ผู้ช่วย AI ทำครับ" });

@@ -1037,6 +1037,76 @@ test("Cozy Desk manual sleep record normalizes time range (22.00 - 06.00) withou
   }
 });
 
+test("cozy-desk: blocks Antigravity and AI Studio for non-localhost/public requests while keeping Mina open", async () => {
+  const srv = await createTestServer({
+    generateContent: async () => ({
+      candidates: [{ content: { parts: [{ text: "ok" }] } }],
+      usageMetadata: { totalTokenCount: 10 },
+    }),
+  });
+
+  try {
+    const publicHeaders = {
+      "Content-Type": "application/json",
+      "x-test-user": "public-user",
+      "x-forwarded-host": "times-the-calendar.web.app",
+      "x-forwarded-for": "203.0.113.10",
+    };
+
+    const agyStatusPublic = await fetch(`${srv.baseUrl}/api/cozy-desk/antigravity/status`, {
+      headers: publicHeaders,
+    });
+    assert.equal(agyStatusPublic.status, 403);
+    assert.equal((await agyStatusPublic.json()).code, "LOCAL_DEV_ONLY");
+
+    const agyChatPublic = await fetch(`${srv.baseUrl}/api/cozy-desk/antigravity/chat`, {
+      method: "POST",
+      headers: publicHeaders,
+      body: JSON.stringify({ messages: [{ role: "user", text: "hi" }] }),
+    });
+    assert.equal(agyChatPublic.status, 403);
+    assert.equal((await agyChatPublic.json()).code, "LOCAL_DEV_ONLY");
+
+    const aiStudioPublic = await fetch(`${srv.baseUrl}/api/cozy-desk/aistudio/chat`, {
+      method: "POST",
+      headers: publicHeaders,
+      body: JSON.stringify({ messages: [{ role: "user", text: "hi" }] }),
+    });
+    assert.equal(aiStudioPublic.status, 403);
+    assert.equal((await aiStudioPublic.json()).code, "LOCAL_DEV_ONLY");
+
+    const execAgyPublic = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/execute-task`, {
+      method: "POST",
+      headers: publicHeaders,
+      body: JSON.stringify({ assistantId: "antigravity", title: "Review code" }),
+    });
+    assert.equal(execAgyPublic.status, 403);
+    assert.equal((await execAgyPublic.json()).code, "LOCAL_DEV_ONLY");
+
+    const execAiStudioPublic = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/execute-task`, {
+      method: "POST",
+      headers: publicHeaders,
+      body: JSON.stringify({ assistantId: "ai_studio", title: "Design prompt" }),
+    });
+    assert.equal(execAiStudioPublic.status, 403);
+    assert.equal((await execAiStudioPublic.json()).code, "LOCAL_DEV_ONLY");
+
+    const execMinaPublic = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/execute-task`, {
+      method: "POST",
+      headers: publicHeaders,
+      body: JSON.stringify({ assistantId: "mina", title: "Summarize my day" }),
+    });
+    assert.equal(execMinaPublic.status, 200);
+
+    const agyStatusLocal = await fetch(`${srv.baseUrl}/api/cozy-desk/antigravity/status`, {
+      headers: { "x-test-user": "local-dev" },
+    });
+    assert.equal(agyStatusLocal.status, 200);
+  } finally {
+    await srv.close();
+  }
+});
+
 
 
 

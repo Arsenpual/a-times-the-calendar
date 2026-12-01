@@ -10,6 +10,7 @@ import { SleepQuestModal } from './SleepQuestModal';
 import { TasksPinboardModal } from './TasksPinboardModal';
 import { TvModal } from './TvModal';
 import { soundEngine } from '../lib/sound';
+import { isLocalDevAssistantsEnabled } from '../lib/devAssistantsGate';
 import type {
   ClockDayActivityItem,
   ClockNextActivityCountdown,
@@ -271,46 +272,50 @@ export function CozyModalsLayer({
           }}
         />
       )}
-      <AntigravityModal
-        isOpen={isAntigravityOpen}
-        statusSnapshot={characterStatuses.antigravity}
-        incomingTaskDelivery={deliveredChatTaskAgy}
-        onTaskActivityChange={(activity) =>
-          handleUpdateCharacterActivity('antigravity', activity)
-        }
-        onBackgroundComplete={(taskSummary) => {
-          showToast(`Antigravity ทำงานเสร็จแล้ว: ${taskSummary}`, 'house');
-        }}
-        onRefreshStatus={() => void fetchCharacterStatuses()}
-        onSaveToDrive={(payload) => {
-          soundEngine.playInteract();
-          setSaveToDriveRequest(payload);
-        }}
-        onClose={() => {
-          soundEngine.playInteract();
-          setIsAntigravityOpen(false);
-        }}
-      />
-      <AiStudioModal
-        isOpen={isAiStudioOpen}
-        statusSnapshot={characterStatuses.ai_studio}
-        incomingTaskDelivery={deliveredChatTaskAiStudio}
-        onTaskActivityChange={(activity) =>
-          handleUpdateCharacterActivity('ai_studio', activity)
-        }
-        onBackgroundComplete={(taskSummary) => {
-          showToast(`Google AI Studio ทำงานเสร็จแล้ว: ${taskSummary}`, 'house');
-        }}
-        onRefreshStatus={() => void fetchCharacterStatuses()}
-        onSaveToDrive={(payload) => {
-          soundEngine.playInteract();
-          setSaveToDriveRequest(payload);
-        }}
-        onClose={() => {
-          soundEngine.playInteract();
-          setIsAiStudioOpen(false);
-        }}
-      />
+      {isLocalDevAssistantsEnabled() && (
+        <>
+          <AntigravityModal
+            isOpen={isAntigravityOpen}
+            statusSnapshot={characterStatuses.antigravity}
+            incomingTaskDelivery={deliveredChatTaskAgy}
+            onTaskActivityChange={(activity) =>
+              handleUpdateCharacterActivity('antigravity', activity)
+            }
+            onBackgroundComplete={(taskSummary) => {
+              showToast(`Antigravity ทำงานเสร็จแล้ว: ${taskSummary}`, 'house');
+            }}
+            onRefreshStatus={() => void fetchCharacterStatuses()}
+            onSaveToDrive={(payload) => {
+              soundEngine.playInteract();
+              setSaveToDriveRequest(payload);
+            }}
+            onClose={() => {
+              soundEngine.playInteract();
+              setIsAntigravityOpen(false);
+            }}
+          />
+          <AiStudioModal
+            isOpen={isAiStudioOpen}
+            statusSnapshot={characterStatuses.ai_studio}
+            incomingTaskDelivery={deliveredChatTaskAiStudio}
+            onTaskActivityChange={(activity) =>
+              handleUpdateCharacterActivity('ai_studio', activity)
+            }
+            onBackgroundComplete={(taskSummary) => {
+              showToast(`Google AI Studio ทำงานเสร็จแล้ว: ${taskSummary}`, 'house');
+            }}
+            onRefreshStatus={() => void fetchCharacterStatuses()}
+            onSaveToDrive={(payload) => {
+              soundEngine.playInteract();
+              setSaveToDriveRequest(payload);
+            }}
+            onClose={() => {
+              soundEngine.playInteract();
+              setIsAiStudioOpen(false);
+            }}
+          />
+        </>
+      )}
       {isMailboxOpen && (
         <MailboxModal
           googleUser={googleUser}

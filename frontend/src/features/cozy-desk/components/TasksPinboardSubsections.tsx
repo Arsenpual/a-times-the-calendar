@@ -15,6 +15,10 @@ import {
 } from 'lucide-react';
 import { ASSETS, type GoogleTask, type TaskAssistantId } from '../types/game';
 import { type MinaTaskRecurrence, parseMinaTaskMeta } from '../lib/minaTaskScheduler';
+import {
+  isAssistantAvailableInCurrentEnv,
+  isLocalDevAssistantsEnabled,
+} from '../lib/devAssistantsGate';
 
 export const MINA_TASK_TEMPLATES: Array<{
   label: string;
@@ -235,8 +239,12 @@ export function TasksPinboardCardsArea({
                                     className="rounded-lg border border-[#9DC3B8] bg-white px-2 py-1 text-xs font-medium text-[#1F3F37]"
                                   >
                                     <option value="mina">มีน่า</option>
-                                    <option value="antigravity">Antigravity</option>
-                                    <option value="ai_studio">AI Studio</option>
+                                    {isLocalDevAssistantsEnabled() && (
+                                      <>
+                                        <option value="antigravity">Antigravity</option>
+                                        <option value="ai_studio">AI Studio</option>
+                                      </>
+                                    )}
                                   </select>
                                   <select
                                     value={editRecurrence}
@@ -592,8 +600,12 @@ export function TasksPinboardNewTaskOptions({
               className="h-9 rounded-lg border border-[#9DC3B8] bg-white px-2.5 text-xs font-semibold text-[#1F3F37] focus:border-[#3F6F62] focus:outline-none"
             >
               <option value="mina">มีน่า (งานทั่วไป/อีเมล)</option>
-              <option value="antigravity">Antigravity (โค้ด/โปรเจกต์)</option>
-              <option value="ai_studio">AI Studio (ออกแบบ Prompt)</option>
+              {isLocalDevAssistantsEnabled() && (
+                <>
+                  <option value="antigravity">Antigravity (โค้ด/โปรเจกต์)</option>
+                  <option value="ai_studio">AI Studio (ออกแบบ Prompt)</option>
+                </>
+              )}
             </select>
             <select
               value={effectiveNewRecurrence}
@@ -662,7 +674,9 @@ export function TasksPinboardNewTaskOptions({
       {newAssignToMina && (
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
           <span className="text-[11px] font-medium text-[#7D7065]">คำสั่งด่วน:</span>
-          {MINA_TASK_TEMPLATES.map((tpl) => (
+          {MINA_TASK_TEMPLATES.filter((tpl) =>
+            isAssistantAvailableInCurrentEnv(tpl.assistantId)
+          ).map((tpl) => (
             <button
               key={tpl.label}
               type="button"
