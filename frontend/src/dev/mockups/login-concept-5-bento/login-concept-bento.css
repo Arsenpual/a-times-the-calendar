@@ -1,15 +1,19 @@
 /* Concept 5: Three-Mode Bento Gateway login screen */
 
-.bento-login-screen {
+.login-screen.bento-login-screen {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   justify-content: center;
-  min-height: 100%;
-  padding: clamp(18px, 3vw, 34px) clamp(16px, 4vw, 48px);
+  box-sizing: border-box;
+  height: auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: clamp(24px, 4vh, 48px) clamp(16px, 4vw, 48px);
   background-color: var(--bg);
-  background-image: linear-gradient(var(--portal-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--portal-grid) 1px, transparent 1px);
-  background-size: 40px 40px;
+  background-image: url("./ดีไซน์ที่ยังไม่ได้ตั้งชื่อ.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
   font-family: "IBM Plex Sans Thai", "Google Sans", sans-serif;
 }
 
@@ -27,8 +31,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--border);
+  padding: 14px 20px;
+  background: color-mix(in srgb, var(--portal-raised) 92%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  border-radius: var(--portal-radius);
+  box-shadow: 0 8px 24px rgb(28 24 20 / 10%);
 }
 
 .bento-topbar-brand {
@@ -53,6 +62,11 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--portal-control-radius);
+  background: var(--bg-muted);
   color: var(--text-secondary);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
@@ -414,29 +428,69 @@
   line-height: 1.6;
 }
 
-/* Right Full-Height Auth Column */
+/* Right Full-Height Auth Column — Hero focal card with Activity Day Green + Month Blue */
 .bento-auth-col {
+  --auth-day-green: #16a34a;
+  --auth-day-green-deep: #15803d;
+  --auth-month-blue: #174ea6;
+  --auth-month-blue-bright: #2563eb;
   display: flex;
   flex-direction: column;
 }
 
+html[data-theme="dark"] .bento-auth-col {
+  --auth-day-green: #22c55e;
+  --auth-day-green-deep: #86efac;
+  --auth-month-blue: #60a5fa;
+  --auth-month-blue-bright: #3b82f6;
+}
+
 .bento-auth-panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 24px;
   height: 100%;
-  padding: clamp(24px, 3vw, 34px);
-  background: var(--portal-raised);
-  border: 1px solid var(--border);
+  padding: clamp(26px, 3vw, 34px);
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 96% 4%, color-mix(in srgb, var(--auth-day-green) 16%, transparent) 0%, transparent 48%),
+    radial-gradient(circle at 6% 96%, color-mix(in srgb, var(--auth-month-blue) 15%, transparent) 0%, transparent 52%),
+    var(--portal-raised);
+  border: 1.5px solid color-mix(in srgb, var(--auth-month-blue) 30%, var(--auth-day-green) 24%);
   border-radius: var(--portal-radius);
+  box-shadow:
+    0 20px 44px rgb(23 78 166 / 18%),
+    0 8px 20px rgb(22 163 74 / 12%),
+    0 0 0 1px color-mix(in srgb, var(--auth-day-green) 18%, transparent) inset;
+}
+
+.bento-auth-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--auth-month-blue), var(--auth-day-green));
 }
 
 .bento-auth-kicker {
-  margin: 0 0 8px;
-  color: var(--blue-dark);
-  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin: 0 0 12px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--auth-day-green) 32%, var(--auth-month-blue) 28%);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--auth-month-blue) 12%, transparent),
+    color-mix(in srgb, var(--auth-day-green) 14%, transparent)
+  );
+  color: var(--auth-day-green-deep);
+  font-size: 12.5px;
   font-weight: 600;
+  letter-spacing: 0.01em;
 }
 
 .bento-auth-title {
@@ -459,9 +513,23 @@
 
 .bento-auth-summary {
   display: grid;
-  gap: 14px;
-  padding: 18px 0;
-  border-block: 1px solid var(--border);
+  gap: 12px;
+  padding: 16px 0;
+  border-block: 1px solid color-mix(in srgb, var(--auth-month-blue) 18%, var(--border));
+}
+
+.bento-auth-fact {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--auth-month-blue) 16%, var(--border));
+  border-left: 3px solid var(--auth-month-blue);
+  background: color-mix(in srgb, var(--auth-month-blue) 6%, var(--bg-muted));
+}
+
+.bento-auth-fact:nth-child(2) {
+  border-color: color-mix(in srgb, var(--auth-day-green) 22%, var(--border));
+  border-left-color: var(--auth-day-green);
+  background: color-mix(in srgb, var(--auth-day-green) 7%, var(--bg-muted));
 }
 
 .bento-auth-fact strong {
@@ -486,21 +554,46 @@
 }
 
 .bento-google-btn {
-  min-height: 48px;
-  padding: 12px 18px;
+  min-height: 50px;
+  padding: 10px 18px;
   border-radius: var(--portal-control-radius);
-  border: 1px solid var(--border);
-  background: var(--bg-muted);
-  color: var(--text-primary);
+  border: 1px solid color-mix(in srgb, var(--auth-month-blue) 65%, var(--auth-day-green));
+  background: linear-gradient(100deg, #174ea6 0%, #15803d 58%, #16a34a 100%);
+  color: #ffffff;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 600;
   white-space: nowrap;
+  box-shadow:
+    0 10px 24px rgb(23 78 166 / 28%),
+    0 4px 12px rgb(22 163 74 / 22%);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 150ms ease;
+}
+
+.bento-google-btn .google-signin-icon {
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
 }
 
 .bento-google-btn:hover {
-  border-color: var(--brand-accent);
-  background: var(--hover);
+  border-color: var(--auth-day-green);
+  background: linear-gradient(100deg, #1d5bc0 0%, #15803d 52%, #16a34a 100%);
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow:
+    0 14px 28px rgb(23 78 166 / 34%),
+    0 6px 16px rgb(22 163 74 / 26%);
+}
+
+.bento-google-btn:active {
+  transform: translateY(0);
 }
 
 .bento-privacy-note {
@@ -511,7 +604,7 @@
 }
 
 .bento-privacy-note a {
-  color: var(--blue-dark);
+  color: var(--auth-month-blue);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -556,7 +649,8 @@
 @media (prefers-reduced-motion: reduce) {
   .bento-day-bar,
   .bento-reminder-btn,
-  .bento-cozy-toggle {
+  .bento-cozy-toggle,
+  .bento-google-btn {
     transition: none;
   }
 }

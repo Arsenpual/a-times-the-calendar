@@ -10,7 +10,7 @@
 
 กด `Ctrl + Alt + 2` เพื่อเปิด **Login Concept 2 (Cozy Desk)** โดยตรง และกด `Ctrl + Alt + 5` เพื่อเปิด **Login Concept 5 (Bento Gateway)** โดยตรง
 
-เพิ่ม Activity mockup ด้วยชื่อ `activity-mode-<ชื่อ>-mockup.jsx` หรือ Login mockup ด้วยชื่อ `login-<ชื่อ>-mockup.jsx` ในโฟลเดอร์นี้ โดย export default component ระบบ lazy `import.meta.glob` ใน `dev-mockups-entry.jsx` จะพบให้อัตโนมัติ และโหลดไฟล์เมื่อเปิดตัวอย่างนั้นเท่านั้น
+เพิ่ม Activity mockup ด้วยชื่อ `activity-mode-<ชื่อ>-mockup.jsx` หรือ Login mockup ด้วยชื่อ `login-<ชื่อ>-mockup.jsx` ในโฟลเดอร์นี้หรือโฟลเดอร์ย่อย (เช่น `login-concept-5-bento/`) โดย export default component ระบบ lazy `import.meta.glob` ใน `dev-mockups-entry.jsx` จะพบให้อัตโนมัติ และโหลดไฟล์เมื่อเปิดตัวอย่างนั้นเท่านั้น
 
 ## ขอบเขต production
 

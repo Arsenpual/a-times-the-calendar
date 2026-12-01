@@ -8,18 +8,20 @@ const MOCKUP_LABELS = {
 };
 
 const ACTIVITY_MODE_MOCKUPS = Object.entries(
-  import.meta.glob(["./activity-mode-*-mockup.jsx", "./login-*-mockup.jsx"])
-).map(([path, loadModule]) => {
-  const id = (path.split("/").pop() || "mockup.jsx").replace(/\.jsx$/, "");
-  return {
-    id,
-    label:
-      MOCKUP_LABELS[id]
-      || id.replace(/^activity-mode-/, "").replace(/-mockup$/, "").replace(/-/g, " "),
-    fullBleed: id.startsWith("login-"),
-    Component: lazy(loadModule),
-  };
-});
+  import.meta.glob(["./**/activity-mode-*-mockup.jsx", "./**/login-*-mockup.jsx"])
+)
+  .map(([path, loadModule]) => {
+    const id = (path.split("/").pop() || "mockup.jsx").replace(/\.jsx$/, "");
+    return {
+      id,
+      label:
+        MOCKUP_LABELS[id]
+        || id.replace(/^activity-mode-/, "").replace(/-mockup$/, "").replace(/-/g, " "),
+      fullBleed: id.startsWith("login-"),
+      Component: lazy(loadModule),
+    };
+  })
+  .sort((a, b) => Number(b.fullBleed) - Number(a.fullBleed) || a.label.localeCompare(b.label));
 
 export function isDevMockupRequest() {
   return new URLSearchParams(window.location.search).has("activity-mode-mockup");
@@ -81,23 +83,16 @@ export function useDevMockupShortcut() {
 
       if (event.code === "KeyW") {
         event.preventDefault();
-        const url = new URL(window.location.href);
-        url.searchParams.set("activity-mode-mockup", "1");
-        url.searchParams.delete("mockup");
-        const popup = window.open(
-          url.toString(),
-          "times-activity-mode-mockups",
-          `popup=yes,width=${window.screen.availWidth},height=${window.screen.availHeight}`,
-        );
-        if (popup) {
-          popup.focus();
+        event.stopImmediatePropagation?.();
+        if (isDevMockupRequest()) {
+          navigateInTab(null);
         } else {
-          window.location.assign(url.toString());
+          navigateInTab("");
         }
       }
     };
 
-    window.addEventListener("keydown", openMockupMode);
-    return () => window.removeEventListener("keydown", openMockupMode);
+    window.addEventListener("keydown", openMockupMode, true);
+    return () => window.removeEventListener("keydown", openMockupMode, true);
   }, []);
 }
