@@ -6,8 +6,13 @@ import {
 } from "../../../shared/lib/timeline-layout.js";
 import { overlapEntriesFromActivities } from "../lib/activity-mutation-logic.js";
 
+const STAGED_DUPLICATE_PREFIX = "duplicate-draft:";
+export function isStagedDuplicateId(id) {
+  return typeof id === "string" && id.startsWith(STAGED_DUPLICATE_PREFIX);
+}
+
 // Draft history belongs to the planner where a gesture began, including cross-day moves.
-export function useWeekSpineTimeChanges({ activities = [], onSaveTimes, onError }) {
+export function useWeekSpineTimeChanges({ activities = [], onSaveTimes, onError, onDraftIdsRemoved = null }) {
   const [states, setStates] = useState({});
   const statesRef = useRef(states);
   const [dragPreview, setDragPreview] = useState(null);
@@ -18,6 +23,10 @@ export function useWeekSpineTimeChanges({ activities = [], onSaveTimes, onError 
     const next = timeChangeReducer(current, action);
     statesRef.current = { ...statesRef.current, [day]: next };
     setStates(statesRef.current);
+    if (onDraftIdsRemoved && (action.type === "undo" || action.type === "discard")) {
+      const removed = [...current.pending.keys()].filter((id) => !next.pending.has(id));
+      if (removed.length > 0) onDraftIdsRemoved(removed);
+    }
   };
   const pendingTimeChanges = new Map();
   Object.values(states).forEach(state => state.pending.forEach((value, id) => pendingTimeChanges.set(id, value)));
@@ -51,11 +60,17 @@ export function useWeekSpineTimeChanges({ activities = [], onSaveTimes, onError 
           const submittedChanges = [...submitted].map(([id, value]) => ({ id, ...value }));
           if (activities.length > 0) {
             const changesById = new Map(submittedChanges.map((change) => [change.id, change]));
-            const existingEntries = overlapEntriesFromActivities(activities);
-            const candidateEntries = existingEntries.map((entry) => {
-              const change = changesById.get(entry.id);
-              return change ? { ...entry, start: change.start, end: change.end } : entry;
-            });
+            const realActivities = activities.filter((item) => !isStagedDuplicateId(item.id));
+            const existingEntries = overlapEntriesFromActivities(realActivities);
+            const candidateEntries = [
+              ...existingEntries.map((entry) => {
+                const change = changesById.get(entry.id);
+                return change ? { ...entry, start: change.start, end: change.end } : entry;
+              }),
+              ...submittedChanges
+                .filter((change) => isStagedDuplicateId(change.id))
+                .map((change) => ({ id: change.id, start: change.start, end: change.end, isAllDay: false }))
+            ];
             const violation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
             if (violation) throw new Error(formatScheduleConstraintError(violation, "บันทึกไม่ได้"));
           }
@@ -67,5 +82,30 @@ export function useWeekSpineTimeChanges({ activities = [], onSaveTimes, onError 
       }
     };
   };
-  return { pendingTimeChanges, dragPreview, setDragPreview, forDay };
+  const removeDraftId = (targetId) => {
+    let changed = false;
+    const nextStates = { ...statesRef.current };
+    for (const [dayKey, state] of Object.entries(nextStates)) {
+      if (!state?.pending?.has(targetId)) continue;
+      const pending = new Map(state.pending);
+      pending.delete(targetId);
+      const cleanMap = (map) => {
+        if (!map?.has(targetId)) return map;
+        const copy = new Map(map);
+        copy.delete(targetId);
+        return copy;
+      };
+      nextStates[dayKey] = {
+        pending,
+        past: (state.past || []).map(cleanMap),
+        future: (state.future || []).map(cleanMap)
+      };
+      changed = true;
+    }
+    if (changed) {
+      statesRef.current = nextStates;
+      setStates(nextStates);
+    }
+  };
+  return { pendingTimeChanges, dragPreview, setDragPreview, forDay, removeDraftId };
 }

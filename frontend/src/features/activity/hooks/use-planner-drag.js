@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { activityDate } from "../../../shared/lib/date-utils.js";
-import { detectScheduleConstraintViolation } from "../../../shared/lib/timeline-layout.js";
+import {
+  detectScheduleConstraintViolation,
+  formatScheduleConstraintError
+} from "../../../shared/lib/timeline-layout.js";
 import { overlapEntriesFromActivities } from "../lib/activity-mutation-logic.js";
 
-export function usePlannerDrag({ day, activities = [], changes, onArchiveActivity = null, onArchiveHover = null }) {
+export function usePlannerDrag({ day, activities = [], changes, onArchiveActivity = null, onArchiveHover = null, onShowWarning = null }) {
   const cleanup = useRef(() => {});
   const suppressClick = useRef(false);
   const [preview, setPreview] = useState("");
@@ -16,7 +19,50 @@ export function usePlannerDrag({ day, activities = [], changes, onArchiveActivit
     const origin = handle.closest(".daily-planner-lanes").getBoundingClientRect();
     const x = event.clientX, y = event.clientY;
     const start = activityDate(item.source.start), end = activityDate(item.source.end);
-    let moved = false, next = null, overArchive = false, lastClientX = x, lastClientY = y;
+    let moved = false, next = null, overArchive = false, lastClientX = x, lastClientY = y, latestViolation = null, autoScrollRaf = null;
+    const scroller = handle.closest(".week-spine-days");
+    const computeScrollDelta = (clientY, rect) => {
+      const edgeZone = 120;
+      const visibleTop = Math.max(rect.top, 0);
+      const visibleBottom = Math.min(rect.bottom, window.innerHeight);
+      const speedFor = (penetration) => {
+        const t = Math.min(1.25, penetration / edgeZone);
+        if (t < 0.32) return Math.round(4 + (t / 0.32) * 5);
+        if (t < 0.64) return Math.round(12 + ((t - 0.32) / 0.32) * 14);
+        if (t < 0.88) return Math.round(30 + ((t - 0.64) / 0.24) * 22);
+        return Math.round(58 + ((t - 0.88) / 0.37) * 32);
+      };
+      if (clientY < visibleTop + edgeZone) {
+        const penetration = visibleTop + edgeZone - clientY;
+        return penetration > 0 ? -speedFor(penetration) : 0;
+      }
+      if (clientY > visibleBottom - edgeZone) {
+        const penetration = clientY - (visibleBottom - edgeZone);
+        return penetration > 0 ? speedFor(penetration) : 0;
+      }
+      return 0;
+    };
+    const runAutoScroll = () => {
+      autoScrollRaf = null;
+      if (!moved || overArchive || !scroller) return;
+      const rect = scroller.getBoundingClientRect();
+      const delta = computeScrollDelta(lastClientY, rect);
+      if (delta !== 0) {
+        if (typeof scroller.scrollTo === "function") {
+          scroller.scrollTo({ top: scroller.scrollTop + delta, behavior: "instant" });
+        } else {
+          scroller.scrollTop += delta;
+        }
+        autoScrollRaf = window.requestAnimationFrame(runAutoScroll);
+      }
+    };
+    const ensureAutoScroll = () => {
+      if (autoScrollRaf !== null || !moved || overArchive || !scroller) return;
+      const rect = scroller.getBoundingClientRect();
+      if (computeScrollDelta(lastClientY, rect) !== 0) {
+        autoScrollRaf = window.requestAnimationFrame(runAutoScroll);
+      }
+    };
     const move = e => {
       if (Math.hypot(e.clientX - x, e.clientY - y) < 5 && !moved) return;
       moved = true;
@@ -108,17 +154,22 @@ export function usePlannerDrag({ day, activities = [], changes, onArchiveActivit
         entry.id === item.calendarId ? { ...entry, start: newStart, end: newEnd } : entry
       ));
       const violation = item.isAllDay ? null : detectScheduleConstraintViolation(existingEntries, candidateEntries);
+      latestViolation = violation;
       const violationHint = violation === "same-start-time"
         ? " · ⚠ เวลาเริ่มซ้ำกับกิจกรรมอื่น"
         : violation === "overlap-limit"
           ? " · ⚠ ซ้อนกันเกิน 3 กิจกรรม"
           : "";
       setPreview(`${item.title}: ${format(newStart)} – ${format(newEnd)} (${deltaLabel})${violationHint} · ปล่อยเพื่อใช้ฉบับร่าง · Esc ยกเลิก`);
+      ensureAutoScroll();
     };
     const finish = e => {
       if (e.type === "pointerup" && moved && overArchive && onArchiveActivity) {
         onArchiveActivity(item, { clientX: lastClientX, clientY: lastClientY });
       } else if (e.type === "pointerup" && moved && next && (+next.start !== +start || +next.end !== +end)) {
+        if (latestViolation) {
+          onShowWarning?.(formatScheduleConstraintError(latestViolation, "วางชั่วคราวได้แต่บันทึกไม่ได้"));
+        }
         changes.queueTimeChanges([next]);
       }
       cleanup.current();
@@ -127,6 +178,10 @@ export function usePlannerDrag({ day, activities = [], changes, onArchiveActivit
     };
     const key = e => { if (e.key === "Escape") { next = null; overArchive = false; finish(e); } };
     cleanup.current = () => {
+      if (autoScrollRaf !== null) {
+        window.cancelAnimationFrame(autoScrollRaf);
+        autoScrollRaf = null;
+      }
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", finish);
       window.removeEventListener("pointercancel", finish);

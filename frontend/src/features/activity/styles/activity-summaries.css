@@ -778,9 +778,9 @@ html[data-theme="dark"] .lonth-nav-bar.lonth-view-header .week-spine-view-today-
   background: #f3f6fb;
 }
 .week-spine-view-archive-toggle.is-active {
-  border-color: color-mix(in srgb, #16a34a 55%, #fff);
-  background: color-mix(in srgb, #16a34a 10%, #fff);
-  color: #15803d;
+  border-color: color-mix(in srgb, #ea580c 55%, #fff);
+  background: color-mix(in srgb, #ea580c 10%, #fff);
+  color: #c2410c;
 }
 .week-spine-view-archive-toggle span {
   display: inline-grid;
@@ -789,8 +789,8 @@ html[data-theme="dark"] .lonth-nav-bar.lonth-view-header .week-spine-view-today-
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: color-mix(in srgb, #16a34a 15%, transparent);
-  color: #15803d;
+  background: color-mix(in srgb, #ea580c 15%, transparent);
+  color: #c2410c;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
@@ -817,6 +817,9 @@ html[data-theme="dark"] .lonth-nav-bar.lonth-view-header .week-spine-view-today-
   min-width: 0;
 }
 .week-spine-archive-panel {
+  --archive-accent: #ea580c;
+  --archive-accent-strong: #c2410c;
+  --archive-accent-soft: #fff7ed;
   grid-column: 2;
   min-width: 0;
   height: 0;

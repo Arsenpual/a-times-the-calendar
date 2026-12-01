@@ -362,4 +362,40 @@ assert.equal(resetState.categoryMap["old-series"], undefined);
 assert.deepEqual(resetState.tagMap["fresh-series"], ["weekly"]);
 assert.equal(resetState.tagMap["old-series"], undefined);
 
+// Duplicate must never share the same start time and must append (copy).
+const dupCreated = [];
+const dupOriginal = {
+  id: "day-orig",
+  summary: "Deep Work",
+  start: { dateTime: "2027-10-05T09:00:00Z" },
+  end: { dateTime: "2027-10-05T10:30:00Z" }
+};
+const dupActions = createActivityCalendarActions({
+  ...common,
+  activities: [dupOriginal],
+  createActivity: async (_token, body) => {
+    dupCreated.push(body);
+    return { id: "day-copy-1", ...body };
+  },
+  syncActivityNotification: async () => {},
+  assignActivityCategory: async () => {},
+  setActivityTags: async () => {},
+  loadActivities: async () => {},
+  refreshTagSearchIfActive: () => {}
+});
+await assert.rejects(
+  dupActions.handleDuplicateActivity(dupOriginal, {
+    start: dupOriginal.start,
+    end: dupOriginal.end
+  }),
+  /เวลาเริ่ม/
+);
+assert.equal(dupCreated.length, 0, "duplicate sharing the same start time must be rejected");
+await dupActions.handleDuplicateActivity(dupOriginal);
+assert.equal(dupCreated.length, 1);
+assert.equal(dupCreated[0].summary, "Deep Work (copy)");
+assert.equal(new Date(dupCreated[0].start.dateTime).getTime(), new Date("2027-10-05T10:30:00Z").getTime());
+assert.equal(new Date(dupCreated[0].end.dateTime).getTime(), new Date("2027-10-05T12:00:00Z").getTime());
+
+
 

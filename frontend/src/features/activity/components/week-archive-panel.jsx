@@ -54,6 +54,24 @@ export default function WeekArchivePanel({
   const [isResizing, setIsResizing] = useState(false);
   const [dropInsertIndex, setDropInsertIndex] = useState(-1);
   const [reorderTargetIndex, setReorderTargetIndex] = useState(-1);
+  const [dragCursor, setDragCursor] = useState(null);
+
+  useEffect(() => {
+    if (!draggingArchiveId) {
+      setDragCursor(null);
+      return undefined;
+    }
+    const handleWindowDragOver = (event) => {
+      if (event.clientX === 0 && event.clientY === 0) return;
+      setDragCursor((current) => (
+        current && current.x === event.clientX && current.y === event.clientY
+          ? current
+          : { ...(current || {}), x: event.clientX, y: event.clientY }
+      ));
+    };
+    window.addEventListener("dragover", handleWindowDragOver);
+    return () => window.removeEventListener("dragover", handleWindowDragOver);
+  }, [draggingArchiveId]);
 
   const categoryById = useMemo(
     () => new Map(categories.map((category) => [category.id, category])),
@@ -263,46 +281,16 @@ export default function WeekArchivePanel({
       event.preventDefault();
       return;
     }
+    setDragCursor({ item, x: event.clientX, y: event.clientY });
     if (event.dataTransfer) {
       event.dataTransfer.effectAllowed = "move";
       event.dataTransfer.setData("application/x-times-archive-id", item.archiveId);
       event.dataTransfer.setData("text/plain", item.title || "");
       if (typeof event.dataTransfer.setDragImage === "function" && typeof document !== "undefined") {
-        // Render a compact floating pill offset below the pointer so the live
-        // timeline drop preview directly under the cursor stays unobstructed,
-        // while keeping the pointer horizontally centered.
-        const accentColor = categoryById.get(item.categoryId)?.color || item.color || "#16a34a";
-        const wrapper = document.createElement("div");
-        wrapper.style.position = "fixed";
-        wrapper.style.top = "-9999px";
-        wrapper.style.left = "-9999px";
-        wrapper.style.paddingTop = "28px";
-        wrapper.style.pointerEvents = "none";
-
-        const pill = document.createElement("div");
-        pill.style.display = "flex";
-        pill.style.alignItems = "center";
-        pill.style.gap = "8px";
-        pill.style.maxWidth = "210px";
-        pill.style.padding = "6px 10px";
-        pill.style.border = `1.5px solid ${accentColor}`;
-        pill.style.borderLeft = `4px solid ${accentColor}`;
-        pill.style.borderRadius = "8px";
-        pill.style.background = "rgba(255, 255, 255, 0.94)";
-        pill.style.color = "#0f1a2e";
-        pill.style.fontSize = "12px";
-        pill.style.fontWeight = "700";
-        pill.style.boxShadow = "0 8px 20px rgba(15, 26, 46, 0.18)";
-        pill.style.whiteSpace = "nowrap";
-        pill.style.overflow = "hidden";
-        pill.style.textOverflow = "ellipsis";
-        pill.textContent = item.title || "กิจกรรมใหม่";
-
-        wrapper.appendChild(pill);
-        document.body.appendChild(wrapper);
-        const rect = wrapper.getBoundingClientRect();
-        event.dataTransfer.setDragImage(wrapper, Math.round(rect.width / 2), 0);
-        window.requestAnimationFrame(() => wrapper.remove());
+        const blank = document.createElement("canvas");
+        blank.width = 1;
+        blank.height = 1;
+        event.dataTransfer.setDragImage(blank, 0, 0);
       }
     }
     onStartArchiveDrag?.(item);
@@ -315,7 +303,7 @@ export default function WeekArchivePanel({
   const incomingDragActivity = isReorderingInternal
     ? {
       title: draggedArchiveItem.title,
-      color: { border: categoryById.get(draggedArchiveItem.categoryId)?.color || draggedArchiveItem.color || "#16a34a" },
+      color: { border: categoryById.get(draggedArchiveItem.categoryId)?.color || draggedArchiveItem.color || "#ea580c" },
       start: draggedArchiveItem.start ? new Date(draggedArchiveItem.start) : null,
       end: draggedArchiveItem.end ? new Date(draggedArchiveItem.end) : null,
       isAllDay: false,
@@ -422,7 +410,7 @@ export default function WeekArchivePanel({
                 <li
                   key="__week-archive-drop-slot__"
                   className="activity-day-view-archive-drop-slot"
-                  style={{ "--slot-color": incoming.color?.border || "#16a34a" }}
+                  style={{ "--slot-color": incoming.color?.border || "#ea580c" }}
                   aria-live="polite"
                 >
                   <span className="activity-day-view-archive-drop-slot-badge">พร้อมเก็บเข้าคลัง</span>
@@ -608,6 +596,46 @@ export default function WeekArchivePanel({
           })}
         </ol>
       )}
+      {draggingArchiveId && dragCursor?.item && (() => {
+        const { item, x, y } = dragCursor;
+        const category = categoryById.get(item.categoryId);
+        const accentColor = category?.color || item.color || "#ea580c";
+        const startDate = item.start ? new Date(item.start) : null;
+        const endDate = item.end ? new Date(item.end) : null;
+        const hasValidTime = startDate && endDate && !Number.isNaN(startDate.getTime()) && !Number.isNaN(endDate.getTime());
+        return (
+          <div
+            className="activity-day-view-archive-drag-ghost"
+            style={{
+              left: `${x - 108}px`,
+              top: `${y + 22}px`,
+              "--archive-accent": accentColor
+            }}
+            aria-hidden="true"
+          >
+            <div className="activity-day-view-archive-drag-ghost-top">
+              <strong className="activity-day-view-archive-drag-ghost-title">{item.title || "กิจกรรมใหม่"}</strong>
+            </div>
+            {(item.tags || []).length > 0 && (
+              <div className="activity-day-view-archive-drag-ghost-tags">
+                {(item.tags || []).slice(0, 3).map((tag) => (
+                  <small className="activity-day-view-archive-tag" key={tag}>#{tag}</small>
+                ))}
+              </div>
+            )}
+            <div className="activity-day-view-archive-drag-ghost-fields">
+              <div className="activity-day-view-archive-drag-ghost-row">
+                <span>เวลา</span>
+                <em>{hasValidTime ? `${formatTime(startDate, language)} – ${formatTime(endDate, language)}` : "-- --"}</em>
+              </div>
+              <div className="activity-day-view-archive-drag-ghost-row">
+                <span className="activity-day-view-archive-category-dot" style={{ backgroundColor: category?.color || "transparent" }} />
+                <em>{category?.name || "ไม่กำหนดหมวดหมู่"}</em>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </aside>
   );
 }

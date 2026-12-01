@@ -9,6 +9,7 @@ import {
 import { durationLabel, minuteLabel } from "../lib/daily-planner-layout.js";
 import { useDayViewScheduleDrag } from "../hooks/use-day-view-schedule-drag.js";
 import { isStagedArchiveId, useDayViewArchiveDrop } from "../hooks/use-day-view-archive-drop.js";
+import { isStagedDuplicateId } from "../hooks/use-week-spine-time-changes.js";
 import { DAY_VIEW_ZOOM_SCALES, buildTimeSlots, getHourHeightForZoom } from "./day-view-zoom-bar.jsx";
 import DayViewEventBlock from "./day-view-event-block.jsx";
 import DayViewTabs, { fromDayTabKey, reorderDayTabKeys, toDayTabKey } from "./day-view-tabs.jsx";
@@ -69,9 +70,14 @@ export default function ActivityDayView({
   onToggleActivitySelection,
   onOpenContextMenu,
   onShowWarning,
-  archive = null
+  archive = null,
+  savingStagedDuplicateIds = null,
+  onSaveStagedDuplicate = null,
+  onDiscardStagedDuplicate = null
 }) {
   const gridScrollRef = useRef(null);
+  const canvasRef = useRef(null);
+  const dayTimedEntriesRef = useRef([]);
   const bodyRef = useRef(null);
   const archivePanelRef = useRef(null);
   const archiveCardElsRef = useRef(new Map());
@@ -198,8 +204,17 @@ export default function ActivityDayView({
 
   const archiveDrop = useDayViewArchiveDrop({
     archive,
+    day,
+    hourHeight,
+    snapMinutes: activeZoom.minutes <= 15 ? 5 : 15,
+    gridScrollRef,
+    canvasRef,
+    archivePanelRef,
+    categoryById,
+    dayTimedEntriesRef,
     activeTabKey,
     onOpenTargetTab: handleAddDayTab,
+    onShowWarning,
     onScrollToMinute: (minute) => {
       const container = gridScrollRef.current;
       if (!container) return;
@@ -219,6 +234,7 @@ export default function ActivityDayView({
         return {
           ...segment,
           id: segment.segmentId,
+          isStagedDuplicate: Boolean(segment.source?.isStagedDuplicate || isStagedDuplicateId(segment.calendarId)),
           origStart: segment.start,
           origEnd: segment.end,
           categoryName: category?.name || null,
@@ -284,6 +300,7 @@ export default function ActivityDayView({
     hourHeight,
     snapMinutes: activeZoom.minutes <= 15 ? 5 : 15,
     dayTimedEntries: baseTimedEntries,
+    gridScrollRef,
     bodyRef,
     archivePanelRef,
     archiveItemCount: sortedArchiveItems.length,
@@ -293,6 +310,11 @@ export default function ActivityDayView({
         setArchiveSortMode("manual");
         if (entry.isStagedArchive) {
           archiveDrop.discardStagedDrop(entry.calendarId);
+          if (entry.archiveId) archive?.onReorderItem?.(entry.archiveId, insertIndex);
+          return;
+        }
+        if (entry.isStagedDuplicate) {
+          onDiscardStagedDuplicate?.(entry.calendarId);
           return;
         }
         archive.onArchiveItem(entry, { insertIndex });
@@ -387,7 +409,26 @@ export default function ActivityDayView({
       });
   }, [allDayActivities, dayStart, activityCategoryMap, categoryById, activityTagMap]);
 
-  const overlapLayout = useMemo(() => layoutOverlaps(dayTimedEntries), [dayTimedEntries]);
+  const ARCHIVE_DROP_PREVIEW_ID = "__archive-drop-preview__";
+  const activeArchiveDropPreview = archiveDrop.isScheduleDropActive &&
+    archiveDrop.dropPreview &&
+    isSameDay(archiveDrop.dropPreview.targetDate, day)
+    ? archiveDrop.dropPreview
+    : null;
+  const overlapLayout = useMemo(() => {
+    if (!activeArchiveDropPreview) return layoutOverlaps(dayTimedEntries);
+    return layoutOverlaps([
+      ...dayTimedEntries,
+      {
+        id: ARCHIVE_DROP_PREVIEW_ID,
+        start: activeArchiveDropPreview.start,
+        end: activeArchiveDropPreview.end,
+        startMin: activeArchiveDropPreview.startMinute,
+        endMin: activeArchiveDropPreview.endMinute,
+        title: activeArchiveDropPreview.title
+      }
+    ]);
+  }, [dayTimedEntries, activeArchiveDropPreview]);
   const maxOverlapCols = useMemo(() => {
     let maxCols = 1;
     for (const placement of Object.values(overlapLayout)) {
@@ -396,6 +437,22 @@ export default function ActivityDayView({
     return maxCols;
   }, [overlapLayout]);
   const gridMinWidth = maxOverlapCols > 1 ? `max(100%, ${58 + maxOverlapCols * 220}px)` : "100%";
+  dayTimedEntriesRef.current = dayTimedEntries;
+  const conflictingCalendarIds = useMemo(() => {
+    const startCounts = new Map();
+    for (const entry of dayTimedEntries) {
+      const bucket = Math.floor(entry.start.getTime() / 60000);
+      startCounts.set(bucket, (startCounts.get(bucket) || 0) + 1);
+    }
+    const ids = new Set();
+    for (const entry of dayTimedEntries) {
+      const bucket = Math.floor(entry.start.getTime() / 60000);
+      if ((startCounts.get(bucket) || 0) > 1) {
+        ids.add(entry.calendarId);
+      }
+    }
+    return ids;
+  }, [dayTimedEntries]);
   const totalCount = dayAllDayEntries.length + dayTimedEntries.length;
   const nowMinutes = today.getHours() * 60 + today.getMinutes();
 
@@ -451,7 +508,7 @@ export default function ActivityDayView({
 
   const handleOpenActivity = (event, entry) => {
     event?.stopPropagation?.();
-    if (scheduleDrag.justDraggedRef.current || entry.isStagedArchive) return;
+    if (scheduleDrag.justDraggedRef.current || entry.isStagedArchive || entry.isStagedDuplicate) return;
     if (isSelectionMode || event?.ctrlKey || event?.metaKey) {
       onToggleActivitySelection?.(entry.calendarId);
       return;
@@ -468,6 +525,38 @@ export default function ActivityDayView({
   };
 
   const handleSaveEventDraft = async (calendarId) => {
+    if (isStagedDuplicateId(calendarId)) {
+      const stagedEntry = dayTimedEntries.find((entry) => entry.calendarId === calendarId);
+      if (!stagedEntry) return false;
+      const existingEntries = dayTimedEntries
+        .filter((entry) => entry.calendarId !== calendarId)
+        .map((entry) => ({
+          id: entry.calendarId,
+          title: entry.title,
+          start: entry.start,
+          end: entry.end
+        }));
+      const candidateEntries = [
+        ...existingEntries,
+        {
+          id: calendarId,
+          title: stagedEntry.title,
+          start: stagedEntry.start,
+          end: stagedEntry.end
+        }
+      ];
+      const violation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
+      if (violation) {
+        onShowWarning?.(formatScheduleConstraintError(violation, "บันทึกไม่ได้"));
+        return false;
+      }
+      const saved = await onSaveStagedDuplicate?.(calendarId, {
+        start: stagedEntry.start,
+        end: stagedEntry.end
+      });
+      if (saved) scheduleDrag.discardDraft(calendarId);
+      return Boolean(saved);
+    }
     if (!isStagedArchiveId(calendarId)) {
       return scheduleDrag.saveDraft(calendarId);
     }
@@ -506,6 +595,11 @@ export default function ActivityDayView({
   };
 
   const handleDiscardEventDraft = (calendarId) => {
+    if (isStagedDuplicateId(calendarId)) {
+      onDiscardStagedDuplicate?.(calendarId);
+      scheduleDrag.discardDraft(calendarId);
+      return;
+    }
     if (isStagedArchiveId(calendarId)) {
       archiveDrop.discardStagedDrop(calendarId);
       scheduleDrag.discardDraft(calendarId);
@@ -687,7 +781,7 @@ export default function ActivityDayView({
           onDragLeave={archiveDrop.handleScheduleDragLeave}
           onDrop={archiveDrop.handleScheduleDrop}
         >
-          {archiveDrop.isScheduleDropActive && archiveDrop.dropPreview && (
+          {archiveDrop.isScheduleDropActive && archiveDrop.dropPreview && !archiveDrop.dropPreview.isLiveCanvas && (
             <div className="activity-day-view-archive-drop-hint" role="status" aria-live="polite">
               <span>
                 {archiveDrop.dropPreview.usesCurrentTime
@@ -748,7 +842,7 @@ export default function ActivityDayView({
                 ))}
               </div>
 
-              <div className="activity-day-view-canvas" role="region" aria-label="ตารางเวลารายชั่วโมง 00:00 ถึง 24:00">
+              <div ref={canvasRef} className="activity-day-view-canvas" role="region" aria-label="ตารางเวลารายชั่วโมง 00:00 ถึง 24:00">
                 {timeSlots.map((startMin) => (
                   <button
                     key={startMin}
@@ -781,6 +875,7 @@ export default function ActivityDayView({
                     stackZ: 1
                   };
                   if (placement.hidden) return null;
+                  const isDirty = Boolean(entry.isStagedArchive || entry.isStagedDuplicate || scheduleDrag.draftTimes.has(entry.calendarId));
                   return (
                     <DayViewEventBlock
                       key={entry.segmentId}
@@ -789,18 +884,80 @@ export default function ActivityDayView({
                       hourHeight={hourHeight}
                       language={language}
                       isSelected={Boolean(selectedActivityIds?.has(entry.calendarId))}
-                      isDirty={Boolean(entry.isStagedArchive || scheduleDrag.draftTimes.has(entry.calendarId))}
+                      isDirty={isDirty}
                       isDragging={scheduleDrag.activeDrag?.id === entry.calendarId}
-                      isConflicting={scheduleDrag.activeDrag?.id === entry.calendarId && Boolean(scheduleDrag.activeDrag?.isConflicting)}
-                      isSaving={Boolean(scheduleDrag.savingIds.has(entry.calendarId) || archiveDrop.savingStagedIds.has(entry.calendarId))}
+                      isConflicting={Boolean(
+                        (scheduleDrag.activeDrag?.id === entry.calendarId && scheduleDrag.activeDrag?.isConflicting) ||
+                        (isDirty && conflictingCalendarIds.has(entry.calendarId))
+                      )}
+                      isSaving={Boolean(scheduleDrag.savingIds.has(entry.calendarId) || archiveDrop.savingStagedIds.has(entry.calendarId) || savingStagedDuplicateIds?.has(entry.calendarId))}
                       onOpen={handleOpenActivity}
-                      onContextMenu={entry.isStagedArchive ? undefined : onOpenContextMenu}
+                      onContextMenu={(entry.isStagedArchive || entry.isStagedDuplicate) ? undefined : onOpenContextMenu}
                       onStartDrag={scheduleDrag.startDrag}
                       onSaveDraft={handleSaveEventDraft}
                       onDiscardDraft={handleDiscardEventDraft}
                     />
                   );
                 })}
+
+                {activeArchiveDropPreview && (() => {
+                  const preview = activeArchiveDropPreview;
+                  const topPx = (preview.startMinute / 60) * hourHeight;
+                  const heightPx = Math.max(24, ((preview.endMinute - preview.startMinute) / 60) * hourHeight - 2);
+                  const isCompact = heightPx < 44;
+                  const previewBucket = Math.floor(preview.start.getTime() / 60000);
+                  const isSameStartConflict = dayTimedEntries.some(
+                    (entry) => Math.floor(entry.start.getTime() / 60000) === previewBucket
+                  );
+                  const previewPlacement = overlapLayout[ARCHIVE_DROP_PREVIEW_ID] || {
+                    column: 0,
+                    columns: 1,
+                    stackIndex: 0,
+                    hidden: false
+                  };
+                  const isOverflowConflict = Boolean(previewPlacement.hidden);
+                  const isPreviewConflicting = isSameStartConflict || isOverflowConflict;
+                  const visibleCols = Math.min(Math.max(previewPlacement.columns || 1, 1), 3);
+                  const colWidth = 100 / visibleCols;
+                  const stackIndex = isOverflowConflict ? visibleCols - 1 : (previewPlacement.stackIndex || 0);
+                  const leftPct = stackIndex * colWidth;
+                  return (
+                    <>
+                      <div
+                        className={`activity-day-view-archive-drop-guide${isPreviewConflicting ? " is-conflicting" : ""}`}
+                        style={{ top: `${topPx}px` }}
+                        aria-hidden="true"
+                      />
+                      <div
+                        className={`activity-day-view-event is-archive-drop-preview${isCompact ? " is-compact" : ""}${isPreviewConflicting ? " is-conflicting" : ""}`}
+                        style={{
+                          top: `${topPx}px`,
+                          height: `${heightPx}px`,
+                          left: `calc(${leftPct}% + 4px)`,
+                          width: `calc(${colWidth}% - 8px)`,
+                          zIndex: 19,
+                          "--block-color": preview.color || "#16a34a"
+                        }}
+                        aria-live="polite"
+                      >
+                        <span className="activity-day-view-event-time">
+                          <span>{formatTime(preview.start, language)} – {formatTime(preview.end, language)}</span>
+                          <span className="activity-day-view-archive-preview-badge">
+                            {isSameStartConflict ? "⚠ เวลาเริ่มซ้ำ" : isOverflowConflict ? "⚠ ซ้อนเกิน 3" : "รอบันทึก"}
+                          </span>
+                        </span>
+                        <span className="activity-day-view-event-body">
+                          <strong className="activity-day-view-event-title">{preview.title}</strong>
+                          {!isCompact && heightPx >= 76 && (
+                            <span className="activity-day-view-event-meta">
+                              <span>{durationLabel(preview.endMinute - preview.startMinute)}</span>
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
             </div>
           </div>
@@ -1117,6 +1274,47 @@ export default function ActivityDayView({
           </strong>
         </div>
       )}
+
+      {archiveDrop.dragCursor && (() => {
+        const { item, x, y } = archiveDrop.dragCursor;
+        const category = categoryById.get(item.categoryId);
+        const accentColor = category?.color || item.color || "#16a34a";
+        const startDate = item.start ? new Date(item.start) : null;
+        const endDate = item.end ? new Date(item.end) : null;
+        const hasValidTime = startDate && endDate && !Number.isNaN(startDate.getTime()) && !Number.isNaN(endDate.getTime());
+        return (
+          <div
+            className="activity-day-view-archive-drag-ghost"
+            style={{
+              left: `${x - 108}px`,
+              top: `${y - 82}px`,
+              "--archive-accent": accentColor
+            }}
+            aria-hidden="true"
+          >
+            <div className="activity-day-view-archive-drag-ghost-top">
+              <strong className="activity-day-view-archive-drag-ghost-title">{item.title || "กิจกรรมใหม่"}</strong>
+            </div>
+            {(item.tags || []).length > 0 && (
+              <div className="activity-day-view-archive-drag-ghost-tags">
+                {(item.tags || []).slice(0, 3).map((tag) => (
+                  <small className="activity-day-view-archive-tag" key={tag}>#{tag}</small>
+                ))}
+              </div>
+            )}
+            <div className="activity-day-view-archive-drag-ghost-fields">
+              <div className="activity-day-view-archive-drag-ghost-row">
+                <span>เวลา</span>
+                <em>{hasValidTime ? `${formatTime(startDate, language)} – ${formatTime(endDate, language)}` : "-- --"}</em>
+              </div>
+              <div className="activity-day-view-archive-drag-ghost-row">
+                <span className="activity-day-view-archive-category-dot" style={{ backgroundColor: category?.color || "transparent" }} />
+                <em>{category?.name || "ไม่กำหนดหมวดหมู่"}</em>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

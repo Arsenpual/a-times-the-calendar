@@ -1,9 +1,40 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toDayTabKey } from "../components/day-view-tabs.jsx";
+import {
+  detectScheduleConstraintViolation,
+  formatScheduleConstraintError
+} from "../../../shared/lib/timeline-layout.js";
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 const STAGED_PREFIX = "archive-staged:";
 const INTERACTIVE_DRAG_IGNORE = 'button, select, textarea, input[type="datetime-local"], .activity-day-view-archive-tag-input';
+const AUTO_SCROLL_EDGE_PX = 140;
+
+function computeAutoScrollDelta(clientY, rect, hourHeight = 64) {
+  const visibleTop = Math.max(rect.top, 0);
+  const visibleBottom = Math.min(rect.bottom, window.innerHeight);
+  const zoomScale = Math.max(1, Math.min(3.5, hourHeight / 64));
+
+  const speedForPenetration = (penetration) => {
+    const t = Math.min(1.4, penetration / AUTO_SCROLL_EDGE_PX);
+    let base;
+    if (t < 0.3) base = 3 + (t / 0.3) * 3;
+    else if (t < 0.62) base = 8 + ((t - 0.3) / 0.32) * 8;
+    else if (t < 0.88) base = 18 + ((t - 0.62) / 0.26) * 14;
+    else base = 36 + ((t - 0.88) / 0.52) * 24;
+    return Math.round(base * zoomScale);
+  };
+
+  if (clientY < visibleTop + AUTO_SCROLL_EDGE_PX) {
+    const penetration = visibleTop + AUTO_SCROLL_EDGE_PX - clientY;
+    return penetration > 0 ? -speedForPenetration(penetration) : 0;
+  }
+  if (clientY > visibleBottom - AUTO_SCROLL_EDGE_PX) {
+    const penetration = clientY - (visibleBottom - AUTO_SCROLL_EDGE_PX);
+    return penetration > 0 ? speedForPenetration(penetration) : 0;
+  }
+  return 0;
+}
 
 function parseValidDate(value) {
   if (!value) return null;
@@ -69,11 +100,29 @@ export function resolveArchiveDropSchedule(item, now = new Date()) {
   };
 }
 
-export function useDayViewArchiveDrop({ archive, activeTabKey, onOpenTargetTab, onScrollToMinute }) {
+export function useDayViewArchiveDrop({
+  archive,
+  day,
+  hourHeight = 64,
+  snapMinutes = 15,
+  gridScrollRef = null,
+  canvasRef = null,
+  archivePanelRef = null,
+  categoryById = null,
+  dayTimedEntriesRef = null,
+  activeTabKey,
+  onOpenTargetTab,
+  onScrollToMinute,
+  onShowWarning = null
+}) {
   const draggingItemRef = useRef(null);
   const dragDepthRef = useRef(0);
   const autoOpenedKeyRef = useRef(null);
+  const latestPreviewRef = useRef(null);
+  const autoScrollRafRef = useRef(null);
+  const lastDragYRef = useRef(null);
   const [draggingArchiveId, setDraggingArchiveId] = useState(null);
+  const [dragCursor, setDragCursor] = useState(null);
   const [isScheduleDropActive, setIsScheduleDropActive] = useState(false);
   const [dropPreview, setDropPreview] = useState(null);
   const [stagedDrops, setStagedDrops] = useState(() => new Map());
@@ -103,13 +152,68 @@ export function useDayViewArchiveDrop({ archive, activeTabKey, onOpenTargetTab, 
     return ids;
   }, [stagedDrops]);
 
+  const stopAutoScroll = () => {
+    if (autoScrollRafRef.current !== null) {
+      window.cancelAnimationFrame(autoScrollRafRef.current);
+      autoScrollRafRef.current = null;
+    }
+    lastDragYRef.current = null;
+  };
+
   const resetDragState = () => {
+    stopAutoScroll();
     draggingItemRef.current = null;
     dragDepthRef.current = 0;
     autoOpenedKeyRef.current = null;
+    latestPreviewRef.current = null;
     setDraggingArchiveId(null);
+    setDragCursor(null);
     setIsScheduleDropActive(false);
     setDropPreview(null);
+  };
+
+  const computeCanvasDropPreview = (event, item) => {
+    const resolved = resolveArchiveDropSchedule(item);
+    const durationMin = Math.max(15, Math.min(1440, Math.round((resolved.end.getTime() - resolved.start.getTime()) / 60000)));
+    const accentColor = categoryById?.get?.(item.categoryId)?.color || item.color || "#16a34a";
+    const canvasEl = canvasRef?.current;
+    const step = Math.max(5, Math.min(60, snapMinutes || 15));
+
+    if (canvasEl && day instanceof Date && Number.isFinite(event?.clientY)) {
+      const rect = canvasEl.getBoundingClientRect();
+      if (rect.height > 0) {
+        const pointerMin = ((event.clientY - rect.top) / hourHeight) * 60;
+        const rawStartMin = pointerMin - durationMin / 2;
+        const startMinute = Math.max(0, Math.min(1440 - durationMin, Math.round(rawStartMin / step) * step));
+        const endMinute = Math.min(1440, startMinute + durationMin);
+        const start = new Date(day);
+        start.setHours(Math.floor(startMinute / 60), startMinute % 60, 0, 0);
+        const end = new Date(start.getTime() + durationMin * 60000);
+        return {
+          title: item.title || "กิจกรรมใหม่",
+          start,
+          end,
+          startMinute,
+          endMinute,
+          targetDate: day,
+          hasDefinedDate: true,
+          usesCurrentTime: false,
+          color: accentColor,
+          isLiveCanvas: true
+        };
+      }
+    }
+
+    const startMinute = resolved.start.getHours() * 60 + resolved.start.getMinutes();
+    const endMinute = Math.min(1440, startMinute + durationMin);
+    return {
+      title: item.title || "กิจกรรมใหม่",
+      ...resolved,
+      startMinute,
+      endMinute,
+      color: accentColor,
+      isLiveCanvas: false
+    };
   };
 
   const handleCardDragStart = (event, item) => {
@@ -120,15 +224,20 @@ export function useDayViewArchiveDrop({ archive, activeTabKey, onOpenTargetTab, 
     draggingItemRef.current = item;
     dragDepthRef.current = 0;
     autoOpenedKeyRef.current = null;
+    latestPreviewRef.current = null;
     setDraggingArchiveId(item.archiveId);
+    setDragCursor({ item, x: event.clientX, y: event.clientY });
     if (event.dataTransfer) {
       event.dataTransfer.effectAllowed = "move";
       event.dataTransfer.setData("application/x-times-archive-id", item.archiveId);
       event.dataTransfer.setData("text/plain", item.title || "");
-      const cardEl = event.currentTarget;
-      if (cardEl && typeof event.dataTransfer.setDragImage === "function") {
-        const rect = cardEl.getBoundingClientRect();
-        event.dataTransfer.setDragImage(cardEl, Math.round(rect.width / 2), Math.round(rect.height / 2));
+      if (typeof event.dataTransfer.setDragImage === "function" && typeof document !== "undefined") {
+        // Hide browser's native faded/clipped ghost so our crisp React portal
+        // archive card ghost renders reliably everywhere on screen.
+        const blank = document.createElement("canvas");
+        blank.width = 1;
+        blank.height = 1;
+        event.dataTransfer.setDragImage(blank, 0, 0);
       }
     }
   };
@@ -137,35 +246,154 @@ export function useDayViewArchiveDrop({ archive, activeTabKey, onOpenTargetTab, 
     resetDragState();
   };
 
+  const startAutoScrollIfNeeded = () => {
+    if (autoScrollRafRef.current !== null) return;
+    const stepScroll = () => {
+      autoScrollRafRef.current = null;
+      const item = draggingItemRef.current;
+      const scroller = gridScrollRef?.current;
+      const clientY = lastDragYRef.current;
+      if (!item || !scroller || !Number.isFinite(clientY)) return;
+      const rect = scroller.getBoundingClientRect();
+      const delta = computeAutoScrollDelta(clientY, rect, hourHeight);
+      if (delta !== 0) {
+        const prevTop = scroller.scrollTop;
+        if (typeof scroller.scrollTo === "function") {
+          scroller.scrollTo({ top: prevTop + delta, behavior: "instant" });
+        } else {
+          scroller.scrollTop = prevTop + delta;
+        }
+        if (scroller.scrollTop !== prevTop) {
+          const nextPreview = computeCanvasDropPreview({ clientY }, item);
+          latestPreviewRef.current = nextPreview;
+          setDropPreview((current) => (
+            current &&
+            current.startMinute === nextPreview.startMinute &&
+            current.endMinute === nextPreview.endMinute &&
+            current.isLiveCanvas === nextPreview.isLiveCanvas
+              ? current
+              : nextPreview
+          ));
+        }
+        autoScrollRafRef.current = window.requestAnimationFrame(stepScroll);
+      }
+    };
+    const scroller = gridScrollRef?.current;
+    const clientY = lastDragYRef.current;
+    if (scroller && Number.isFinite(clientY)) {
+      const rect = scroller.getBoundingClientRect();
+      if (computeAutoScrollDelta(clientY, rect, hourHeight) !== 0) {
+        autoScrollRafRef.current = window.requestAnimationFrame(stepScroll);
+      }
+    }
+  };
+
+  // Keep auto-scrolling at max speed even when the pointer reaches the very top
+  // or bottom edge of the screen (outside .activity-day-view-schedule).
+  useEffect(() => {
+    if (!draggingArchiveId) return undefined;
+    const isOverArchivePanel = (clientX, clientY) => {
+      const rect = archivePanelRef?.current?.getBoundingClientRect?.();
+      if (!rect || rect.width <= 0 || rect.height <= 0) return false;
+      return clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom;
+    };
+    const handleWindowDragOver = (event) => {
+      const item = draggingItemRef.current;
+      if (!item) return;
+      if (event.clientX !== 0 || event.clientY !== 0) {
+        setDragCursor((current) => (
+          current && current.x === event.clientX && current.y === event.clientY
+            ? current
+            : { item, x: event.clientX, y: event.clientY }
+        ));
+      }
+      if (isOverArchivePanel(event.clientX, event.clientY)) {
+        stopAutoScroll();
+        latestPreviewRef.current = null;
+        setIsScheduleDropActive(false);
+        setDropPreview(null);
+        return;
+      }
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+      lastDragYRef.current = event.clientY;
+      const nextPreview = computeCanvasDropPreview(event, item);
+      latestPreviewRef.current = nextPreview;
+      setIsScheduleDropActive(true);
+      setDropPreview((current) => (
+        current &&
+        current.startMinute === nextPreview.startMinute &&
+        current.endMinute === nextPreview.endMinute &&
+        current.isLiveCanvas === nextPreview.isLiveCanvas
+          ? current
+          : nextPreview
+      ));
+      startAutoScrollIfNeeded();
+    };
+    window.addEventListener("dragover", handleWindowDragOver);
+    return () => {
+      window.removeEventListener("dragover", handleWindowDragOver);
+    };
+  });
+
   const handleScheduleDragEnter = (event) => {
     const item = draggingItemRef.current;
     if (!item) return;
     event.preventDefault();
     dragDepthRef.current += 1;
-    const resolved = resolveArchiveDropSchedule(item);
+    lastDragYRef.current = event.clientY;
+    const preview = computeCanvasDropPreview(event, item);
+    latestPreviewRef.current = preview;
     setIsScheduleDropActive(true);
-    setDropPreview({ title: item.title, ...resolved });
-    const targetKey = toDayTabKey(resolved.targetDate);
-    if (autoOpenedKeyRef.current !== targetKey) {
-      autoOpenedKeyRef.current = targetKey;
-      if (targetKey !== activeTabKey) {
-        onOpenTargetTab?.(targetKey);
+    setDropPreview(preview);
+    startAutoScrollIfNeeded();
+    if (!preview.isLiveCanvas) {
+      const targetKey = toDayTabKey(preview.targetDate);
+      if (autoOpenedKeyRef.current !== targetKey) {
+        autoOpenedKeyRef.current = targetKey;
+        if (targetKey !== activeTabKey) {
+          onOpenTargetTab?.(targetKey);
+        }
       }
     }
   };
 
   const handleScheduleDragOver = (event) => {
-    if (!draggingItemRef.current) return;
+    const item = draggingItemRef.current;
+    if (!item) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    lastDragYRef.current = event.clientY;
+    const nextPreview = computeCanvasDropPreview(event, item);
+    latestPreviewRef.current = nextPreview;
+    setDropPreview((current) => (
+      current &&
+      current.startMinute === nextPreview.startMinute &&
+      current.endMinute === nextPreview.endMinute &&
+      current.isLiveCanvas === nextPreview.isLiveCanvas
+        ? current
+        : nextPreview
+    ));
+    startAutoScrollIfNeeded();
   };
 
-  const handleScheduleDragLeave = () => {
+  const handleScheduleDragLeave = (event) => {
     if (!draggingItemRef.current) return;
     dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
     if (dragDepthRef.current === 0) {
-      setIsScheduleDropActive(false);
-      setDropPreview(null);
+      const archiveRect = archivePanelRef?.current?.getBoundingClientRect?.();
+      const enteringArchive = Boolean(
+        archiveRect &&
+        archiveRect.width > 0 &&
+        Number.isFinite(event?.clientX) &&
+        event.clientX >= archiveRect.left
+      );
+      if (enteringArchive) {
+        stopAutoScroll();
+        latestPreviewRef.current = null;
+        setIsScheduleDropActive(false);
+        setDropPreview(null);
+      }
     }
   };
 
@@ -179,23 +407,42 @@ export function useDayViewArchiveDrop({ archive, activeTabKey, onOpenTargetTab, 
     }
     if (!item) return;
     event.preventDefault();
+    const finalPreview = latestPreviewRef.current || computeCanvasDropPreview(event, item);
     resetDragState();
 
-    const resolved = resolveArchiveDropSchedule(item);
     const stagedId = `${STAGED_PREFIX}${item.archiveId}`;
+    const currentEntries = dayTimedEntriesRef?.current || [];
+    const existingEntries = currentEntries
+      .filter((entry) => entry.calendarId !== stagedId)
+      .map((entry) => ({
+        id: entry.calendarId,
+        title: entry.title,
+        start: entry.start,
+        end: entry.end
+      }));
+    const violation = detectScheduleConstraintViolation(existingEntries, [
+      ...existingEntries,
+      { id: stagedId, title: item.title, start: finalPreview.start, end: finalPreview.end }
+    ]);
+    if (violation) {
+      onShowWarning?.(formatScheduleConstraintError(violation, "วางชั่วคราวได้แต่บันทึกไม่ได้"));
+    }
+
     setStagedDrops((current) => {
       const next = new Map(current);
       next.set(stagedId, {
         stagedId,
         archiveId: item.archiveId,
         item,
-        start: resolved.start,
-        end: resolved.end
+        start: finalPreview.start,
+        end: finalPreview.end
       });
       return next;
     });
-    onOpenTargetTab?.(toDayTabKey(resolved.targetDate));
-    onScrollToMinute?.(resolved.start.getHours() * 60 + resolved.start.getMinutes());
+    onOpenTargetTab?.(toDayTabKey(finalPreview.targetDate));
+    if (!finalPreview.isLiveCanvas) {
+      onScrollToMinute?.(finalPreview.start.getHours() * 60 + finalPreview.start.getMinutes());
+    }
   };
 
   const discardStagedDrop = useCallback((stagedId) => {
@@ -241,6 +488,7 @@ export function useDayViewArchiveDrop({ archive, activeTabKey, onOpenTargetTab, 
 
   return {
     draggingArchiveId,
+    dragCursor,
     isScheduleDropActive,
     dropPreview,
     stagedDrops,

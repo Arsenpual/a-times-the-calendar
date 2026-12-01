@@ -10,7 +10,7 @@ import "../styles/activity-daily-planner.css";
 
 const MIN_PLANNER_DURATION_LABEL_MINUTES = 180;
 
-function PlannerEventBar({ item, isAligned, timeText, isDisabled, onContextMenu, onPointerDown, onClick }) {
+function PlannerEventBar({ item, isAligned, isConflicting, timeText, isDisabled, onContextMenu, onPointerDown, onClick }) {
   const buttonRef = useRef(null);
   const titleRef = useRef(null);
   const durationRef = useRef(null);
@@ -62,7 +62,7 @@ function PlannerEventBar({ item, isAligned, timeText, isDisabled, onContextMenu,
     <button
       ref={buttonRef}
       type="button"
-      className={`daily-planner-event${isAligned ? " is-aligned" : ""}${showDuration ? "" : " is-duration-hidden"}`}
+      className={`daily-planner-event${isAligned ? " is-aligned" : ""}${showDuration ? "" : " is-duration-hidden"}${item.source?.isStagedDuplicate ? " is-staged-duplicate" : ""}${isConflicting ? " is-conflicting" : ""}`}
       style={{
         left: `${item.startMinute / 1440 * 100}%`,
         width: `${(item.endMinute - item.startMinute) / 1440 * 100}%`,
@@ -83,10 +83,21 @@ function PlannerEventBar({ item, isAligned, timeText, isDisabled, onContextMenu,
   );
 }
 
-export default function ActivityDailyPlanner({ id, embedded = false, timeChanges, day, activities, categories, activityCategoryMap, lockedActivities, loading, onClose, onAddActivity, onEditActivity, onContextMenu, onArchiveActivity = null, onArchiveHover = null, archiveDropPreview = null }) {
+export default function ActivityDailyPlanner({ id, embedded = false, timeChanges, day, activities, categories, activityCategoryMap, lockedActivities, loading, onClose, onAddActivity, onEditActivity, onContextMenu, onArchiveActivity = null, onArchiveHover = null, onShowWarning = null, archiveDropPreview = null }) {
   const { timedSegments, allDayActivities } = useMemo(() => buildWeekSpineData({ activities, weekStart: day, weekEnd: day, categories, activityCategoryMap, lockedActivities }), [activities, day, categories, activityCategoryMap, lockedActivities]);
   const layout = useMemo(() => buildDailyPlannerLayout(timedSegments, day), [timedSegments, day]);
-  const { beginDrag, suppressClick, preview, ghost } = usePlannerDrag({ day, activities, changes: timeChanges, onArchiveActivity, onArchiveHover });
+  const { beginDrag, suppressClick, preview, ghost } = usePlannerDrag({ day, activities, changes: timeChanges, onArchiveActivity, onArchiveHover, onShowWarning });
+  const conflictingCalendarIds = useMemo(() => {
+    const startCounts = new Map();
+    for (const item of layout.items) {
+      startCounts.set(item.startMinute, (startCounts.get(item.startMinute) || 0) + 1);
+    }
+    const ids = new Set();
+    for (const item of layout.items) {
+      if ((startCounts.get(item.startMinute) || 0) > 1) ids.add(item.calendarId);
+    }
+    return ids;
+  }, [layout.items]);
   const all = [...allDayActivities, ...layout.items];
   const draft = timeChanges.dragPreview;
   const minute = date => date.getHours() * 60 + date.getMinutes();
@@ -94,7 +105,7 @@ export default function ActivityDailyPlanner({ id, embedded = false, timeChanges
   const matches = item => draft && item.calendarId !== draft.id && boundaries.some(value => value === item.startMinute || value === item.endMinute || (value === 0 && item.endMinute === 1440));
   const matchedMinutes = [...new Set(layout.items.filter(matches).flatMap(item => [item.startMinute, item.endMinute].filter(value => boundaries.includes(value) || (value === 1440 && boundaries.includes(0)))))];
   const editActivity = item => {
-    if (item.isLocked || suppressClick.current || timeChanges.isSavingTimeChanges) return;
+    if (item.isLocked || suppressClick.current || timeChanges.isSavingTimeChanges || item.source?.isStagedDuplicate) return;
     if (item.source.isOnboardingSample) onAddActivity?.(item.start, { preserveTime: true, end: item.end, title: item.title });
     else onEditActivity?.(item.source);
   };
@@ -137,6 +148,10 @@ export default function ActivityDailyPlanner({ id, embedded = false, timeChanges
             key={item.segmentId}
             item={item}
             isAligned={matches(item)}
+            isConflicting={Boolean(
+              (item.source?.isStagedDuplicate || timeChanges.pendingTimeChanges.has(item.calendarId)) &&
+              conflictingCalendarIds.has(item.calendarId)
+            )}
             timeText={timeLabel(item)}
             isDisabled={item.isLocked || timeChanges.isSavingTimeChanges}
             onContextMenu={onContextMenu}
