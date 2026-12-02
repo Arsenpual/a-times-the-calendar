@@ -114,7 +114,7 @@ app.use((req, res, next) => {
 // และปฏิเสธการข้าม rate limit เสมอเมื่อรันบน production/hosted หรือมี proxy header ภายนอก
 const mutationLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 120,
+  limit: 300,
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => req.userId || req.ip || "anonymous",
@@ -186,7 +186,9 @@ const telegramWebhookLimiter = rateLimit({
 
 app.use("/api/categories", requireAuth, mutationLimiter, categoriesRouter);
 app.use("/api/activities", requireAuth, mutationLimiter, activityCategoriesRouter);
-app.use("/api/summary", requireAuth, mutationLimiter, summaryRouter);
+// POST /api/summary/week และ /api/summary/day เป็น endpoint อ่านอย่างเดียว (ใช้ POST เพื่อส่ง list กิจกรรม)
+// จึงไม่ควรหักโควต้าร่วมกับ mutationLimiter ของการแก้ไขข้อมูลจริง (ยังคงอยู่ใต้ apiLimiter + requireAuth)
+app.use("/api/summary", requireAuth, summaryRouter);
 app.use("/api/reminders", requireAuth, mutationLimiter, remindersRouter);
 // migration plan v2 เฟส 3 — Groups/Projects ของ reminder mode แยก route
 // ต่างหากจาก /api/reminders เอง (แม้จะเก็บ groupId เป็น field บน reminder
