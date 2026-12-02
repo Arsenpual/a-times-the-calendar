@@ -165,7 +165,7 @@ export function useDayViewScheduleDrag({
       const pad = 10;
       const gap = 8;
       const cardW = 216;
-      const cardH = 164;
+      const cardH = 192;
       const innerWidth = Math.max(cardW, rect.width - pad * 2);
       const cols = Math.max(1, Math.floor((innerWidth + gap) / (cardW + gap)));
       const relX = Math.max(0, clientX - rect.left - pad);

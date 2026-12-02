@@ -21,6 +21,8 @@ export function createActivityCalendarActions({
   setActivityCategoryMap,
   activityTagMap,
   setActivityTagMap,
+  activitySheetMap = {},
+  setActivitySheetMap = null,
   lockedActivities,
   setLockedActivities,
   getActivity,
@@ -30,6 +32,7 @@ export function createActivityCalendarActions({
   fetchRecurringInstances,
   assignActivityCategory,
   setActivityTags,
+  setActivitySheets = null,
   setActivityLocked,
   deleteActivityNotification,
   deleteActivityNotificationsBatch,
@@ -45,8 +48,11 @@ export function createActivityCalendarActions({
   const isAllDayActivity = (activity) => Boolean(activity?.start?.date && !activity?.start?.dateTime);
 
   const sameTagList = (a, b) => a.length === b.length && a.every((tag, index) => tag === b[index]);
+  const sameSheetList = (a, b) => (
+    a.length === b.length && a.every((sheet, index) => sheet?.url === b[index]?.url && sheet?.title === b[index]?.title)
+  );
 
-  const persistCreatedActivityMetadata = async (savedActivity, categoryId, tags) => {
+  const persistCreatedActivityMetadata = async (savedActivity, categoryId, tags, sheets) => {
     if (!savedActivity?.id) return;
     try {
       await syncActivityNotification(savedActivity);
@@ -84,12 +90,30 @@ export function createActivityCalendarActions({
         setError(`บันทึก tag ไม่สำเร็จ: ${error.message}`);
       }
     }
+    if (sheets !== undefined) {
+      const cleanSheets = Array.isArray(sheets) ? sheets : [];
+      const prevSheets = Array.isArray(activitySheetMap?.[normalizedId]) ? activitySheetMap[normalizedId] : [];
+      setActivitySheetMap?.((previous) => {
+        const next = { ...previous };
+        if (cleanSheets.length > 0) next[normalizedId] = cleanSheets;
+        else delete next[normalizedId];
+        return next;
+      });
+      if (!sameSheetList(cleanSheets, prevSheets) && typeof setActivitySheets === "function") {
+        try {
+          await setActivitySheets(normalizedId, cleanSheets);
+        } catch (error) {
+          setError(`บันทึกไฟล์แนบ Google Sheet ไม่สำเร็จ: ${error.message}`);
+        }
+      }
+    }
   };
 
   const handleSaveActivity = async ({
     activityBody,
     categoryId,
     tags,
+    sheets,
     existingId,
     knownUpdated,
     resetSeriesExceptions = false
@@ -125,7 +149,7 @@ export function createActivityCalendarActions({
       throw error;
     }
 
-    await persistCreatedActivityMetadata(savedActivity, categoryId, tags);
+    await persistCreatedActivityMetadata(savedActivity, categoryId, tags, sheets);
 
     if (shouldReplaceSeriesCleanly && savedActivity?.id && savedActivity.id !== existingId) {
       const oldSeriesActivities = activities.filter(

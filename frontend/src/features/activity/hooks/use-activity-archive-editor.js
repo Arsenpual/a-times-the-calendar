@@ -38,6 +38,27 @@ export function useActivityArchiveEditor({ archiveState }) {
   };
 
   const updateArchiveCategory = (item, categoryId) => updateArchivedActivity(item.archiveId, "categoryId", categoryId || null);
+
+  const updateArchivedSchedule = (archiveId, { start, end }) => {
+    pendingArchiveWritesRef.current.add(archiveId);
+    if (!start || !end) {
+      setActivityArchive((current) => current.map((item) => (
+        item.archiveId === archiveId ? { ...item, start: null, end: null } : item
+      )));
+      return;
+    }
+    const startDate = new Date(start);
+    const rawEndDate = new Date(end);
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(rawEndDate.getTime())) return;
+    const maxDurationMs = 24 * 60 * 60 * 1000;
+    const clampedDurationMs = Math.max(60000, Math.min(maxDurationMs, rawEndDate.getTime() - startDate.getTime()));
+    const endDate = new Date(startDate.getTime() + clampedDurationMs);
+    setActivityArchive((current) => current.map((item) => (
+      item.archiveId === archiveId
+        ? { ...item, start: startDate.toISOString(), end: endDate.toISOString() }
+        : item
+    )));
+  };
   const updateArchivedDate = (item, value) => {
     if (!value) return;
     const oldStart = new Date(item.start); const oldEnd = new Date(item.end);
@@ -63,17 +84,25 @@ export function useActivityArchiveEditor({ archiveState }) {
     setActivityArchive((current) => current.filter((item) => item.archiveId !== archiveId));
   };
 
-  const reorderArchivedActivity = (sourceArchiveId, targetIndex) => {
+  const reorderArchivedActivity = (sourceArchiveId, targetIndex, visibleOrderIds = null) => {
     setActivityArchive((current) => {
-      const fromIndex = current.findIndex((item) => item.archiveId === sourceArchiveId);
+      let base = [...current];
+      if (Array.isArray(visibleOrderIds) && visibleOrderIds.length > 0) {
+        const orderRank = new Map(visibleOrderIds.map((id, idx) => [id, idx]));
+        base.sort((a, b) => {
+          const rankA = orderRank.has(a.archiveId) ? orderRank.get(a.archiveId) : Number.POSITIVE_INFINITY;
+          const rankB = orderRank.has(b.archiveId) ? orderRank.get(b.archiveId) : Number.POSITIVE_INFINITY;
+          return rankA - rankB;
+        });
+      }
+      const fromIndex = base.findIndex((item) => item.archiveId === sourceArchiveId);
       if (fromIndex === -1) return current;
-      const next = [...current];
-      const [moved] = next.splice(fromIndex, 1);
-      const safeIndex = Math.max(0, Math.min(next.length, Number.isInteger(targetIndex) ? targetIndex : 0));
-      next.splice(safeIndex, 0, moved);
-      return next;
+      const [moved] = base.splice(fromIndex, 1);
+      const safeIndex = Math.max(0, Math.min(base.length, Number.isInteger(targetIndex) ? targetIndex : 0));
+      base.splice(safeIndex, 0, moved);
+      return base;
     });
   };
 
-  return { addArchiveDraft, updateArchivedActivity, updateArchiveCategory, updateArchivedDate, updateArchivedDuration, deleteArchivedActivity, reorderArchivedActivity };
+  return { addArchiveDraft, updateArchivedActivity, updateArchivedSchedule, updateArchiveCategory, updateArchivedDate, updateArchivedDuration, deleteArchivedActivity, reorderArchivedActivity };
 }

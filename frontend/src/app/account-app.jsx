@@ -591,6 +591,7 @@ export default function AccountApp({ auth }) {
         categories={categories}
         activityCategoryMap={activityCategoryMap}
         activityTagMap={activityTagMap}
+        activitySheetMap={activitySheetMap}
         onCreateCategory={handleCreateCategory}
         onUpdateCategoryColor={handleUpdateCategoryColor}
         onDeleteCategory={handleDeleteCategory}

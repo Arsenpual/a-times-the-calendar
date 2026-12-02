@@ -33,12 +33,19 @@ export function useActivityArchiveSync({ archiveState, archiveStorageKey, userId
         const remote = Array.isArray(items) ? items : [];
         archiveSnapshotRef.current = new Map(remote.map(item => [item.archiveId, JSON.stringify(item)]));
         setActivityArchive(current => {
+          const localOrder = new Map(current.map((item, idx) => [item.archiveId, idx]));
           const merged = new Map(remote.map(item => [item.archiveId, item]));
           for (const item of current) {
             if (pendingArchiveWritesRef.current.has(item.archiveId)) merged.set(item.archiveId, item);
           }
           for (const id of pendingArchiveDeletesRef.current) merged.delete(id);
-          return [...merged.values()].sort((a, b) => String(b.archivedAt || "").localeCompare(String(a.archivedAt || "")));
+          return [...merged.values()].sort((a, b) => {
+            const hasA = localOrder.has(a.archiveId);
+            const hasB = localOrder.has(b.archiveId);
+            if (hasA && hasB) return localOrder.get(a.archiveId) - localOrder.get(b.archiveId);
+            if (hasA !== hasB) return hasA ? 1 : -1;
+            return String(b.archivedAt || "").localeCompare(String(a.archivedAt || ""));
+          });
         });
         setRemoteKey(archiveStorageKey);
         setArchiveRemoteReady(true);

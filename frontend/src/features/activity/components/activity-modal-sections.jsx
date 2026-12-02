@@ -6,23 +6,12 @@ const WEEKDAY_SHORT = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
 
 export function ActivityModalHeader({
   isEditing,
-  onOpenAssistant,
   onClose
 }) {
   return (
     <div className="modal-header">
       <h2 className="modal-title">{isEditing ? "แก้ไขกิจกรรม" : "เพิ่มกิจกรรม"}</h2>
       <div className="modal-header-actions">
-        {!isEditing && onOpenAssistant && (
-          <button
-            type="button"
-            className="activity-modal-assistant-launch"
-            onClick={onOpenAssistant}
-            title="ให้ MR.Zettascale ช่วยเสนอรายละเอียดกิจกรรม"
-          >
-            <span aria-hidden="true">✦</span> ให้ MR.Zettascale ช่วย
-          </button>
-        )}
         <button type="button" className="modal-close" onClick={onClose} aria-label="ปิด">
           ✕
         </button>
@@ -32,43 +21,29 @@ export function ActivityModalHeader({
 }
 
 export function ActivityDateTimeFields({
-  isAllDay,
-  toggleAllDay,
   date,
   endDate,
   startTime,
   endTime,
-  setDate,
-  setEndDate,
   startMissing,
   endMissing,
   assistantHighlightField,
-  datePlusDays,
   dateTimeValue,
   updateDateTime
 }) {
   return (
     <>
-      <button type="button" className={`all-day-activity-toggle${isAllDay ? " is-active" : ""}`} onClick={toggleAllDay} aria-pressed={isAllDay}>
-        <span aria-hidden="true">◷</span>
-        <span>กิจกรรมทั้งวัน</span>
-      </button>
-
       <div className="modal-field-row">
         <label className={`modal-field${startMissing ? " is-required-missing" : ""}${["date", "time"].includes(assistantHighlightField) ? " is-assistant-highlight" : ""}`}>
-          <span className="field-label">{isAllDay ? "วันเริ่ม" : "วันและเวลาเริ่ม"}</span>
-          {isAllDay
-            ? <input type="date" value={date} onChange={(event) => { setDate(event.target.value); if (!endDate || endDate <= event.target.value) setEndDate(datePlusDays(event.target.value, 1)); }} required />
-            : <input key={`start-${dateTimeValue(date, startTime)}`} type="datetime-local" defaultValue={dateTimeValue(date, startTime)} onChange={(event) => updateDateTime("start", event.target.value)} required />}
+          <span className="field-label">วันและเวลาเริ่ม</span>
+          <input key={`start-${dateTimeValue(date, startTime)}`} type="datetime-local" defaultValue={dateTimeValue(date, startTime)} onChange={(event) => updateDateTime("start", event.target.value)} required />
         </label>
         <label className={`modal-field${endMissing ? " is-required-missing" : ""}${assistantHighlightField === "durationMinutes" ? " is-assistant-highlight" : ""}`}>
-          <span className="field-label">{isAllDay ? "วันสิ้นสุด" : "วันและเวลาสิ้นสุด"}</span>
-          {isAllDay
-            ? <input type="date" value={endDate} min={datePlusDays(date, 1)} onChange={(event) => setEndDate(event.target.value)} required />
-            : <input key={`end-${dateTimeValue(endDate, endTime)}`} type="datetime-local" defaultValue={dateTimeValue(endDate, endTime)} min={dateTimeValue(date, startTime)} onChange={(event) => updateDateTime("end", event.target.value)} required />}
+          <span className="field-label">วันและเวลาสิ้นสุด</span>
+          <input key={`end-${dateTimeValue(endDate, endTime)}`} type="datetime-local" defaultValue={dateTimeValue(endDate, endTime)} min={dateTimeValue(date, startTime)} onChange={(event) => updateDateTime("end", event.target.value)} required />
         </label>
       </div>
-      {isAllDay ? <p className="modal-hint">กิจกรรมทั้งวันใช้วันสิ้นสุดแบบไม่รวมวันนั้น เช่น 10 ก.ย. วันเดียว ระบบจะกำหนดสิ้นสุดเป็น 11 ก.ย.</p> : endDate === date && endTime <= startTime && (
+      {endDate === date && endTime <= startTime && (
         <p className="modal-hint">
           ⏰ เวลาสิ้นสุดอยู่ก่อนเวลาเริ่ม — ระบบจะถือว่ากิจกรรมนี้จบในวันถัดไป (ข้ามเที่ยงคืน)
         </p>

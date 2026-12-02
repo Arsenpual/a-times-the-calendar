@@ -40,6 +40,8 @@ import {
   ActivityRepeatFields,
   ActivityTagField
 } from "./activity-modal-sections.jsx";
+import ActivitySheetField from "./activity-sheet-field.jsx";
+import { MAX_ACTIVITY_SHEETS, normalizeGoogleSheetUrl } from "../lib/google-sheet-links.js";
 
 // ปิดฟังก์ชัน "ทำซ้ำไม่มีวันสิ้นสุด" ไว้ก่อน + จำกัดจำนวนครั้งสูงสุดที่ทำซ้ำ
 // ได้ (ดู normalizeRepeatState ด้านล่าง และ defaultRepeatState/parseRRule ใน
@@ -112,6 +114,7 @@ export default function ActivityModal({
   categories,
   activityCategoryMap,
   activityTagMap,
+  activitySheetMap = {},
   onCreateCategory,
   onUpdateCategoryColor,
   onDeleteCategory,
@@ -152,7 +155,6 @@ export default function ActivityModal({
   const [endDate, setEndDate] = useState(missingFields.includes("end") ? "" : toDateInputValue(initialEnd));
   const [startTime, setStartTime] = useState(missingFields.includes("start") ? "" : toTimeInputValue(initialStart));
   const [endTime, setEndTime] = useState(missingFields.includes("end") ? "" : toTimeInputValue(initialEnd));
-  const [isAllDay, setIsAllDay] = useState(() => Boolean(initialDraft?.allDay || (initialActivity?.start?.date && !initialActivity?.start?.dateTime)));
 
   const [categoryId, setCategoryId] = useState(
     (initialActivity && activityCategoryMap[normalizeActivityId(initialActivity.id)]) || categories.find((category) => category.name === initialDraft?.categoryName)?.id || ""
@@ -165,6 +167,13 @@ export default function ActivityModal({
     (initialActivity && activityTagMap?.[normalizeActivityId(initialActivity.id)]) || initialDraft?.tags || []
   );
   const [tagDraft, setTagDraft] = useState("");
+  const [sheets, setSheets] = useState(() => (
+    (initialActivity && Array.isArray(activitySheetMap?.[normalizeActivityId(initialActivity.id)]))
+      ? activitySheetMap[normalizeActivityId(initialActivity.id)].map((item) => ({ url: item.url, title: item.title }))
+      : []
+  ));
+  const [sheetUrlDraft, setSheetUrlDraft] = useState("");
+  const [sheetTitleDraft, setSheetTitleDraft] = useState("");
   const TAG_MAX_LENGTH = 40;
   const TAGS_MAX_COUNT = 20;
 
@@ -305,26 +314,6 @@ export default function ActivityModal({
     const clearHighlight = window.setTimeout(() => setAssistantHighlightField(""), 1_100);
     return () => window.clearTimeout(clearHighlight);
   }, [assistantUpdate?.revision, isEditing, open]);
-  const toggleAllDay = () => {
-    setIsAllDay((current) => {
-      const next = !current;
-      if (next && date && (!endDate || endDate <= date)) setEndDate(activityDatePlusDays(date, 1));
-      if (!next) {
-        // Converting an all-day event back to a timed event is treated like
-        // a fresh time assignment. All-day events normally carry 00:00 to
-        // 00:00 (exclusive next day), which is not a useful timed default.
-        // Use the real current local time, then make the end exactly +1 hour.
-        const now = new Date();
-        now.setSeconds(0, 0);
-        const oneHourLater = new Date(now.getTime() + 60 * 60 * 1000);
-        setDate(toDateInputValue(now));
-        setStartTime(toTimeInputValue(now));
-        setEndDate(toDateInputValue(oneHourLater));
-        setEndTime(toTimeInputValue(oneHourLater));
-      }
-      return next;
-    });
-  };
   const updateDateTime = (kind, value) => {
     // Native datetime-local controls emit interim values while a person is
     // typing the year (for example "202-09-27T11:21").  Writing those back
@@ -475,7 +464,7 @@ export default function ActivityModal({
     return buildActivityCalendarBody({
       title,
       notes,
-      isAllDay,
+      isAllDay: false,
       date,
       endDate,
       startTime,
@@ -492,7 +481,6 @@ export default function ActivityModal({
   const validate = () => {
     if (!date || !endDate) return "กรุณาระบุวันเริ่มและวันสิ้นสุด";
     if (endDate < date) return "วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่ม";
-    if (isAllDay && endDate <= date) return "กิจกรรมทั้งวันต้องสิ้นสุดอย่างน้อยวันถัดไป";
     // endTime <= startTime (เทียบ string "HH:mm") ไม่ใช่ error เสมอไป —
     // ตีความว่าเป็นกิจกรรมข้ามเที่ยงคืน (เช่น 23:00 - 00:30) แล้วเลื่อน
     // end ไปวันถัดไปให้ตอน buildActivityBody() แทนที่จะบล็อกไม่ให้บันทึก
@@ -504,7 +492,6 @@ export default function ActivityModal({
     if (repeat.mode === "custom" && repeat.end === "until" && !repeat.until) {
       return "กรุณาระบุวันที่สิ้นสุดการทำซ้ำ";
     }
-    if (isAllDay) return null;
 
     // เตือน (ไม่บล็อก) ถ้าการเลื่อน end ไปวันถัดไปแบบอัตโนมัติ (ดู
     // computeStartEnd) ทำให้กิจกรรมยาวผิดปกติ (> 18 ชม.) — เคสนี้มักเกิด
@@ -552,22 +539,29 @@ export default function ActivityModal({
       // (with the same date/time) passes validate() and actually saves.
       // Any other validation error leaves this false, so it keeps
       // blocking normally.
-      if (!isAllDay) {
-        const { start: durationStart, end: durationEnd } = computeStartEnd();
-        const durationHours = (durationEnd - durationStart) / 3600000;
-        if (durationHours > 18) {
-          setOvernightWarningAcknowledged(true);
-        }
+      const { start: durationStart, end: durationEnd } = computeStartEnd();
+      const durationHours = (durationEnd - durationStart) / 3600000;
+      if (durationHours > 18) {
+        setOvernightWarningAcknowledged(true);
       }
       return;
     }
     setSaving(true);
     setFormError(null);
+    const finalSheets = [...sheets];
+    const pendingSheetUrl = normalizeGoogleSheetUrl(sheetUrlDraft);
+    if (pendingSheetUrl && finalSheets.length < MAX_ACTIVITY_SHEETS && !finalSheets.some((item) => item.url === pendingSheetUrl)) {
+      finalSheets.push({
+        url: pendingSheetUrl,
+        title: sheetTitleDraft.trim() || "Google Sheet"
+      });
+    }
     try {
       await onSave({
         activityBody: buildActivityBody(),
         categoryId: categoryId || null,
         tags,
+        sheets: finalSheets,
         existingId: initialActivity?.id || null,
         resetSeriesExceptions: Boolean(isSeries && isEditing),
         // This metadata is not sent to Google Calendar. The app uses it only
@@ -622,7 +616,6 @@ export default function ActivityModal({
       <div ref={modalBoxRef} className="modal-box" onClick={(e) => e.stopPropagation()}>
         <ActivityModalHeader
           isEditing={isEditing}
-          onOpenAssistant={onOpenAssistant}
           onClose={onClose}
         />
         {initialWarning && <div className="modal-initial-warning" role="alert"><strong>ต้องกรอกข้อมูลเพิ่มเติม</strong><span>{initialWarning}</span></div>}
@@ -640,18 +633,13 @@ export default function ActivityModal({
           </label>
 
           <ActivityDateTimeFields
-            isAllDay={isAllDay}
-            toggleAllDay={toggleAllDay}
             date={date}
             endDate={endDate}
             startTime={startTime}
             endTime={endTime}
-            setDate={setDate}
-            setEndDate={setEndDate}
             startMissing={startMissing}
             endMissing={endMissing}
             assistantHighlightField={assistantHighlightField}
-            datePlusDays={activityDatePlusDays}
             dateTimeValue={activityDateTimeValue}
             updateDateTime={updateDateTime}
           />
@@ -690,6 +678,15 @@ export default function ActivityModal({
             addTagFromDraft={addTagFromDraft}
             removeTag={removeTag}
             handleTagInputKeyDown={handleTagInputKeyDown}
+          />
+
+          <ActivitySheetField
+            sheets={sheets}
+            setSheets={setSheets}
+            sheetUrlDraft={sheetUrlDraft}
+            setSheetUrlDraft={setSheetUrlDraft}
+            sheetTitleDraft={sheetTitleDraft}
+            setSheetTitleDraft={setSheetTitleDraft}
           />
 
           <ActivityRepeatFields

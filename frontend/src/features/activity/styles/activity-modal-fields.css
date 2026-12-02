@@ -629,3 +629,137 @@
 .category-palette-heading strong { color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .category-palette-heading button { margin-left: auto; border: 0; background: transparent; color: var(--text-primary); cursor: pointer; font-size: 18px; }
 .category-palette > small { display: block; margin-top: 6px; color: var(--text-secondary); font-size: 11px; }
+
+/* ── Google Sheet attachment field inside ActivityModal ── */
+.modal-sheet-field { display: flex; flex-direction: column; gap: 6px; }
+.modal-sheet-label { display: inline-flex; align-items: center; gap: 6px; }
+.modal-sheet-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #e6f4ea;
+  color: #0b7a43;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+}
+.modal-sheet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.modal-sheet-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1px solid color-mix(in srgb, #0f9d58 28%, transparent);
+  border-radius: 8px;
+  background: #f4fbf7;
+}
+.modal-sheet-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+  color: #0b7a43;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.modal-sheet-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modal-sheet-link:hover { text-decoration: underline; }
+.modal-sheet-item-actions { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+.modal-sheet-action-btn {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.modal-sheet-action-btn:hover { background: color-mix(in srgb, #0f9d58 14%, transparent); color: #0b7a43; }
+.modal-sheet-action-btn.is-danger:hover { background: rgb(217 48 37 / 12%); color: #d93025; }
+.modal-sheet-rename-row { display: flex; align-items: center; gap: 4px; width: 100%; }
+.modal-sheet-rename-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 26px;
+  padding: 0 7px;
+  border: 1px solid #0f9d58;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+}
+.modal-sheet-action-save {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: #0f9d58;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.modal-sheet-composer { display: flex; flex-direction: column; gap: 6px; }
+.modal-sheet-title-row { display: flex; align-items: center; gap: 6px; }
+.modal-sheet-input {
+  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-muted);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12.5px;
+}
+.modal-sheet-input:focus { outline: 2px solid color-mix(in srgb, #0f9d58 30%, transparent); border-color: #0f9d58; }
+.modal-sheet-add-btn {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #0f9d58;
+  color: #fff;
+  font: 700 12px/1 inherit;
+  cursor: pointer;
+}
+.modal-sheet-add-btn:hover:not(:disabled) { filter: brightness(0.92); }
+.modal-sheet-add-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.modal-sheet-status { margin: 0; font-size: 11px; color: var(--text-secondary); }
+.modal-sheet-error { margin: 0; font-size: 11.5px; color: #d93025; }
+.modal-sheet-drive-prompt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.modal-sheet-drive-btn {
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid color-mix(in srgb, #0f9d58 45%, transparent);
+  border-radius: 6px;
+  background: #f4fbf7;
+  color: #0b7a43;
+  font: 600 11px/1 inherit;
+  cursor: pointer;
+}
+.modal-sheet-drive-btn:hover:not(:disabled) { background: #e6f4ea; border-color: #0f9d58; }

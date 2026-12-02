@@ -109,9 +109,9 @@ export default function ActivityDailyPlanner({ id, embedded = false, timeChanges
     if (item.source.isOnboardingSample) onAddActivity?.(item.start, { preserveTime: true, end: item.end, title: item.title });
     else onEditActivity?.(item.source);
   };
-  const timeLabel = item => item.isAllDay ? "ทั้งวัน" : `${minuteLabel(item.startMinute)}–${minuteLabel(item.endMinute)}`;
+  const timeLabel = item => `${minuteLabel(item.startMinute)}–${minuteLabel(item.endMinute)}`;
   const dateLabel = day.toLocaleDateString("th-TH", { day: "numeric", month: "long" });
-  const baseLanes = layout.lanes.length ? layout.lanes : allDayActivities.length ? [] : [[]];
+  const baseLanes = layout.lanes.length ? layout.lanes : [[]];
   const previewLaneIndex = useMemo(() => {
     if (!archiveDropPreview) return -1;
     const freeLaneIndex = baseLanes.findIndex(
@@ -139,9 +139,6 @@ export default function ActivityDailyPlanner({ id, embedded = false, timeChanges
           />
         </>
       )}
-      {allDayActivities.map(item => <div className="daily-planner-lane" key={`all-day:${item.calendarId}`}>
-        <button type="button" className="daily-planner-event is-all-day" style={{ left: "0%", width: "100%", "--event-color": item.color.border }} onContextMenu={event => onContextMenu?.(event, item)} onPointerDown={event => beginDrag(event, item)} onClick={() => editActivity(item)} title={`${item.title} · ทั้งวัน 00:00–24:00`} aria-label={`${item.title} ทั้งวัน 00:00 ถึง 24:00`} aria-disabled={item.isLocked || timeChanges.isSavingTimeChanges}><span className="daily-planner-all-day-badge">ทั้งวัน</span><span>{item.title}</span></button>
-      </div>)}
       {displayLanes.map((lane, index) => <div className="daily-planner-lane" key={index}>
         {lane.map(item => (
           <PlannerEventBar

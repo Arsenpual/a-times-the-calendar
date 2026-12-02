@@ -7,8 +7,14 @@ import {
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 const STAGED_PREFIX = "archive-staged:";
-const INTERACTIVE_DRAG_IGNORE = 'button, select, textarea, input[type="datetime-local"], .activity-day-view-archive-tag-input';
+const INTERACTIVE_DRAG_IGNORE = 'button, select, textarea, input[type="datetime-local"], input[type="date"], input[type="time"], input[type="number"], .activity-day-view-archive-tag-input';
 const AUTO_SCROLL_EDGE_PX = 140;
+const TRANSPARENT_DRAG_IMAGE = (() => {
+  if (typeof Image === "undefined") return null;
+  const img = new Image();
+  img.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+  return img;
+})();
 
 function computeAutoScrollDelta(clientY, rect, hourHeight = 64) {
   const visibleTop = Math.max(rect.top, 0);
@@ -183,8 +189,17 @@ export function useDayViewArchiveDrop({
       const rect = canvasEl.getBoundingClientRect();
       if (rect.height > 0) {
         const pointerMin = ((event.clientY - rect.top) / hourHeight) * 60;
-        const rawStartMin = pointerMin - durationMin / 2;
-        const startMinute = Math.max(0, Math.min(1440 - durationMin, Math.round(rawStartMin / step) * step));
+        const maxStart = Math.max(0, 1440 - durationMin);
+        const noonMin = 720;
+        // Smooth continuous offset: centered behind the card at 12:00 (t = 0),
+        // gradually drifting above as pointer moves toward 00:00 (t -> -1)
+        // and below as pointer moves toward 24:00 (t -> +1).
+        const t = Math.max(-1, Math.min(1, (pointerMin - noonMin) / noonMin));
+        const cardHalfMin = (104 / hourHeight) * 60;
+        const maxOffsetMin = cardHalfMin + durationMin / 2;
+        const previewCenterMin = pointerMin + t * maxOffsetMin;
+        const rawStartMin = previewCenterMin - durationMin / 2;
+        const startMinute = Math.max(0, Math.min(maxStart, Math.round(rawStartMin / step) * step));
         const endMinute = Math.min(1440, startMinute + durationMin);
         const start = new Date(day);
         start.setHours(Math.floor(startMinute / 60), startMinute % 60, 0, 0);
@@ -231,13 +246,10 @@ export function useDayViewArchiveDrop({
       event.dataTransfer.effectAllowed = "move";
       event.dataTransfer.setData("application/x-times-archive-id", item.archiveId);
       event.dataTransfer.setData("text/plain", item.title || "");
-      if (typeof event.dataTransfer.setDragImage === "function" && typeof document !== "undefined") {
-        // Hide browser's native faded/clipped ghost so our crisp React portal
-        // archive card ghost renders reliably everywhere on screen.
-        const blank = document.createElement("canvas");
-        blank.width = 1;
-        blank.height = 1;
-        event.dataTransfer.setDragImage(blank, 0, 0);
+      if (typeof event.dataTransfer.setDragImage === "function" && TRANSPARENT_DRAG_IMAGE) {
+        // Hide browser's native faded/clipped ghost so only our crisp React
+        // archive card ghost renders cleanly at the pointer.
+        event.dataTransfer.setDragImage(TRANSPARENT_DRAG_IMAGE, 0, 0);
       }
     }
   };

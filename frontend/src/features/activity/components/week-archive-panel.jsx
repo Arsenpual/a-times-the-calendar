@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatTime } from "../../../shared/lib/date-utils.js";
+import ArchiveCardFields from "./archive-card-fields.jsx";
 
 const ARCHIVE_WIDTH_STORAGE_KEY = "times-week-view-archive-width";
 const DEFAULT_ARCHIVE_WIDTH = 292;
@@ -19,15 +20,13 @@ function readInitialArchiveWidth() {
   return DEFAULT_ARCHIVE_WIDTH;
 }
 
-function toDateTimeLocalValue(value) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const pad = (part) => String(part).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-const INTERACTIVE_DRAG_IGNORE = 'button, select, textarea, input[type="datetime-local"], .activity-day-view-archive-tag-input';
+const INTERACTIVE_DRAG_IGNORE = 'button, select, textarea, input[type="datetime-local"], input[type="date"], input[type="time"], input[type="number"], .activity-day-view-archive-tag-input';
+const TRANSPARENT_DRAG_IMAGE = (() => {
+  if (typeof Image === "undefined") return null;
+  const img = new Image();
+  img.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+  return img;
+})();
 
 export default function WeekArchivePanel({
   archive,
@@ -189,7 +188,7 @@ export default function WeekArchivePanel({
     const pad = 10;
     const gap = 8;
     const cardW = 216;
-    const cardH = 164;
+    const cardH = 192;
     const innerWidth = Math.max(cardW, rect.width - pad * 2);
     const cols = Math.max(1, Math.floor((innerWidth + gap) / (cardW + gap)));
     const relX = Math.max(0, clientX - rect.left - pad);
@@ -262,7 +261,7 @@ export default function WeekArchivePanel({
       dragDepthRef.current = 0;
       setReorderTargetIndex(-1);
       setArchiveSortMode("manual");
-      archive?.onReorderItem?.(draggingArchiveId, targetIndex);
+      archive?.onReorderItem?.(draggingArchiveId, targetIndex, sortedItems.map((it) => it.archiveId));
       onEndArchiveDrag?.();
       return;
     }
@@ -286,11 +285,8 @@ export default function WeekArchivePanel({
       event.dataTransfer.effectAllowed = "move";
       event.dataTransfer.setData("application/x-times-archive-id", item.archiveId);
       event.dataTransfer.setData("text/plain", item.title || "");
-      if (typeof event.dataTransfer.setDragImage === "function" && typeof document !== "undefined") {
-        const blank = document.createElement("canvas");
-        blank.width = 1;
-        blank.height = 1;
-        event.dataTransfer.setDragImage(blank, 0, 0);
+      if (typeof event.dataTransfer.setDragImage === "function" && TRANSPARENT_DRAG_IMAGE) {
+        event.dataTransfer.setDragImage(TRANSPARENT_DRAG_IMAGE, 0, 0);
       }
     }
     onStartArchiveDrag?.(item);
@@ -438,7 +434,10 @@ export default function WeekArchivePanel({
                 draggable
                 onDragStart={(event) => handleCardDragStart(event, item)}
                 onDragEnd={() => onEndArchiveDrag?.()}
-                title="ลากไปวางบนวันใดก็ได้ในมุมมอง 7 วัน"
+                title={[
+                  item.title?.trim() || "กิจกรรมใหม่",
+                  (item.tags || []).length > 0 ? (item.tags || []).map((tag) => `#${tag}`).join(" ") : ""
+                ].filter(Boolean).join("\n")}
               >
                 <div className="activity-day-view-archive-card-top">
                   <input
@@ -454,30 +453,12 @@ export default function WeekArchivePanel({
                   <div className="activity-day-view-archive-card-actions">
                     <button
                       type="button"
-                      className="is-edit"
-                      onClick={() => archive.onEditItem(item)}
-                      aria-label={`แก้ไข ${item.title}`}
-                      title="แก้ไขกิจกรรม"
-                    >
-                      ✎
-                    </button>
-                    <button
-                      type="button"
-                      className="is-restore"
-                      onClick={() => archive.onRestoreItem(item)}
-                      aria-label={`ส่ง ${item.title} กลับไป Timeline`}
-                      title="ส่งไป Timeline"
-                    >
-                      ↗
-                    </button>
-                    <button
-                      type="button"
                       className="is-delete"
                       onClick={() => archive.onDeleteItem(item.archiveId)}
                       aria-label={`ลบ ${item.title} ออกจากคลัง`}
                       title="ลบจากคลัง"
                     >
-                      🗑
+                      ×
                     </button>
                   </div>
                 </div>
@@ -541,56 +522,15 @@ export default function WeekArchivePanel({
                   )}
                 </div>
 
-                <div className="activity-day-view-archive-fields">
-                  <label className="activity-day-view-archive-field">
-                    <span>เริ่ม</span>
-                    <span className="activity-day-view-archive-time-wrap">
-                      <input
-                        type="datetime-local"
-                        value={toDateTimeLocalValue(item.start)}
-                        onChange={(event) => archive.onUpdateItem(item.archiveId, "start", event.target.value)}
-                      />
-                      {!item.start && <em>-- --</em>}
-                    </span>
-                    <button type="button" onClick={() => archive.onUpdateItem(item.archiveId, "start", "")} aria-label="ล้างเวลาเริ่ม">✕</button>
-                  </label>
-                  <label className="activity-day-view-archive-field">
-                    <span>จบ</span>
-                    <span className="activity-day-view-archive-time-wrap">
-                      <input
-                        type="datetime-local"
-                        value={toDateTimeLocalValue(item.end)}
-                        onChange={(event) => archive.onUpdateItem(item.archiveId, "end", event.target.value)}
-                      />
-                      {!item.end && <em>-- --</em>}
-                    </span>
-                    <button type="button" onClick={() => archive.onUpdateItem(item.archiveId, "end", "")} aria-label="ล้างเวลาจบ">✕</button>
-                  </label>
-                  <label className="activity-day-view-archive-category">
-                    <span
-                      className="activity-day-view-archive-category-dot"
-                      style={{ backgroundColor: categoryColor }}
-                    />
-                    <select
-                      value={item.categoryId || ""}
-                      onChange={(event) => archive.onUpdateCategory(item, event.target.value || null)}
-                    >
-                      <option value="">ไม่กำหนดหมวดหมู่</option>
-                      {categories.map((category) => (
-                        <option key={category.id} value={category.id}>{category.name}</option>
-                      ))}
-                    </select>
-                    {item.categoryId && (
-                      <button
-                        type="button"
-                        onClick={() => archive.onUpdateCategory(item, null)}
-                        aria-label="ลบหมวดหมู่"
-                      >
-                        ✕
-                      </button>
-                    )}
-                  </label>
-                </div>
+                <ArchiveCardFields
+                  item={item}
+                  categories={categories}
+                  categoryColor={categoryColor}
+                  language={language}
+                  onUpdateSchedule={archive.onUpdateSchedule}
+                  onUpdateItem={archive.onUpdateItem}
+                  onUpdateCategory={archive.onUpdateCategory}
+                />
               </li>
             );
           })}
@@ -603,12 +543,22 @@ export default function WeekArchivePanel({
         const startDate = item.start ? new Date(item.start) : null;
         const endDate = item.end ? new Date(item.end) : null;
         const hasValidTime = startDate && endDate && !Number.isNaN(startDate.getTime()) && !Number.isNaN(endDate.getTime());
+        const ghostWidth = 216;
+        const ghostHeight = 192;
+        const margin = 12;
+        const viewportW = typeof window !== "undefined" ? window.innerWidth : 1280;
+        const viewportH = typeof window !== "undefined" ? window.innerHeight : 800;
+        const clampedLeft = Math.max(margin, Math.min(viewportW - ghostWidth - margin, x - ghostWidth / 2));
+        const belowTop = y + 22;
+        const placedTop = belowTop + ghostHeight <= viewportH - margin
+          ? belowTop
+          : Math.max(margin, y - ghostHeight - 18);
         return (
           <div
             className="activity-day-view-archive-drag-ghost"
             style={{
-              left: `${x - 108}px`,
-              top: `${y + 22}px`,
+              left: `${Math.round(clampedLeft)}px`,
+              top: `${Math.round(placedTop)}px`,
               "--archive-accent": accentColor
             }}
             aria-hidden="true"

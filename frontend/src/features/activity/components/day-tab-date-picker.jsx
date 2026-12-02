@@ -3,9 +3,14 @@ import { buildMonthGrid, isSameDay, toDateInputValue, weekdayShortLabels } from 
 
 export default function DayTabDatePicker({
   initialDate,
+  hasSelectedDate = true,
   todayKey,
   openTabKeys = [],
   language = "th",
+  ariaLabel = "เลือกวันที่เพื่อเพิ่มแท็บ",
+  ignoreOutsideSelector = ".activity-day-view-tab-add",
+  className = "",
+  style,
   onPickDate,
   onClose
 }) {
@@ -39,7 +44,11 @@ export default function DayTabDatePicker({
 
   useEffect(() => {
     const handlePointerDown = (event) => {
-      if (popoverRef.current && !popoverRef.current.contains(event.target) && !event.target?.closest?.(".activity-day-view-tab-add")) {
+      if (
+        popoverRef.current &&
+        !popoverRef.current.contains(event.target) &&
+        (!ignoreOutsideSelector || !event.target?.closest?.(ignoreOutsideSelector))
+      ) {
         onClose?.();
       }
     };
@@ -59,7 +68,7 @@ export default function DayTabDatePicker({
       document.removeEventListener("pointerdown", handlePointerDown, true);
       document.removeEventListener("keydown", handleKeyDown, true);
     };
-  }, [onClose, pickerMode]);
+  }, [onClose, pickerMode, ignoreOutsideSelector]);
 
   const shiftMonth = (delta) => {
     setViewMonth((current) => new Date(current.getFullYear(), current.getMonth() + delta, 1));
@@ -77,9 +86,10 @@ export default function DayTabDatePicker({
   return (
     <div
       ref={popoverRef}
-      className="activity-day-view-tab-popover"
+      className={`activity-day-view-tab-popover${className ? ` ${className}` : ""}`}
+      style={style}
       role="dialog"
-      aria-label="เลือกวันที่เพื่อเพิ่มแท็บ"
+      aria-label={ariaLabel}
       onClick={(event) => event.stopPropagation()}
     >
       <div className="activity-day-view-tab-popover-head">
@@ -148,7 +158,7 @@ export default function DayTabDatePicker({
               const key = toDateInputValue(cellDate);
               const isToday = key === todayKey;
               const isAlreadyOpen = openSet.has(key);
-              const isSelected = isSameDay(cellDate, safeInitial);
+              const isSelected = hasSelectedDate && isSameDay(cellDate, safeInitial);
 
               if (!isCurrentMonth) {
                 return <span key={key} className="activity-day-view-tab-popover-blank" aria-hidden="true" />;
