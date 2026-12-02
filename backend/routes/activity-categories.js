@@ -3,9 +3,10 @@ const {
   categoriesCol: defaultCategoriesCol,
   activityCategoriesCol: defaultActivityCategoriesCol,
   activityTagsCol: defaultActivityTagsCol,
+  activitySheetsCol: defaultActivitySheetsCol,
   lockedActivitiesCol: defaultLockedActivitiesCol
 } = require("../lib/firestore-db.js");
-const { isValidFirestoreDocId, normalizeActivityId, isActivityLocked } = require("../lib/validation.js");
+const { isValidFirestoreDocId, normalizeActivityId, isActivityLocked, isPlainObject } = require("../lib/validation.js");
 
 function normalizeId(activityId) {
   return normalizeActivityId(activityId);
@@ -16,6 +17,142 @@ function normalizeId(activityId) {
 // พอสำหรับ free-text tag ทั่วไปแต่ไม่กว้างจนกลายเป็นช่องโน้ตที่สอง
 const TAG_MAX_LENGTH = 40;
 const TAGS_MAX_COUNT = 20;
+const SHEETS_MAX_COUNT = 10;
+const SHEET_URL_MAX_LENGTH = 2048;
+const SHEET_TITLE_MAX_LENGTH = 120;
+const SHEET_TITLE_FETCH_TIMEOUT_MS = 4000;
+const SHEET_TITLE_MAX_BYTES = 65536;
+const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
+const GENERIC_SHEET_TITLES = new Set([
+  "google sheets",
+  "google ชีต",
+  "google sheets: sign-in",
+  "google drive",
+  "sign in - google accounts",
+  "ลงชื่อเข้าใช้ - บัญชี google"
+]);
+
+function decodeHtmlEntities(text) {
+  return String(text || "")
+    .replace(/&#(\d+);/g, (_m, code) => {
+      const num = Number(code);
+      return Number.isFinite(num) && num >= 32 && num <= 0x10ffff ? String.fromCodePoint(num) : "";
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_m, hex) => {
+      const num = parseInt(hex, 16);
+      return Number.isFinite(num) && num >= 32 && num <= 0x10ffff ? String.fromCodePoint(num) : "";
+    })
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+}
+
+function cleanResolvedSheetTitle(rawTitle) {
+  if (typeof rawTitle !== "string") return null;
+  const decoded = decodeHtmlEntities(rawTitle)
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\s*[-–—|]\s*(Google Sheets|Google ชีต)\s*$/i, "")
+    .trim();
+  if (!decoded || CONTROL_CHAR_RE.test(decoded)) return null;
+  if (GENERIC_SHEET_TITLES.has(decoded.toLowerCase())) return null;
+  return decoded.slice(0, SHEET_TITLE_MAX_LENGTH);
+}
+
+function extractGoogleSheetTitleFromHtml(html) {
+  if (typeof html !== "string" || !html) return null;
+  const ogMatch = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
+    || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i);
+  if (ogMatch?.[1]) {
+    const cleaned = cleanResolvedSheetTitle(ogMatch[1]);
+    if (cleaned) return cleaned;
+  }
+  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  if (titleMatch?.[1]) {
+    const cleaned = cleanResolvedSheetTitle(titleMatch[1]);
+    if (cleaned) return cleaned;
+  }
+  return null;
+}
+
+async function defaultResolveGoogleSheetTitle(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SHEET_TITLE_FETCH_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      redirect: "manual",
+      signal: controller.signal,
+      headers: {
+        "Accept": "text/html,application/xhtml+xml",
+        "Accept-Language": "th,en;q=0.9"
+      }
+    });
+    if (!response.ok) return null;
+    const reader = response.body?.getReader?.();
+    if (!reader) {
+      const text = await response.text();
+      return extractGoogleSheetTitleFromHtml(text.slice(0, SHEET_TITLE_MAX_BYTES));
+    }
+    const chunks = [];
+    let total = 0;
+    while (total < SHEET_TITLE_MAX_BYTES) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(Buffer.from(value));
+      total += value.byteLength;
+    }
+    reader.cancel().catch(() => {});
+    const html = Buffer.concat(chunks).toString("utf8").slice(0, SHEET_TITLE_MAX_BYTES);
+    return extractGoogleSheetTitleFromHtml(html);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function normalizeGoogleSheetUrl(rawUrl) {
+  if (typeof rawUrl !== "string") return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > SHEET_URL_MAX_LENGTH || CONTROL_CHAR_RE.test(trimmed)) return null;
+  const withProtocol = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : /^docs\.google\.com\/spreadsheets\//i.test(trimmed)
+      ? `https://${trimmed}`
+      : trimmed;
+  let parsed;
+  try {
+    parsed = new URL(withProtocol);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:") return null;
+  if (parsed.hostname.toLowerCase() !== "docs.google.com") return null;
+  if (!parsed.pathname.startsWith("/spreadsheets/")) return null;
+  return parsed.toString();
+}
+
+function sanitizeSheets(rawSheets) {
+  if (!Array.isArray(rawSheets)) return null;
+  const cleaned = [];
+  const seen = new Set();
+  for (const item of rawSheets) {
+    if (!isPlainObject(item)) return null;
+    const url = normalizeGoogleSheetUrl(item.url);
+    if (!url) return null;
+    const rawTitle = item.title === undefined || item.title === null ? "" : item.title;
+    if (typeof rawTitle !== "string" || CONTROL_CHAR_RE.test(rawTitle)) return null;
+    const title = rawTitle.trim().slice(0, SHEET_TITLE_MAX_LENGTH) || "Google Sheet";
+    if (seen.has(url)) continue;
+    seen.add(url);
+    cleaned.push({ url, title });
+  }
+  if (cleaned.length > SHEETS_MAX_COUNT) return null;
+  return cleaned;
+}
 
 function sanitizeTags(rawTags) {
   if (!Array.isArray(rawTags)) return null;
@@ -40,7 +177,9 @@ function createActivityCategoriesRouter({
   categoriesCol = defaultCategoriesCol,
   activityCategoriesCol = defaultActivityCategoriesCol,
   activityTagsCol = defaultActivityTagsCol,
-  lockedActivitiesCol = defaultLockedActivitiesCol
+  activitySheetsCol = defaultActivitySheetsCol,
+  lockedActivitiesCol = defaultLockedActivitiesCol,
+  resolveGoogleSheetTitle = defaultResolveGoogleSheetTitle
 } = {}) {
   const router = express.Router();
 
@@ -156,6 +295,73 @@ function createActivityCategoriesRouter({
     }
   });
 
+  // GET /api/activities/sheets — ดึง mapping ไฟล์แนบ Google Sheet ทั้งหมด { [activityId]: Array<{ url, title }> }
+  router.get("/sheets", async (req, res, next) => {
+    try {
+      const snapshot = await activitySheetsCol(req.userId).get();
+      const mapping = {};
+      snapshot.docs.forEach((doc) => {
+        const sheets = sanitizeSheets(doc.data()?.sheets);
+        if (sheets && sheets.length > 0) {
+          mapping[doc.id] = sheets;
+        }
+      });
+      res.json(mapping);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // POST /api/activities/sheets/resolve-title — ดึงชื่อไฟล์ Google Sheet อัตโนมัติจาก URL
+  router.post("/sheets/resolve-title", async (req, res, next) => {
+    try {
+      const normalizedUrl = normalizeGoogleSheetUrl(req.body?.url);
+      if (!normalizedUrl) {
+        return res.status(400).json({ error: "ลิงก์ Google Sheet ไม่ถูกต้อง" });
+      }
+      const resolvedTitle = await resolveGoogleSheetTitle(normalizedUrl);
+      res.json({
+        url: normalizedUrl,
+        title: resolvedTitle || null,
+        resolved: Boolean(resolvedTitle)
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // PUT /api/activities/:activityId/sheets — แทนที่รายการ Google Sheet ของกิจกรรมนี้ { sheets: Array<{ url, title? }> }
+  router.put("/:activityId/sheets", async (req, res, next) => {
+    try {
+      const id = normalizeId(req.params.activityId);
+      if (!isValidFirestoreDocId(id)) {
+        return res.status(400).json({ error: "รหัสกิจกรรมไม่ถูกต้อง" });
+      }
+      if (await isActivityLocked(req.userId, id, lockedActivitiesCol)) {
+        return res.status(423).json({
+          code: "ACTIVITY_LOCKED",
+          error: "กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนแก้ไขไฟล์แนบ Google Sheet"
+        });
+      }
+      const sheets = sanitizeSheets(req.body?.sheets);
+      if (sheets === null) {
+        return res.status(400).json({
+          error: `กรุณาระบุลิงก์ Google Sheet (https://docs.google.com/spreadsheets/...) ให้ถูกต้อง (สูงสุด ${SHEETS_MAX_COUNT} ไฟล์)`
+        });
+      }
+
+      if (sheets.length === 0) {
+        await activitySheetsCol(req.userId).doc(id).delete();
+      } else {
+        await activitySheetsCol(req.userId).doc(id).set({ sheets });
+      }
+
+      res.json({ activityId: id, sheets });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   // GET /api/activities/locks — ดึงสถานะ lock ทั้งหมด { [activityId]: true }
   router.get("/locks", async (req, res, next) => {
     try {
@@ -199,4 +405,5 @@ function createActivityCategoriesRouter({
 
 const defaultRouter = createActivityCategoriesRouter();
 defaultRouter.createActivityCategoriesRouter = createActivityCategoriesRouter;
+defaultRouter.extractGoogleSheetTitleFromHtml = extractGoogleSheetTitleFromHtml;
 module.exports = defaultRouter;

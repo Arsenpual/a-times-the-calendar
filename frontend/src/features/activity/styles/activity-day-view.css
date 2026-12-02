@@ -1239,6 +1239,364 @@
   font-size: 11px;
 }
 
+.activity-day-view-sheet-icon {
+  flex: 0 0 auto;
+  display: inline-block;
+}
+
+.activity-day-view-event-sheet-btn {
+  position: relative;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, #0f9d58 32%, transparent);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 84%);
+  color: #0b7a43;
+  font: 700 10px/1 inherit;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+
+.activity-day-view-event:hover .activity-day-view-event-sheet-btn,
+.activity-day-view-event:focus-within .activity-day-view-event-sheet-btn,
+.activity-day-view-event-sheet-btn.has-sheets {
+  opacity: 1;
+}
+
+.activity-day-view-event-sheet-btn:hover {
+  background: #e6f4ea;
+  border-color: #0f9d58;
+}
+
+.activity-day-view-event-sheets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 2px;
+  position: relative;
+  z-index: 5;
+}
+
+.activity-day-view-event-sheet-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 2px 6px;
+  border: 1px solid color-mix(in srgb, #0f9d58 36%, transparent);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 88%);
+  color: #0b7a43;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.activity-day-view-event-sheet-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-day-view-event-sheet-chip:hover {
+  background: #e6f4ea;
+  border-color: #0f9d58;
+  text-decoration: underline;
+}
+
+.activity-day-view-event-sheet-more {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, #0f9d58 32%, transparent);
+  border-radius: 999px;
+  background: #e6f4ea;
+  color: #0b7a43;
+  font: 700 10px/1 inherit;
+  cursor: pointer;
+}
+
+.activity-day-view-event.is-compact .activity-day-view-event-sheets {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  margin-top: 0;
+  margin-left: 4px;
+}
+
+.activity-day-view-event.is-compact .activity-day-view-event-sheet-chip {
+  max-width: 120px;
+  padding: 1px 5px;
+  font-size: 10px;
+}
+
+.activity-day-view-sheet-popover {
+  position: fixed;
+  z-index: 90;
+  width: 316px;
+  max-width: calc(100vw - 24px);
+  padding: 12px;
+  border: 1px solid var(--border, #d8e0ec);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 16px 36px rgb(15 26 46 / 20%);
+  color: var(--text-primary, #0f1a2e);
+}
+
+.activity-day-view-sheet-popover-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.activity-day-view-sheet-popover-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.activity-day-view-sheet-popover-heading strong {
+  display: block;
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.activity-day-view-sheet-popover-heading p {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: var(--text-secondary, #566174);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 224px;
+}
+
+.activity-day-view-sheet-popover-close {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary, #566174);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.activity-day-view-sheet-popover-close:hover {
+  background: #f1f5f9;
+  color: var(--text-primary, #0f1a2e);
+}
+
+.activity-day-view-sheet-popover-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  max-height: 152px;
+  overflow-y: auto;
+}
+
+.activity-day-view-sheet-popover-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1px solid color-mix(in srgb, #0f9d58 26%, transparent);
+  border-radius: 8px;
+  background: #f4fbf7;
+}
+
+.activity-day-view-sheet-popover-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+  color: #0b7a43;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.activity-day-view-sheet-popover-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-day-view-sheet-popover-link:hover {
+  text-decoration: underline;
+}
+
+.activity-day-view-sheet-popover-item-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+.activity-day-view-sheet-popover-edit {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary, #566174);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.activity-day-view-sheet-popover-edit:hover:not(:disabled) {
+  background: color-mix(in srgb, #0f9d58 14%, transparent);
+  color: #0b7a43;
+}
+
+.activity-day-view-sheet-popover-rename {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.activity-day-view-sheet-popover-rename-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid #0f9d58;
+  border-radius: 5px;
+  background: #fff;
+  color: var(--text-primary, #0f1a2e);
+  font: inherit;
+  font-size: 11.5px;
+}
+
+.activity-day-view-sheet-popover-rename-input:focus {
+  outline: 2px solid color-mix(in srgb, #0f9d58 30%, transparent);
+}
+
+.activity-day-view-sheet-popover-rename-save {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #0f9d58;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.activity-day-view-sheet-popover-rename-save:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+.activity-day-view-sheet-popover-remove {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary, #566174);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.activity-day-view-sheet-popover-remove:hover:not(:disabled) {
+  background: rgb(217 48 37 / 12%);
+  color: #d93025;
+}
+
+.activity-day-view-sheet-popover-form {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.activity-day-view-sheet-popover-input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--border, #d8e0ec);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--text-primary, #0f1a2e);
+  font: inherit;
+  font-size: 12px;
+}
+
+.activity-day-view-sheet-popover-input:focus {
+  outline: 2px solid color-mix(in srgb, #0f9d58 32%, transparent);
+  border-color: #0f9d58;
+}
+
+.activity-day-view-sheet-popover-error {
+  margin: 0;
+  font-size: 11px;
+  color: #d93025;
+}
+
+.activity-day-view-sheet-popover-note {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--text-secondary, #566174);
+}
+
+.activity-day-view-sheet-popover-submit {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #0f9d58;
+  color: #fff;
+  font: 700 12px/1 inherit;
+  cursor: pointer;
+  transition: filter 120ms ease;
+}
+
+.activity-day-view-sheet-popover-submit:hover:not(:disabled) {
+  filter: brightness(0.93);
+}
+
+.activity-day-view-sheet-popover-submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .activity-day-view-overflow-badge {
   position: absolute;
   top: 4px;

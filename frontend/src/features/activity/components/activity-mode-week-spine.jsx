@@ -71,6 +71,8 @@ function WeekSpineContent({
   categories,
   activityCategoryMap,
   activityTagMap,
+  activitySheetMap = {},
+  onSetActivitySheets = null,
   lockedActivities,
   onAddActivity,
   onEditActivity,
@@ -697,6 +699,8 @@ function WeekSpineContent({
             categories={categories}
             activityCategoryMap={effectiveCategoryMap}
             activityTagMap={effectiveTagMap}
+            activitySheetMap={activitySheetMap}
+            onSetActivitySheets={onSetActivitySheets}
             isSelectionMode={isSelectionMode}
             selectedActivityIds={selectedActivityIds}
             timelineFullscreen={timelineFullscreen}

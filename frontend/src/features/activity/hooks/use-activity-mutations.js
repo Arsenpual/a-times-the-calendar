@@ -16,6 +16,10 @@ import {
 } from "../api/categories.js";
 import { setActivityTags as rawSetActivityTags } from "../api/tags.js";
 import {
+  fetchActivitySheetMap as rawFetchActivitySheetMap,
+  setActivitySheets as rawSetActivitySheets
+} from "../api/sheets.js";
+import {
   fetchLockedActivities as rawFetchLockedActivities,
   setActivityLocked as rawSetActivityLocked
 } from "../api/locks.js";
@@ -45,6 +49,7 @@ export function useActivityMutations({
   setActivityCategoryMap: rawSetActivityCategoryMap,
   activityTagMap,
   setActivityTagMap: rawSetActivityTagMap,
+  setActivitySheetMap: rawSetActivitySheetMap,
   lockedActivities,
   setLockedActivities: rawSetLockedActivities,
   setCategories: rawSetCategories,
@@ -65,6 +70,8 @@ export function useActivityMutations({
   const assignActivityCategory = guardTask(rawAssignActivityCategory);
   const fetchActivityCategoryMap = guardTask(rawFetchActivityCategoryMap);
   const setActivityTags = guardTask(rawSetActivityTags);
+  const fetchActivitySheetMap = guardTask(rawFetchActivitySheetMap);
+  const setActivitySheets = guardTask(rawSetActivitySheets);
   const fetchLockedActivities = guardTask(rawFetchLockedActivities);
   const setActivityLocked = guardTask(rawSetActivityLocked);
   const saveActivityNotification = guardTask(rawSaveActivityNotification);
@@ -75,6 +82,7 @@ export function useActivityMutations({
   const setActivities = guardCallback(rawSetActivities);
   const setActivityCategoryMap = guardCallback(rawSetActivityCategoryMap);
   const setActivityTagMap = guardCallback(rawSetActivityTagMap);
+  const setActivitySheetMap = guardCallback(rawSetActivitySheetMap);
   const setLockedActivities = guardCallback(rawSetLockedActivities);
   const setCategories = guardCallback(rawSetCategories);
   const loadActivities = guardTask(rawLoadActivities);
@@ -128,6 +136,9 @@ export function useActivityMutations({
     setActivityCategoryMap,
     assignActivityCategory,
     fetchActivityCategoryMap,
+    setActivitySheetMap,
+    setActivitySheets,
+    fetchActivitySheetMap,
     createCategory,
     updateCategory,
     deleteCategory,

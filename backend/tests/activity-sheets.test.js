@@ -1,0 +1,172 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const express = require("express");
+const {
+  createActivityCategoriesRouter,
+  extractGoogleSheetTitleFromHtml
+} = require("../routes/activity-categories.js");
+
+function makeMemoryCollection(initialEntries = []) {
+  const store = new Map(initialEntries);
+  return {
+    async get() {
+      return {
+        docs: [...store.entries()].map(([id, data]) => ({
+          id,
+          exists: true,
+          data: () => data
+        }))
+      };
+    },
+    doc(id) {
+      return {
+        async get() {
+          const exists = store.has(id);
+          return { id, exists, data: () => store.get(id) };
+        },
+        async set(value) {
+          store.set(id, value);
+        },
+        async delete() {
+          store.delete(id);
+        }
+      };
+    }
+  };
+}
+
+async function withServer(router, fn) {
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    req.userId = "user-1";
+    next();
+  });
+  app.use("/api/activities", router);
+  const server = app.listen(0);
+  const { port } = server.address();
+  try {
+    await fn(`http://127.0.0.1:${port}`);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+test("GET/PUT /api/activities/sheets validates Google Sheets URLs, respects locks, and persists per activity", async () => {
+  const sheetsCol = makeMemoryCollection();
+  const locksCol = makeMemoryCollection([["locked-event", { locked: true }]]);
+  const router = createActivityCategoriesRouter({
+    categoriesCol: () => makeMemoryCollection(),
+    activityCategoriesCol: () => makeMemoryCollection(),
+    activityTagsCol: () => makeMemoryCollection(),
+    activitySheetsCol: () => sheetsCol,
+    lockedActivitiesCol: () => locksCol
+  });
+
+  await withServer(router, async (baseUrl) => {
+    const putOk = await fetch(`${baseUrl}/api/activities/evt-1/sheets`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sheets: [
+          { url: "https://docs.google.com/spreadsheets/d/abc123/edit#gid=0", title: "แผนงานรายวัน" },
+          { url: "https://docs.google.com/spreadsheets/d/abc123/edit#gid=0", title: "ซ้ำ" }
+        ]
+      })
+    });
+    assert.equal(putOk.status, 200);
+    const saved = await putOk.json();
+    assert.deepEqual(saved, {
+      activityId: "evt-1",
+      sheets: [{ url: "https://docs.google.com/spreadsheets/d/abc123/edit#gid=0", title: "แผนงานรายวัน" }]
+    });
+
+    const getAll = await fetch(`${baseUrl}/api/activities/sheets`);
+    assert.equal(getAll.status, 200);
+    assert.deepEqual(await getAll.json(), {
+      "evt-1": [{ url: "https://docs.google.com/spreadsheets/d/abc123/edit#gid=0", title: "แผนงานรายวัน" }]
+    });
+
+    const badUrl = await fetch(`${baseUrl}/api/activities/evt-1/sheets`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sheets: [{ url: "https://evil.example.com/phish", title: "Bad" }] })
+    });
+    assert.equal(badUrl.status, 400);
+
+    const lockedRes = await fetch(`${baseUrl}/api/activities/locked-event/sheets`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sheets: [{ url: "https://docs.google.com/spreadsheets/d/xyz/edit" }] })
+    });
+    assert.equal(lockedRes.status, 423);
+
+    const clearRes = await fetch(`${baseUrl}/api/activities/evt-1/sheets`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sheets: [] })
+    });
+    assert.equal(clearRes.status, 200);
+    const afterClear = await (await fetch(`${baseUrl}/api/activities/sheets`)).json();
+    assert.deepEqual(afterClear, {});
+  });
+});
+
+test("extractGoogleSheetTitleFromHtml extracts sheet name and ignores generic Google titles", () => {
+  assert.equal(
+    extractGoogleSheetTitleFromHtml("<html><head><title>แผนงบประมาณ 2026 - Google Sheets</title></head></html>"),
+    "แผนงบประมาณ 2026"
+  );
+  assert.equal(
+    extractGoogleSheetTitleFromHtml('<html><head><meta property="og:title" content="Q4 &amp; KPI - Google ชีต"></head></html>'),
+    "Q4 & KPI"
+  );
+  assert.equal(
+    extractGoogleSheetTitleFromHtml("<html><head><title>Google Sheets: Sign-in</title></head></html>"),
+    null
+  );
+});
+
+test("POST /api/activities/sheets/resolve-title resolves valid sheet URL and rejects non-sheet URL", async () => {
+  const router = createActivityCategoriesRouter({
+    categoriesCol: () => makeMemoryCollection(),
+    activityCategoriesCol: () => makeMemoryCollection(),
+    activityTagsCol: () => makeMemoryCollection(),
+    activitySheetsCol: () => makeMemoryCollection(),
+    lockedActivitiesCol: () => makeMemoryCollection(),
+    resolveGoogleSheetTitle: async (url) => (url.includes("budget") ? "งบประมาณประจำเดือน" : null)
+  });
+
+  await withServer(router, async (baseUrl) => {
+    const okRes = await fetch(`${baseUrl}/api/activities/sheets/resolve-title`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: "https://docs.google.com/spreadsheets/d/budget-123/edit" })
+    });
+    assert.equal(okRes.status, 200);
+    assert.deepEqual(await okRes.json(), {
+      url: "https://docs.google.com/spreadsheets/d/budget-123/edit",
+      title: "งบประมาณประจำเดือน",
+      resolved: true
+    });
+
+    const privateRes = await fetch(`${baseUrl}/api/activities/sheets/resolve-title`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: "https://docs.google.com/spreadsheets/d/private-456/edit" })
+    });
+    assert.equal(privateRes.status, 200);
+    assert.deepEqual(await privateRes.json(), {
+      url: "https://docs.google.com/spreadsheets/d/private-456/edit",
+      title: null,
+      resolved: false
+    });
+
+    const badRes = await fetch(`${baseUrl}/api/activities/sheets/resolve-title`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: "https://example.com/not-a-sheet" })
+    });
+    assert.equal(badRes.status, 400);
+  });
+});

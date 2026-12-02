@@ -8,6 +8,9 @@ export function createActivityMetadataActions({
   setActivityCategoryMap,
   assignActivityCategory,
   fetchActivityCategoryMap,
+  setActivitySheetMap,
+  setActivitySheets,
+  fetchActivitySheetMap,
   createCategory,
   updateCategory,
   deleteCategory,
@@ -51,6 +54,36 @@ export function createActivityMetadataActions({
     }
   };
 
+  const handleSetActivitySheets = async (activityId, sheets) => {
+    if (lockedActivities[activityId]) {
+      setError("กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนแก้ไขไฟล์แนบ Google Sheet");
+      return false;
+    }
+    const cleanSheets = Array.isArray(sheets) ? sheets : [];
+    setActivitySheetMap?.((previous) => {
+      const next = { ...previous };
+      if (cleanSheets.length > 0) next[activityId] = cleanSheets;
+      else delete next[activityId];
+      return next;
+    });
+    try {
+      const result = await setActivitySheets?.(activityId, cleanSheets);
+      if (result && Array.isArray(result.sheets)) {
+        setActivitySheetMap?.((previous) => {
+          const next = { ...previous };
+          if (result.sheets.length > 0) next[activityId] = result.sheets;
+          else delete next[activityId];
+          return next;
+        });
+      }
+      return true;
+    } catch (error) {
+      setError(`บันทึกไฟล์แนบ Google Sheet ไม่สำเร็จ: ${error.message}`);
+      fetchActivitySheetMap?.().then(setActivitySheetMap).catch(() => {});
+      return false;
+    }
+  };
+
   const handleCreateCategory = async (name, color) => {
     const newCategory = await createCategory(name, color);
     setCategories((previous) => [...previous, newCategory]);
@@ -78,6 +111,7 @@ export function createActivityMetadataActions({
   return {
     handleToggleLock,
     handleAssignCategory,
+    handleSetActivitySheets,
     handleCreateCategory,
     handleUpdateCategoryColor,
     handleDeleteCategory

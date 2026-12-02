@@ -74,6 +74,7 @@ export function useActivityWorkspace({
     setActivityCategoryMap,
     activityTagMap,
     setActivityTagMap,
+    setActivitySheetMap,
     lockedActivities,
     setLockedActivities,
     loadActivities
@@ -110,6 +111,7 @@ export function useActivityWorkspace({
     setActivityCategoryMap,
     activityTagMap,
     setActivityTagMap,
+    setActivitySheetMap,
     lockedActivities,
     setLockedActivities,
     setCategories,

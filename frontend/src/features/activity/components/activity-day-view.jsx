@@ -12,7 +12,9 @@ import { isStagedArchiveId, useDayViewArchiveDrop } from "../hooks/use-day-view-
 import { isStagedDuplicateId } from "../hooks/use-week-spine-time-changes.js";
 import { DAY_VIEW_ZOOM_SCALES, buildTimeSlots, getHourHeightForZoom } from "./day-view-zoom-bar.jsx";
 import DayViewEventBlock from "./day-view-event-block.jsx";
+import DayViewSheetPopover from "./day-view-sheet-popover.jsx";
 import DayViewTabs, { fromDayTabKey, reorderDayTabKeys, toDayTabKey } from "./day-view-tabs.jsx";
+import { mergeActivitySheets } from "../lib/google-sheet-links.js";
 import "../styles/activity-day-view.css";
 
 const ARCHIVE_WIDTH_STORAGE_KEY = "times-day-view-archive-width";
@@ -57,6 +59,8 @@ export default function ActivityDayView({
   categories = [],
   activityCategoryMap = {},
   activityTagMap = {},
+  activitySheetMap = {},
+  onSetActivitySheets = null,
   isSelectionMode = false,
   selectedActivityIds,
   timelineFullscreen = false,
@@ -115,6 +119,7 @@ export default function ActivityDayView({
   const [archiveSortMode, setArchiveSortMode] = useState("manual");
   const [archiveWidth, setArchiveWidth] = useState(readInitialArchiveWidth);
   const [isResizingArchive, setIsResizingArchive] = useState(false);
+  const [sheetPopover, setSheetPopover] = useState(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const activeZoom = DAY_VIEW_ZOOM_SCALES[zoomIndex] || DAY_VIEW_ZOOM_SCALES[0];
   const hourHeight = getHourHeightForZoom(zoomIndex);
@@ -231,6 +236,7 @@ export default function ActivityDayView({
         const categoryId = activityCategoryMap[normalizedId] || segment.source?.categoryId || null;
         const category = categoryId ? categoryById.get(categoryId) : null;
         const tags = activityTagMap?.[normalizedId] || [];
+        const sheets = mergeActivitySheets(activitySheetMap?.[normalizedId], segment.source);
         return {
           ...segment,
           id: segment.segmentId,
@@ -238,7 +244,8 @@ export default function ActivityDayView({
           origStart: segment.start,
           origEnd: segment.end,
           categoryName: category?.name || null,
-          tags
+          tags,
+          sheets
         };
       });
 
@@ -269,7 +276,7 @@ export default function ActivityDayView({
     }
 
     return [...savedEntries, ...stagedEntries];
-  }, [timedSegments, day, activityCategoryMap, categoryById, activityTagMap, archiveDrop.stagedDrops, archive?.items]);
+  }, [timedSegments, day, activityCategoryMap, categoryById, activityTagMap, activitySheetMap, archiveDrop.stagedDrops, archive?.items]);
 
   const sortedArchiveItems = useMemo(() => {
     const visible = (archive?.items || []).filter((item) => !archiveDrop.stagedArchiveIds.has(item.archiveId));
@@ -615,6 +622,24 @@ export default function ActivityDayView({
     onAddActivity?.(slotDate, { preserveTime: true });
   };
 
+  const handleOpenSheetAttach = (event, entry) => {
+    const rect = event?.currentTarget?.getBoundingClientRect?.();
+    setSheetPopover((current) => (
+      current?.calendarId === entry.calendarId
+        ? null
+        : {
+            calendarId: entry.calendarId,
+            anchorRect: rect
+              ? { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right }
+              : { top: 120, bottom: 140, left: 240, right: 260 }
+          }
+    ));
+  };
+
+  const activeSheetEntry = sheetPopover
+    ? dayTimedEntries.find((entry) => entry.calendarId === sheetPopover.calendarId) || null
+    : null;
+
   const weekdayText = day.toLocaleDateString(locale, { weekday: "long" });
   const monthYearText = day.toLocaleDateString(locale, { month: "long", year: "numeric" });
 
@@ -898,6 +923,7 @@ export default function ActivityDayView({
                       onStartDrag={scheduleDrag.startDrag}
                       onSaveDraft={handleSaveEventDraft}
                       onDiscardDraft={handleDiscardEventDraft}
+                      onOpenSheetAttach={onSetActivitySheets ? handleOpenSheetAttach : undefined}
                     />
                   );
                 })}
@@ -1279,6 +1305,18 @@ export default function ActivityDayView({
           </aside>
         )}
       </div>
+
+      {activeSheetEntry && sheetPopover && (
+        <DayViewSheetPopover
+          entry={activeSheetEntry}
+          anchorRect={sheetPopover.anchorRect}
+          sheets={activeSheetEntry.sheets || []}
+          onSaveSheets={(calendarId, nextSheets) => (
+            onSetActivitySheets?.(normalizeActivityId(calendarId), nextSheets)
+          )}
+          onClose={() => setSheetPopover(null)}
+        />
+      )}
 
       {scheduleDrag.activeDrag?.isDetachedToCursor && (
         <div

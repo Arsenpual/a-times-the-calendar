@@ -57,7 +57,7 @@ globalThis.calendarPerfApi = {
   fetchActivities: () => { const pending = deferred(); calendarRequests.push(pending); return pending.promise; },
   isCalendarAuthExpiredError: () => false,
   fetchCategories: async () => { metadataLoads++; return []; },
-  fetchActivityCategoryMap: async () => ({}), fetchActivityTagMap: async () => ({}), fetchLockedActivities: async () => ({}),
+  fetchActivityCategoryMap: async () => ({}), fetchActivityTagMap: async () => ({}), fetchActivitySheetMap: async () => ({}), fetchLockedActivities: async () => ({}),
   fetchWeeklySummary: async () => { summaryCalls++; return {}; }
 };
 const dateSource = source('../../src/shared/lib/date-utils.js').replace(/^import .*;$/m, '');

@@ -445,6 +445,10 @@ function activityTagsCol(userId) {
   return activityModeDoc(userId).collection("activityTags");
 }
 
+function activitySheetsCol(userId) {
+  return activityModeDoc(userId).collection("activitySheets");
+}
+
 function lockedActivitiesCol(userId) {
   return activityModeDoc(userId).collection("lockedActivities");
 }
@@ -769,6 +773,7 @@ module.exports = {
   categoriesCol,
   activityCategoriesCol,
   activityTagsCol,
+  activitySheetsCol,
   lockedActivitiesCol,
   remindersCol,
   reminderGroupsCol,

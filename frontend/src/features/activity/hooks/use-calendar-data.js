@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchActivities, isCalendarAuthExpiredError } from "../../../shared/api/google-calendar.js";
 import { fetchCategories, fetchActivityCategoryMap } from "../api/categories.js";
 import { fetchActivityTagMap } from "../api/tags.js";
+import { fetchActivitySheetMap } from "../api/sheets.js";
 import { fetchLockedActivities } from "../api/locks.js";
 import { fetchWeeklySummary } from "../api/summary.js";
 import { getYearWeekRange, activityDate, toDateInputValue } from "../../../shared/lib/date-utils.js";
@@ -50,6 +51,7 @@ export function useCalendarData({ calendarAccessToken, setCalendarAccessToken, f
   const [categories, setCategories] = useState([]);
   const [activityCategoryMap, setActivityCategoryMap] = useState({});
   const [activityTagMap, setActivityTagMap] = useState({}); // activityId (normalized) -> string[]
+  const [activitySheetMap, setActivitySheetMap] = useState({}); // activityId (normalized) -> Array<{ url, title }>
   const [lockedActivities, setLockedActivities] = useState({});
 
   const [summary, setSummary] = useState(null);
@@ -63,7 +65,7 @@ export function useCalendarData({ calendarAccessToken, setCalendarAccessToken, f
   useEffect(() => {
     let cancelled = false;
     setActivities([]);
-    setCategories([]); setActivityCategoryMap({}); setActivityTagMap({}); setLockedActivities({});
+    setCategories([]); setActivityCategoryMap({}); setActivityTagMap({}); setActivitySheetMap({}); setLockedActivities({});
     if (!uid) return;
     const load = (fetcher, setter) => fetcher()
       .then(value => { if (!cancelled) setter(value); })
@@ -71,6 +73,7 @@ export function useCalendarData({ calendarAccessToken, setCalendarAccessToken, f
     load(fetchCategories, setCategories);
     load(fetchActivityCategoryMap, setActivityCategoryMap);
     load(fetchActivityTagMap, setActivityTagMap);
+    load(fetchActivitySheetMap, setActivitySheetMap);
     load(fetchLockedActivities, setLockedActivities);
     return () => { cancelled = true; };
   }, [uid, setError]);
@@ -189,6 +192,7 @@ export function useCalendarData({ calendarAccessToken, setCalendarAccessToken, f
     setCategories([]);
     setActivityCategoryMap({});
     setActivityTagMap({});
+    setActivitySheetMap({});
     setLockedActivities({});
   }, []);
 
@@ -202,6 +206,8 @@ export function useCalendarData({ calendarAccessToken, setCalendarAccessToken, f
     setActivityCategoryMap,
     activityTagMap,
     setActivityTagMap,
+    activitySheetMap,
+    setActivitySheetMap,
     lockedActivities,
     setLockedActivities,
     summary,

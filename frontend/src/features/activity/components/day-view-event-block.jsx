@@ -1,6 +1,7 @@
 import React from "react";
 import { formatTime } from "../../../shared/lib/date-utils.js";
 import { durationLabel } from "../lib/daily-planner-layout.js";
+import { GoogleSheetIcon } from "./day-view-sheet-popover.jsx";
 
 export default function DayViewEventBlock({
   entry,
@@ -17,7 +18,8 @@ export default function DayViewEventBlock({
   onContextMenu,
   onStartDrag,
   onSaveDraft,
-  onDiscardDraft
+  onDiscardDraft,
+  onOpenSheetAttach
 }) {
   const visibleCols = Math.min(Math.max(placement.columns, 1), 3);
   const colWidth = 100 / visibleCols;
@@ -26,6 +28,15 @@ export default function DayViewEventBlock({
   const heightPx = Math.max(24, ((entry.endMin - entry.startMin) / 60) * hourHeight - 2);
   const isCompact = heightPx < 44;
   const canDrag = !entry.isLocked && !entry.source?.isOnboardingSample;
+  const sheets = Array.isArray(entry.sheets) ? entry.sheets : [];
+  const canAttachSheet =
+    Boolean(onOpenSheetAttach) &&
+    !entry.isStagedArchive &&
+    !entry.isStagedDuplicate &&
+    !entry.source?.isOnboardingSample &&
+    (!entry.isLocked || sheets.length > 0);
+  const visibleSheets = isCompact ? sheets.slice(0, 1) : sheets.slice(0, 2);
+  const extraSheetCount = Math.max(0, sheets.length - visibleSheets.length);
 
   return (
     <div
@@ -63,7 +74,7 @@ export default function DayViewEventBlock({
 
       <span className="activity-day-view-event-time">
         <span>{formatTime(entry.start, language)} – {formatTime(entry.end, language)}</span>
-        {isDirty && (
+        {isDirty ? (
           <span className="activity-day-view-event-draft-actions">
             <button
               type="button"
@@ -92,7 +103,22 @@ export default function DayViewEventBlock({
               ✕
             </button>
           </span>
-        )}
+        ) : canAttachSheet ? (
+          <button
+            type="button"
+            className={`activity-day-view-event-sheet-btn${sheets.length > 0 ? " has-sheets" : ""}`}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpenSheetAttach?.(event, entry);
+            }}
+            aria-label={sheets.length > 0 ? `จัดการไฟล์ Google Sheet (${sheets.length})` : "แนบไฟล์ Google Sheet"}
+            title={sheets.length > 0 ? `จัดการไฟล์ Google Sheet (${sheets.length})` : "แนบไฟล์ Google Sheet"}
+          >
+            <GoogleSheetIcon size={12} />
+            {sheets.length > 0 && <span>{sheets.length}</span>}
+          </button>
+        ) : null}
       </span>
 
       <span className="activity-day-view-event-body">
@@ -102,6 +128,39 @@ export default function DayViewEventBlock({
           {entry.title}
           {entry.continuesIntoNextDay ? " ↳" : ""}
         </strong>
+        {sheets.length > 0 && (
+          <span className="activity-day-view-event-sheets">
+            {visibleSheets.map((sheet) => (
+              <a
+                key={sheet.url}
+                href={sheet.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="activity-day-view-event-sheet-chip"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => event.stopPropagation()}
+                title={`เปิด Google Sheet: ${sheet.title}`}
+              >
+                <GoogleSheetIcon size={11} />
+                <span>{sheet.title}</span>
+              </a>
+            ))}
+            {extraSheetCount > 0 && (
+              <button
+                type="button"
+                className="activity-day-view-event-sheet-more"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpenSheetAttach?.(event, entry);
+                }}
+                title={`ดูไฟล์ Google Sheet อีก ${extraSheetCount} ไฟล์`}
+              >
+                +{extraSheetCount}
+              </button>
+            )}
+          </span>
+        )}
         {!isCompact && heightPx >= 76 && (
           <span className="activity-day-view-event-meta">
             <span>{durationLabel(entry.durationMin)}</span>

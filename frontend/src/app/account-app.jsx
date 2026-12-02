@@ -154,6 +154,7 @@ export default function AccountApp({ auth }) {
     categories,
     activityCategoryMap,
     activityTagMap,
+    activitySheetMap,
     lockedActivities,
     resetOnLogout,
     handleManualCalendarSync,
@@ -181,6 +182,7 @@ export default function AccountApp({ auth }) {
     handleEditSeries,
     handleToggleLock,
     handleAssignCategory,
+    handleSetActivitySheets,
     handleCreateCategory,
     handleUpdateCategoryColor,
     handleDeleteCategory,
@@ -469,6 +471,8 @@ export default function AccountApp({ auth }) {
                     activityCategoryMap={displayedActivityCategoryMap}
                     activitiesLoading={loading}
                     activityTagMap={activityTagMap}
+                    activitySheetMap={activitySheetMap}
+                    onSetActivitySheets={handleSetActivitySheets}
                     onAddActivity={openAddActivity}
                     onSelectDay={openDay}
                     onEditActivity={openEditActivity}
