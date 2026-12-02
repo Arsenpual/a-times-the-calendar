@@ -299,6 +299,7 @@ export default function ActivityDayView({
     dayStart,
     hourHeight,
     snapMinutes: activeZoom.minutes <= 15 ? 5 : 15,
+    resizeSnapMinutes: 5,
     dayTimedEntries: baseTimedEntries,
     gridScrollRef,
     bodyRef,
@@ -378,7 +379,7 @@ export default function ActivityDayView({
         const effectiveStart = draggingThis?.start || draft?.start || entry.start;
         const effectiveEnd = draggingThis?.end || draft?.end || entry.end;
         const startMin = draggingThis ? draggingThis.startMin : minutesInDay(effectiveStart, dayStart);
-        const endMin = draggingThis ? draggingThis.endMin : Math.max(startMin + 15, minutesInDay(effectiveEnd, dayStart));
+        const endMin = draggingThis ? draggingThis.endMin : Math.min(1440, Math.max(startMin + 5, minutesInDay(effectiveEnd, dayStart)));
         return {
           ...entry,
           start: effectiveStart,
@@ -886,6 +887,7 @@ export default function ActivityDayView({
                       isSelected={Boolean(selectedActivityIds?.has(entry.calendarId))}
                       isDirty={isDirty}
                       isDragging={scheduleDrag.activeDrag?.id === entry.calendarId}
+                      dragMode={scheduleDrag.activeDrag?.id === entry.calendarId ? scheduleDrag.activeDrag.mode : null}
                       isConflicting={Boolean(
                         (scheduleDrag.activeDrag?.id === entry.calendarId && scheduleDrag.activeDrag?.isConflicting) ||
                         (isDirty && conflictingCalendarIds.has(entry.calendarId))
@@ -899,6 +901,30 @@ export default function ActivityDayView({
                     />
                   );
                 })}
+
+                {scheduleDrag.activeDrag && (scheduleDrag.activeDrag.mode === "resize-top" || scheduleDrag.activeDrag.mode === "resize-bottom") && (() => {
+                  const resizeDrag = scheduleDrag.activeDrag;
+                  const edgeMin = resizeDrag.mode === "resize-top" ? resizeDrag.startMin : resizeDrag.endMin;
+                  const edgeTopPx = (edgeMin / 60) * hourHeight;
+                  const durationMin = Math.max(5, resizeDrag.endMin - resizeDrag.startMin);
+                  const placeBadgeAbove = resizeDrag.mode === "resize-top"
+                    ? edgeTopPx >= 28
+                    : edgeTopPx > 24 * hourHeight - 28;
+                  return (
+                    <div
+                      className={`activity-day-view-resize-guide ${placeBadgeAbove ? "is-badge-above" : "is-badge-below"}${resizeDrag.isConflicting ? " is-conflicting" : ""}`}
+                      style={{
+                        top: `${edgeTopPx}px`,
+                        "--resize-color": resizeDrag.isConflicting ? "#d93025" : (resizeDrag.color || "#2d4fe8")
+                      }}
+                      aria-hidden="true"
+                    >
+                      <span className="activity-day-view-resize-badge">
+                        {formatTime(resizeDrag.start, language)} – {formatTime(resizeDrag.end, language)} · {durationLabel(durationMin)}
+                      </span>
+                    </div>
+                  );
+                })()}
 
                 {activeArchiveDropPreview && (() => {
                   const preview = activeArchiveDropPreview;

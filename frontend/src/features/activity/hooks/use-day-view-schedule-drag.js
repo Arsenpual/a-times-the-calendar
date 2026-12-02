@@ -4,9 +4,52 @@ import {
   formatScheduleConstraintError
 } from "../../../shared/lib/timeline-layout.js";
 
-const MIN_DURATION_MIN = 15;
+const MIN_DURATION_MIN = 5;
+const DEFAULT_RESIZE_SNAP_MIN = 5;
 const DRAG_THRESHOLD_PX = 4;
+const RESIZE_DRAG_THRESHOLD_PX = 2;
 const AUTO_SCROLL_EDGE_PX = 140;
+
+export function computeScheduleDragMinutes({
+  mode = "move",
+  origStartMin,
+  origEndMin,
+  effectiveDy,
+  hourHeight,
+  moveSnapMinutes = 15,
+  resizeSnapMinutes = DEFAULT_RESIZE_SNAP_MIN,
+  minDurationMin = MIN_DURATION_MIN
+}) {
+  const safeHourHeight = Math.max(1, Number(hourHeight) || 56);
+  const rawDeltaMin = (effectiveDy / safeHourHeight) * 60;
+
+  if (mode === "resize-top") {
+    const snap = Math.max(1, Number(resizeSnapMinutes) || DEFAULT_RESIZE_SNAP_MIN);
+    const snappedStart = Math.round((origStartMin + rawDeltaMin) / snap) * snap;
+    return {
+      startMin: clamp(snappedStart, 0, Math.max(0, origEndMin - minDurationMin)),
+      endMin: origEndMin
+    };
+  }
+
+  if (mode === "resize-bottom") {
+    const snap = Math.max(1, Number(resizeSnapMinutes) || DEFAULT_RESIZE_SNAP_MIN);
+    const snappedEnd = Math.round((origEndMin + rawDeltaMin) / snap) * snap;
+    return {
+      startMin: origStartMin,
+      endMin: clamp(snappedEnd, Math.min(1440, origStartMin + minDurationMin), 1440)
+    };
+  }
+
+  const origDuration = Math.max(1, origEndMin - origStartMin);
+  const snap = Math.max(1, Number(moveSnapMinutes) || 15);
+  const snappedDelta = Math.round(rawDeltaMin / snap) * snap;
+  const startMin = clamp(origStartMin + snappedDelta, 0, Math.max(0, 1440 - origDuration));
+  return {
+    startMin,
+    endMin: startMin + origDuration
+  };
+}
 
 function computeAutoScrollDelta(clientY, rect, hourHeight = 64) {
   const visibleTop = Math.max(rect.top, 0);
@@ -48,6 +91,7 @@ export function useDayViewScheduleDrag({
   dayStart,
   hourHeight,
   snapMinutes = 15,
+  resizeSnapMinutes = DEFAULT_RESIZE_SNAP_MIN,
   dayTimedEntries = [],
   gridScrollRef = null,
   bodyRef = null,
@@ -84,7 +128,8 @@ export function useDayViewScheduleDrag({
     const cardCenterY = sourceRect ? sourceRect.top + sourceRect.height / 2 : startY;
     const origStartMin = entry.startMin;
     const origEndMin = entry.endMin;
-    const origDuration = Math.max(MIN_DURATION_MIN, origEndMin - origStartMin);
+    const isResizeMode = mode === "resize-top" || mode === "resize-bottom";
+    const dragThresholdPx = isResizeMode ? RESIZE_DRAG_THRESHOLD_PX : DRAG_THRESHOLD_PX;
     const prevBodyUserSelect = document.body.style.userSelect;
     document.body.style.userSelect = "none";
     window.getSelection?.()?.removeAllRanges?.();
@@ -155,19 +200,18 @@ export function useDayViewScheduleDrag({
         latestArchiveIndex = computeArchiveInsertIndex(clientX, clientY);
       }
       const effectiveDy = mode === "move" ? (clientY - cardCenterY) + scrollDelta : dy;
-      const rawDeltaMin = (effectiveDy / hourHeight) * 60;
-      const snappedDelta = Math.round(rawDeltaMin / snapMinutes) * snapMinutes;
-
-      if (mode === "move") {
-        latestStartMin = clamp(origStartMin + snappedDelta, 0, 1440 - origDuration);
-        latestEndMin = latestStartMin + origDuration;
-      } else if (mode === "resize-top") {
-        latestStartMin = clamp(origStartMin + snappedDelta, 0, origEndMin - MIN_DURATION_MIN);
-        latestEndMin = origEndMin;
-      } else if (mode === "resize-bottom") {
-        latestStartMin = origStartMin;
-        latestEndMin = clamp(origEndMin + snappedDelta, origStartMin + MIN_DURATION_MIN, 1440);
-      }
+      const computed = computeScheduleDragMinutes({
+        mode,
+        origStartMin,
+        origEndMin,
+        effectiveDy,
+        hourHeight,
+        moveSnapMinutes: snapMinutes,
+        resizeSnapMinutes,
+        minDurationMin: MIN_DURATION_MIN
+      });
+      latestStartMin = computed.startMin;
+      latestEndMin = computed.endMin;
 
       const nextStart = dateFromMinute(dayStart, latestStartMin);
       const nextEnd = dateFromMinute(dayStart, latestEndMin);
@@ -229,7 +273,7 @@ export function useDayViewScheduleDrag({
     const handlePointerMove = (moveEvent) => {
       const dx = moveEvent.clientX - startX;
       const dy = moveEvent.clientY - startY;
-      if (!moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+      if (!moved && Math.hypot(dx, dy) < dragThresholdPx) return;
       moved = true;
       lastClientX = moveEvent.clientX;
       lastClientY = moveEvent.clientY;
@@ -288,7 +332,7 @@ export function useDayViewScheduleDrag({
     window.addEventListener("pointermove", handlePointerMove);
     window.addEventListener("pointerup", handlePointerUp);
     window.addEventListener("pointercancel", handlePointerCancel);
-  }, [dayStart, hourHeight, snapMinutes, dayTimedEntries, draftTimes, gridScrollRef, bodyRef, archivePanelRef, archiveItemCount, onArchiveActivity, onShowWarning]);
+  }, [dayStart, hourHeight, snapMinutes, resizeSnapMinutes, dayTimedEntries, draftTimes, gridScrollRef, bodyRef, archivePanelRef, archiveItemCount, onArchiveActivity, onShowWarning]);
 
   const discardDraft = useCallback((calendarId) => {
     setDraftTimes((current) => {

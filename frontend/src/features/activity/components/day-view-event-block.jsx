@@ -10,6 +10,7 @@ export default function DayViewEventBlock({
   isSelected,
   isDirty,
   isDragging,
+  dragMode = null,
   isConflicting,
   isSaving,
   onOpen,
@@ -52,11 +53,11 @@ export default function DayViewEventBlock({
     >
       {canDrag && (
         <span
-          className="activity-day-view-resize-handle is-top"
+          className={`activity-day-view-resize-handle is-top${dragMode === "resize-top" ? " is-active" : ""}`}
           onPointerDown={(event) => onStartDrag?.(event, entry, "resize-top")}
           onClick={(event) => event.stopPropagation()}
           aria-hidden="true"
-          title="ลากเพื่อปรับเวลาเริ่ม"
+          title="ลากเพื่อปรับเวลาเริ่ม (ทีละ 5 นาที)"
         />
       )}
 
@@ -114,11 +115,11 @@ export default function DayViewEventBlock({
 
       {canDrag && (
         <span
-          className="activity-day-view-resize-handle is-bottom"
+          className={`activity-day-view-resize-handle is-bottom${dragMode === "resize-bottom" ? " is-active" : ""}`}
           onPointerDown={(event) => onStartDrag?.(event, entry, "resize-bottom")}
           onClick={(event) => event.stopPropagation()}
           aria-hidden="true"
-          title="ลากเพื่อปรับเวลาจบ"
+          title="ลากเพื่อปรับเวลาจบ (ทีละ 5 นาที)"
         />
       )}
     </div>

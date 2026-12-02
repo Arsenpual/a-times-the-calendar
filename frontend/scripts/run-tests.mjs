@@ -17,6 +17,7 @@ const unitTests = [
   "src/features/activity/lib/activity-modal-logic.test.mjs",
   "src/features/activity/lib/activity-mutation-logic.test.mjs",
   "src/features/activity/lib/activity-popup-logic.test.mjs",
+  "src/features/activity/hooks/use-day-view-schedule-drag.test.mjs",
   "src/features/activity/services/activity-metadata-actions.test.mjs",
   "src/features/activity/services/activity-calendar-actions.test.mjs",
   "src/shared/i18n/i18n-catalog.test.mjs",
