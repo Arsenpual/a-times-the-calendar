@@ -643,9 +643,77 @@
 }
 
 .activity-day-view-tab-popover-title {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 3px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   font-size: 12.5px;
   font-weight: 700;
   text-align: center;
+  cursor: pointer;
+  transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease;
+}
+
+.activity-day-view-tab-popover-title:hover,
+.activity-day-view-tab-popover-title.is-open {
+  border-color: color-mix(in srgb, var(--today, #16a34a) 32%, transparent);
+  background: color-mix(in srgb, var(--today, #16a34a) 10%, transparent);
+  color: var(--today, #16a34a);
+}
+
+.activity-day-view-tab-popover-caret {
+  font-size: 10px;
+  line-height: 1;
+  opacity: 0.75;
+}
+
+.activity-day-view-tab-popover-months {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.activity-day-view-tab-popover-month {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-primary, #0f1a2e);
+  font: 600 12px/1 inherit;
+  cursor: pointer;
+  transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease;
+}
+
+.activity-day-view-tab-popover-month:hover {
+  background: color-mix(in srgb, var(--today, #16a34a) 14%, transparent);
+  color: var(--today, #16a34a);
+}
+
+.activity-day-view-tab-popover-month.is-today {
+  border-color: color-mix(in srgb, var(--today, #16a34a) 45%, transparent);
+  color: var(--today, #16a34a);
+}
+
+.activity-day-view-tab-popover-month.is-active {
+  background: var(--today, #16a34a);
+  color: #fff;
+}
+
+.activity-day-view-tab-popover-month.is-active .activity-day-view-tab-popover-dot {
+  background: #fff;
 }
 
 .activity-day-view-tab-popover-nav {

@@ -11,12 +11,31 @@ export default function DayTabDatePicker({
 }) {
   const safeInitial = initialDate instanceof Date && !Number.isNaN(initialDate.getTime()) ? initialDate : new Date();
   const [viewMonth, setViewMonth] = useState(() => new Date(safeInitial.getFullYear(), safeInitial.getMonth(), 1));
+  const [pickerMode, setPickerMode] = useState("days");
   const popoverRef = useRef(null);
   const weekdayLabels = weekdayShortLabels(language);
   const locale = language === "th" ? "th-TH-u-ca-gregory" : "en-US";
   const openSet = useMemo(() => new Set(openTabKeys), [openTabKeys]);
+  const openMonthSet = useMemo(
+    () => new Set(openTabKeys.map((key) => String(key).slice(0, 7))),
+    [openTabKeys]
+  );
+  const todayMonthKey = String(todayKey || "").slice(0, 7);
   const gridDays = useMemo(() => buildMonthGrid(viewMonth), [viewMonth]);
   const monthTitle = viewMonth.toLocaleDateString(locale, { month: "long", year: "numeric" });
+  const yearTitle = viewMonth.toLocaleDateString(locale, { year: "numeric" });
+  const monthOptions = useMemo(() => (
+    Array.from({ length: 12 }, (_, monthIndex) => {
+      const sample = new Date(viewMonth.getFullYear(), monthIndex, 1);
+      const monthKey = `${viewMonth.getFullYear()}-${String(monthIndex + 1).padStart(2, "0")}`;
+      return {
+        monthIndex,
+        monthKey,
+        shortLabel: sample.toLocaleDateString(locale, { month: "short" }),
+        fullLabel: sample.toLocaleDateString(locale, { month: "long", year: "numeric" })
+      };
+    })
+  ), [viewMonth, locale]);
 
   useEffect(() => {
     const handlePointerDown = (event) => {
@@ -27,7 +46,11 @@ export default function DayTabDatePicker({
     const handleKeyDown = (event) => {
       if (event.key === "Escape") {
         event.stopPropagation();
-        onClose?.();
+        if (pickerMode === "months") {
+          setPickerMode("days");
+        } else {
+          onClose?.();
+        }
       }
     };
     document.addEventListener("pointerdown", handlePointerDown, true);
@@ -36,10 +59,19 @@ export default function DayTabDatePicker({
       document.removeEventListener("pointerdown", handlePointerDown, true);
       document.removeEventListener("keydown", handleKeyDown, true);
     };
-  }, [onClose]);
+  }, [onClose, pickerMode]);
 
   const shiftMonth = (delta) => {
     setViewMonth((current) => new Date(current.getFullYear(), current.getMonth() + delta, 1));
+  };
+
+  const shiftYear = (delta) => {
+    setViewMonth((current) => new Date(current.getFullYear() + delta, current.getMonth(), 1));
+  };
+
+  const handleSelectMonth = (monthIndex) => {
+    setViewMonth((current) => new Date(current.getFullYear(), monthIndex, 1));
+    setPickerMode("days");
   };
 
   return (
@@ -54,54 +86,90 @@ export default function DayTabDatePicker({
         <button
           type="button"
           className="activity-day-view-tab-popover-nav"
-          onClick={() => shiftMonth(-1)}
-          aria-label="เดือนก่อนหน้า"
+          onClick={() => (pickerMode === "months" ? shiftYear(-1) : shiftMonth(-1))}
+          aria-label={pickerMode === "months" ? "ปีก่อนหน้า" : "เดือนก่อนหน้า"}
         >
           ‹
         </button>
-        <strong className="activity-day-view-tab-popover-title">{monthTitle}</strong>
+        <button
+          type="button"
+          className={`activity-day-view-tab-popover-title${pickerMode === "months" ? " is-open" : ""}`}
+          onClick={() => setPickerMode((mode) => (mode === "months" ? "days" : "months"))}
+          aria-expanded={pickerMode === "months"}
+          title={pickerMode === "months" ? "กลับไปเลือกวันที่" : "คลิกเพื่อเลือกเดือน"}
+        >
+          <span>{pickerMode === "months" ? yearTitle : monthTitle}</span>
+          <span className="activity-day-view-tab-popover-caret" aria-hidden="true">
+            {pickerMode === "months" ? "▴" : "▾"}
+          </span>
+        </button>
         <button
           type="button"
           className="activity-day-view-tab-popover-nav"
-          onClick={() => shiftMonth(1)}
-          aria-label="เดือนถัดไป"
+          onClick={() => (pickerMode === "months" ? shiftYear(1) : shiftMonth(1))}
+          aria-label={pickerMode === "months" ? "ปีถัดไป" : "เดือนถัดไป"}
         >
           ›
         </button>
       </div>
 
-      <div className="activity-day-view-tab-popover-weekdays" aria-hidden="true">
-        {weekdayLabels.map((label) => (
-          <span key={label}>{label}</span>
-        ))}
-      </div>
+      {pickerMode === "months" ? (
+        <div className="activity-day-view-tab-popover-months" role="grid" aria-label="เลือกเดือน">
+          {monthOptions.map(({ monthIndex, monthKey, shortLabel, fullLabel }) => {
+            const isSelectedMonth = monthIndex === viewMonth.getMonth();
+            const isTodayMonth = monthKey === todayMonthKey;
+            const hasOpenTab = openMonthSet.has(monthKey);
+            return (
+              <button
+                key={monthKey}
+                type="button"
+                className={`activity-day-view-tab-popover-month${isTodayMonth ? " is-today" : ""}${hasOpenTab ? " is-open-tab" : ""}${isSelectedMonth ? " is-active" : ""}`}
+                onClick={() => handleSelectMonth(monthIndex)}
+                title={fullLabel}
+                aria-pressed={isSelectedMonth}
+              >
+                <span>{shortLabel}</span>
+                {hasOpenTab && <i className="activity-day-view-tab-popover-dot" aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <>
+          <div className="activity-day-view-tab-popover-weekdays" aria-hidden="true">
+            {weekdayLabels.map((label) => (
+              <span key={label}>{label}</span>
+            ))}
+          </div>
 
-      <div className="activity-day-view-tab-popover-grid">
-        {gridDays.map((cellDate) => {
-          const isCurrentMonth = cellDate.getMonth() === viewMonth.getMonth();
-          const key = toDateInputValue(cellDate);
-          const isToday = key === todayKey;
-          const isAlreadyOpen = openSet.has(key);
-          const isSelected = isSameDay(cellDate, safeInitial);
+          <div className="activity-day-view-tab-popover-grid">
+            {gridDays.map((cellDate) => {
+              const isCurrentMonth = cellDate.getMonth() === viewMonth.getMonth();
+              const key = toDateInputValue(cellDate);
+              const isToday = key === todayKey;
+              const isAlreadyOpen = openSet.has(key);
+              const isSelected = isSameDay(cellDate, safeInitial);
 
-          if (!isCurrentMonth) {
-            return <span key={key} className="activity-day-view-tab-popover-blank" aria-hidden="true" />;
-          }
+              if (!isCurrentMonth) {
+                return <span key={key} className="activity-day-view-tab-popover-blank" aria-hidden="true" />;
+              }
 
-          return (
-            <button
-              key={key}
-              type="button"
-              className={`activity-day-view-tab-popover-day${isToday ? " is-today" : ""}${isAlreadyOpen ? " is-open-tab" : ""}${isSelected ? " is-active" : ""}`}
-              onClick={() => onPickDate?.(key)}
-              title={cellDate.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
-            >
-              <span>{cellDate.getDate()}</span>
-              {isAlreadyOpen && <i className="activity-day-view-tab-popover-dot" aria-hidden="true" />}
-            </button>
-          );
-        })}
-      </div>
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className={`activity-day-view-tab-popover-day${isToday ? " is-today" : ""}${isAlreadyOpen ? " is-open-tab" : ""}${isSelected ? " is-active" : ""}`}
+                  onClick={() => onPickDate?.(key)}
+                  title={cellDate.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+                >
+                  <span>{cellDate.getDate()}</span>
+                  {isAlreadyOpen && <i className="activity-day-view-tab-popover-dot" aria-hidden="true" />}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
     </div>
   );
 }
