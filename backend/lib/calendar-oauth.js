@@ -146,7 +146,7 @@ function createCalendarOAuthService({
     return payload;
   }
 
-  async function createAuthorizationUrl(userId) {
+  async function createAuthorizationUrl(userId, { loginHint = "" } = {}) {
     const redirectUri = requiredEnv("GOOGLE_OAUTH_REDIRECT_URI");
     const nonce = crypto.randomUUID();
     const exp = nowFn() + STATE_TTL_MS;
@@ -162,10 +162,14 @@ function createCalendarOAuthService({
       response_type: "code",
       scope: CALENDAR_SCOPE,
       access_type: "offline",
-      prompt: "consent",
+      prompt: "select_account consent",
       include_granted_scopes: "true",
       state
     });
+    const normalizedHint = String(loginHint || "").trim();
+    if (normalizedHint) {
+      params.set("login_hint", normalizedHint);
+    }
     return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
   }
 
