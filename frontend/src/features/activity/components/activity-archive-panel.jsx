@@ -2,23 +2,11 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import { formatTime } from "../../../shared/lib/date-utils.js";
 import ArchiveCardFields from "./archive-card-fields.jsx";
 
-const ARCHIVE_WIDTH_STORAGE_KEY = "times-week-view-archive-width";
-const DEFAULT_ARCHIVE_WIDTH = 292;
-const MIN_ARCHIVE_WIDTH = 240;
-const MAX_ARCHIVE_WIDTH = 720;
-
-function readInitialArchiveWidth() {
-  if (typeof window === "undefined") return DEFAULT_ARCHIVE_WIDTH;
-  try {
-    const raw = Number(window.localStorage.getItem(ARCHIVE_WIDTH_STORAGE_KEY));
-    if (Number.isFinite(raw) && raw >= MIN_ARCHIVE_WIDTH && raw <= MAX_ARCHIVE_WIDTH) {
-      return Math.round(raw);
-    }
-  } catch {
-    // Ignore storage errors in restricted contexts.
-  }
-  return DEFAULT_ARCHIVE_WIDTH;
-}
+export const DEFAULT_ARCHIVE_WIDTH = 292;
+export const MIN_ARCHIVE_WIDTH = 240;
+export const MAX_ARCHIVE_WIDTH = 720;
+export const ARCHIVE_CARD_WIDTH = 216;
+export const ARCHIVE_CARD_HEIGHT = 192;
 
 const INTERACTIVE_DRAG_IGNORE = 'button, select, textarea, input[type="datetime-local"], input[type="date"], input[type="time"], input[type="number"], .activity-day-view-archive-tag-input';
 const TRANSPARENT_DRAG_IMAGE = (() => {
@@ -28,41 +16,91 @@ const TRANSPARENT_DRAG_IMAGE = (() => {
   return img;
 })();
 
-export default function WeekArchivePanel({
+const SORT_OPTIONS = [
+  { key: "manual", label: "จัดเอง" },
+  { key: "newest", label: "ล่าสุด" },
+  { key: "date", label: "วันเวลา" },
+  { key: "title", label: "ก-ฮ" },
+  { key: "category", label: "หมวดหมู่" }
+];
+
+function readInitialArchiveWidth(storageKey) {
+  if (typeof window === "undefined" || !storageKey) return DEFAULT_ARCHIVE_WIDTH;
+  try {
+    const raw = Number(window.localStorage.getItem(storageKey));
+    if (Number.isFinite(raw) && raw >= MIN_ARCHIVE_WIDTH && raw <= MAX_ARCHIVE_WIDTH) {
+      return Math.round(raw);
+    }
+  } catch {
+    // Ignore storage errors in restricted contexts.
+  }
+  return DEFAULT_ARCHIVE_WIDTH;
+}
+
+/**
+ * Single unified Activity Archive panel & card list shared by both Day View (1-day)
+ * and Week Spine (7-day).
+ */
+export default function ActivityArchivePanel({
+  panelId = "activity-day-view-archive-panel",
+  panelClassName = "",
+  panelRef: externalPanelRef = null,
+  widthStorageKey = "times-day-view-archive-width",
+  bodyRef = null,
   archive,
+  itemsOverride = null,
   categories = [],
   language = "th",
-  bodyRef,
+  // Dragging an archive card out (to timeline or week day) or internally to reorder
+  draggingArchiveId = null,
+  dragCursor: externalDragCursor = null,
+  ghostPlacement = "pointer",
+  ghostAccentFallback = "#16a34a",
+  onCardDragStart,
+  onCardDragEnd,
+  onArchiveDragEnterPanel,
+  // Incoming drag from timeline / week summary / daily planner into the archive
+  externalIncomingDrag = null,
   summaryDrag = null,
   plannerArchiveHover = null,
   onClearSummaryDrag,
-  draggingArchiveId = null,
-  onStartArchiveDrag,
-  onEndArchiveDrag,
-  onArchiveDragEnterPanel,
+  // Layout & panel controls
+  minMainWidth = 360,
+  expandOnReceive = false,
   onWidthChange,
   onResizingChange,
   onClose
 }) {
-  const panelRef = useRef(null);
+  const internalPanelRef = useRef(null);
   const cardElsRef = useRef(new Map());
   const cardRectsRef = useRef(new Map());
   const dragDepthRef = useRef(0);
-  const [archiveSortMode, setArchiveSortMode] = useState("manual");
-  const [archiveWidth, setArchiveWidth] = useState(readInitialArchiveWidth);
+
+  const [archiveSortMode, setArchiveSortMode] = useState("newest");
+  const [archiveWidth, setArchiveWidth] = useState(() => readInitialArchiveWidth(widthStorageKey));
   const [isResizing, setIsResizing] = useState(false);
   const [dropInsertIndex, setDropInsertIndex] = useState(-1);
   const [reorderTargetIndex, setReorderTargetIndex] = useState(-1);
-  const [dragCursor, setDragCursor] = useState(null);
+  const [internalDragCursor, setInternalDragCursor] = useState(null);
+
+  const setPanelNode = (node) => {
+    internalPanelRef.current = node;
+    if (typeof externalPanelRef === "function") {
+      externalPanelRef(node);
+    } else if (externalPanelRef) {
+      externalPanelRef.current = node;
+    }
+  };
 
   useEffect(() => {
+    if (externalDragCursor !== null) return undefined;
     if (!draggingArchiveId) {
-      setDragCursor(null);
+      setInternalDragCursor(null);
       return undefined;
     }
     const handleWindowDragOver = (event) => {
       if (event.clientX === 0 && event.clientY === 0) return;
-      setDragCursor((current) => (
+      setInternalDragCursor((current) => (
         current && current.x === event.clientX && current.y === event.clientY
           ? current
           : { ...(current || {}), x: event.clientX, y: event.clientY }
@@ -70,17 +108,18 @@ export default function WeekArchivePanel({
     };
     window.addEventListener("dragover", handleWindowDragOver);
     return () => window.removeEventListener("dragover", handleWindowDragOver);
-  }, [draggingArchiveId]);
+  }, [draggingArchiveId, externalDragCursor]);
 
   const categoryById = useMemo(
     () => new Map(categories.map((category) => [category.id, category])),
     [categories]
   );
 
+  const rawItems = itemsOverride || archive?.items || [];
+
   const sortedItems = useMemo(() => {
-    const items = archive?.items || [];
-    if (archiveSortMode === "manual") return items;
-    const list = [...items];
+    if (archiveSortMode === "manual") return rawItems;
+    const list = [...rawItems];
     if (archiveSortMode === "newest") {
       return list.sort((a, b) => String(b.archivedAt || "").localeCompare(String(a.archivedAt || "")));
     }
@@ -99,33 +138,53 @@ export default function WeekArchivePanel({
       return list.sort((a, b) => catName(a).localeCompare(catName(b), "th") || String(a.title || "").localeCompare(String(b.title || ""), "th"));
     }
     return list;
-  }, [archive?.items, archiveSortMode, categoryById]);
+  }, [rawItems, archiveSortMode, categoryById]);
 
   const clampWidth = (candidateWidth) => {
     const bodyWidth = bodyRef?.current?.getBoundingClientRect?.().width || 0;
-    const minWeekWidth = 360;
     const dynamicMax = bodyWidth > 0
-      ? Math.max(MIN_ARCHIVE_WIDTH, Math.min(MAX_ARCHIVE_WIDTH, Math.floor(bodyWidth - minWeekWidth)))
+      ? Math.max(MIN_ARCHIVE_WIDTH, Math.min(MAX_ARCHIVE_WIDTH, Math.floor(bodyWidth - minMainWidth)))
       : MAX_ARCHIVE_WIDTH;
     return Math.round(Math.max(MIN_ARCHIVE_WIDTH, Math.min(dynamicMax, candidateWidth)));
   };
 
   useEffect(() => {
+    if (!widthStorageKey) return;
     try {
-      window.localStorage.setItem(ARCHIVE_WIDTH_STORAGE_KEY, String(archiveWidth));
+      window.localStorage.setItem(widthStorageKey, String(archiveWidth));
     } catch {
       // Ignore storage errors.
     }
-  }, [archiveWidth]);
+  }, [archiveWidth, widthStorageKey]);
 
   useEffect(() => {
-    const effective = dropInsertIndex >= 0 ? clampWidth(MAX_ARCHIVE_WIDTH) : archiveWidth;
+    const isReceivingExternal = Boolean(
+      externalIncomingDrag || dropInsertIndex >= 0
+    );
+    const effective = expandOnReceive && isReceivingExternal
+      ? clampWidth(MAX_ARCHIVE_WIDTH)
+      : archiveWidth;
     onWidthChange?.(effective);
-  }, [archiveWidth, dropInsertIndex]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [archiveWidth, dropInsertIndex, externalIncomingDrag, expandOnReceive]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     onResizingChange?.(isResizing);
   }, [isResizing, onResizingChange]);
+
+  const computeInsertIndex = (clientX, clientY) => {
+    const listEl = internalPanelRef.current?.querySelector?.(".activity-day-view-archive-list");
+    if (!listEl) return 0;
+    const rect = listEl.getBoundingClientRect();
+    const pad = 10;
+    const gap = 8;
+    const innerWidth = Math.max(ARCHIVE_CARD_WIDTH, rect.width - pad * 2);
+    const cols = Math.max(1, Math.floor((innerWidth + gap) / (ARCHIVE_CARD_WIDTH + gap)));
+    const relX = Math.max(0, clientX - rect.left - pad);
+    const relY = Math.max(0, clientY - rect.top - pad + listEl.scrollTop);
+    const col = Math.max(0, Math.min(cols - 1, Math.floor((relX + gap / 2) / (ARCHIVE_CARD_WIDTH + gap))));
+    const row = Math.max(0, Math.floor((relY + gap / 2) / (ARCHIVE_CARD_HEIGHT + gap)));
+    return Math.max(0, Math.min(sortedItems.length, row * cols + col));
+  };
 
   useEffect(() => {
     if (!summaryDrag && !plannerArchiveHover) {
@@ -139,8 +198,55 @@ export default function WeekArchivePanel({
   }, [summaryDrag, plannerArchiveHover]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (!draggingArchiveId) setReorderTargetIndex(-1);
+    if (!draggingArchiveId) {
+      dragDepthRef.current = 0;
+      setReorderTargetIndex(-1);
+    }
   }, [draggingArchiveId]);
+
+  const draggedArchiveItem = draggingArchiveId
+    ? sortedItems.find((entry) => entry.archiveId === draggingArchiveId) || null
+    : null;
+  const isReorderingInternal = Boolean(draggedArchiveItem && reorderTargetIndex >= 0);
+
+  const incomingSlot = isReorderingInternal
+    ? {
+      title: draggedArchiveItem.title || "กิจกรรมใหม่",
+      color: categoryById.get(draggedArchiveItem.categoryId)?.color || draggedArchiveItem.color || ghostAccentFallback,
+      start: draggedArchiveItem.start ? new Date(draggedArchiveItem.start) : null,
+      end: draggedArchiveItem.end ? new Date(draggedArchiveItem.end) : null,
+      isReorder: true
+    }
+    : externalIncomingDrag
+      ? {
+        title: externalIncomingDrag.title,
+        color: externalIncomingDrag.color || ghostAccentFallback,
+        start: externalIncomingDrag.start || null,
+        end: externalIncomingDrag.end || null,
+        isReorder: false
+      }
+      : (plannerArchiveHover?.activity || summaryDrag?.activity)
+        ? {
+          title: (plannerArchiveHover?.activity || summaryDrag?.activity).title,
+          color: (plannerArchiveHover?.activity || summaryDrag?.activity).color?.border || ghostAccentFallback,
+          start: (plannerArchiveHover?.activity || summaryDrag?.activity).start || null,
+          end: (plannerArchiveHover?.activity || summaryDrag?.activity).end || null,
+          isAllDay: Boolean((plannerArchiveHover?.activity || summaryDrag?.activity).isAllDay),
+          isReorder: false
+        }
+        : null;
+
+  const activeSlotIndex = isReorderingInternal
+    ? reorderTargetIndex
+    : externalIncomingDrag
+      ? Math.max(0, Math.min(sortedItems.length, externalIncomingDrag.insertIndex ?? 0))
+      : dropInsertIndex;
+
+  const isReceiving = Boolean(incomingSlot && activeSlotIndex >= 0);
+
+  const listForRender = isReorderingInternal
+    ? sortedItems.filter((item) => item.archiveId !== draggingArchiveId)
+    : sortedItems;
 
   const orderSignature = sortedItems.map((item) => item.archiveId).join("|");
   useLayoutEffect(() => {
@@ -179,24 +285,7 @@ export default function WeekArchivePanel({
       el.style.transition = "transform 340ms cubic-bezier(0.22, 1, 0.36, 1)";
       el.style.transform = "translate3d(0, 0, 0)";
     }
-  }, [dropInsertIndex, reorderTargetIndex, orderSignature]);
-
-  const computeInsertIndex = (clientX, clientY) => {
-    const listEl = panelRef.current?.querySelector?.(".activity-day-view-archive-list");
-    if (!listEl) return 0;
-    const rect = listEl.getBoundingClientRect();
-    const pad = 10;
-    const gap = 8;
-    const cardW = 216;
-    const cardH = 192;
-    const innerWidth = Math.max(cardW, rect.width - pad * 2);
-    const cols = Math.max(1, Math.floor((innerWidth + gap) / (cardW + gap)));
-    const relX = Math.max(0, clientX - rect.left - pad);
-    const relY = Math.max(0, clientY - rect.top - pad + listEl.scrollTop);
-    const col = Math.max(0, Math.min(cols - 1, Math.floor((relX + gap / 2) / (cardW + gap))));
-    const row = Math.max(0, Math.floor((relY + gap / 2) / (cardH + gap)));
-    return Math.max(0, Math.min(sortedItems.length, row * cols + col));
-  };
+  }, [activeSlotIndex, reorderTargetIndex, orderSignature]);
 
   const handleResizeStart = (event) => {
     if (event.button !== 0 && event.pointerType === "mouse") return;
@@ -217,6 +306,19 @@ export default function WeekArchivePanel({
     window.addEventListener("pointermove", handleMove);
     window.addEventListener("pointerup", handleEnd);
     window.addEventListener("pointercancel", handleEnd);
+  };
+
+  const handleResizeKeyDown = (event) => {
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      setArchiveWidth((current) => clampWidth(current + 24));
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      setArchiveWidth((current) => clampWidth(current - 24));
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      setArchiveWidth(clampWidth(DEFAULT_ARCHIVE_WIDTH));
+    }
   };
 
   const handlePanelDragEnter = (event) => {
@@ -262,7 +364,7 @@ export default function WeekArchivePanel({
       setReorderTargetIndex(-1);
       setArchiveSortMode("manual");
       archive?.onReorderItem?.(draggingArchiveId, targetIndex, sortedItems.map((it) => it.archiveId));
-      onEndArchiveDrag?.();
+      onCardDragEnd?.();
       return;
     }
     if (!summaryDrag) return;
@@ -275,12 +377,14 @@ export default function WeekArchivePanel({
     onClearSummaryDrag?.();
   };
 
-  const handleCardDragStart = (event, item) => {
+  const handleLocalCardDragStart = (event, item) => {
     if (event.target?.closest?.(INTERACTIVE_DRAG_IGNORE)) {
       event.preventDefault();
       return;
     }
-    setDragCursor({ item, x: event.clientX, y: event.clientY });
+    if (externalDragCursor === null) {
+      setInternalDragCursor({ item, x: event.clientX, y: event.clientY });
+    }
     if (event.dataTransfer) {
       event.dataTransfer.effectAllowed = "move";
       event.dataTransfer.setData("application/x-times-archive-id", item.archiveId);
@@ -289,48 +393,37 @@ export default function WeekArchivePanel({
         event.dataTransfer.setDragImage(TRANSPARENT_DRAG_IMAGE, 0, 0);
       }
     }
-    onStartArchiveDrag?.(item);
+    onCardDragStart?.(event, item);
   };
 
-  const draggedArchiveItem = draggingArchiveId
-    ? sortedItems.find((entry) => entry.archiveId === draggingArchiveId) || null
-    : null;
-  const isReorderingInternal = Boolean(draggedArchiveItem && reorderTargetIndex >= 0);
-  const incomingDragActivity = isReorderingInternal
-    ? {
-      title: draggedArchiveItem.title,
-      color: { border: categoryById.get(draggedArchiveItem.categoryId)?.color || draggedArchiveItem.color || "#ea580c" },
-      start: draggedArchiveItem.start ? new Date(draggedArchiveItem.start) : null,
-      end: draggedArchiveItem.end ? new Date(draggedArchiveItem.end) : null,
-      isAllDay: false,
-      isReorder: true
-    }
-    : (plannerArchiveHover?.activity || summaryDrag?.activity || null);
-  const activeSlotIndex = isReorderingInternal ? reorderTargetIndex : dropInsertIndex;
-  const isReceivingFromWeek = Boolean(incomingDragActivity && activeSlotIndex >= 0);
-  const listForRender = isReorderingInternal
-    ? sortedItems.filter((item) => item.archiveId !== draggingArchiveId)
-    : sortedItems;
   const displayNodes = [];
   listForRender.forEach((item, index) => {
-    if (isReceivingFromWeek && index === activeSlotIndex) displayNodes.push({ type: "drop-slot" });
+    if (isReceiving && index === activeSlotIndex) displayNodes.push({ type: "drop-slot" });
     displayNodes.push({ type: "item", item });
   });
-  if (isReceivingFromWeek && activeSlotIndex >= listForRender.length) {
+  if (isReceiving && activeSlotIndex >= listForRender.length) {
     displayNodes.push({ type: "drop-slot" });
   }
 
+  const activeGhostCursor = externalDragCursor || (draggingArchiveId && internalDragCursor?.item ? internalDragCursor : null);
+
   return (
     <aside
-      ref={panelRef}
-      id="week-spine-archive-panel"
-      className={`activity-day-view-archive week-spine-archive-panel${isReceivingFromWeek ? " is-timeline-drop-target" : ""}`}
+      ref={setPanelNode}
+      id={panelId}
+      className={`activity-day-view-archive${panelClassName ? ` ${panelClassName}` : ""}${isReceiving ? " is-timeline-drop-target" : ""}`}
       aria-label="คลังกิจกรรม"
       onDragEnter={handlePanelDragEnter}
       onDragOver={handlePanelDragOver}
       onDragLeave={handlePanelDragLeave}
       onDrop={handlePanelDrop}
     >
+      {externalIncomingDrag?.showReceiveHint && (
+        <div className="activity-day-view-archive-receive-hint" role="status" aria-live="polite">
+          ปล่อยเพื่อเก็บ “{externalIncomingDrag.title}” เข้าคลัง
+        </div>
+      )}
+
       <div
         className={`activity-day-view-archive-resizer${isResizing ? " is-resizing" : ""}`}
         role="separator"
@@ -343,6 +436,7 @@ export default function WeekArchivePanel({
         title="ลากเพื่อย่อ/ขยายความกว้าง (ดับเบิลคลิกเพื่อรีเซ็ต)"
         onPointerDown={handleResizeStart}
         onDoubleClick={() => setArchiveWidth(clampWidth(DEFAULT_ARCHIVE_WIDTH))}
+        onKeyDown={handleResizeKeyDown}
       />
 
       <div className="activity-day-view-archive-head">
@@ -354,7 +448,7 @@ export default function WeekArchivePanel({
           <button
             type="button"
             className="activity-day-view-archive-add"
-            onClick={archive.onAddDraft}
+            onClick={archive?.onAddDraft}
           >
             + เพิ่ม
           </button>
@@ -371,13 +465,7 @@ export default function WeekArchivePanel({
       </div>
 
       <div className="activity-day-view-archive-toolbar" role="group" aria-label="จัดระเบียบคลังกิจกรรม">
-        {[
-          { key: "manual", label: "จัดเอง" },
-          { key: "newest", label: "ล่าสุด" },
-          { key: "date", label: "วันเวลา" },
-          { key: "title", label: "ก-ฮ" },
-          { key: "category", label: "หมวดหมู่" }
-        ].map((option) => (
+        {SORT_OPTIONS.map((option) => (
           <button
             key={option.key}
             type="button"
@@ -390,10 +478,10 @@ export default function WeekArchivePanel({
         ))}
       </div>
 
-      {sortedItems.length === 0 && !isReceivingFromWeek ? (
+      {sortedItems.length === 0 && !isReceiving ? (
         <div className="activity-day-view-empty">
           <p>ยังไม่มีกิจกรรมที่เก็บไว้</p>
-          <button type="button" onClick={archive.onAddDraft}>
+          <button type="button" onClick={archive?.onAddDraft}>
             + เพิ่มกิจกรรมลงคลัง
           </button>
         </div>
@@ -401,28 +489,42 @@ export default function WeekArchivePanel({
         <ol className="activity-day-view-archive-list">
           {displayNodes.map((node) => {
             if (node.type === "drop-slot") {
-              const incoming = incomingDragActivity;
+              const hasTime = incomingSlot?.start && incomingSlot?.end && !incomingSlot?.isAllDay &&
+                !Number.isNaN(new Date(incomingSlot.start).getTime()) &&
+                !Number.isNaN(new Date(incomingSlot.end).getTime());
               return (
                 <li
-                  key="__week-archive-drop-slot__"
+                  key="__archive-drop-slot__"
                   className="activity-day-view-archive-drop-slot"
-                  style={{ "--slot-color": incoming.color?.border || "#ea580c" }}
+                  style={{ "--slot-color": incomingSlot.color }}
                   aria-live="polite"
                 >
-                  <span className="activity-day-view-archive-drop-slot-badge">พร้อมเก็บเข้าคลัง</span>
-                  <strong className="activity-day-view-archive-drop-slot-title">{incoming.title}</strong>
-                  {!incoming.isAllDay && incoming.start && incoming.end && (
+                  <span className="activity-day-view-archive-drop-slot-badge">
+                    {incomingSlot.isReorder ? "ย้ายมาตำแหน่งนี้" : "พร้อมเก็บเข้าคลัง"}
+                  </span>
+                  <strong className="activity-day-view-archive-drop-slot-title">
+                    {incomingSlot.title}
+                  </strong>
+                  {hasTime && (
                     <span className="activity-day-view-archive-drop-slot-time">
-                      {formatTime(incoming.start, language)} – {formatTime(incoming.end, language)}
+                      {formatTime(incomingSlot.start, language)} – {formatTime(incomingSlot.end, language)}
                     </span>
                   )}
-                  <span className="activity-day-view-archive-drop-slot-hint">ปล่อยเพื่อเก็บ · ลากออกเพื่อยกเลิก</span>
+                  <span className="activity-day-view-archive-drop-slot-hint">
+                    {incomingSlot.isReorder ? "ปล่อยเพื่อจัดลำดับ" : "ปล่อยเพื่อเก็บ · ลากออกเพื่อยกเลิก"}
+                  </span>
                 </li>
               );
             }
+
             const { item } = node;
             const categoryColor = categoryById.get(item.categoryId)?.color || "transparent";
-            const isAddingTag = Object.hasOwn(archive.tagDrafts, item.archiveId);
+            const isAddingTag = Object.hasOwn(archive?.tagDrafts || {}, item.archiveId);
+            const cardTitleTooltip = [
+              item.title?.trim() || "กิจกรรมใหม่",
+              (item.tags || []).length > 0 ? (item.tags || []).map((tag) => `#${tag}`).join(" ") : ""
+            ].filter(Boolean).join("\n");
+
             return (
               <li
                 key={item.archiveId}
@@ -432,29 +534,26 @@ export default function WeekArchivePanel({
                 }}
                 className={`activity-day-view-archive-card${draggingArchiveId === item.archiveId ? " is-dragging" : ""}`}
                 draggable
-                onDragStart={(event) => handleCardDragStart(event, item)}
-                onDragEnd={() => onEndArchiveDrag?.()}
-                title={[
-                  item.title?.trim() || "กิจกรรมใหม่",
-                  (item.tags || []).length > 0 ? (item.tags || []).map((tag) => `#${tag}`).join(" ") : ""
-                ].filter(Boolean).join("\n")}
+                onDragStart={(event) => handleLocalCardDragStart(event, item)}
+                onDragEnd={() => onCardDragEnd?.()}
+                title={cardTitleTooltip}
               >
                 <div className="activity-day-view-archive-card-top">
                   <input
                     className="activity-day-view-archive-title"
-                    autoFocus={archive.titleToFocus === item.archiveId}
+                    autoFocus={archive?.titleToFocus === item.archiveId}
                     value={item.title}
                     onFocus={() => {
-                      if (archive.titleToFocus === item.archiveId) archive.setTitleToFocus(null);
+                      if (archive?.titleToFocus === item.archiveId) archive.setTitleToFocus(null);
                     }}
-                    onChange={(event) => archive.onUpdateItem(item.archiveId, "title", event.target.value)}
+                    onChange={(event) => archive?.onUpdateItem(item.archiveId, "title", event.target.value)}
                     aria-label="ชื่อกิจกรรม"
                   />
                   <div className="activity-day-view-archive-card-actions">
                     <button
                       type="button"
                       className="is-delete"
-                      onClick={() => archive.onDeleteItem(item.archiveId)}
+                      onClick={() => archive?.onDeleteItem(item.archiveId)}
                       aria-label={`ลบ ${item.title} ออกจากคลัง`}
                       title="ลบจากคลัง"
                     >
@@ -469,7 +568,7 @@ export default function WeekArchivePanel({
                       #{tag}
                       <button
                         type="button"
-                        onClick={() => archive.onUpdateItem(
+                        onClick={() => archive?.onUpdateItem(
                           item.archiveId,
                           "tags",
                           (item.tags || []).filter((savedTag) => savedTag !== tag)
@@ -508,7 +607,7 @@ export default function WeekArchivePanel({
                     <button
                       type="button"
                       className="activity-day-view-archive-tag-add"
-                      onClick={() => archive.setTagDrafts((current) => ({ ...current, [item.archiveId]: "" }))}
+                      onClick={() => archive?.setTagDrafts((current) => ({ ...current, [item.archiveId]: "" }))}
                       aria-label="ใส่ tag"
                       title="เพิ่ม tag"
                     >
@@ -527,38 +626,46 @@ export default function WeekArchivePanel({
                   categories={categories}
                   categoryColor={categoryColor}
                   language={language}
-                  onUpdateSchedule={archive.onUpdateSchedule}
-                  onUpdateItem={archive.onUpdateItem}
-                  onUpdateCategory={archive.onUpdateCategory}
+                  onUpdateSchedule={archive?.onUpdateSchedule}
+                  onUpdateItem={archive?.onUpdateItem}
+                  onUpdateCategory={archive?.onUpdateCategory}
                 />
               </li>
             );
           })}
         </ol>
       )}
-      {draggingArchiveId && dragCursor?.item && (() => {
-        const { item, x, y } = dragCursor;
+
+      {activeGhostCursor && (() => {
+        const { item, x, y } = activeGhostCursor;
         const category = categoryById.get(item.categoryId);
-        const accentColor = category?.color || item.color || "#ea580c";
+        const accentColor = category?.color || item.color || ghostAccentFallback;
         const startDate = item.start ? new Date(item.start) : null;
         const endDate = item.end ? new Date(item.end) : null;
         const hasValidTime = startDate && endDate && !Number.isNaN(startDate.getTime()) && !Number.isNaN(endDate.getTime());
-        const ghostWidth = 216;
-        const ghostHeight = 192;
-        const margin = 12;
-        const viewportW = typeof window !== "undefined" ? window.innerWidth : 1280;
-        const viewportH = typeof window !== "undefined" ? window.innerHeight : 800;
-        const clampedLeft = Math.max(margin, Math.min(viewportW - ghostWidth - margin, x - ghostWidth / 2));
-        const belowTop = y + 22;
-        const placedTop = belowTop + ghostHeight <= viewportH - margin
-          ? belowTop
-          : Math.max(margin, y - ghostHeight - 18);
+
+        let leftPx;
+        let topPx;
+        if (ghostPlacement === "below-pointer") {
+          const margin = 12;
+          const viewportW = typeof window !== "undefined" ? window.innerWidth : 1280;
+          const viewportH = typeof window !== "undefined" ? window.innerHeight : 800;
+          leftPx = Math.max(margin, Math.min(viewportW - ARCHIVE_CARD_WIDTH - margin, x - ARCHIVE_CARD_WIDTH / 2));
+          const belowTop = y + 22;
+          topPx = belowTop + ARCHIVE_CARD_HEIGHT <= viewportH - margin
+            ? belowTop
+            : Math.max(margin, y - ARCHIVE_CARD_HEIGHT - 18);
+        } else {
+          leftPx = x - ARCHIVE_CARD_WIDTH / 2;
+          topPx = y - ARCHIVE_CARD_HEIGHT / 2;
+        }
+
         return (
           <div
             className="activity-day-view-archive-drag-ghost"
             style={{
-              left: `${Math.round(clampedLeft)}px`,
-              top: `${Math.round(placedTop)}px`,
+              left: `${Math.round(leftPx)}px`,
+              top: `${Math.round(topPx)}px`,
               "--archive-accent": accentColor
             }}
             aria-hidden="true"

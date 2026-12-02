@@ -17,7 +17,7 @@ import LonthNavBar from "./lonth-nav-bar.jsx";
 import MonthNavBar from "./month-nav-bar.jsx";
 import WeekNameField from "./week-name-field.jsx";
 import ActivityDayView from "./activity-day-view.jsx";
-import WeekArchivePanel from "./week-archive-panel.jsx";
+import ActivityArchivePanel from "./activity-archive-panel.jsx";
 import { useWeekSpineSelection } from "../hooks/use-week-spine-selection.js";
 import { useWeekSpineUiState } from "../hooks/use-week-spine-ui-state.js";
 
@@ -1050,7 +1050,11 @@ function WeekSpineContent({
           })}
         </div>
         {isWeekArchiveOpen && (
-          <WeekArchivePanel
+          <ActivityArchivePanel
+            panelId="week-spine-archive-panel"
+            panelClassName="week-spine-archive-panel"
+            widthStorageKey="times-week-view-archive-width"
+            bodyRef={weekBodyRef}
             archive={{
               items: activityArchive.filter((item) => !stagedWeekArchiveIds.has(item.archiveId)),
               tagDrafts: archiveTagDrafts,
@@ -1075,13 +1079,14 @@ function WeekSpineContent({
             }}
             categories={categories}
             language={language}
-            bodyRef={weekBodyRef}
             summaryDrag={summaryDrag}
             plannerArchiveHover={plannerArchiveHover}
             onClearSummaryDrag={() => setSummaryDrag(null)}
             draggingArchiveId={weekArchiveDrag?.archiveId || null}
-            onStartArchiveDrag={(item) => setWeekArchiveDrag(item)}
-            onEndArchiveDrag={() => {
+            ghostPlacement="below-pointer"
+            ghostAccentFallback="#ea580c"
+            onCardDragStart={(_event, item) => setWeekArchiveDrag(item)}
+            onCardDragEnd={() => {
               setWeekArchiveDrag(null);
               setAutoOpenedPlannerDayKey(null);
               setArchivePlannerPreview(null);
@@ -1090,6 +1095,7 @@ function WeekSpineContent({
               setAutoOpenedPlannerDayKey(null);
               setArchivePlannerPreview(null);
             }}
+            expandOnReceive
             onWidthChange={setWeekArchiveWidth}
             onResizingChange={setIsResizingWeekArchive}
             onClose={() => setIsWeekArchiveOpen(false)}
