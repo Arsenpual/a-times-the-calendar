@@ -32,6 +32,7 @@ async function requireAuth(req, res, next) {
   try {
     const decoded = await auth.verifyIdToken(idToken);
     req.userId = decoded.uid;
+    req.userEmail = typeof decoded.email === "string" ? decoded.email.trim() : "";
   } catch (err) {
     // ครอบคลุมทุกกรณี: token หมดอายุ, ลายเซ็นไม่ถูกต้อง, project id ไม่ตรง,
     // format ผิด ฯลฯ — ไม่แยกแยะเหตุผลให้ client เห็นเพื่อไม่ให้เป็นข้อมูล

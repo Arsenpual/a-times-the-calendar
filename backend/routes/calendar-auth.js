@@ -44,7 +44,11 @@ function createCalendarAuthHandlers({
   // Frontend เรียก endpoint นี้พร้อม Firebase ID token แล้วนำ URL ที่ได้ไป
   // redirect เอง จึงไม่ต้องยอมรับ bearer token ใน Google callback URL.
   router.post("/authorization-url", async (req, res, next) => {
-    try { res.json({ authorizationUrl: await createAuthorizationUrl(req.userId) }); } catch (error) { next(error); }
+    try {
+      res.json({
+        authorizationUrl: await createAuthorizationUrl(req.userId, { loginHint: req.userEmail })
+      });
+    } catch (error) { next(error); }
   });
 
   // Lets a person stop this service from retaining their Calendar refresh

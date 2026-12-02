@@ -237,3 +237,23 @@ test("Phase 4 / SEC-14: backend/index.js applies oauthCallbackLimiter to /oauth/
   assert.match(indexSource, /const oauthCallbackLimiter = rateLimit\(/);
   assert.match(indexSource, /app\.get\("\/oauth\/google\/calendar\/callback",\s*oauthCallbackLimiter,\s*calendarAuthRouter\.callback\)/);
 });
+
+test("Calendar OAuth authorization URL prompts account selection and includes login_hint when provided", async () => {
+  const stores = makeOAuthStores();
+  const service = createCalendarOAuthService({
+    db: stores.db,
+    calendarAuthDoc: stores.calendarAuthDoc,
+    calendarOAuthStateDoc: stores.calendarOAuthStateDoc,
+    env: makeTestEnv()
+  });
+
+  const authUrl = await service.createAuthorizationUrl("user-b", { loginHint: "account-b@example.com" });
+  const parsed = new URL(authUrl);
+  assert.equal(parsed.searchParams.get("prompt"), "select_account consent");
+  assert.equal(parsed.searchParams.get("login_hint"), "account-b@example.com");
+
+  const authUrlWithoutHint = await service.createAuthorizationUrl("user-c");
+  const parsedNoHint = new URL(authUrlWithoutHint);
+  assert.equal(parsedNoHint.searchParams.get("prompt"), "select_account consent");
+  assert.equal(parsedNoHint.searchParams.get("login_hint"), null);
+});
