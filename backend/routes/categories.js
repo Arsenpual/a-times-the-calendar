@@ -1,123 +1,155 @@
 const express = require("express");
 const { randomUUID } = require("crypto");
-const { db, categoriesCol, activityCategoriesCol, ensureDefaultCategoriesForUser } = require("../lib/firestore-db.js");
+const {
+  db: defaultDb,
+  categoriesCol: defaultCategoriesCol,
+  activityCategoriesCol: defaultActivityCategoriesCol,
+  lockedActivitiesCol: defaultLockedActivitiesCol,
+  ensureDefaultCategoriesForUser: defaultEnsureDefaultCategoriesForUser
+} = require("../lib/firestore-db.js");
+const { isValidFirestoreDocId, commitBatchInChunks } = require("../lib/validation.js");
 
-const router = express.Router();
-
-// ต้องเป็น hex สี 6 หลัก เช่น #1557B0 — บังคับ format นี้เพราะ frontend เอา
-// ค่านี้ไปต่อ string ตรงๆ ทำ alpha-tint (`${color}33` ใน activityColors.js)
-// ถ้า format ผิดจะได้ CSS color ที่ invalid แล้ว browser เงียบๆ ไม่แสดงสีเลย
-// โดยไม่มี error ให้เห็น จึงเช็คตั้งแต่ตรงนี้แทน
 const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 
 function isValidColor(color) {
   return typeof color === "string" && HEX_COLOR_RE.test(color);
 }
 
-// ชื่อหมวดหมู่ต้องเป็น string ไม่ว่างเปล่า และมีเพดานความยาวชัดเจน — เดิม
-// เช็คแค่ falsy check (!name) ซึ่งยอมให้ number/object/array หลุดผ่านไปได้
-// (เช่น name: 123 → !123 เป็น false → ผ่านเงื่อนไข) แล้วเขียนลง Firestore
-// ตรงๆ โดยไม่รู้ว่าค่าจริงเป็น type อะไร ความยาวสูงสุด 60 ตัวอักษร กว้าง
-// พอสำหรับชื่อหมวดหมู่ชีวิตทั่วไปแต่กันไม่ให้ยัด string ยาวมากมาเป็น "ชื่อ"
 const NAME_MAX_LENGTH = 60;
 
 function isValidName(name) {
   return typeof name === "string" && name.trim().length > 0 && name.length <= NAME_MAX_LENGTH;
 }
 
-// GET /api/categories — list all life areas ของ user ที่ login อยู่
-// (requireAuth แนบ req.userId ไว้ให้แล้วก่อนถึง route นี้เสมอ)
-router.get("/", async (req, res, next) => {
-  try {
-    // Seed/migrate เฉพาะเมื่อหน้าจอต้องใช้หมวดหมู่จริง ห้ามทำใน requireAuth
-    // เพราะ middleware นั้นครอบทุก API และทำให้การเปิดแอปหนึ่งครั้งเรียกงาน
-    // Firestore ชุดเดียวกันซ้ำจากหลาย request พร้อมกัน
-    await ensureDefaultCategoriesForUser(req.userId);
-    const snapshot = await categoriesCol(req.userId).get();
-    const categories = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-    res.json(categories);
-  } catch (err) {
-    next(err);
+async function hasAnyLockedActivity(db, userId, activityIds, lockedActivitiesCol) {
+  if (!activityIds.length) return false;
+  const col = lockedActivitiesCol(userId);
+  for (let i = 0; i < activityIds.length; i += 100) {
+    const chunk = activityIds.slice(i, i + 100);
+    const refs = chunk.map((activityId) => col.doc(activityId));
+    const docs = typeof db.getAll === "function"
+      ? await db.getAll(...refs)
+      : await Promise.all(refs.map((ref) => ref.get()));
+    if (docs.some((doc) => doc?.exists && doc.data()?.locked !== false)) {
+      return true;
+    }
   }
-});
+  return false;
+}
 
-// POST /api/categories — create a new life area { name, color }
-router.post("/", async (req, res, next) => {
-  try {
-    const { name, color } = req.body;
-    if (!isValidName(name)) {
-      return res.status(400).json({ error: `name ต้องเป็น string ไม่ว่างเปล่า ยาวไม่เกิน ${NAME_MAX_LENGTH} ตัวอักษร` });
+function createCategoriesRouter({
+  db = defaultDb,
+  categoriesCol = defaultCategoriesCol,
+  activityCategoriesCol = defaultActivityCategoriesCol,
+  lockedActivitiesCol = defaultLockedActivitiesCol,
+  ensureDefaultCategoriesForUser = defaultEnsureDefaultCategoriesForUser
+} = {}) {
+  const router = express.Router();
+
+  // GET /api/categories — list all life areas ของ user ที่ login อยู่
+  router.get("/", async (req, res, next) => {
+    try {
+      await ensureDefaultCategoriesForUser(req.userId);
+      const snapshot = await categoriesCol(req.userId).get();
+      const categories = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+      res.json(categories);
+    } catch (err) {
+      next(err);
     }
-    if (!isValidColor(color)) {
-      return res.status(400).json({ error: "color ต้องเป็น hex สี 6 หลัก เช่น #1557B0" });
+  });
+
+  // POST /api/categories — create a new life area { name, color }
+  router.post("/", async (req, res, next) => {
+    try {
+      const { name, color } = req.body || {};
+      if (!isValidName(name)) {
+        return res.status(400).json({ error: `name ต้องเป็น string ไม่ว่างเปล่า ยาวไม่เกิน ${NAME_MAX_LENGTH} ตัวอักษร` });
+      }
+      if (!isValidColor(color)) {
+        return res.status(400).json({ error: "color ต้องเป็น hex สี 6 หลัก เช่น #1557B0" });
+      }
+      const id = randomUUID();
+      const trimmedName = name.trim();
+      await categoriesCol(req.userId).doc(id).set({ name: trimmedName, color });
+      res.status(201).json({ id, name: trimmedName, color });
+    } catch (err) {
+      next(err);
     }
-    const id = randomUUID();
-    const trimmedName = name.trim();
-    await categoriesCol(req.userId).doc(id).set({ name: trimmedName, color });
-    res.status(201).json({ id, name: trimmedName, color });
-  } catch (err) {
-    next(err);
-  }
-});
+  });
 
-// PUT /api/categories/:id — update a life area's name/color
-router.put("/:id", async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const { name, color } = req.body;
-    // เดิมเช็คแค่ `if (name)`/`if (color)` แบบ falsy — ปล่อยผ่าน type ที่ไม่ใช่
-    // string ได้ (number, object, array ฯลฯ) ตอนนี้เช็ค type ให้ชัดเจนก่อน
-    // เขียนลง Firestore เสมอ ไม่ใช่แค่ตอน "มีค่า" ส่งมา
-    if (name !== undefined && !isValidName(name)) {
-      return res.status(400).json({ error: `name ต้องเป็น string ไม่ว่างเปล่า ยาวไม่เกิน ${NAME_MAX_LENGTH} ตัวอักษร` });
+  // PUT /api/categories/:id — update a life area's name/color
+  router.put("/:id", async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      if (!isValidFirestoreDocId(id)) {
+        return res.status(400).json({ error: "รหัสหมวดหมู่ไม่ถูกต้อง" });
+      }
+      const { name, color } = req.body || {};
+      if (name === undefined && color === undefined) {
+        return res.status(400).json({ error: "ต้องระบุ name หรือ color อย่างน้อย 1 ฟิลด์" });
+      }
+      if (name !== undefined && !isValidName(name)) {
+        return res.status(400).json({ error: `name ต้องเป็น string ไม่ว่างเปล่า ยาวไม่เกิน ${NAME_MAX_LENGTH} ตัวอักษร` });
+      }
+      if (color !== undefined && !isValidColor(color)) {
+        return res.status(400).json({ error: "color ต้องเป็น hex สี 6 หลัก เช่น #1557B0" });
+      }
+
+      const docRef = categoriesCol(req.userId).doc(id);
+      const doc = await docRef.get();
+      if (!doc.exists) {
+        return res.status(404).json({ error: "ไม่พบหมวดหมู่นี้" });
+      }
+
+      const updates = {};
+      if (name !== undefined) updates.name = name.trim();
+      if (color !== undefined) updates.color = color;
+      await docRef.update(updates);
+
+      const updated = await docRef.get();
+      res.json({ id, ...updated.data() });
+    } catch (err) {
+      next(err);
     }
-    if (color !== undefined && !isValidColor(color)) {
-      return res.status(400).json({ error: "color ต้องเป็น hex สี 6 หลัก เช่น #1557B0" });
+  });
+
+  // DELETE /api/categories/:id — remove a life area
+  router.delete("/:id", async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      if (!isValidFirestoreDocId(id)) {
+        return res.status(400).json({ error: "รหัสหมวดหมู่ไม่ถูกต้อง" });
+      }
+      const docRef = categoriesCol(req.userId).doc(id);
+      const doc = await docRef.get();
+      if (!doc.exists) {
+        return res.status(404).json({ error: "ไม่พบหมวดหมู่นี้" });
+      }
+
+      const linkedSnapshot = await activityCategoriesCol(req.userId).where("categoryId", "==", id).get();
+      const linkedIds = linkedSnapshot.docs.map((linkedDoc) => linkedDoc.id);
+      if (await hasAnyLockedActivity(db, req.userId, linkedIds, lockedActivitiesCol)) {
+        return res.status(423).json({
+          code: "ACTIVITY_LOCKED",
+          error: "ไม่สามารถลบหมวดหมู่นี้ได้ เนื่องจากมีกิจกรรมที่ถูกล็อกไว้ผูกอยู่ — ปลดล็อกกิจกรรมก่อนลบหมวดหมู่"
+        });
+      }
+
+      const ops = [
+        { type: "delete", ref: docRef },
+        ...linkedSnapshot.docs.map((linkedDoc) => ({ type: "delete", ref: linkedDoc.ref }))
+      ];
+      await commitBatchInChunks(db, ops);
+
+      res.status(204).send();
+    } catch (err) {
+      next(err);
     }
+  });
 
-    const docRef = categoriesCol(req.userId).doc(id);
-    const doc = await docRef.get();
-    if (!doc.exists) {
-      return res.status(404).json({ error: "ไม่พบหมวดหมู่นี้" });
-    }
+  return router;
+}
 
-    const updates = {};
-    if (name !== undefined) updates.name = name.trim();
-    if (color !== undefined) updates.color = color;
-    await docRef.update(updates);
-
-    const updated = await docRef.get();
-    res.json({ id, ...updated.data() });
-  } catch (err) {
-    next(err);
-  }
-});
-
-// DELETE /api/categories/:id — remove a life area
-router.delete("/:id", async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const docRef = categoriesCol(req.userId).doc(id);
-    const doc = await docRef.get();
-    if (!doc.exists) {
-      return res.status(404).json({ error: "ไม่พบหมวดหมู่นี้" });
-    }
-
-    // ลบ mapping ของกิจกรรมที่เคยผูกกับหมวดหมู่นี้ด้วย (พฤติกรรมเดิมจาก
-    // db.js) — query หา activityCategories (ใต้ user เดียวกัน) ทุก doc ที่
-    // categoryId ตรงกับหมวดหมู่ที่กำลังลบ แล้วลบเป็น batch เดียว (สูงสุด
-    // 500 ops/batch ตามข้อจำกัดของ Firestore ซึ่งเกินพอสำหรับ scale ของ
-    // prototype นี้มาก)
-    const linkedSnapshot = await activityCategoriesCol(req.userId).where("categoryId", "==", id).get();
-    const batch = db.batch();
-    batch.delete(docRef);
-    linkedSnapshot.docs.forEach((linkedDoc) => batch.delete(linkedDoc.ref));
-    await batch.commit();
-
-    res.status(204).send();
-  } catch (err) {
-    next(err);
-  }
-});
-
-module.exports = router;
+const defaultRouter = createCategoriesRouter();
+defaultRouter.createCategoriesRouter = createCategoriesRouter;
+module.exports = defaultRouter;

@@ -38,7 +38,7 @@ function createAiWeatherPlanRouter({
     const activity = req.body?.activity;
     const day = req.body?.day;
     const durationHours = req.body?.durationHours;
-    if (!locationQuery || locationQuery.length > 120 || !ACTIVITIES[activity] || !["today", "tomorrow"].includes(day) || ![1, 2, 3].includes(durationHours)) {
+    if (!locationQuery || locationQuery.length > 120 || typeof activity !== "string" || !Object.hasOwn(ACTIVITIES, activity) || !["today", "tomorrow"].includes(day) || ![1, 2, 3].includes(durationHours)) {
       return res.status(400).json({ error: "ระบุสถานที่ กิจกรรม วัน และระยะเวลาให้ถูกต้อง" });
     }
     let weatherClaim;

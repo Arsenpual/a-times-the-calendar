@@ -5,7 +5,6 @@ import type {
   GoogleTask,
   TaskAssistantId,
 } from '../types/game';
-import { fetchGmailMessages } from '../api/gmailApi';
 import {
   formatTaskDeliveryChatMessage,
   formatThaiShortDateTime,
@@ -293,34 +292,6 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
       );
 
       try {
-        // Best-effort live Gmail & pending Google Tasks context so Mina works with real user data
-        let gmailContext: Array<{
-          subject: string;
-          from: string;
-          snippet: string;
-          isUnread: boolean;
-          date: string;
-        }> = [];
-        if (meta.assistantId === 'mina') {
-          try {
-            const recentEmails = await Promise.race([
-              fetchGmailMessages(youtubeToken, { filter: 'inbox', maxResults: 8 }),
-              new Promise<never>((_, reject) => {
-                window.setTimeout(() => reject(new Error('GMAIL_TIMEOUT')), 3500);
-              }),
-            ]);
-            gmailContext = recentEmails.map((m) => ({
-              subject: m.subject,
-              from: m.fromEmail ? `${m.fromName} <${m.fromEmail}>` : m.fromName,
-              snippet: m.snippet,
-              isUnread: m.isUnread,
-              date: new Date(m.internalDate).toISOString().slice(0, 10),
-            }));
-          } catch {
-            // Ignore Gmail scope/timeout errors so scheduled tasks still run smoothly
-          }
-        }
-
         const pendingTasksContext: Array<{
           listTitle: string;
           title: string;
@@ -351,7 +322,6 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
             localDate: todayIsoDate,
             timeOfDay,
             sleepLogsContext: sleepLogs.slice(0, 14),
-            gmailContext,
             pendingTasksContext,
             ...(refineInstruction ? { refineInstruction } : {}),
             ...(refineInstruction && meta.minaSummary

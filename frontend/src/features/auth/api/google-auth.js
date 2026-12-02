@@ -1,6 +1,26 @@
 import { getApps } from "firebase/app";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut as firebaseSignOut } from "firebase/auth";
 import { auth } from "../../../shared/config/firebase-auth.js";
+import { revokeGoogleAccessTokenBestEffort, runSignOutCleanups } from "../../../shared/lib/session-cleanup.js";
+
+const COZY_GOOGLE_TOKEN_STORAGE_KEY = "cozy_desk_google_oauth_token_v1";
+
+function readStoredCozyAccessToken() {
+  if (typeof window === "undefined") return null;
+  for (const storage of [window.sessionStorage, window.localStorage]) {
+    try {
+      const raw = storage?.getItem(COZY_GOOGLE_TOKEN_STORAGE_KEY);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      if (typeof parsed?.accessToken === "string" && parsed.accessToken) {
+        return parsed.accessToken;
+      }
+    } catch {
+      // Ignore malformed storage entries or private-browsing errors
+    }
+  }
+  return null;
+}
 
 /**
  * Provider สำหรับ Firebase Login เท่านั้น; สิทธิ์ Calendar ระยะยาวถูกขอ
@@ -59,22 +79,32 @@ export function subscribeToAuthState(callback) {
   return onAuthStateChanged(auth, callback);
 }
 
-/** Signs out of Firebase entirely. */
+/** Signs out of Firebase entirely, revoking and clearing Cozy Desk OAuth tokens as well. */
 export async function signOut() {
+  // Run feature-registered sign-out cleanups (clears & revokes Cozy Desk in-memory token if loaded).
+  await runSignOutCleanups();
+
+  // Fallback for tabs where Cozy Desk was never lazy-loaded: extract & revoke any persisted token.
+  const remainingToken = readStoredCozyAccessToken();
   try {
-    window.localStorage.removeItem("cozy_desk_google_oauth_token_v1");
-    window.sessionStorage.removeItem("cozy_desk_google_oauth_token_v1");
+    window.localStorage.removeItem(COZY_GOOGLE_TOKEN_STORAGE_KEY);
+    window.sessionStorage.removeItem(COZY_GOOGLE_TOKEN_STORAGE_KEY);
   } catch {
     // Ignore storage access errors
   }
+
+  const cleanupTasks = [];
+  if (remainingToken) {
+    cleanupTasks.push(revokeGoogleAccessTokenBestEffort(remainingToken));
+  }
   const cozyApp = getApps().find((app) => app.name === "cozy-desk-google-auth");
   if (cozyApp) {
-    try {
-      await firebaseSignOut(getAuth(cozyApp));
-    } catch {
-      // Ignore secondary auth sign-out errors
-    }
+    cleanupTasks.push(firebaseSignOut(getAuth(cozyApp)).catch(() => {}));
   }
+  if (cleanupTasks.length > 0) {
+    await Promise.allSettled(cleanupTasks);
+  }
+
   if (typeof auth?._signOut === "function") {
     auth._signOut();
     return;

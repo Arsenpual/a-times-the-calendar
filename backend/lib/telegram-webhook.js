@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const { FieldValue: DefaultFieldValue } = require("firebase-admin/firestore");
 
 function isValidWebhookSecret(providedHeader, expectedEnv) {
   const expected = typeof expectedEnv === "string" ? expectedEnv.trim() : "";
@@ -11,6 +12,9 @@ function isValidWebhookSecret(providedHeader, expectedEnv) {
 
 function createTelegramWebhookHandlers(deps) {
   const {
+    db,
+    FieldValue = DefaultFieldValue,
+    priorityNewsSubscriptionDoc,
     announcementDoc,
     normalizeAnnouncementConfig,
     formatAnnouncementPanel,
@@ -96,6 +100,16 @@ function createTelegramWebhookHandlers(deps) {
     return entry.count > CHAT_RATE_MAX_ACTIONS;
   }
 
+function isPrivateAdminContext(chat, fromUser) {
+  const chatId = chat?.id;
+  if (!chatId || chat?.type !== "private") return false;
+  if (!isAnnouncementAdmin(chatId)) return false;
+  if (fromUser?.id !== undefined && fromUser?.id !== null && String(fromUser.id) !== String(chatId)) {
+    return false;
+  }
+  return true;
+}
+
 async function sendAnnouncementPanel(reply) {
   const data = (await announcementDoc().get()).data() || {};
   const config = normalizeAnnouncementConfig(data);
@@ -103,10 +117,11 @@ async function sendAnnouncementPanel(reply) {
 }
 
 async function handleAnnouncementCallback(callbackQuery) {
-  const chatId = callbackQuery.message?.chat?.id;
+  const chat = callbackQuery.message?.chat;
+  const chatId = chat?.id;
   const messageId = callbackQuery.message?.message_id;
   if (!chatId || !messageId || !callbackQuery.id) return;
-  if (!isAnnouncementAdmin(chatId)) {
+  if (!isPrivateAdminContext(chat, callbackQuery.from)) {
     await answerTelegramCallback(callbackQuery.id, "คุณไม่มีสิทธิ์เปลี่ยนประกาศ");
     return;
   }
@@ -151,7 +166,7 @@ async function handleProductQuestionCallback(callbackQuery) {
   const chatId = callbackQuery.message?.chat?.id;
   const messageId = callbackQuery.message?.message_id;
   const nodeId = String(callbackQuery.data || "").replace(/^product:/, "");
-  if (!chatId || !messageId || !callbackQuery.id || !PRODUCT_QUESTION_NODES[nodeId]) return;
+  if (!chatId || !messageId || !callbackQuery.id || !Object.hasOwn(PRODUCT_QUESTION_NODES, nodeId)) return;
 
   const { node, text } = productQuestionResponse(nodeId);
   await answerTelegramCallback(callbackQuery.id);
@@ -428,7 +443,7 @@ async function telegramWebhook(req, res, next) {
     }
 
     if (/^\/(?:myid|chatid)(?:@\w+)?$/i.test(text)) {
-      await reply(`รหัส Telegram chat ของคุณ: ${chatId}\nตั้งค่า TELEGRAM_ANNOUNCEMENT_ADMIN_CHAT_IDS=${chatId} ใน Render เพื่อใช้คำสั่งประกาศ`);
+      await reply(`รหัส Telegram chat ของคุณ: ${chatId}`);
       return res.sendStatus(200);
     }
 
@@ -539,8 +554,8 @@ async function telegramWebhook(req, res, next) {
 
     const announcementMatch = text.match(/^\/announce(?:@\w+)?(?:\s+([\s\S]*))?$/i);
     if (announcementMatch) {
-      if (!isAnnouncementAdmin(chatId)) {
-        await reply("⛔ คุณไม่มีสิทธิ์เปลี่ยนประกาศ");
+      if (!isPrivateAdminContext(message.chat, message.from)) {
+        await reply("⛔ คำสั่งประกาศใช้ได้เฉพาะผู้ดูแลในแชทส่วนตัวกับบอตเท่านั้น");
         return res.sendStatus(200);
       }
 
@@ -555,7 +570,7 @@ async function telegramWebhook(req, res, next) {
     const pendingEditExpiresAt = pendingAnnouncementMessageEdits.get(String(chatId));
     if (pendingEditExpiresAt && pendingEditExpiresAt < Date.now()) pendingAnnouncementMessageEdits.delete(String(chatId));
     if (pendingAnnouncementMessageEdits.has(String(chatId)) && text && !text.startsWith("/")) {
-      if (!isAnnouncementAdmin(chatId)) {
+      if (!isPrivateAdminContext(message.chat, message.from)) {
         pendingAnnouncementMessageEdits.delete(String(chatId));
         await reply("⛔ คุณไม่มีสิทธิ์เปลี่ยนประกาศ");
         return res.sendStatus(200);
@@ -613,10 +628,11 @@ async function telegramWebhook(req, res, next) {
       await reply(menuText, { reply_markup: productQuestionKeyboard(node) });
       return res.sendStatus(200);
     }
-    const productQuestion = commandName ? PRODUCT_QUESTION_NODES[requestedNode].question : text;
+    const hasProductNode = typeof requestedNode === "string" && Object.hasOwn(PRODUCT_QUESTION_NODES, requestedNode);
+    const productQuestion = commandName && hasProductNode ? PRODUCT_QUESTION_NODES[requestedNode].question : text;
     const productAnswer = answerTimesQuestion(productQuestion);
     if (productAnswer) {
-      const node = PRODUCT_QUESTION_NODES[requestedNode];
+      const node = hasProductNode ? PRODUCT_QUESTION_NODES[requestedNode] : PRODUCT_QUESTION_NODES.times;
       await reply(productAnswer, { reply_markup: productQuestionKeyboard(node) });
       return res.sendStatus(200);
     }
@@ -628,14 +644,102 @@ async function telegramWebhook(req, res, next) {
       }
       return res.sendStatus(200);
     }
-    const ref = telegramLinkDoc(match[1]);
-    const link = (await ref.get()).data();
-    if (!link || link.expiresAt < Date.now()) return res.sendStatus(200);
-    await telegramChatOwnerDoc(chatId).set({ userId: link.userId, updatedAt: Date.now() }, { merge: true });
-    await telegramAuthDoc(link.userId).set({ chatId: String(chatId), chatOwnerIndexedFor: String(chatId), connectedAt: new Date().toISOString() }, { merge: true });
-    await ref.delete();
-    if (text) await saveChatMessage(link.userId, { direction: "incoming", text, telegramMessageId: message.message_id, readAt: Date.now() });
-    await sendChatReply(link.userId, chatId, "✅ เชื่อม MR.Zettascale กับ T.i.M.E.S. สำเร็จแล้ว", { reply_markup: CUSTOM_COMMAND_KEYBOARD });
+    if (message.chat?.type !== "private") {
+      await reply("⛔ เพื่อความปลอดภัย กรุณาเชื่อมบัญชี T.i.M.E.S. ในแชทส่วนตัวกับบอตเท่านั้นครับ");
+      return res.sendStatus(200);
+    }
+    const linkToken = match[1];
+    const linkRef = telegramLinkDoc(linkToken);
+    const chatIdStr = String(chatId);
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+
+    const linkResult = await db.runTransaction(async (transaction) => {
+      const linkSnap = await transaction.get(linkRef);
+      const link = linkSnap.exists ? linkSnap.data() : null;
+      if (!link || !link.userId || !Number.isFinite(link.expiresAt) || link.expiresAt < nowMs) {
+        if (linkSnap.exists) transaction.delete(linkRef);
+        return { ok: false };
+      }
+
+      const targetUserId = String(link.userId);
+      const currentChatOwnerRef = telegramChatOwnerDoc(chatIdStr);
+      const targetAuthRef = telegramAuthDoc(targetUserId);
+      const targetPriorityRef = typeof priorityNewsSubscriptionDoc === "function"
+        ? priorityNewsSubscriptionDoc(targetUserId)
+        : null;
+
+      const [currentChatOwnerSnap, targetAuthSnap, targetPrioritySnap] = await Promise.all([
+        transaction.get(currentChatOwnerRef),
+        transaction.get(targetAuthRef),
+        targetPriorityRef ? transaction.get(targetPriorityRef) : Promise.resolve(null),
+      ]);
+
+      const previousOwnerId = currentChatOwnerSnap.exists && currentChatOwnerSnap.data()?.userId
+        ? String(currentChatOwnerSnap.data().userId)
+        : "";
+      const previousOwnerPriorityRef =
+        previousOwnerId && previousOwnerId !== targetUserId && typeof priorityNewsSubscriptionDoc === "function"
+          ? priorityNewsSubscriptionDoc(previousOwnerId)
+          : null;
+
+      const previousChatIdForTarget = targetAuthSnap.exists && targetAuthSnap.data()?.chatId
+        ? String(targetAuthSnap.data().chatId)
+        : "";
+      const oldTargetChatOwnerRef =
+        previousChatIdForTarget && previousChatIdForTarget !== chatIdStr
+          ? telegramChatOwnerDoc(previousChatIdForTarget)
+          : null;
+
+      const [previousOwnerPrioritySnap, oldTargetChatOwnerSnap] = await Promise.all([
+        previousOwnerPriorityRef ? transaction.get(previousOwnerPriorityRef) : Promise.resolve(null),
+        oldTargetChatOwnerRef ? transaction.get(oldTargetChatOwnerRef) : Promise.resolve(null),
+      ]);
+
+      // All reads are complete; perform atomic writes and consume the one-time token.
+      transaction.delete(linkRef);
+
+      if (previousOwnerId && previousOwnerId !== targetUserId) {
+        transaction.set(
+          telegramAuthDoc(previousOwnerId),
+          {
+            chatId: FieldValue.delete(),
+            chatOwnerIndexedFor: FieldValue.delete(),
+            connectedAt: FieldValue.delete(),
+            disconnectedAt: nowIso,
+          },
+          { merge: true }
+        );
+        if (previousOwnerPrioritySnap?.exists && previousOwnerPriorityRef) {
+          transaction.delete(previousOwnerPriorityRef);
+        }
+      }
+
+      if (
+        oldTargetChatOwnerRef &&
+        oldTargetChatOwnerSnap?.exists &&
+        String(oldTargetChatOwnerSnap.data()?.userId || "") === targetUserId
+      ) {
+        transaction.delete(oldTargetChatOwnerRef);
+      }
+
+      transaction.set(currentChatOwnerRef, { userId: targetUserId, updatedAt: nowMs }, { merge: true });
+      transaction.set(
+        targetAuthRef,
+        { chatId: chatIdStr, chatOwnerIndexedFor: chatIdStr, connectedAt: nowIso },
+        { merge: true }
+      );
+
+      if (targetPrioritySnap?.exists && targetPriorityRef) {
+        transaction.set(targetPriorityRef, { chatId: chatIdStr, updatedAt: nowMs }, { merge: true });
+      }
+
+      return { ok: true, userId: targetUserId };
+    });
+
+    if (!linkResult.ok) return res.sendStatus(200);
+    if (text) await saveChatMessage(linkResult.userId, { direction: "incoming", text, telegramMessageId: message.message_id, readAt: Date.now() });
+    await sendChatReply(linkResult.userId, chatId, "✅ เชื่อม MR.Zettascale กับ T.i.M.E.S. สำเร็จแล้ว", { reply_markup: CUSTOM_COMMAND_KEYBOARD });
     res.sendStatus(200);
   } catch (error) {
     // Let the shared error handler classify Firestore RESOURCE_EXHAUSTED,

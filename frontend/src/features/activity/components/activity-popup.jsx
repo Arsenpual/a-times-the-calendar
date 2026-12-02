@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toDateInputValue } from "../../../shared/lib/date-utils.js";
+import { isSafeHttpsUrl } from "../../../shared/lib/safe-url.js";
 import {
   previousActivityPopupMode,
   shouldWarnBeforeSeriesAction
@@ -178,7 +179,9 @@ export default function ActivityPopup({
   });
 
   const handleOpenInGoogle = () => {
-    if (activity.htmlLink) window.open(activity.htmlLink, "_blank", "noopener,noreferrer");
+    if (isSafeHttpsUrl(activity.htmlLink)) {
+      window.open(activity.htmlLink, "_blank", "noopener,noreferrer");
+    }
   };
 
   const handleToggleLock = () => runQuickAction("lock", async () => {

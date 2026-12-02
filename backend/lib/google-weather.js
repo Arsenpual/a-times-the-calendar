@@ -74,9 +74,23 @@ function coordinates(latitude, longitude) {
   return { latitude: lat, longitude: lng };
 }
 
+function isValidWeatherAddress(address) {
+  if (typeof address !== "string") return false;
+  if (!address || address.length > 200) return false;
+  if (/[\x00-\x1f\x7f]/.test(address)) return false;
+  if (address === "." || address === "..") return false;
+  // Reject relative dot path segments (e.g. "..", "../foo", "foo/..") because
+  // encodeURIComponent(".") === "." and encodeURIComponent("..") === "..".
+  if (/(?:^|[\\/])\.{1,2}(?:[\\/]|$)/.test(address)) return false;
+  return true;
+}
+
 async function findGoogleWeatherLocation(query, { bypassCache = false } = {}) {
   const address = String(query || "").trim();
   if (!address) throw new Error("ระบุสถานที่ที่ต้องการพยากรณ์อากาศก่อนครับ");
+  if (!isValidWeatherAddress(address)) {
+    throw new Error("รูปแบบชื่อสถานที่ไม่ถูกต้อง");
+  }
   const cacheKey = address.toLowerCase();
   if (!bypassCache) {
     const cached = readCache(geocodeCache, cacheKey);

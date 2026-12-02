@@ -49,6 +49,7 @@ const {
   buildAntigravitySystemInstruction,
   buildMinaSystemInstruction,
 } = require("../lib/cozy-desk-prompts.js");
+const { isValidFirestoreDocId } = require("../lib/validation.js");
 
 const MAX_SLEEP_IMAGE_BASE64_LENGTH = 5_500_000; // ~4 MB decoded image max
 
@@ -72,6 +73,8 @@ function createCozyDeskRouter({
   aiRateLimitWindowMs = 15 * 60 * 1000,
   mutationRateLimitMax = 60,
   mutationRateLimitWindowMs = 15 * 60 * 1000,
+  sleepReadRateLimitMax = 60,
+  sleepReadRateLimitWindowMs = 15 * 60 * 1000,
 } = {}) {
   const hasCustomGenerateContent = typeof generateContent === "function";
   const resolvedGenerateContent = hasCustomGenerateContent
@@ -216,6 +219,26 @@ function createCozyDeskRouter({
     },
   });
 
+  const cozySleepReadLimiter = rateLimit({
+    windowMs: sleepReadRateLimitWindowMs,
+    limit: sleepReadRateLimitMax,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.userId || req.ip || "anonymous",
+    validate: false,
+    skip: isLocalhostRequest,
+    handler: (req, res, _next, options) => {
+      const resetAt = req.rateLimit?.resetTime?.getTime?.() || Date.now() + options.windowMs;
+      const retryAfterSeconds = Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));
+      res.set("Retry-After", String(retryAfterSeconds));
+      res.status(options.statusCode).json({
+        code: "RATE_LIMIT_EXCEEDED",
+        error: "เรียกอ่านคลังข้อมูลการนอนถี่เกินไป กรุณารอสักครู่แล้วลองใหม่ครับ",
+        retryAfterSeconds,
+      });
+    },
+  });
+
   async function readSleepLogs(userId) {
     const col = sleepLogsCol(userId);
     const query = typeof col.limit === "function" ? col.limit(180) : col;
@@ -225,7 +248,7 @@ function createCozyDeskRouter({
       .sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt.localeCompare(a.updatedAt));
   }
 
-  router.get("/sleep/logs", async (req, res) => {
+  router.get("/sleep/logs", cozySleepReadLimiter, async (req, res) => {
     try {
       const logs = await readSleepLogs(req.userId);
       res.json({ ok: true, logs });
@@ -240,6 +263,9 @@ function createCozyDeskRouter({
       const body = req.body ?? {};
       if (!body.record || typeof body.record !== "object") {
         return res.status(400).json({ error: "ข้อมูลการนอนไม่ถูกต้อง" });
+      }
+      if (body.record.id !== undefined && body.record.id !== null && !isValidFirestoreDocId(String(body.record.id).trim(), 100)) {
+        return res.status(400).json({ error: "รหัสบันทึกการนอนไม่ถูกต้อง" });
       }
       const cleanRecord = sanitizeSleepRecord(body.record);
       await sleepLogsCol(req.userId).doc(cleanRecord.id).set(cleanRecord, { merge: true });
@@ -257,10 +283,15 @@ function createCozyDeskRouter({
       if (!Array.isArray(body.records) || body.records.length === 0) {
         return res.status(400).json({ error: "ไม่พบรายการข้อมูลการนอนที่ต้องการนำเข้า" });
       }
-      const validRecords = body.records
+      const rawRecords = body.records
         .filter((r) => r && typeof r === "object")
-        .slice(0, 31)
-        .map((r) => sanitizeSleepRecord(r));
+        .slice(0, 31);
+      for (const r of rawRecords) {
+        if (r.id !== undefined && r.id !== null && !isValidFirestoreDocId(String(r.id).trim(), 100)) {
+          return res.status(400).json({ error: "รหัสบันทึกการนอนไม่ถูกต้อง" });
+        }
+      }
+      const validRecords = rawRecords.map((r) => sanitizeSleepRecord(r));
 
       if (validRecords.length === 0) {
         return res.status(400).json({ error: "ข้อมูลการนอนไม่ถูกต้อง" });
@@ -281,8 +312,8 @@ function createCozyDeskRouter({
   router.delete("/sleep/logs/:id", cozyMutationLimiter, async (req, res) => {
     try {
       const targetId = String(req.params.id || "").trim();
-      if (!targetId || targetId.length > 100) {
-        return res.status(400).json({ error: "ไม่พบรหัสบันทึกการนอน" });
+      if (!isValidFirestoreDocId(targetId, 100)) {
+        return res.status(400).json({ error: "รหัสบันทึกการนอนไม่ถูกต้อง" });
       }
       await sleepLogsCol(req.userId).doc(targetId).delete();
       const logs = await readSleepLogs(req.userId);

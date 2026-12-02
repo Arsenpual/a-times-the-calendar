@@ -929,6 +929,9 @@ let _webhookHandlers = null;
 function getWebhookHandlers() {
   if (!_webhookHandlers) {
     _webhookHandlers = createTelegramWebhookHandlers({
+      db,
+      FieldValue,
+      priorityNewsSubscriptionDoc,
       announcementDoc,
       normalizeAnnouncementConfig,
       formatAnnouncementPanel,

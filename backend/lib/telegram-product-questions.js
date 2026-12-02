@@ -125,7 +125,9 @@ function productQuestionKeyboard(node) {
 }
 
 function productQuestionResponse(nodeId) {
-  const node = PRODUCT_QUESTION_NODES[nodeId] || PRODUCT_QUESTION_NODES.times;
+  const node = typeof nodeId === "string" && Object.hasOwn(PRODUCT_QUESTION_NODES, nodeId)
+    ? PRODUCT_QUESTION_NODES[nodeId]
+    : PRODUCT_QUESTION_NODES.times;
   return {
     node,
     text: nodeId === "general-questions"

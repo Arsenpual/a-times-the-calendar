@@ -22,6 +22,37 @@ function rejectDevMockupsInProduction() {
   };
 }
 
+function adaptCspForEnvironment(command, apiBaseUrl) {
+  return {
+    name: "adapt-csp-for-environment",
+    transformIndexHtml(html) {
+      let next = html;
+      if (command === "serve") {
+        // Allow Vite React Refresh inline preamble and localhost dev backend/WS only during local `vite` serve.
+        next = next
+          .replace(
+            "script-src 'self'",
+            "script-src 'self' 'unsafe-inline'"
+          )
+          .replace(
+            "connect-src 'self'",
+            "connect-src 'self' http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*"
+          );
+      } else if (apiBaseUrl) {
+        try {
+          const parsed = new URL(apiBaseUrl);
+          if (parsed.protocol === "https:" && !next.includes(parsed.origin)) {
+            next = next.replace("connect-src 'self'", `connect-src 'self' ${parsed.origin}`);
+          }
+        } catch {
+          // Ignore invalid VITE_API_BASE_URL
+        }
+      }
+      return next;
+    },
+  };
+}
+
 function parseBundledWebConfig(rawValue) {
   if (!rawValue || typeof rawValue !== "string") return {};
   let trimmed = rawValue.trim();
@@ -81,7 +112,11 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     base: mergedEnv.VITE_BASE_PATH || "/",
-    plugins: [react(), ...(command === "build" ? [rejectDevMockupsInProduction()] : [])],
+    plugins: [
+      react(),
+      adaptCspForEnvironment(command, mergedEnv.VITE_API_BASE_URL || ""),
+      ...(command === "build" ? [rejectDevMockupsInProduction()] : []),
+    ],
     resolve: {
       alias: {
         "@dev-mockups": fileURLToPath(new URL(
@@ -92,9 +127,9 @@ export default defineConfig(({ command, mode }) => {
     },
     define: firebaseDefines,
     server: {
-      host: "0.0.0.0",
+      host: mergedEnv.VITE_DEV_ALLOW_LAN === "true" ? "0.0.0.0" : "localhost",
       port: 3000,
-      allowedHosts: "all",
+      ...(mergedEnv.VITE_DEV_ALLOW_LAN === "true" ? { allowedHosts: "all" } : {}),
       proxy: {
         "/api": {
           target: mergedEnv.VITE_BACKEND_PROXY_TARGET || "http://localhost:4000",

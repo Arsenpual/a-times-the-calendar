@@ -125,7 +125,7 @@ async function processUserDueReminders(userId, dueReminders, now, {
       };
       try {
         const response = await admin.messaging().sendEachForMulticast(message);
-        console.log(`[checkDueReminders] ส่ง push "${reminder.title}" ให้ user ${userId}: สำเร็จ ${response.successCount}/${tokens.length}`);
+        console.log(`[checkDueReminders] ส่ง push reminder ${ref.id} ให้ user ${userId}: สำเร็จ ${response.successCount}/${tokens.length}`);
 
         // เก็บ token ที่ส่งไม่สำเร็จเพราะไม่ valid แล้ว (unregistered/
         // expired) ไปลบทิ้งจาก fcmTokens — กัน token เก่าค้างอยู่เรื่อยๆ

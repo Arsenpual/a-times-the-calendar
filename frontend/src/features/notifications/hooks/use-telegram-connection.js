@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSessionTaskGuard } from "../../../shared/hooks/use-session-task-guard.js";
+import { isSafeTelegramUrl } from "../../../shared/lib/safe-url.js";
 import { beginTelegramConnection, getTelegramStatus, sendTelegramReminder } from "../api/telegram-api.js";
 import TelegramConnectionToast from "../components/telegram-connection-toast.jsx";
 import {
@@ -77,10 +78,16 @@ export function useTelegramConnection(firebaseUser) {
 
   const handleTelegramConnection = async () => {
     const telegramDesktopWindow = window.open("about:blank", "_blank");
+    if (telegramDesktopWindow) {
+      telegramDesktopWindow.opener = null;
+    }
     try {
       setTelegramConnection((previous) => ({ ...previous, isLoading: true, statusMessage: "" }));
       const { connectUrl, appConnectUrl, expiresAt } = await guardTask(beginTelegramConnection)();
       const telegramDestination = appConnectUrl || connectUrl;
+      if (!isSafeTelegramUrl(telegramDestination)) {
+        throw new Error("ลิงก์เชื่อมต่อ Telegram ไม่ถูกต้อง");
+      }
       if (telegramDesktopWindow) telegramDesktopWindow.location.replace(telegramDestination);
       else window.location.assign(telegramDestination);
       setTelegramConnection((previous) => ({

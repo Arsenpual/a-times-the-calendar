@@ -6,7 +6,12 @@
       ".git",
       "firebase-debug.log",
       "firebase-debug.*.log",
-      "*.local"
+      "*.local",
+      "*.test.cjs",
+      ".env",
+      ".env.*",
+      "secrets",
+      "secrets/**"
     ]
   },
   "firestore": {

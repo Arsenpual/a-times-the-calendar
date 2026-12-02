@@ -1,25 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { firebaseApp, firebaseConfig } from "../../../shared/config/firebase-config.js";
 import { registerFcmToken, unregisterFcmToken } from "../api/push-api.js";
-
-// ⚠️ SCAFFOLD — เขียนโครงไว้ก่อนตามที่ผู้ใช้ขอ (migration plan v2 เฟส 5)
-// เพราะ Cloud Function ฝั่ง server (functions/index.js) ยัง deploy ไม่ได้
-// ในสภาพแวดล้อมนี้ ทำให้ทดสอบ end-to-end แบบเต็มวงจรไม่ได้ (ต้องมี Firebase
-// project จริง + VAPID key จริง + Cloud Function ที่ deploy แล้วจริง) —
-// ส่วนที่ทดสอบได้จริงและทดสอบแล้ว (permission state, error handling,
-// เรียก backend ถูก endpoint): ครบ ส่วนที่ทดสอบไม่ได้ในนี้: getToken()
-// ของ Firebase Messaging SDK จริง (ต้องมี VAPID key จริง), การได้รับ push
-// จริงตอนปิดแท็บ (ต้องมี Cloud Function ที่ deploy แล้วจริง)
-//
-// VAPID key ต้องตั้งเป็น env var ใหม่ VITE_FIREBASE_VAPID_KEY (หาได้จาก
-// Firebase Console > Project Settings > Cloud Messaging > Web configuration
-// > Web Push certificates) — ยังไม่ได้เพิ่มใน .env.example เพราะเฟสนี้
-// ยังไม่ deploy จริง เพิ่มไว้เป็น TODO ให้ทำตอน deploy จริง
+import {
+  LEGACY_PUSH_DISABLED_KEY,
+  LEGACY_PUSH_TOKEN_KEY,
+  pushDisabledKeyForUser,
+  pushTokenKeyForUser,
+  readPushDisabled,
+  unregisterPushTokenForUser
+} from "../lib/push-storage.js";
 
 const VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY;
 const SERVICE_WORKER_PATH = `${import.meta.env.BASE_URL}firebase-messaging-sw.js`;
-const PUSH_DISABLED_KEY = "times-the-calendar:push-disabled";
-const PUSH_TOKEN_KEY = "times-the-calendar:push-token";
 
 function messagingServiceWorkerUrl() {
   const url = new URL(SERVICE_WORKER_PATH, window.location.origin);
@@ -40,6 +32,7 @@ function messagingServiceWorkerUrl() {
  * โผล่มาเองโดยไม่มีบริบทมักโดนปฏิเสธ (ตามที่ระบุไว้ในแผน 5.2)
  */
 export function usePushNotifications({ firebaseUser }) {
+  const uid = firebaseUser?.uid || null;
   // "unsupported" = เบราว์เซอร์นี้ไม่รองรับ Notification API เลย (เช่น
   // Safari เก่า หรือ iOS ที่ยังไม่ใช่ PWA แบบ installed) — ต้องเช็คก่อน
   // แตะ window.Notification เสมอ ไม่งั้น throw ทันทีบนเบราว์เซอร์ที่ไม่รองรับ
@@ -51,8 +44,14 @@ export function usePushNotifications({ firebaseUser }) {
   const [error, setError] = useState(null);
   const [isRequesting, setIsRequesting] = useState(false);
   const [isEnabled, setIsEnabled] = useState(() =>
-    permission === "granted" && localStorage.getItem(PUSH_DISABLED_KEY) !== "true"
+    Boolean(uid) && permission === "granted" && !readPushDisabled(uid)
   );
+
+  // Re-sync UID-scoped preference & clear stale in-memory token whenever account changes
+  useEffect(() => {
+    setFcmToken(null);
+    setIsEnabled(Boolean(uid) && permission === "granted" && !readPushDisabled(uid));
+  }, [uid, permission]);
 
   // ถ้า permission เคย "granted" มาก่อนแล้ว (จากรอบก่อนหน้า) และมี
   // firebaseUser อยู่แล้วตอนเปิดแอปครั้งนี้ — ลงทะเบียน token ให้อัตโนมัติ
@@ -66,15 +65,10 @@ export function usePushNotifications({ firebaseUser }) {
   }, [permission, isEnabled, firebaseUser]);
 
   const registerCurrentDevice = useCallback(async () => {
+    if (!uid) return null;
     if (!VAPID_KEY) {
-      // ยัง deploy จริงไม่ได้ในสภาพแวดล้อมนี้ (ไม่มี Firebase project จริง)
-      // — โยน error ที่อธิบายชัดเจนแทนที่จะพยายามเรียก getToken() แล้วพัง
-      // แบบเข้าใจยาก
       throw new Error("ยังไม่ได้ตั้งค่า VITE_FIREBASE_VAPID_KEY — ฟีเจอร์นี้ยังไม่พร้อมใช้งานจริง (รอ deploy เฟส 5)");
     }
-    // Import แบบ dynamic เพราะ firebase/messaging ใช้ไม่ได้ในเบราว์เซอร์ที่
-    // ไม่รองรับ Service Worker เลย (import แบบ static จะทำให้ทั้งไฟล์พังตั้งแต่
-    // โหลด module แม้ในเบราว์เซอร์ที่ไม่ได้ใช้ push ก็ตาม)
     const { getMessaging, getToken, onMessage } = await import("firebase/messaging");
     const registration = await navigator.serviceWorker.register(messagingServiceWorkerUrl());
     const messaging = getMessaging(firebaseApp);
@@ -86,10 +80,12 @@ export function usePushNotifications({ firebaseUser }) {
       throw new Error("ไม่ได้รับ FCM token จาก Firebase — ลองใหม่อีกครั้ง");
     }
     await registerFcmToken(token);
-    localStorage.setItem(PUSH_TOKEN_KEY, token);
+    const tokenKey = pushTokenKeyForUser(uid);
+    if (tokenKey) localStorage.setItem(tokenKey, token);
+    localStorage.removeItem(LEGACY_PUSH_TOKEN_KEY);
     setFcmToken(token);
     return token;
-  }, []);
+  }, [uid]);
 
   /**
    * ขอ permission จากผู้ใช้ (ต้องเรียกจาก direct user interaction เช่น
@@ -101,13 +97,16 @@ export function usePushNotifications({ firebaseUser }) {
       setError("เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือนแบบ Push");
       return;
     }
+    if (!uid) return;
     setIsRequesting(true);
     setError(null);
     try {
       const result = permission === "granted" ? "granted" : await Notification.requestPermission();
       setPermission(result);
       if (result === "granted") {
-        localStorage.removeItem(PUSH_DISABLED_KEY);
+        const disabledKey = pushDisabledKeyForUser(uid);
+        if (disabledKey) localStorage.removeItem(disabledKey);
+        localStorage.removeItem(LEGACY_PUSH_DISABLED_KEY);
         setIsEnabled(true);
         await registerCurrentDevice();
       }
@@ -116,26 +115,30 @@ export function usePushNotifications({ firebaseUser }) {
     } finally {
       setIsRequesting(false);
     }
-  }, [permission, registerCurrentDevice]);
+  }, [permission, registerCurrentDevice, uid]);
 
-  /** ปิดการแจ้งเตือนของ origin/อุปกรณ์นี้จากปุ่มเดียว. token ถูกเก็บไว้
-   * เพื่อให้หลัง refresh ยังลบรายการ Firestore ของ localhost ได้. */
+  /** ปิดการแจ้งเตือนของ origin/อุปกรณ์นี้จากปุ่มเดียว */
   const disableNotifications = useCallback(async () => {
     try {
-      const tokenToRemove = fcmToken || localStorage.getItem(PUSH_TOKEN_KEY);
-      if (tokenToRemove) await unregisterFcmToken(tokenToRemove);
+      await unregisterPushTokenForUser({ uid, fcmToken, unregisterToken: unregisterFcmToken });
       const registrations = await navigator.serviceWorker.getRegistrations();
       await Promise.all(registrations
         .filter((registration) => registration.active?.scriptURL.includes("firebase-messaging-sw.js"))
         .map((registration) => registration.unregister()));
-      localStorage.removeItem(PUSH_TOKEN_KEY);
-      localStorage.setItem(PUSH_DISABLED_KEY, "true");
+      const disabledKey = pushDisabledKeyForUser(uid);
+      if (disabledKey) localStorage.setItem(disabledKey, "true");
       setFcmToken(null);
       setIsEnabled(false);
     } catch (e) {
       setError(e.message);
     }
-  }, [fcmToken]);
+  }, [fcmToken, uid]);
+
+  /** เรียกระหว่าง logout (ก่อน Firebase signOut) เพื่อลบ FCM token ของบัญชีปัจจุบันออกจากเซิร์ฟเวอร์ */
+  const unregisterOnLogout = useCallback(async () => {
+    await unregisterPushTokenForUser({ uid, fcmToken, unregisterToken: unregisterFcmToken });
+    setFcmToken(null);
+  }, [fcmToken, uid]);
 
   return {
     permission, // "unsupported" | "default" | "granted" | "denied"
@@ -144,6 +147,7 @@ export function usePushNotifications({ firebaseUser }) {
     error,
     isRequesting,
     requestPermission,
-    disableNotifications
+    disableNotifications,
+    unregisterOnLogout
   };
 }

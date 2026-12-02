@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import type { ChatMessage, SavedDraft, WorkMode } from '../types/game';
 import {
-  fetchGmailMessages,
   fetchGmailUnreadStatus,
   GmailApiError,
 } from '../api/gmailApi';
@@ -366,9 +365,6 @@ export function useCozyAssistantStreaming(ctx: any) {
         const headers: Record<string, string> = {
           'Content-Type': 'application/json',
         };
-        if (youtubeToken) {
-          headers['X-Google-Access-Token'] = youtubeToken;
-        }
 
         const res = await cozyApiFetch('/api/assistant/chat', {
           method: 'POST',
@@ -382,7 +378,7 @@ export function useCozyAssistantStreaming(ctx: any) {
             timeOfDay,
             localDate,
             tasksContext,
-            sleepLogsContext: sleepLogs.slice(0, 30),
+            sleepLogsContext: sleepLogs.slice(0, 14),
           }),
           signal: controller.signal,
         });

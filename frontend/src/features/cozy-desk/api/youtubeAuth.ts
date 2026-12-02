@@ -10,6 +10,10 @@ import {
 } from 'firebase/auth';
 import { auth as primaryAuth } from '../../../shared/config/firebase-auth.js';
 import { firebaseConfig, isFirebaseConfigured } from '../../../shared/config/firebase-config.js';
+import {
+  registerSignOutCleanup,
+  revokeGoogleAccessTokenBestEffort,
+} from '../../../shared/lib/session-cleanup.js';
 
 export const SCOPES = [
   'https://www.googleapis.com/auth/youtube.readonly',
@@ -139,31 +143,6 @@ function createCozyGoogleProvider(): GoogleAuthProvider {
   return googleProvider;
 }
 
-async function revokeGoogleAccessToken(token: string | null): Promise<void> {
-  if (!token || typeof fetch !== 'function') return;
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timeoutId =
-    controller && typeof window !== 'undefined'
-      ? window.setTimeout(() => controller.abort(), REVOKE_TIMEOUT_MS)
-      : null;
-  try {
-    await fetch('https://oauth2.googleapis.com/revoke', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: new URLSearchParams({ token }).toString(),
-      signal: controller?.signal,
-    });
-  } catch {
-    // Best-effort revocation; local token clearing and Firebase sign-out always complete.
-  } finally {
-    if (timeoutId !== null && typeof window !== 'undefined') {
-      window.clearTimeout(timeoutId);
-    }
-  }
-}
-
 let isSigningIn = false;
 let cachedAccessToken: string | null = null;
 let cachedTokenUid: string | null = null;
@@ -278,11 +257,8 @@ export const signInWithGoogleForYouTube = async (): Promise<{
 };
 
 /**
- * Requests incremental Google Drive write scope (`https://www.googleapis.com/auth/drive`) only when saving documents.
- * Uses `auth/drive` (replacing `drive.readonly`) instead of `drive.file` because Firebase Auth's
- * `/__/auth/handler` attaches `context_uri=http://localhost:5173`, which Google OAuth rejects with
- * `400: invalid_request` for origin-bound `drive.file` requests unless the localhost origin is manually
- * added to the auto-created Firebase OAuth Web client's Authorized JavaScript origins.
+ * Requests incremental least-privilege Google Drive write scope (`https://www.googleapis.com/auth/drive.file`)
+ * only when saving/exporting documents created by this app, avoiding full-drive write/delete access.
  */
 export const requestGoogleDriveWriteAccess = async (): Promise<{
   user: User;
@@ -296,7 +272,7 @@ export const requestGoogleDriveWriteAccess = async (): Promise<{
   const driveWriteProvider = new GoogleAuthProvider();
   for (const scope of SCOPES) {
     if (scope === 'https://www.googleapis.com/auth/drive.readonly') {
-      driveWriteProvider.addScope('https://www.googleapis.com/auth/drive');
+      driveWriteProvider.addScope('https://www.googleapis.com/auth/drive.file');
     } else {
       driveWriteProvider.addScope(scope);
     }
@@ -383,6 +359,9 @@ export const signOutGoogle = async (): Promise<void> => {
 
   await Promise.allSettled([
     cozyAuth ? firebaseSignOut(cozyAuth) : Promise.resolve(),
-    revokeGoogleAccessToken(tokenToRevoke),
+    revokeGoogleAccessTokenBestEffort(tokenToRevoke, { timeoutMs: REVOKE_TIMEOUT_MS }),
   ]);
 };
+
+// Ensure main T.i.M.E.S. sign-out always clears Cozy Desk's in-memory token and revokes it.
+registerSignOutCleanup(signOutGoogle);

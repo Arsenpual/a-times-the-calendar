@@ -1,4 +1,5 @@
 const { PRIMARY_MODEL } = require("./cozy-desk-state.js");
+const { isValidFirestoreDocId } = require("./validation.js");
 
 function toFiniteNumberOrNull(val) {
   if (typeof val === "number" && Number.isFinite(val)) return val;
@@ -438,8 +439,9 @@ function sanitizeSleepRecord(raw, fallbackDate = new Date().toISOString().slice(
   const nowIso = new Date().toISOString();
   const rawDate = toCleanStringOrNull(obj.date, 20);
   const date = rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : fallbackDate;
+  const rawId = toCleanStringOrNull(obj.id, 80);
   const id =
-    toCleanStringOrNull(obj.id, 80) ?? `sleep_${date}_${Date.now().toString(36)}`;
+    rawId && isValidFirestoreDocId(rawId, 80) ? rawId : `sleep_${date}_${Date.now().toString(36)}`;
   const stagesObj = obj.stages && typeof obj.stages === "object" ? obj.stages : {};
   const deep = sanitizeSleepStage(stagesObj.deep);
   const light = sanitizeSleepStage(stagesObj.light);

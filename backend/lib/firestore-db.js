@@ -393,6 +393,10 @@ function calendarAuthDoc(userId) {
   return userDoc(userId).collection("private").doc("calendarAuth");
 }
 
+function calendarOAuthStateDoc(nonce) {
+  return db.collection("calendar-oauth-states").doc(String(nonce));
+}
+
 function telegramAuthDoc(userId) {
   return userDoc(userId).collection("private").doc("telegramAuth");
 }
@@ -755,6 +759,7 @@ module.exports = {
   cozyDeskModeDoc,
   cozySleepLogsCol,
   calendarAuthDoc,
+  calendarOAuthStateDoc,
   assistantPreferencesDoc,
   telegramAuthDoc,
   telegramMessagesCol,

@@ -20,8 +20,8 @@
 // format หรือ message payload shape ควรอัปเดตคู่กันเสมอตอน bump
 // firebase package
 
-importScripts("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js");
-importScripts("https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js");
+importScripts("https://www.gstatic.com/firebasejs/12.17.0/firebase-app-compat.js");
+importScripts("https://www.gstatic.com/firebasejs/12.17.0/firebase-messaging-compat.js");
 
 // service worker รันแยก context จึง import firebase-config.js ตรงๆ ไม่ได้.
 // หน้าเว็บส่ง Firebase web config ผ่าน query string ตอน register (ค่าเหล่านี้

@@ -31,6 +31,8 @@ const unitTests = [
   "src/features/activity/assistant/tests/weather-slot-validation.test.mjs",
   "src/features/reminder/hooks/reminder-timeline-export.test.mjs",
   "tests/integration/app-header-view-mode.test.mjs",
+  "tests/integration/phase4-client-security.test.mjs",
+  "tests/integration/phase5-csp.test.mjs",
   "tests/integration/architecture-boundaries.test.mjs",
 ];
 

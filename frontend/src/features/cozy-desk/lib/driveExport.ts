@@ -311,8 +311,14 @@ export function markdownToSpreadsheetRows(title: string, markdown: string): stri
   return rows;
 }
 
+const CSV_FORMULA_PREFIX_RE = /^(?:[=+\-@\t\r]|[\s]*[=+\-@])/;
+
 function escapeCsvCell(value: string): string {
-  const safe = value.replace(/\r?\n/g, ' ');
+  const raw = String(value ?? '');
+  const flattened = raw.replace(/\r?\n/g, ' ');
+  // Neutralize spreadsheet formula injection (CSV/DDE injection) by prefixing a single quote
+  // on any cell beginning with =, +, -, @, tab, or CR (even after leading spaces).
+  const safe = CSV_FORMULA_PREFIX_RE.test(flattened) ? `'${flattened}` : flattened;
   if (/[",\n\r]/.test(safe)) {
     return `"${safe.replace(/"/g, '""')}"`;
   }

@@ -1,4 +1,5 @@
 import type { GoogleDriveFile } from '../types/game';
+import { sanitizeHttpsUrl } from '../../../shared/lib/safe-url.js';
 
 const DRIVE_API_BASE = 'https://www.googleapis.com/drive/v3';
 const DRIVE_UPLOAD_BASE = 'https://www.googleapis.com/upload/drive/v3';
@@ -90,9 +91,9 @@ function mapRawFile(raw: RawDriveFile): GoogleDriveFile | null {
     mimeType: raw.mimeType,
     modifiedTime: raw.modifiedTime,
     size: raw.size,
-    webViewLink: raw.webViewLink,
-    iconLink: raw.iconLink,
-    thumbnailLink: raw.thumbnailLink,
+    webViewLink: sanitizeHttpsUrl(raw.webViewLink),
+    iconLink: sanitizeHttpsUrl(raw.iconLink),
+    thumbnailLink: sanitizeHttpsUrl(raw.thumbnailLink),
     starred: Boolean(raw.starred),
     ownerName: raw.owners?.[0]?.displayName,
     parents: raw.parents,
@@ -331,7 +332,7 @@ export async function ensureCozyDeskDriveFolder(
       id: first.id,
       name: first.name,
       mimeType: first.mimeType,
-      webViewLink: first.webViewLink,
+      webViewLink: sanitizeHttpsUrl(first.webViewLink),
     };
   }
 
@@ -358,7 +359,7 @@ export async function ensureCozyDeskDriveFolder(
     id: created.id,
     name: created.name,
     mimeType: created.mimeType,
-    webViewLink: created.webViewLink,
+    webViewLink: sanitizeHttpsUrl(created.webViewLink),
   };
 }
 

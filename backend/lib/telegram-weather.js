@@ -11,7 +11,7 @@ function condition(value) { return value?.weatherCondition?.description?.text ||
 function rain(value) { return number(value?.precipitation?.probability?.percent, "%"); }
 function temperature(value) { return number(value?.degrees, "°C"); }
 function activityCriteria(activity) {
-  const p = ACTIVITIES[activity] || ACTIVITIES.outdoor;
+  const p = typeof activity === "string" && Object.hasOwn(ACTIVITIES, activity) ? ACTIVITIES[activity] : ACTIVITIES.outdoor;
   return `🎯 เกณฑ์สำหรับ${p.label}\n\nช่วงเวลา ${String(p.from).padStart(2, "0")}:00–${String(p.until).padStart(2, "0")}:00 ตามเวลาท้องถิ่น\nเริ่ม 100 คะแนน หักตามโอกาสฝน × ${p.rainWeight}\nอุณหภูมิเป้าหมาย ${p.idealMin}–${p.idealMax}°C หัก 5 คะแนน/องศาที่อยู่นอกช่วง\nลมเกิน ${p.windLimit} กม./ชม. หัก 2 คะแนน/กม./ชม. สูงสุด 30\n\nต้องมีข้อมูลครบทุกชั่วโมงต่อเนื่อง และทุกชั่วโมงได้อย่างน้อย 50 คะแนน พยากรณ์พายุฝนฟ้าคะนองหรือโอกาสพายุ ≥30% ไม่เสนอช่วงนั้น\nเรียงจากคะแนนชั่วโมงที่ต่ำสุดในแต่ละช่วง เลือกสำรองที่ไม่ทับกัน\n\nนี่เป็นเกณฑ์เปรียบเทียบของแอป ไม่ใช่มาตรฐานความปลอดภัย และไม่ประเมินคุณภาพอากาศหรือสภาพเส้นทาง`;
 }
 function weatherIcon(hour) {
@@ -43,7 +43,8 @@ function reportData(weather, mode, activity = "outdoor", duration = 1, expanded 
     details = (mode === "now" ? `${current}\n\n` : "") + `${target} · ไทม์ไลน์${expanded ? "รายชั่วโมง" : "ย่อ (ทุก 3 ชั่วโมง)"}\n${timeline}`;
   }
   const recommendation = recommendedSlots(weather, mode, timeZone, now, activity, duration);
-  return { details, recommendation, timeZone, asOf: now, location: weather.location.name, header: `☁️ ${MODES[mode]} — ${weather.location.name}\nข้อมูล ณ ${stamp(now, timeZone)} (${timeZone})` };
+  const modeLabel = typeof mode === "string" && Object.hasOwn(MODES, mode) ? MODES[mode] : MODES.now;
+  return { details, recommendation, timeZone, asOf: now, location: weather.location.name, header: `☁️ ${modeLabel} — ${weather.location.name}\nข้อมูล ณ ${stamp(now, timeZone)} (${timeZone})` };
 }
 
 function createWeatherController({
@@ -263,12 +264,12 @@ function createWeatherController({
         delete state.pending;
         if (action.startsWith("mode:")) {
           const mode = action.slice(5);
-          if (!MODES[mode]) return true;
+          if (!Object.hasOwn(MODES, mode)) return true;
           state.mode = mode;
         }
         if (action.startsWith("activity:")) {
           const activity = action.slice(9);
-          if (!ACTIVITIES[activity]) return true;
+          if (!Object.hasOwn(ACTIVITIES, activity)) return true;
           state.activity = activity;
           state.duration = activity === "laundry" ? 3 : 1;
         }

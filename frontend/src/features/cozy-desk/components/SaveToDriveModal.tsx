@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import type { GoogleDriveFile } from '../types/game';
+import { isSafeHttpsUrl } from '../../../shared/lib/safe-url.js';
 import {
   DRIVE_DOC_MIME,
   DRIVE_SHEET_MIME,
@@ -529,7 +530,7 @@ export function SaveToDriveModal({
                   </p>
                 </div>
               </div>
-              {savedFile.webViewLink && (
+              {isSafeHttpsUrl(savedFile.webViewLink) && (
                 <a
                   href={savedFile.webViewLink}
                   target="_blank"

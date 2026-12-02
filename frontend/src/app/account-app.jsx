@@ -96,7 +96,7 @@ export default function AccountApp({ auth }) {
     CALENDAR_TOKEN_EXPIRES_AT_STORAGE_KEY
   } = auth;
   const assistantPreferences = useAssistantPreferences(firebaseUser?.uid);
-  const { isEnabled: isPushEnabled } = usePushNotifications({ firebaseUser });
+  const { isEnabled: isPushEnabled, unregisterOnLogout: unregisterPushOnLogout } = usePushNotifications({ firebaseUser });
   const telegramIntegration = useTelegramConnection(firebaseUser);
   const telegramChat = useTelegramWebChat(firebaseUser, telegramIntegration.telegramConnection.isConnected);
   const announcement = useAnnouncementMessage(firebaseUser);
@@ -264,6 +264,7 @@ export default function AccountApp({ auth }) {
     closeDay();
     setTagSearchTerms([]);
     setTagSearchDraft("");
+    await unregisterPushOnLogout();
     await authHandleLogout();
     resetOnLogout();
   };

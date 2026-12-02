@@ -1,8 +1,12 @@
 const express = require("express");
 const { randomUUID } = require("crypto");
 const { db, reminderModeDoc, remindersCol, reminderGroupsCol } = require("../lib/firestore-db.js");
+const { isValidFirestoreDocId } = require("../lib/validation.js");
 
 const router = express.Router();
+const HHMM_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const MAX_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+const MAX_AMOUNT = 100_000;
 
 /**
  * เบื้องต้น sync แค่ "วันและเวลา" ของ reminder เข้า Firebase ก่อน — คือ
@@ -149,6 +153,23 @@ function sanitizeReminderFields(body) {
   if (body.days !== undefined && !isValidDays(body.days)) return null;
   if (body.times !== undefined && !isValidWeeklyTimes(body.times)) return null;
   if (body.steps !== undefined && !isValidSteps(body.steps)) return null;
+  if (body.enabled !== undefined && typeof body.enabled !== "boolean") return null;
+
+  for (const key of ["windowStart", "windowEnd", "time"]) {
+    if (body[key] !== undefined && body[key] !== null && body[key] !== "" &&
+      (typeof body[key] !== "string" || !HHMM_TIME_RE.test(body[key]))) return null;
+  }
+
+  for (const key of ["amount", "afterAmount"]) {
+    if (body[key] !== undefined && body[key] !== null &&
+      (typeof body[key] !== "number" || !Number.isFinite(body[key]) || body[key] < 0 || body[key] > MAX_AMOUNT)) return null;
+  }
+
+  if (body.atMs !== undefined && body.atMs !== null &&
+    (typeof body.atMs !== "number" || !Number.isFinite(body.atMs) || body.atMs < 0)) return null;
+
+  if (body.durationMs !== undefined && body.durationMs !== null &&
+    (typeof body.durationMs !== "number" || !Number.isFinite(body.durationMs) || body.durationMs < 0 || body.durationMs > MAX_DURATION_MS)) return null;
 
   // null = reminder นี้ไม่มี due-date ที่ scheduler ต้องตรวจ (routine,
   // stopwatch หรือ event-anchored ที่ยังไม่ trigger); ตัวเลขต้องเป็น
@@ -183,13 +204,11 @@ function sanitizeReminderFields(body) {
   if (body.completionCount !== undefined &&
     (!Number.isInteger(body.completionCount) || body.completionCount < 0)) return null;
 
-  // groupId ต้องเป็น null หรือ non-empty string เท่านั้น — เช็คโครงสร้าง
-  // อย่างเดียวตรงนี้ (เหมือน categoryId ใน routes/activity-categories.js)
-  // ส่วนว่ากลุ่มนั้นมีอยู่จริงไหม เช็คแบบ async ใน route handler ด้านล่าง
+  // groupId ต้องเป็น null หรือ Firestore doc ID ที่ถูกต้อง
   if (
     body.groupId !== undefined &&
     body.groupId !== null &&
-    (typeof body.groupId !== "string" || body.groupId.trim() === "")
+    !isValidFirestoreDocId(body.groupId)
   ) {
     return null;
   }
@@ -197,7 +216,7 @@ function sanitizeReminderFields(body) {
   if (
     body.activityId !== undefined &&
     body.activityId !== null &&
-    (typeof body.activityId !== "string" || body.activityId.trim() === "" || body.activityId.length > 500)
+    !isValidFirestoreDocId(body.activityId)
   ) {
     return null;
   }
@@ -265,6 +284,10 @@ router.get("/sync", async (req, res, next) => {
 // concept "ยังไม่มี id" ที่ต้องให้ backend generate ให้)
 router.put("/:reminderId", async (req, res, next) => {
   try {
+    const { reminderId } = req.params;
+    if (!isValidFirestoreDocId(reminderId)) {
+      return res.status(400).json({ error: "reminderId ไม่ถูกต้อง" });
+    }
     const cleaned = sanitizeReminderFields(req.body);
     if (!cleaned) {
       return res.status(400).json({
@@ -283,7 +306,6 @@ router.put("/:reminderId", async (req, res, next) => {
       }
     }
 
-    const { reminderId } = req.params;
     const saved = { ...cleaned, updatedAt: Date.now() };
     const batch = db.batch();
     batch.set(remindersCol(req.userId).doc(reminderId), saved);
@@ -298,8 +320,12 @@ router.put("/:reminderId", async (req, res, next) => {
 // DELETE /api/reminders/:reminderId
 router.delete("/:reminderId", async (req, res, next) => {
   try {
+    const { reminderId } = req.params;
+    if (!isValidFirestoreDocId(reminderId)) {
+      return res.status(400).json({ error: "reminderId ไม่ถูกต้อง" });
+    }
     const batch = db.batch();
-    batch.delete(remindersCol(req.userId).doc(req.params.reminderId));
+    batch.delete(remindersCol(req.userId).doc(reminderId));
     batch.set(reminderModeDoc(req.userId), { syncRevision: randomUUID() }, { merge: true });
     await batch.commit();
     res.status(204).send();
@@ -309,3 +335,4 @@ router.delete("/:reminderId", async (req, res, next) => {
 });
 
 module.exports = router;
+module.exports.sanitizeReminderFields = sanitizeReminderFields;

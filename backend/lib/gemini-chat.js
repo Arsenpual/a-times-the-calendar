@@ -1,4 +1,10 @@
 const { db, telegramAuthDoc } = require("./firestore-db.js");
+const { notifyGlobalQuotaThreshold } = require("./quota-alerts.js");
+
+function dispatchQuotaAlert(payload) {
+  if (typeof notifyGlobalQuotaThreshold !== "function" || !payload) return;
+  Promise.resolve(notifyGlobalQuotaThreshold(payload)).catch(() => {});
+}
 
 function positiveIntEnv(rawValue, fallback) {
   const trimmed = String(rawValue ?? "").trim();
@@ -94,7 +100,8 @@ async function claimGeminiChatUsage(userId) {
   const dayRef = authRef.collection("gemini-usage-days").doc(dayKey);
   const windowRef = authRef.collection("gemini-usage-windows").doc(windowKey);
   const globalRef = db.collection("app-usage").doc(`gemini-chat-${dayKey}`);
-  return db.runTransaction(async (transaction) => {
+  let alertPayload = null;
+  const result = await db.runTransaction(async (transaction) => {
     const [day, window, global] = await Promise.all([transaction.get(dayRef), transaction.get(windowRef), transaction.get(globalRef)]);
     if (!enabledGlobally()) return { status: "globally-disabled" };
     if (!isAllowedUser(userId)) return { status: "not-allowed" };
@@ -103,12 +110,19 @@ async function claimGeminiChatUsage(userId) {
     const globalCount = Number(global.data()?.count || 0);
     if (windowCount >= limits.window) return waitDetails("window-limited", now);
     if (dayCount >= limits.day) return waitDetails("day-limited", now);
-    if (globalCount >= GLOBAL_DAILY_LIMIT) return waitDetails("global-limited", now);
+    if (globalCount >= GLOBAL_DAILY_LIMIT) {
+      alertPayload = { service: "gemini-chat", used: globalCount, limit: GLOBAL_DAILY_LIMIT, dayKey };
+      return waitDetails("global-limited", now);
+    }
+    const nextGlobalCount = globalCount + 1;
     transaction.set(windowRef, { count: windowCount + 1, windowKey, updatedAt: now, expiresAt: now + WINDOW_MS * 2 }, { merge: true });
     transaction.set(dayRef, { count: dayCount + 1, dayKey, updatedAt: now }, { merge: true });
-    transaction.set(globalRef, { count: globalCount + 1, dayKey, updatedAt: now }, { merge: true });
+    transaction.set(globalRef, { count: nextGlobalCount, dayKey, updatedAt: now }, { merge: true });
+    alertPayload = { service: "gemini-chat", used: nextGlobalCount, limit: GLOBAL_DAILY_LIMIT, dayKey };
     return { status: "claimed", refs: { windowRef, dayRef, globalRef }, dayKey };
   });
+  dispatchQuotaAlert(alertPayload);
+  return result;
 }
 
 async function releaseGeminiChatUsage(claim) {
@@ -127,15 +141,23 @@ async function claimGeminiDraftUsage(userId) {
   const now = Date.now();
   const dayKey = bangkokDayKey();
   const globalRef = db.collection("app-usage").doc(`gemini-draft-${dayKey}`);
-  return db.runTransaction(async (transaction) => {
+  let alertPayload = null;
+  const result = await db.runTransaction(async (transaction) => {
     const global = await transaction.get(globalRef);
     if (!enabledGlobally()) return { status: "globally-disabled" };
     if (!isAllowedUser(userId)) return { status: "not-allowed" };
     const count = Number(global.data()?.count || 0);
-    if (count >= DRAFT_GLOBAL_DAILY_LIMIT) return { status: "global-limited" };
-    transaction.set(globalRef, { count: count + 1, dayKey, updatedAt: now }, { merge: true });
+    if (count >= DRAFT_GLOBAL_DAILY_LIMIT) {
+      alertPayload = { service: "gemini-draft", used: count, limit: DRAFT_GLOBAL_DAILY_LIMIT, dayKey };
+      return { status: "global-limited" };
+    }
+    const nextCount = count + 1;
+    transaction.set(globalRef, { count: nextCount, dayKey, updatedAt: now }, { merge: true });
+    alertPayload = { service: "gemini-draft", used: nextCount, limit: DRAFT_GLOBAL_DAILY_LIMIT, dayKey };
     return { status: "claimed", refs: { globalRef } };
   });
+  dispatchQuotaAlert(alertPayload);
+  return result;
 }
 
 async function releaseGeminiDraftUsage(claim) {
@@ -156,18 +178,26 @@ async function claimWeatherUsage(userId, env = process.env) {
   const globalRef = db.collection("app-usage").doc(`google-weather-${dayKey}`);
   const userDailyLimit = positiveIntEnv(env?.GOOGLE_WEATHER_USER_DAILY_LIMIT, WEATHER_USER_DAILY_LIMIT);
   const globalDailyLimit = positiveIntEnv(env?.GOOGLE_WEATHER_GLOBAL_DAILY_LIMIT, WEATHER_GLOBAL_DAILY_LIMIT);
-  return db.runTransaction(async (transaction) => {
+  let alertPayload = null;
+  const result = await db.runTransaction(async (transaction) => {
     const [day, global] = await Promise.all([transaction.get(dayRef), transaction.get(globalRef)]);
     if (!isWeatherEnabled(env)) return { status: "globally-disabled" };
     if (!isDeveloperUser(userId, env)) return { status: "not-allowed" };
     const dayCount = Number(day.data()?.count || 0);
     const globalCount = Number(global.data()?.count || 0);
     if (dayCount >= userDailyLimit) return waitDetails("day-limited", now);
-    if (globalCount >= globalDailyLimit) return waitDetails("global-limited", now);
+    if (globalCount >= globalDailyLimit) {
+      alertPayload = { service: "google-weather", used: globalCount, limit: globalDailyLimit, dayKey, env };
+      return waitDetails("global-limited", now);
+    }
+    const nextGlobalCount = globalCount + 1;
     transaction.set(dayRef, { count: dayCount + 1, dayKey, updatedAt: now }, { merge: true });
-    transaction.set(globalRef, { count: globalCount + 1, dayKey, updatedAt: now }, { merge: true });
+    transaction.set(globalRef, { count: nextGlobalCount, dayKey, updatedAt: now }, { merge: true });
+    alertPayload = { service: "google-weather", used: nextGlobalCount, limit: globalDailyLimit, dayKey, env };
     return { status: "claimed", refs: { dayRef, globalRef }, dayKey };
   });
+  dispatchQuotaAlert(alertPayload);
+  return result;
 }
 
 async function releaseWeatherUsage(claim) {

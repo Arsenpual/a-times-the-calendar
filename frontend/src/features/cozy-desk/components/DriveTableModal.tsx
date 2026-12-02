@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import type { GoogleDriveFile } from '../types/game';
+import { isSafeHttpsUrl } from '../../../shared/lib/safe-url.js';
 import {
   DRIVE_DOC_MIME,
   DRIVE_FOLDER_MIME,
@@ -617,7 +618,7 @@ export function DriveTableModal({
                     )}
                   </div>
 
-                  {selectedFile.webViewLink && (
+                  {isSafeHttpsUrl(selectedFile.webViewLink) && (
                     <div className="shrink-0 border-t border-[#EAE0D3] bg-[#FAF6F0] p-3.5">
                       <a
                         href={selectedFile.webViewLink}

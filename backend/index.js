@@ -30,8 +30,16 @@ const {
   isFirebaseAdminConfigured,
   assertProductionFirebaseConfigured
 } = require("./lib/firestore-db.js");
+const {
+  createCorsOptions,
+  isLocalhostRequest,
+  createSecurityHeadersMiddleware,
+  resolveTelegramWebhookBaseUrl,
+  createCentralErrorHandler
+} = require("./lib/server-security.js");
 
 const app = express();
+app.disable("x-powered-by");
 const PORT =
   Number(process.env.APP_PORT) ||
   (process.env.PORT && process.env.PORT !== "8080" ? Number(process.env.PORT) : 3000);
@@ -40,58 +48,8 @@ const PORT =
 // express-rate-limit ปฏิเสธ request ปกติจาก public site.
 app.set("trust proxy", 1);
 
-// จำกัด CORS ให้รับ request จากโดเมน frontend ที่ deploy จริงเท่านั้น
-// (เดิม cors() เปล่าๆ เปิดรับทุก origin — ใช้ได้ตอน dev แต่ไม่ควรเปิดกว้าง
-// ขนาดนั้นตอน deploy จริง แม้จะมี Firebase Auth คุ้มกันชั้นในอยู่แล้วก็ตาม)
-// FRONTEND_URL คือ canonical frontend ที่ OAuth redirect กลับไป ส่วน
-// FRONTEND_CORS_ORIGINS รองรับ origin เก่าระหว่างย้าย custom domain โดย
-// คั่นหลายค่าด้วย comma และถอดออกได้หลัง cutover เสร็จ
-// `Origin` header ไม่มี path (เช่น https://arsenpual.github.io) แต่
-// FRONTEND_URL ต้องเก็บ path ของ GitHub Pages ไว้ด้วยเพื่อใช้ redirect กลับ
-// หลัง OAuth (เช่น .../a-times-the-calendar/) จึงต้องแปลงเป็น origin ก่อน
-// นำมาใช้กับ CORS เสมอ
-function toOrigin(url) {
-  try {
-    return new URL(url).origin;
-  } catch {
-    return url;
-  }
-}
-
-function parseOrigins(value) {
-  return String(value || "")
-    .split(",")
-    .map((url) => toOrigin(url.trim()))
-    .filter(Boolean);
-}
-
-const allowedOrigins = [...new Set([
-  "http://localhost:5173",
-  "http://localhost:3000",
-  ...parseOrigins(process.env.APP_URL),
-  ...parseOrigins(process.env.FRONTEND_URL),
-  ...parseOrigins(process.env.FRONTEND_CORS_ORIGINS)
-].filter(Boolean))];
-
-app.use(
-  cors({
-    origin(origin, callback) {
-      if (
-        !origin ||
-        allowedOrigins.includes(origin) ||
-        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin) ||
-        /\.googleusercontent\.com$/i.test(origin) ||
-        /\.webcontainer\.io$/i.test(origin) ||
-        /\.run\.app$/i.test(origin) ||
-        /aistudio\.google\.com$/i.test(origin)
-      ) {
-        return callback(null, true);
-      }
-      return callback(null, false);
-    },
-    credentials: false
-  })
-);
+app.use(createSecurityHeadersMiddleware(process.env));
+app.use(cors(createCorsOptions(process.env)));
 const defaultJsonParser = express.json({ limit: "256kb" });
 const sleepUploadJsonParser = express.json({ limit: "6mb" });
 app.use((req, res, next) => {
@@ -152,23 +110,8 @@ app.use((req, res, next) => {
 });
 
 // Phase 2: ทุก route ที่แตะข้อมูล user (categories/activities/summary) ต้อง
-// ผ่าน requireAuth ก่อนเสมอ — ตรวจ Firebase ID token แล้วแนบ req.userId ให้
-// route handler ทุกตัวใช้ scope query ของตัวเอง ถ้า token ไม่ถูกต้อง/ไม่มี
-// จะตอบ 401 ตั้งแต่ตรงนี้ ไม่ไปถึง route handler เลย — /api/health ไม่ผ่าน
-// middleware นี้ เพราะเป็น endpoint เช็คสถานะ server เฉยๆ ไม่แตะข้อมูล user
-function isLocalhostRequest(req) {
-  const host = String(req.hostname || req.headers?.host || "").toLowerCase().split(":")[0];
-  if (host !== "localhost" && host !== "127.0.0.1" && host !== "::1" && host !== "[::1]") {
-    return false;
-  }
-  const remoteIp = String(req.socket?.remoteAddress || req.ip || "").toLowerCase();
-  return (
-    remoteIp === "127.0.0.1" ||
-    remoteIp === "::1" ||
-    remoteIp === "::ffff:127.0.0.1"
-  );
-}
-
+// ผ่าน requireAuth ก่อนเสมอ — isLocalhostRequest นำเข้าจาก lib/server-security.js
+// และปฏิเสธการข้าม rate limit เสมอเมื่อรันบน production/hosted หรือมี proxy header ภายนอก
 const mutationLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 120,
@@ -286,9 +229,18 @@ app.use("/api/ai", requireAuth, aiLimiter, aiActivityDraftRouter, createAiWeathe
 // กำหนดไว้แทน จึงต้องประกาศก่อน 404 handler.
 app.post("/api/telegram/webhook", telegramWebhookLimiter, telegramRouter.webhook);
 app.use("/api/telegram", requireAuth, telegramActionLimiter, telegramRouter);
+const oauthCallbackLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => isLocalhostRequest(req),
+  message: { error: "เรียก OAuth callback ถี่เกินไป กรุณาลองใหม่ภายหลัง" }
+});
+
 // OAuth callback มาจาก Google จึงไม่มี Firebase Authorization header;
-// state ที่ลงลายเซ็นไว้ผูก callback กลับเข้ากับ uid อย่างปลอดภัยแทน.
-app.get("/oauth/google/calendar/callback", calendarAuthRouter.callback);
+// state ที่ลงลายเซ็นและ single-use nonce ผูก callback กลับเข้ากับ uid อย่างปลอดภัยแทน.
+app.get("/oauth/google/calendar/callback", oauthCallbackLimiter, calendarAuthRouter.callback);
 
 app.use("/api", (req, res) => {
   res.status(404).json({ error: "ไม่พบ endpoint นี้" });
@@ -323,35 +275,23 @@ app.use((req, res) => {
   res.status(404).json({ error: "ไม่พบ endpoint นี้" });
 });
 
-// error handler กลาง — เดิม db.js เป็น sync ล้วน ข้อผิดพลาด (เช่น JSON เสีย)
-// ถูกจัดการอยู่ในตัวมันเองแบบ synchronous เสมอ แต่ Firestore SDK เป็น async
-// ทั้งหมด (network, permission, quota ฯลฯ) จึงต้องมี error handler กลางรับ
-// next(err) จากทุก route แทน ไม่งั้น unhandled rejection จะทำให้ request
-// ค้างไม่ตอบอะไรกลับไปเลยแทนที่จะได้ 500 พร้อมเหตุผล
-app.use((err, req, res, next) => {
-  if (err.code === "CALENDAR_REAUTH_REQUIRED") {
-    return res.status(428).json({ code: err.code, error: err.message });
-  }
-  // Firestore gRPC code 8 = RESOURCE_EXHAUSTED. การตอบ 500 ทำให้ frontend
-  // มองเป็น server crash และ retry รัว ทั้งที่ต้องรอ quota reset/เปิด billing
-  // จึงตอบ 503 พร้อม Retry-After ให้ client ชะลออย่างชัดเจน
-  const firestoreQuotaExceeded =
-    err.code === 8 || err.code === "8" || err.code === "RESOURCE_EXHAUSTED" || /RESOURCE_EXHAUSTED|Quota exceeded/i.test(err.message || "");
-  if (firestoreQuotaExceeded) {
-    const quota = firestoreQuotaExhaustedPayload();
-    if (!firestoreQuotaCircuit) {
-      console.warn(`[times-the-calendar backend] Firestore quota exhausted; pause Firestore requests until probe at ${new Date(Date.now() + FIRESTORE_QUOTA_PROBE_INTERVAL_MS).toISOString()}`);
+// error handler กลาง — แยก Firestore gRPC RESOURCE_EXHAUSTED ออกจาก upstream error อื่น
+// และไม่สะท้อน err.message ดิบสำหรับ 5xx กลับไปยัง client
+app.use(
+  createCentralErrorHandler({
+    onFirestoreQuotaExhausted(_err, _req, res) {
+      const quota = firestoreQuotaExhaustedPayload();
+      if (!firestoreQuotaCircuit) {
+        console.warn(`[times-the-calendar backend] Firestore quota exhausted; pause Firestore requests until probe at ${new Date(Date.now() + FIRESTORE_QUOTA_PROBE_INTERVAL_MS).toISOString()}`);
+      }
+      firestoreQuotaCircuit = {
+        quota,
+        probeAfter: Date.now() + FIRESTORE_QUOTA_PROBE_INTERVAL_MS
+      };
+      return sendFirestoreQuotaUnavailable(res, quota);
     }
-    firestoreQuotaCircuit = {
-      quota,
-      probeAfter: Date.now() + FIRESTORE_QUOTA_PROBE_INTERVAL_MS
-    };
-    return sendFirestoreQuotaUnavailable(res, quota);
-  }
-  console.error("[times-the-calendar backend] unhandled error:", err);
-  const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
-  res.status(status).json({ error: err.message || "เกิดข้อผิดพลาดฝั่ง backend — ดู log เซิร์ฟเวอร์" });
-});
+  })
+);
 
 // Phase 2: ตัด ensureDefaultCategories() ตอน startup ออก — ของเดิม (Phase
 // 0-1) seed หมวดเริ่มต้นให้ collection กลางระดับ root ครั้งเดียวตอน server
@@ -364,16 +304,20 @@ assertProductionFirebaseConfigured();
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`times-the-calendar backend รันที่ http://0.0.0.0:${PORT}`);
   if (isFirebaseAdminConfigured && process.env.TELEGRAM_BOT_TOKEN) {
-    const webhookBaseUrl = process.env.TELEGRAM_WEBHOOK_BASE_URL || process.env.RENDER_EXTERNAL_URL || "https://times-the-calendar-backend.onrender.com";
-    startStartupTask("ตั้ง webhook", async () => {
-      if (!await telegramRouter.registerWebhook(webhookBaseUrl)) return;
-      // These tasks own their retries; cleanup cannot restart webhook setup.
-      startStartupTask("ตั้ง Bot Command Menu", async () => {
-        await telegramRouter.registerBotCommands();
-        console.log("[telegram] ตั้ง Bot Command Menu สำเร็จ");
+    const webhookBaseUrl = resolveTelegramWebhookBaseUrl(process.env);
+    if (!webhookBaseUrl) {
+      console.log("[telegram] ข้ามการตั้ง webhook (ไม่ได้ตั้งค่า TELEGRAM_WEBHOOK_BASE_URL หรือ RENDER_EXTERNAL_URL)");
+    } else {
+      startStartupTask("ตั้ง webhook", async () => {
+        if (!await telegramRouter.registerWebhook(webhookBaseUrl)) return;
+        // These tasks own their retries; cleanup cannot restart webhook setup.
+        startStartupTask("ตั้ง Bot Command Menu", async () => {
+          await telegramRouter.registerBotCommands();
+          console.log("[telegram] ตั้ง Bot Command Menu สำเร็จ");
+        });
+        startStartupTask("ล้างเมนู Telegram เก่า", () => telegramRouter.cleanupLegacyBotCommands());
       });
-      startStartupTask("ล้างเมนู Telegram เก่า", () => telegramRouter.cleanupLegacyBotCommands());
-    });
+    }
     telegramRouter.startPriorityNewsWatcher();
   }
   // The former standalone AI bot is retired. If its token remains configured

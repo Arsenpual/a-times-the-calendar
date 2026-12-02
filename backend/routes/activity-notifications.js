@@ -1,16 +1,13 @@
 const express = require("express");
 const { db, activityNotificationsCol } = require("../lib/firestore-db.js");
+const { isValidFirestoreDocId } = require("../lib/validation.js");
 
 const router = express.Router();
 const MAX_TITLE_LENGTH = 300;
 const MAX_BATCH_DELETE_IDS = 100;
 
 function isValidActivityId(value) {
-  if (typeof value !== "string") return false;
-  const trimmed = value.trim();
-  if (!trimmed || trimmed.length > 500) return false;
-  if (trimmed === "." || trimmed === ".." || trimmed.includes("/")) return false;
-  return true;
+  return isValidFirestoreDocId(value);
 }
 
 function validPayload(body) {
