@@ -1,5 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { resolveGoogleSheetTitle } from "../api/sheets.js";
+import {
+  fetchSheetTitleFromDrive,
+  requestDriveMetadataAccess,
+  resolveGoogleSheetTitle
+} from "../api/sheets.js";
 import { MAX_ACTIVITY_SHEETS, normalizeGoogleSheetUrl } from "../lib/google-sheet-links.js";
 
 export function GoogleSheetIcon({ size = 13 }) {
@@ -27,6 +31,27 @@ export function GoogleSheetIcon({ size = 13 }) {
   );
 }
 
+function extractClipboardSheetTitle(clipboardData) {
+  const html = clipboardData?.getData?.("text/html") || "";
+  if (!html) return "";
+  try {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const link = doc.querySelector('a[href*="docs.google.com/spreadsheets/"]');
+    const rawText = (link?.textContent || "").replace(/\s+/g, " ").trim();
+    if (!rawText || /^https?:\/\//i.test(rawText) || /^docs\.google\.com\//i.test(rawText)) {
+      return "";
+    }
+    const cleaned = rawText
+      .replace(/\s*[-–—|]\s*(Google Sheets|Google ชีต)\s*$/i, "")
+      .trim()
+      .slice(0, 120);
+    if (!cleaned || /^(google sheets|google ชีต)$/i.test(cleaned)) return "";
+    return cleaned;
+  } catch {
+    return "";
+  }
+}
+
 export default function DayViewSheetPopover({
   entry,
   anchorRect,
@@ -39,10 +64,12 @@ export default function DayViewSheetPopover({
   const renameInputRef = useRef(null);
   const titleEditedByUserRef = useRef(false);
   const resolvedCacheRef = useRef(new Map());
+  const resolveSeqRef = useRef(0);
 
   const [urlInput, setUrlInput] = useState("");
   const [titleInput, setTitleInput] = useState("");
-  const [resolvingTitle, setResolvingTitle] = useState(false);
+  const [resolveState, setResolveState] = useState("idle"); // "idle" | "loading" | "resolved" | "needs-drive" | "unavailable"
+  const [authorizingDrive, setAuthorizingDrive] = useState(false);
   const [editingUrl, setEditingUrl] = useState(null);
   const [editingTitle, setEditingTitle] = useState("");
   const [errorText, setErrorText] = useState("");
@@ -108,45 +135,83 @@ export default function DayViewSheetPopover({
     };
   }, [onClose, editingUrl]);
 
-  useEffect(() => {
-    const normalizedUrl = normalizeGoogleSheetUrl(urlInput);
+  const triggerResolveTitle = async (normalizedUrl) => {
     if (!normalizedUrl) {
-      setResolvingTitle(false);
-      return undefined;
+      setResolveState("idle");
+      return;
     }
 
     const cached = resolvedCacheRef.current.get(normalizedUrl);
     if (cached !== undefined) {
-      if (!titleEditedByUserRef.current && cached) {
-        setTitleInput(cached);
+      if (cached) {
+        if (!titleEditedByUserRef.current) setTitleInput(cached);
+        setResolveState("resolved");
+      } else {
+        setResolveState("unavailable");
       }
-      setResolvingTitle(false);
+      return;
+    }
+
+    const seq = ++resolveSeqRef.current;
+    setResolveState("loading");
+    try {
+      const result = await resolveGoogleSheetTitle(normalizedUrl);
+      if (seq !== resolveSeqRef.current) return;
+      const autoTitle = result?.title || "";
+      if (autoTitle) {
+        resolvedCacheRef.current.set(normalizedUrl, autoTitle);
+        if (!titleEditedByUserRef.current) setTitleInput(autoTitle);
+        setResolveState("resolved");
+      } else if (result?.needsDrivePermission) {
+        setResolveState("needs-drive");
+      } else {
+        resolvedCacheRef.current.set(normalizedUrl, "");
+        setResolveState("unavailable");
+      }
+    } catch {
+      if (seq !== resolveSeqRef.current) return;
+      setResolveState("needs-drive");
+    }
+  };
+
+  const handleGrantDrivePermission = async () => {
+    const normalizedUrl = normalizeGoogleSheetUrl(urlInput);
+    if (!normalizedUrl || authorizingDrive) return;
+    setAuthorizingDrive(true);
+    setErrorText("");
+    try {
+      const token = await requestDriveMetadataAccess();
+      const driveTitle = await fetchSheetTitleFromDrive(normalizedUrl, token);
+      if (driveTitle) {
+        resolvedCacheRef.current.set(normalizedUrl, driveTitle);
+        if (!titleEditedByUserRef.current) setTitleInput(driveTitle);
+        setResolveState("resolved");
+      } else {
+        setResolveState("unavailable");
+      }
+    } catch (err) {
+      setErrorText(err?.message || "ไม่สามารถขอสิทธิ์อ่านชื่อไฟล์ Google Drive ได้");
+    } finally {
+      setAuthorizingDrive(false);
+    }
+  };
+
+  useEffect(() => {
+    const normalizedUrl = normalizeGoogleSheetUrl(urlInput);
+    if (!normalizedUrl) {
+      resolveSeqRef.current += 1;
+      setResolveState("idle");
       return undefined;
     }
 
-    let cancelled = false;
-    setResolvingTitle(true);
-    const timer = window.setTimeout(async () => {
-      try {
-        const result = await resolveGoogleSheetTitle(normalizedUrl);
-        if (cancelled) return;
-        const autoTitle = result?.title || "";
-        resolvedCacheRef.current.set(normalizedUrl, autoTitle);
-        if (!titleEditedByUserRef.current && autoTitle) {
-          setTitleInput(autoTitle);
-        }
-      } catch {
-        // Ignore auto-title failures; user can still save or rename manually.
-      } finally {
-        if (!cancelled) setResolvingTitle(false);
-      }
-    }, 220);
+    const timer = window.setTimeout(() => {
+      triggerResolveTitle(normalizedUrl);
+    }, 80);
 
     return () => {
-      cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [urlInput]);
+  }, [urlInput]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleAddSheet = async (event) => {
     event.preventDefault();
@@ -367,12 +432,35 @@ export default function DayViewSheetPopover({
             className="activity-day-view-sheet-popover-input"
             placeholder="วางลิงก์ https://docs.google.com/spreadsheets/d/..."
             value={urlInput}
+            onPaste={(event) => {
+              const pastedText = event.clipboardData?.getData?.("text/plain") || "";
+              const normalized = normalizeGoogleSheetUrl(pastedText);
+              if (!normalized) return;
+              const clipTitle = extractClipboardSheetTitle(event.clipboardData);
+              if (clipTitle && !titleEditedByUserRef.current) {
+                resolvedCacheRef.current.set(normalized, clipTitle);
+                setTitleInput(clipTitle);
+                setResolveState("resolved");
+              } else {
+                triggerResolveTitle(normalized);
+              }
+            }}
             onChange={(event) => {
               const nextVal = event.target.value;
               setUrlInput(nextVal);
+              const nextNormalized = normalizeGoogleSheetUrl(nextVal);
               if (!nextVal.trim()) {
                 titleEditedByUserRef.current = false;
                 setTitleInput("");
+                setResolveState("idle");
+              } else if (!titleEditedByUserRef.current) {
+                const cached = nextNormalized ? resolvedCacheRef.current.get(nextNormalized) : undefined;
+                if (cached) {
+                  setTitleInput(cached);
+                  setResolveState("resolved");
+                } else {
+                  setTitleInput("");
+                }
               }
               if (errorText) setErrorText("");
             }}
@@ -381,7 +469,7 @@ export default function DayViewSheetPopover({
           <input
             type="text"
             className="activity-day-view-sheet-popover-input"
-            placeholder={resolvingTitle ? "กำลังดึงชื่อไฟล์อัตโนมัติ…" : "ชื่อไฟล์ (ดึงอัตโนมัติหรือพิมพ์เปลี่ยนได้)"}
+            placeholder={resolveState === "loading" ? "กำลังดึงชื่อไฟล์อัตโนมัติ…" : "ชื่อไฟล์ (ดึงอัตโนมัติหรือพิมพ์เปลี่ยนได้)"}
             maxLength={120}
             value={titleInput}
             onChange={(event) => {
@@ -390,6 +478,29 @@ export default function DayViewSheetPopover({
             }}
             disabled={saving}
           />
+          {resolveState === "loading" && (
+            <p className="activity-day-view-sheet-popover-status">กำลังดึงชื่อไฟล์จาก Google Sheet…</p>
+          )}
+          {resolveState === "needs-drive" && !titleInput.trim() && (
+            <div className="activity-day-view-sheet-popover-drive-prompt">
+              <p className="activity-day-view-sheet-popover-status">
+                ไฟล์นี้เป็นส่วนตัว — กดอนุญาตครั้งเดียวเพื่อดึงชื่อไฟล์อัตโนมัติ
+              </p>
+              <button
+                type="button"
+                className="activity-day-view-sheet-popover-drive-btn"
+                disabled={authorizingDrive || saving}
+                onClick={handleGrantDrivePermission}
+              >
+                {authorizingDrive ? "กำลังเชื่อมต่อ Google Drive…" : "อนุญาตอ่านชื่อไฟล์ Google Drive"}
+              </button>
+            </div>
+          )}
+          {resolveState === "unavailable" && !titleInput.trim() && (
+            <p className="activity-day-view-sheet-popover-status">
+              ไม่พบชื่อไฟล์อัตโนมัติ — พิมพ์ชื่อเองได้
+            </p>
+          )}
           {errorText && <p className="activity-day-view-sheet-popover-error">{errorText}</p>}
           <button
             type="submit"

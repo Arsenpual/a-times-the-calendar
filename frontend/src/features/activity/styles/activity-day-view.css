@@ -1564,6 +1564,41 @@
   border-color: #0f9d58;
 }
 
+.activity-day-view-sheet-popover-status {
+  margin: -2px 0 0;
+  font-size: 11px;
+  color: var(--text-secondary, #566174);
+}
+
+.activity-day-view-sheet-popover-drive-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.activity-day-view-sheet-popover-drive-btn {
+  align-self: flex-start;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid color-mix(in srgb, #0f9d58 45%, transparent);
+  border-radius: 6px;
+  background: #f4fbf7;
+  color: #0b7a43;
+  font: 600 11px/1 inherit;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.activity-day-view-sheet-popover-drive-btn:hover:not(:disabled) {
+  background: #e6f4ea;
+  border-color: #0f9d58;
+}
+
+.activity-day-view-sheet-popover-drive-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 .activity-day-view-sheet-popover-error {
   margin: 0;
   font-size: 11px;

@@ -27,6 +27,13 @@ export function normalizeGoogleSheetUrl(rawUrl) {
   return parsed.toString();
 }
 
+export function extractSpreadsheetId(rawUrl) {
+  const normalized = normalizeGoogleSheetUrl(rawUrl);
+  if (!normalized) return null;
+  const match = normalized.match(/\/spreadsheets\/(?:u\/\d+\/)?d\/([a-zA-Z0-9_-]+)/);
+  return match?.[1] || null;
+}
+
 export function normalizeGoogleSheetItem(rawItem) {
   if (!rawItem || typeof rawItem !== "object") return null;
   const url = normalizeGoogleSheetUrl(rawItem.url);

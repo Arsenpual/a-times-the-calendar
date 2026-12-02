@@ -134,7 +134,11 @@ test("POST /api/activities/sheets/resolve-title resolves valid sheet URL and rej
     activityTagsCol: () => makeMemoryCollection(),
     activitySheetsCol: () => makeMemoryCollection(),
     lockedActivitiesCol: () => makeMemoryCollection(),
-    resolveGoogleSheetTitle: async (url) => (url.includes("budget") ? "งบประมาณประจำเดือน" : null)
+    resolveGoogleSheetTitle: async (url) => (
+      url.includes("budget")
+        ? { title: "งบประมาณประจำเดือน", needsDrivePermission: false }
+        : { title: null, needsDrivePermission: true }
+    )
   });
 
   await withServer(router, async (baseUrl) => {
@@ -147,7 +151,8 @@ test("POST /api/activities/sheets/resolve-title resolves valid sheet URL and rej
     assert.deepEqual(await okRes.json(), {
       url: "https://docs.google.com/spreadsheets/d/budget-123/edit",
       title: "งบประมาณประจำเดือน",
-      resolved: true
+      resolved: true,
+      needsDrivePermission: false
     });
 
     const privateRes = await fetch(`${baseUrl}/api/activities/sheets/resolve-title`, {
@@ -159,7 +164,8 @@ test("POST /api/activities/sheets/resolve-title resolves valid sheet URL and rej
     assert.deepEqual(await privateRes.json(), {
       url: "https://docs.google.com/spreadsheets/d/private-456/edit",
       title: null,
-      resolved: false
+      resolved: false,
+      needsDrivePermission: true
     });
 
     const badRes = await fetch(`${baseUrl}/api/activities/sheets/resolve-title`, {

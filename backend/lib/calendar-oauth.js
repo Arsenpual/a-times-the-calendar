@@ -10,7 +10,13 @@ const GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 // Event access keeps the existing Activity Mode create/edit capability. The
 // calendar-list scope lets the read-only AI branch discover the calendars the
 // person has chosen to show, without requesting the broader `calendar` scope.
-const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly";
+// The read-only drive.metadata scope lets Activity Mode resolve file names of
+// attached Google Sheets without reading or modifying file contents.
+const CALENDAR_SCOPE = [
+  "https://www.googleapis.com/auth/calendar.events",
+  "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+  "https://www.googleapis.com/auth/drive.metadata.readonly"
+].join(" ");
 const STATE_TTL_MS = 10 * 60 * 1000;
 const ACCESS_TOKEN_SAFETY_MARGIN_MS = 60 * 1000;
 const MAX_ACCESS_TOKEN_CACHE_ENTRIES = 1000;

@@ -6,6 +6,9 @@ const {
   activitySheetsCol: defaultActivitySheetsCol,
   lockedActivitiesCol: defaultLockedActivitiesCol
 } = require("../lib/firestore-db.js");
+const {
+  getFreshAccessToken: defaultGetFreshAccessToken
+} = require("../lib/calendar-oauth.js");
 const { isValidFirestoreDocId, normalizeActivityId, isActivityLocked, isPlainObject } = require("../lib/validation.js");
 
 function normalizeId(activityId) {
@@ -61,6 +64,11 @@ function cleanResolvedSheetTitle(rawTitle) {
   return decoded.slice(0, SHEET_TITLE_MAX_LENGTH);
 }
 
+function extractSpreadsheetId(url) {
+  const match = String(url || "").match(/\/spreadsheets\/(?:u\/\d+\/)?d\/([a-zA-Z0-9_-]+)/);
+  return match?.[1] || null;
+}
+
 function extractGoogleSheetTitleFromHtml(html) {
   if (typeof html !== "string" || !html) return null;
   const ogMatch = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
@@ -77,41 +85,126 @@ function extractGoogleSheetTitleFromHtml(html) {
   return null;
 }
 
-async function defaultResolveGoogleSheetTitle(url) {
+async function fetchSheetHtmlWithSafeRedirects(startUrl, maxHops = 3) {
+  let currentUrl = startUrl;
+  for (let hop = 0; hop <= maxHops; hop++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), SHEET_TITLE_FETCH_TIMEOUT_MS);
+    try {
+      const response = await fetch(currentUrl, {
+        method: "GET",
+        redirect: "manual",
+        signal: controller.signal,
+        headers: {
+          "User-Agent": "Mozilla/5.0 (compatible; TimesCalendar/1.0)",
+          "Accept": "text/html,application/xhtml+xml",
+          "Accept-Language": "th,en;q=0.9"
+        }
+      });
+
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get("location");
+        if (!location) return null;
+        let nextUrl;
+        try {
+          nextUrl = new URL(location, currentUrl).toString();
+        } catch {
+          return null;
+        }
+        const safeNext = normalizeGoogleSheetUrl(nextUrl);
+        if (!safeNext) return null;
+        currentUrl = safeNext;
+        continue;
+      }
+
+      if (!response.ok) return null;
+      const reader = response.body?.getReader?.();
+      if (!reader) {
+        const text = await response.text();
+        return text.slice(0, SHEET_TITLE_MAX_BYTES);
+      }
+      const chunks = [];
+      let total = 0;
+      while (total < SHEET_TITLE_MAX_BYTES) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(Buffer.from(value));
+        total += value.byteLength;
+      }
+      reader.cancel().catch(() => {});
+      return Buffer.concat(chunks).toString("utf8").slice(0, SHEET_TITLE_MAX_BYTES);
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return null;
+}
+
+async function fetchDriveSpreadsheetName(spreadsheetId, accessToken) {
+  if (!spreadsheetId || !accessToken) return { title: null, permissionError: false };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), SHEET_TITLE_FETCH_TIMEOUT_MS);
   try {
-    const response = await fetch(url, {
+    const driveUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(spreadsheetId)}?fields=name&supportsAllDrives=true`;
+    const response = await fetch(driveUrl, {
       method: "GET",
-      redirect: "manual",
       signal: controller.signal,
       headers: {
-        "Accept": "text/html,application/xhtml+xml",
-        "Accept-Language": "th,en;q=0.9"
+        Authorization: `Bearer ${accessToken}`,
+        Accept: "application/json"
       }
     });
-    if (!response.ok) return null;
-    const reader = response.body?.getReader?.();
-    if (!reader) {
-      const text = await response.text();
-      return extractGoogleSheetTitleFromHtml(text.slice(0, SHEET_TITLE_MAX_BYTES));
+    if (response.status === 401 || response.status === 403) {
+      return { title: null, permissionError: true };
     }
-    const chunks = [];
-    let total = 0;
-    while (total < SHEET_TITLE_MAX_BYTES) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(Buffer.from(value));
-      total += value.byteLength;
-    }
-    reader.cancel().catch(() => {});
-    const html = Buffer.concat(chunks).toString("utf8").slice(0, SHEET_TITLE_MAX_BYTES);
-    return extractGoogleSheetTitleFromHtml(html);
+    if (!response.ok) return { title: null, permissionError: false };
+    const data = await response.json();
+    const cleaned = cleanResolvedSheetTitle(data?.name);
+    return { title: cleaned || null, permissionError: false };
   } catch {
-    return null;
+    return { title: null, permissionError: false };
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function defaultResolveGoogleSheetTitle(url, { userId, getFreshAccessToken = defaultGetFreshAccessToken } = {}) {
+  const spreadsheetId = extractSpreadsheetId(url);
+  let needsDrivePermission = false;
+
+  if (spreadsheetId && userId && typeof getFreshAccessToken === "function") {
+    try {
+      const accessToken = await getFreshAccessToken(userId);
+      const driveResult = await fetchDriveSpreadsheetName(spreadsheetId, accessToken);
+      if (driveResult.title) {
+        return { title: driveResult.title, needsDrivePermission: false };
+      }
+      if (driveResult.permissionError) {
+        needsDrivePermission = true;
+      }
+    } catch {
+      needsDrivePermission = true;
+    }
+  } else if (spreadsheetId) {
+    needsDrivePermission = true;
+  }
+
+  const html = await fetchSheetHtmlWithSafeRedirects(url);
+  const directTitle = extractGoogleSheetTitleFromHtml(html);
+  if (directTitle) return { title: directTitle, needsDrivePermission: false };
+
+  if (spreadsheetId) {
+    const htmlViewUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/htmlview`;
+    if (htmlViewUrl !== url) {
+      const htmlView = await fetchSheetHtmlWithSafeRedirects(htmlViewUrl);
+      const htmlViewTitle = extractGoogleSheetTitleFromHtml(htmlView);
+      if (htmlViewTitle) return { title: htmlViewTitle, needsDrivePermission: false };
+    }
+  }
+
+  return { title: null, needsDrivePermission };
 }
 
 function normalizeGoogleSheetUrl(rawUrl) {
@@ -179,6 +272,7 @@ function createActivityCategoriesRouter({
   activityTagsCol = defaultActivityTagsCol,
   activitySheetsCol = defaultActivitySheetsCol,
   lockedActivitiesCol = defaultLockedActivitiesCol,
+  getFreshAccessToken = defaultGetFreshAccessToken,
   resolveGoogleSheetTitle = defaultResolveGoogleSheetTitle
 } = {}) {
   const router = express.Router();
@@ -319,11 +413,19 @@ function createActivityCategoriesRouter({
       if (!normalizedUrl) {
         return res.status(400).json({ error: "ลิงก์ Google Sheet ไม่ถูกต้อง" });
       }
-      const resolvedTitle = await resolveGoogleSheetTitle(normalizedUrl);
+      const result = await resolveGoogleSheetTitle(normalizedUrl, {
+        userId: req.userId,
+        getFreshAccessToken
+      });
+      const resolvedTitle = typeof result === "string" ? result : (result?.title || null);
+      const needsDrivePermission = typeof result === "object" && result !== null
+        ? Boolean(result.needsDrivePermission)
+        : false;
       res.json({
         url: normalizedUrl,
-        title: resolvedTitle || null,
-        resolved: Boolean(resolvedTitle)
+        title: resolvedTitle,
+        resolved: Boolean(resolvedTitle),
+        needsDrivePermission: resolvedTitle ? false : needsDrivePermission
       });
     } catch (err) {
       next(err);
