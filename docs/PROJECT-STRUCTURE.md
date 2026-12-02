@@ -1,6 +1,6 @@
 # T.i.M.E.S. — โครงสร้างภาพรวมทั้งโปรเจกต์ (Project Structure)
 
-เอกสารนี้สรุปโครงสร้างไฟล์และโฟลเดอร์จริงของโปรเจกต์ **T.i.M.E.S.** แบบแตกกิ่งก้านสาขา เพื่อใช้ดูภาพรวมทั้งระบบ (`frontend`, `backend`, `functions`, `cloud-run-reminder-worker`, `mr-zettascale`)
+เอกสารนี้สรุปโครงสร้างไฟล์และโฟลเดอร์จริงของโปรเจกต์ **T.i.M.E.S.** แบบแตกกิ่งก้านสาขา เพื่อใช้ดูภาพรวมทั้งระบบ (`frontend`, `backend`, `functions`, `mr-zettascale`)
 
 ---
 
@@ -33,9 +33,8 @@ flowchart LR
     ROUTES --> SKILLS
   end
 
-  subgraph Cloud["Firebase & Cloud Run"]
+  subgraph Cloud["Firebase"]
     FUNC["functions/<br/>(Cloud Functions & domain/)"]
-    WORKER["cloud-run-reminder-worker/"]
     FS[("Firestore")]
   end
 
@@ -47,7 +46,6 @@ flowchart LR
   SHARED -->|"HTTP /api/*"| IDX
   BLIB --> FS
   FUNC --> FS
-  WORKER --> FS
 ```
 
 ---
@@ -144,11 +142,6 @@ Directory structure:
     │       ├── telegram-weather.test.js                       # ชุดทดสอบ telegram-weather
     │       ├── times-knowledge.test.js                        # ชุดทดสอบ times-knowledge
     │       └── zettascale-persona.test.js                     # ชุดทดสอบ zettascale-persona
-    ├── cloud-run-reminder-worker/                             # Cloud Run worker สำหรับส่งแจ้งเตือนตามกำหนด
-    │   ├── README.md                                          # คู่มือรันและ deploy reminder worker
-    │   ├── Dockerfile                                         # Container image สำหรับ Cloud Run
-    │   ├── index.js                                           # Worker ตรวจงานที่ถึงกำหนดและยิงแจ้งเตือน
-    │   └── package.json                                       # Dependencies ของ worker
     ├── diagram/                                               # ไฟล์แผนภาพสถาปัตยกรรม (Mermaid/SVG/PDF)
     │   ├── diagram.mmd                                        # ซอร์สโค้ดแผนภาพ Mermaid
     │   └── mermaid.md                                         # เอกสารประกอบแผนภาพ Mermaid

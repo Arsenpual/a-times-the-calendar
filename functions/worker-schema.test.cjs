@@ -77,10 +77,8 @@ for (const folder of ['functions']) {
     };
     let source = readFileSync(join(__dirname, '..', folder, 'index.js'), 'utf8');
     source = source.replace('await import("./domain/reminder-due-logic.js")', 'globalThis.rules');
-    if (folder === 'cloud-run-reminder-worker') source = source.replace('main().then(', 'globalThis.execution = main().then(');
     vm.runInNewContext(source, context);
-    if (handler) await handler();
-    else await context.execution;
+    await handler();
     assert.equal(context.process.exitCode, undefined);
     assert.deepEqual(reads, ['alice', 'bob'].map(uid => `users/${uid}/modes/reminder-mode/fcmTokens`));
     assert.ok(deletes.length >= 2);
