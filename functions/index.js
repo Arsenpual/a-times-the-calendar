@@ -1,11 +1,13 @@
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { setGlobalOptions } = require("firebase-functions/v2");
-const admin = require("firebase-admin");
+const { initializeApp } = require("firebase-admin/app");
+const { getFirestore } = require("firebase-admin/firestore");
+const { getMessaging } = require("firebase-admin/messaging");
 const { randomUUID } = require("node:crypto");
 
 
-admin.initializeApp();
-const db = admin.firestore();
+initializeApp();
+const db = getFirestore();
 
 // ให้ Function อยู่ภูมิภาคเดียวกับ Firestore default database ของโปรเจกต์
 // (`asia-southeast3` / Bangkok) เพื่อลด latency และหลีกเลี่ยงทรัพยากร
@@ -124,7 +126,7 @@ async function processUserDueReminders(userId, dueReminders, now, {
         tokens
       };
       try {
-        const response = await admin.messaging().sendEachForMulticast(message);
+        const response = await getMessaging().sendEachForMulticast(message);
         console.log(`[checkDueReminders] ส่ง push reminder ${ref.id} ให้ user ${userId}: สำเร็จ ${response.successCount}/${tokens.length}`);
 
         // เก็บ token ที่ส่งไม่สำเร็จเพราะไม่ valid แล้ว (unregistered/

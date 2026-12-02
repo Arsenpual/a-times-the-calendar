@@ -65,6 +65,9 @@ for (const folder of ['functions']) {
       require: (name) => {
         if (name === 'node:crypto') return require(name);
         if (name === 'firebase-admin') return admin;
+        if (name === 'firebase-admin/app') return { initializeApp: admin.initializeApp };
+        if (name === 'firebase-admin/firestore') return { getFirestore: admin.firestore };
+        if (name === 'firebase-admin/messaging') return { getMessaging: admin.messaging };
         if (name === 'firebase-functions/v2/scheduler') return { onSchedule: (_, fn) => { handler = fn; return fn; } };
         if (name === 'firebase-functions/v2') return { setGlobalOptions() {} };
         return { isOneShotType: () => true, computeNextDueAt: () => null };
