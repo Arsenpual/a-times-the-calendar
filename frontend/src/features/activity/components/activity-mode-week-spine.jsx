@@ -9,6 +9,7 @@ import ActivitySummaryHero from "./activity-summary-hero.jsx";
 import { isStagedDuplicateId, useWeekSpineTimeChanges } from "../hooks/use-week-spine-time-changes.js";
 import { activityDate } from "../../../shared/lib/date-utils.js";
 import { applyTimeDraft } from "../lib/planner-time-draft.js";
+import { getNowIndicatorMetrics } from "../lib/daily-planner-layout.js";
 import ActivityDailyPlanner from "./activity-daily-planner.jsx";
 import { PopupLayerItem } from "../../../shared/ui/popup-layer.jsx";
 import { useWeekNames } from "../hooks/use-week-names.js";
@@ -511,7 +512,7 @@ function WeekSpineContent({
   const labels = weekdayShortLabels(language);
   const [today, setToday] = useState(() => new Date());
   useEffect(() => {
-    const timer = window.setInterval(() => setToday(new Date()), 60_000);
+    const timer = window.setInterval(() => setToday(new Date()), 30_000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -915,6 +916,7 @@ function WeekSpineContent({
             const dayListId = `week-spine-activities-${index}`;
             const isSelected = isSameDay(day, visibleSelectedDay);
             const isToday = isSameDay(day, today);
+            const nowIndicator = isToday ? getNowIndicatorMetrics(today, day) : null;
             return <div onDragOver={event => {
               if (isOutsideVisibleYear) return;
               if (weekArchiveDrag) {
@@ -993,6 +995,12 @@ function WeekSpineContent({
                     {hasHiddenDraft && <span className="week-spine-unsaved-warning" role="img" aria-label="มีการปรับเวลาที่ยังไม่ได้บันทึก" title="มีการปรับเวลาที่ยังไม่ได้บันทึก">!</span>}
                     <span className="week-spine-day-label"><span className="week-spine-day-label-full">{day.toLocaleDateString(language === "th" ? "th-TH" : "en-US", { weekday: "long" }).replace(/^วัน/, "")}</span><span className="week-spine-day-label-short">{labels[day.getDay()]}</span></span>
                     <strong><span>{day.getDate()}</span><small className="week-spine-day-month">{day.toLocaleDateString(language === "th" ? "th-TH" : "en-US", { month: "short" })}</small></strong>
+                    {nowIndicator && (
+                      <span className="week-spine-now-badge" aria-label={`เวลาปัจจุบัน ${nowIndicator.label}`}>
+                        <span className="week-spine-now-dot" aria-hidden="true" />
+                        {nowIndicator.label}
+                      </span>
+                    )}
                   </>
                 )}
               </button>
@@ -1000,14 +1008,23 @@ function WeekSpineContent({
               {hasHiddenDraft && <button type="button" className="week-spine-draft-save" disabled={timeChanges.forDay(dayKey).isSavingTimeChanges} onClick={() => timeChanges.forDay(dayKey).savePendingTimeChanges()} aria-label={`บันทึกการปรับเวลา ${day.toLocaleDateString("th-TH", { day: "numeric", month: "long" })}`} title="บันทึกการปรับเวลา"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 3h13l3 3v15H4z"/><path d="M8 3v6h8V3M8 21v-8h8v8"/></svg></button>}
               </div>
               {!isPlannerVisible && <div id={dayListId} className="week-spine-track week-spine-activity-list" data-day-index={index}>
-                {!isOutsideVisibleYear && (isExpanded ? dayActivities : featuredActivities).map((activity, activityIndex) => <button
+                {!isOutsideVisibleYear && (isExpanded ? dayActivities : featuredActivities).map((activity, activityIndex) => {
+                  const isNowActive = Boolean(
+                    nowIndicator &&
+                    !activity.isAllDay &&
+                    activity.start instanceof Date &&
+                    activity.end instanceof Date &&
+                    activity.start.getTime() <= nowIndicator.nowMs &&
+                    nowIndicator.nowMs < activity.end.getTime()
+                  );
+                  return <button
                   type="button"
                   draggable={!activity.isLocked && !activity.source.isOnboardingSample}
                   onDragStart={event => { if (activity.isLocked || activity.source.isOnboardingSample) { event.preventDefault(); return; } event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", activity.title); setSummaryDrag({ activity, sourceDay: day }); }}
                   onDragEnd={() => setSummaryDrag(null)}
                   key={activity.segmentId || `all-day:${activity.calendarId}`}
                   title={`${activity.title}${activity.continuesFromPreviousDay ? " (ต่อเนื่องจากวันก่อน)" : ""}${activity.continuesIntoNextDay ? " (ต่อเนื่องวันถัดไป)" : ""}`}
-                  className={`week-spine-block${activity.isAllDay ? " week-spine-all-day-track-block" : ""}${activity.isLocked ? " is-locked" : ""}${selectedActivityIds.has(activity.calendarId) ? " is-series-selected" : ""}`}
+                  className={`week-spine-block${activity.isAllDay ? " week-spine-all-day-track-block" : ""}${activity.isLocked ? " is-locked" : ""}${selectedActivityIds.has(activity.calendarId) ? " is-series-selected" : ""}${isNowActive ? " is-now-active" : ""}`}
                   style={{ "--block-color": activity.color.border, color: activity.color.border, gridColumn: activityIndex % 6 + 1, gridRow: Math.floor(activityIndex / 6) + 1 }}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -1016,12 +1033,26 @@ function WeekSpineContent({
                     openSegmentEditor(activity);
                   }}
                 >
-                  <span className="week-spine-block-time">{activity.isAllDay ? "ทั้งวัน" : `${activity.continuesFromPreviousDay ? "↳ " : ""}${formatTime(activity.start, language)}–${formatTime(activity.end, language)}${activity.continuesIntoNextDay ? " ↳" : ""}`}</span>
+                  <span className="week-spine-block-time">
+                    {isNowActive && <span className="week-spine-block-now-dot" aria-hidden="true" />}
+                    {activity.isAllDay ? "ทั้งวัน" : `${activity.continuesFromPreviousDay ? "↳ " : ""}${formatTime(activity.start, language)}–${formatTime(activity.end, language)}${activity.continuesIntoNextDay ? " ↳" : ""}`}
+                  </span>
                   <span className="week-spine-block-title">{activity.isLocked ? "🔒 " : ""}{activity.title}</span>
-                </button>)}
+                </button>;
+                })}
                 {!isOutsideVisibleYear && <button type="button" className="week-spine-planner-open" id={`week-spine-planner-${dayKey}`} title="วางแผนรายวัน" aria-label={`วางแผนรายวัน ${day.toLocaleDateString("th-TH", { day: "numeric", month: "long" })}`} aria-expanded={isPlannerVisible} aria-controls={`daily-drawer-${dayKey}`} onClick={() => togglePlanner(dayKey)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M7 2v4m10-4v4M3 9h18M7 13h5m-5 4h10" /></svg></button>}
                 {!isOutsideVisibleYear && dayActivities.length === 0 && <span className="week-spine-list-empty">ไม่มีกิจกรรม</span>}
                 {!isOutsideVisibleYear && (isExpanded || dayActivities.length < 6) && <button type="button" className="week-spine-list-add" style={{ gridColumn: dayActivities.length % 6 + 1, gridRow: Math.floor(dayActivities.length / 6) + 1 }} onClick={() => onAddActivity?.(day)} aria-label={`เพิ่มกิจกรรม ${day.toLocaleDateString("th-TH", { day: "numeric", month: "long" })}` } title="เพิ่มกิจกรรม">+</button>}
+                {!isOutsideVisibleYear && nowIndicator && (
+                  <div
+                    className="week-spine-now-progress"
+                    aria-hidden="true"
+                    title={`เวลาปัจจุบัน ${nowIndicator.label}`}
+                  >
+                    <span className="week-spine-now-progress-fill" style={{ width: `${nowIndicator.percent}%` }} />
+                    <span className="week-spine-now-progress-dot" style={{ left: `${nowIndicator.percent}%` }} />
+                  </div>
+                )}
               </div>}
               {isPlannerVisible && (
                 <ActivityDailyPlanner
@@ -1029,6 +1060,7 @@ function WeekSpineContent({
                   timeChanges={timeChanges.forDay(dayKey)}
                   onContextMenu={openContextMenu}
                   day={day}
+                  now={today}
                   activities={summaryActivities}
                   categories={categories}
                   activityCategoryMap={effectiveCategoryMap}

@@ -1,6 +1,28 @@
 // Clock minutes keep every day on the same 00:00–24:00 visual scale.
 export const minuteLabel = value => `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
 
+export function getNowIndicatorMetrics(now, day) {
+  if (!(now instanceof Date) || Number.isNaN(now.getTime())) return null;
+  if (!(day instanceof Date) || Number.isNaN(day.getTime())) return null;
+  if (
+    now.getFullYear() !== day.getFullYear() ||
+    now.getMonth() !== day.getMonth() ||
+    now.getDate() !== day.getDate()
+  ) {
+    return null;
+  }
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  const percent = (minutes / 1440) * 100;
+  const edge = minutes < 45 ? "start" : minutes > 1395 ? "end" : "center";
+  return {
+    minutes,
+    percent,
+    label: minuteLabel(minutes),
+    edge,
+    nowMs: now.getTime()
+  };
+}
+
 export const durationLabel = minutes => {
   const total = Math.max(0, Math.round(minutes));
   const hours = Math.floor(total / 60);

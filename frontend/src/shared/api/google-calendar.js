@@ -99,19 +99,34 @@ async function calendarRequest(accessToken, url, options = {}) {
 }
 
 /**
- * Fetches activities from primary calendar within a date range.
+ * Fetches all activities from primary calendar within a date range, following nextPageToken.
  */
 export async function fetchActivities(accessToken, timeMin, timeMax) {
-  const params = new URLSearchParams({
-    timeMin: timeMin.toISOString(),
-    timeMax: timeMax.toISOString(),
-    singleEvents: "true",
-    orderBy: "startTime",
-    maxResults: "250"
-  });
+  const MAX_PAGES = 40;
+  const items = [];
+  const seenTokens = new Set();
+  let pageToken = "";
 
-  const data = await backendCalendarRequest(`/api/calendar/events?${params}`);
-  return data?.items || [];
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const params = new URLSearchParams({
+      timeMin: timeMin.toISOString(),
+      timeMax: timeMax.toISOString(),
+      singleEvents: "true",
+      orderBy: "startTime",
+      maxResults: "250"
+    });
+    if (pageToken) params.set("pageToken", pageToken);
+
+    const data = await backendCalendarRequest(`/api/calendar/events?${params}`);
+    if (Array.isArray(data?.items)) items.push(...data.items);
+
+    const nextToken = typeof data?.nextPageToken === "string" ? data.nextPageToken : "";
+    if (!nextToken || seenTokens.has(nextToken)) break;
+    seenTokens.add(nextToken);
+    pageToken = nextToken;
+  }
+
+  return items;
 }
 
 /**

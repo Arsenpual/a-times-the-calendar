@@ -5,7 +5,7 @@ import PlannerTimeActions from "./planner-time-actions.jsx";
 import { usePlannerDrag } from "../hooks/use-planner-drag.js";
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { buildWeekSpineData } from "../lib/week-spine-data.js";
-import { buildDailyPlannerLayout, canFitCenteredDuration, durationLabel, minuteLabel } from "../lib/daily-planner-layout.js";
+import { buildDailyPlannerLayout, canFitCenteredDuration, durationLabel, getNowIndicatorMetrics, minuteLabel } from "../lib/daily-planner-layout.js";
 import "../styles/activity-daily-planner.css";
 
 const MIN_PLANNER_DURATION_LABEL_MINUTES = 180;
@@ -83,9 +83,10 @@ function PlannerEventBar({ item, isAligned, isConflicting, timeText, isDisabled,
   );
 }
 
-export default function ActivityDailyPlanner({ id, embedded = false, timeChanges, day, activities, categories, activityCategoryMap, lockedActivities, loading, onClose, onAddActivity, onEditActivity, onContextMenu, onArchiveActivity = null, onArchiveHover = null, onShowWarning = null, archiveDropPreview = null }) {
+export default function ActivityDailyPlanner({ id, embedded = false, timeChanges, day, now = null, activities, categories, activityCategoryMap, lockedActivities, loading, onClose, onAddActivity, onEditActivity, onContextMenu, onArchiveActivity = null, onArchiveHover = null, onShowWarning = null, archiveDropPreview = null }) {
   const { timedSegments, allDayActivities } = useMemo(() => buildWeekSpineData({ activities, weekStart: day, weekEnd: day, categories, activityCategoryMap, lockedActivities }), [activities, day, categories, activityCategoryMap, lockedActivities]);
   const layout = useMemo(() => buildDailyPlannerLayout(timedSegments, day), [timedSegments, day]);
+  const nowIndicator = useMemo(() => getNowIndicatorMetrics(now instanceof Date ? now : new Date(), day), [now, day]);
   const { beginDrag, suppressClick, preview, ghost } = usePlannerDrag({ day, activities, changes: timeChanges, onArchiveActivity, onArchiveHover, onShowWarning });
   const conflictingCalendarIds = useMemo(() => {
     const startCounts = new Map();
@@ -124,6 +125,15 @@ export default function ActivityDailyPlanner({ id, embedded = false, timeChanges
     {loading && <p role="status">กำลังโหลดกิจกรรม…</p>}
     <div className="daily-planner-axis" aria-hidden="true">{Array.from({ length: 23 }, (_, index) => { const hour = index + 1; return <span key={hour} style={{ left: `${hour / 24 * 100}%` }}>{minuteLabel(hour * 60)}</span>; })}</div>
     <div data-day={day.toISOString()} className="daily-planner-lanes" aria-label="เส้นเวลา 00:00 ถึง 24:00">
+      {nowIndicator && (
+        <div
+          className={`daily-planner-now-line${nowIndicator.edge === "start" ? " is-edge-start" : nowIndicator.edge === "end" ? " is-edge-end" : ""}`}
+          style={{ left: `${nowIndicator.percent}%` }}
+          aria-label={`เวลาปัจจุบัน ${nowIndicator.label}`}
+        >
+          <span className="daily-planner-now-pill">{nowIndicator.label}</span>
+        </div>
+      )}
       {matchedMinutes.map(value => <span key={value} className="planner-alignment-guide" data-minute={value} style={{ left: `${value / 1440 * 100}%` }} aria-hidden="true" />)}
       {archiveDropPreview && (
         <>

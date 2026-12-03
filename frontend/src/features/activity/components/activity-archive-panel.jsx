@@ -327,8 +327,10 @@ export default function ActivityArchivePanel({
     dragDepthRef.current += 1;
     if (draggingArchiveId) {
       onArchiveDragEnterPanel?.();
-      const nextIdx = Math.min(Math.max(0, sortedItems.length - 1), computeInsertIndex(event.clientX, event.clientY));
-      setReorderTargetIndex(nextIdx);
+      if (archiveSortMode === "manual") {
+        const nextIdx = Math.min(Math.max(0, sortedItems.length - 1), computeInsertIndex(event.clientX, event.clientY));
+        setReorderTargetIndex(nextIdx);
+      }
       return;
     }
     setDropInsertIndex(computeInsertIndex(event.clientX, event.clientY));
@@ -339,8 +341,10 @@ export default function ActivityArchivePanel({
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
     if (draggingArchiveId) {
-      const nextIdx = Math.min(Math.max(0, sortedItems.length - 1), computeInsertIndex(event.clientX, event.clientY));
-      setReorderTargetIndex((current) => (current === nextIdx ? current : nextIdx));
+      if (archiveSortMode === "manual") {
+        const nextIdx = Math.min(Math.max(0, sortedItems.length - 1), computeInsertIndex(event.clientX, event.clientY));
+        setReorderTargetIndex((current) => (current === nextIdx ? current : nextIdx));
+      }
       return;
     }
     const nextIdx = computeInsertIndex(event.clientX, event.clientY);
@@ -362,8 +366,9 @@ export default function ActivityArchivePanel({
       const targetIndex = reorderTargetIndex >= 0 ? reorderTargetIndex : 0;
       dragDepthRef.current = 0;
       setReorderTargetIndex(-1);
-      setArchiveSortMode("manual");
-      archive?.onReorderItem?.(draggingArchiveId, targetIndex, sortedItems.map((it) => it.archiveId));
+      if (archiveSortMode === "manual") {
+        archive?.onReorderItem?.(draggingArchiveId, targetIndex, sortedItems.map((it) => it.archiveId));
+      }
       onCardDragEnd?.();
       return;
     }
@@ -372,7 +377,6 @@ export default function ActivityArchivePanel({
     const insertIndex = dropInsertIndex >= 0 ? dropInsertIndex : 0;
     dragDepthRef.current = 0;
     setDropInsertIndex(-1);
-    setArchiveSortMode("manual");
     archive?.onArchiveItem?.(summaryDrag.activity, { insertIndex });
     onClearSummaryDrag?.();
   };
