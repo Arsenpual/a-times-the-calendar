@@ -28,7 +28,8 @@
   --bg-muted: #FCFBF8;
   --hover: #EAE9E2;
   --today: var(--brand-accent);
-  font-family: "Google Sans", "Roboto", Arial, sans-serif;
+  --font-sans: "Noto Sans Thai", sans-serif;
+  font-family: "Noto Sans Thai", sans-serif;
 }
 
 /* Dark mode — toggled via the Settings drawer (see account-app.jsx's `theme`

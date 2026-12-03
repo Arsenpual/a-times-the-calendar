@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatTime } from "../../../shared/lib/date-utils.js";
+import { intersectRects, isPointInRect } from "../lib/day-view-drag-preview.js";
 import ArchiveCardFields from "./archive-card-fields.jsx";
 
 export const DEFAULT_ARCHIVE_WIDTH = 292;
@@ -54,6 +55,7 @@ export default function ActivityArchivePanel({
   // Dragging an archive card out (to timeline or week day) or internally to reorder
   draggingArchiveId = null,
   dragCursor: externalDragCursor = null,
+  hideGhost = false,
   ghostPlacement = "pointer",
   ghostAccentFallback = "#16a34a",
   onCardDragStart,
@@ -61,6 +63,7 @@ export default function ActivityArchivePanel({
   onArchiveDragEnterPanel,
   // Incoming drag from timeline / week summary / daily planner into the archive
   externalIncomingDrag = null,
+  onDropSlotPointerChange = null,
   summaryDrag = null,
   plannerArchiveHover = null,
   onClearSummaryDrag,
@@ -72,6 +75,7 @@ export default function ActivityArchivePanel({
   onClose
 }) {
   const internalPanelRef = useRef(null);
+  const dropSlotRef = useRef(null);
   const cardElsRef = useRef(new Map());
   const cardRectsRef = useRef(new Map());
   const dragDepthRef = useRef(0);
@@ -82,6 +86,7 @@ export default function ActivityArchivePanel({
   const [dropInsertIndex, setDropInsertIndex] = useState(-1);
   const [reorderTargetIndex, setReorderTargetIndex] = useState(-1);
   const [internalDragCursor, setInternalDragCursor] = useState(null);
+  const [isPointerInDropSlot, setIsPointerInDropSlot] = useState(false);
 
   const setPanelNode = (node) => {
     internalPanelRef.current = node;
@@ -410,6 +415,26 @@ export default function ActivityArchivePanel({
   }
 
   const activeGhostCursor = externalDragCursor || (draggingArchiveId && internalDragCursor?.item ? internalDragCursor : null);
+  const activePointerX = externalIncomingDrag?.clientX ?? activeGhostCursor?.x ?? null;
+  const activePointerY = externalIncomingDrag?.clientY ?? activeGhostCursor?.y ?? null;
+
+  useLayoutEffect(() => {
+    if (!isReceiving || !dropSlotRef.current || !Number.isFinite(activePointerX) || !Number.isFinite(activePointerY)) {
+      setIsPointerInDropSlot((prev) => {
+        if (prev) onDropSlotPointerChange?.(false);
+        return false;
+      });
+      return;
+    }
+    const slotRect = dropSlotRef.current.getBoundingClientRect();
+    const containerRect = dropSlotRef.current.parentElement?.getBoundingClientRect?.() || null;
+    const visibleSlotRect = containerRect ? intersectRects(slotRect, containerRect) : slotRect;
+    const inside = isPointInRect(activePointerX, activePointerY, visibleSlotRect);
+    setIsPointerInDropSlot((prev) => {
+      if (prev !== inside) onDropSlotPointerChange?.(inside);
+      return inside;
+    });
+  }, [isReceiving, activeSlotIndex, activePointerX, activePointerY, onDropSlotPointerChange]);
 
   return (
     <aside
@@ -498,6 +523,7 @@ export default function ActivityArchivePanel({
                 !Number.isNaN(new Date(incomingSlot.end).getTime());
               return (
                 <li
+                  ref={dropSlotRef}
                   key="__archive-drop-slot__"
                   className="activity-day-view-archive-drop-slot"
                   style={{ "--slot-color": incomingSlot.color }}
@@ -641,6 +667,7 @@ export default function ActivityArchivePanel({
       )}
 
       {activeGhostCursor && (() => {
+        const isGhostHidden = Boolean(hideGhost || isPointerInDropSlot);
         const { item, x, y } = activeGhostCursor;
         const category = categoryById.get(item.categoryId);
         const accentColor = category?.color || item.color || ghostAccentFallback;
@@ -666,7 +693,7 @@ export default function ActivityArchivePanel({
 
         return (
           <div
-            className="activity-day-view-archive-drag-ghost"
+            className={`activity-day-view-archive-drag-ghost${isGhostHidden ? " is-hidden-in-preview" : ""}`}
             style={{
               left: `${Math.round(leftPx)}px`,
               top: `${Math.round(topPx)}px`,

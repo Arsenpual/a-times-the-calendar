@@ -24,6 +24,7 @@ export function reorderDayTabKeys(keys, sourceKey, targetKey, position = "before
 }
 
 export default function DayViewTabs({
+  barRef = null,
   tabKeys,
   activeKey,
   todayKey,
@@ -51,7 +52,7 @@ export default function DayViewTabs({
   const canReorder = tabKeys.length > 1;
 
   return (
-    <div className="activity-day-view-schedule-bar" aria-live="polite">
+    <div ref={barRef} className="activity-day-view-schedule-bar" aria-live="polite">
       <div className="activity-day-view-tabs-row">
         <div className="activity-day-view-tabs" role="tablist" aria-label="แท็บวันที่เปิดอยู่">
           {tabKeys.map((key) => {

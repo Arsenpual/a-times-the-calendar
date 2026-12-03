@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { formatTime } from "../../../shared/lib/date-utils.js";
 import { durationLabel } from "../lib/daily-planner-layout.js";
 import { GoogleSheetIcon } from "./day-view-sheet-popover.jsx";
@@ -11,6 +11,7 @@ export default function DayViewEventBlock({
   isSelected,
   isDirty,
   isDragging,
+  isDragOrigin = false,
   dragMode = null,
   isConflicting,
   isSaving,
@@ -21,9 +22,17 @@ export default function DayViewEventBlock({
   onDiscardDraft,
   onOpenSheetAttach
 }) {
+  const [shimmerKey, setShimmerKey] = useState(0);
+  const triggerLockShimmer = () => {
+    if (entry.isLocked) {
+      setShimmerKey((current) => current + 1);
+    }
+  };
   const visibleCols = Math.min(Math.max(placement.columns, 1), 3);
-  const colWidth = 100 / visibleCols;
-  const leftPct = placement.stackIndex * colWidth;
+  const baseColWidth = 100 / visibleCols;
+  const colSpan = Math.min(visibleCols - placement.stackIndex, Math.max(1, placement.span || 1));
+  const colWidth = baseColWidth * colSpan;
+  const leftPct = placement.stackIndex * baseColWidth;
   const topPx = (entry.startMin / 60) * hourHeight;
   const heightPx = Math.max(24, ((entry.endMin - entry.startMin) / 60) * hourHeight - 2);
   const isCompact = heightPx < 44;
@@ -42,7 +51,7 @@ export default function DayViewEventBlock({
     <div
       role="button"
       tabIndex={0}
-      className={`activity-day-view-event${isCompact ? " is-compact" : ""}${entry.isLocked ? " is-locked" : ""}${isSelected ? " is-series-selected" : ""}${isDirty ? " is-dirty" : ""}${isDragging ? " is-dragging" : ""}${isConflicting ? " is-conflicting" : ""}${canDrag ? " is-draggable" : ""}`}
+      className={`activity-day-view-event${isCompact ? " is-compact" : ""}${entry.isLocked ? " is-locked" : ""}${isSelected ? " is-series-selected" : ""}${isDirty ? " is-dirty" : ""}${isDragging ? " is-dragging" : ""}${isDragOrigin ? " is-drag-origin" : ""}${isConflicting ? " is-conflicting" : ""}${canDrag ? " is-draggable" : ""}`}
       style={{
         top: `${topPx}px`,
         height: `${heightPx}px`,
@@ -51,17 +60,31 @@ export default function DayViewEventBlock({
         zIndex: isDragging ? 20 : isDirty ? 12 + placement.stackIndex : 2 + placement.stackIndex,
         "--block-color": entry.color.border
       }}
-      onPointerDown={(event) => onStartDrag?.(event, entry, "move")}
+      onPointerDown={(event) => {
+        if (entry.isLocked && (event.button === 0 || event.pointerType !== "mouse")) {
+          triggerLockShimmer();
+        }
+        onStartDrag?.(event, entry, "move");
+      }}
       onClick={(event) => onOpen?.(event, entry)}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
+          triggerLockShimmer();
           onOpen?.(event, entry);
         }
       }}
       onContextMenu={(event) => onContextMenu?.(event, entry)}
       title={`${entry.title} · ${formatTime(entry.start, language)}–${formatTime(entry.end, language)} (${durationLabel(entry.durationMin)})`}
     >
+      {entry.isLocked && shimmerKey > 0 && (
+        <span
+          key={shimmerKey}
+          className="activity-day-view-lock-shimmer"
+          onAnimationEnd={() => setShimmerKey(0)}
+          aria-hidden="true"
+        />
+      )}
       {canDrag && (
         <span
           className={`activity-day-view-resize-handle is-top${dragMode === "resize-top" ? " is-active" : ""}`}

@@ -3,6 +3,7 @@ import {
   detectScheduleConstraintViolation,
   formatScheduleConstraintError
 } from "../../../shared/lib/timeline-layout.js";
+import { computeTimelineMoveMinutes } from "../lib/day-view-drag-preview.js";
 
 const MIN_DURATION_MIN = 5;
 const DEFAULT_RESIZE_SNAP_MIN = 5;
@@ -94,6 +95,7 @@ export function useDayViewScheduleDrag({
   resizeSnapMinutes = DEFAULT_RESIZE_SNAP_MIN,
   dayTimedEntries = [],
   gridScrollRef = null,
+  canvasRef = null,
   bodyRef = null,
   archivePanelRef = null,
   archiveItemCount = 0,
@@ -125,9 +127,13 @@ export function useDayViewScheduleDrag({
     const sourceRect = event.currentTarget?.getBoundingClientRect?.();
     const dragCardWidth = sourceRect ? Math.min(260, Math.max(160, sourceRect.width)) : 216;
     const dragCardHeight = sourceRect ? Math.min(120, Math.max(48, sourceRect.height)) : 64;
-    const cardCenterY = sourceRect ? sourceRect.top + sourceRect.height / 2 : startY;
     const origStartMin = entry.startMin;
     const origEndMin = entry.endMin;
+    const origDuration = Math.max(1, origEndMin - origStartMin);
+    const startCanvasRect = canvasRef?.current?.getBoundingClientRect?.();
+    const grabOffsetMin = startCanvasRect && startCanvasRect.height > 0
+      ? clamp(((startY - startCanvasRect.top) / Math.max(1, hourHeight)) * 60 - origStartMin, 0, origDuration)
+      : origDuration / 2;
     const isResizeMode = mode === "resize-top" || mode === "resize-bottom";
     const dragThresholdPx = isResizeMode ? RESIZE_DRAG_THRESHOLD_PX : DRAG_THRESHOLD_PX;
     const prevBodyUserSelect = document.body.style.userSelect;
@@ -192,26 +198,40 @@ export function useDayViewScheduleDrag({
     };
 
     const updateFromPointer = (clientX, clientY) => {
-      const dx = clientX - startX;
       const scrollDelta = (gridScrollRef?.current?.scrollTop || 0) - startScrollTop;
       const dy = (clientY - startY) + scrollDelta;
       latestOverArchive = isPointOverArchive(clientX, clientY);
       if (latestOverArchive) {
         latestArchiveIndex = computeArchiveInsertIndex(clientX, clientY);
       }
-      const effectiveDy = mode === "move" ? (clientY - cardCenterY) + scrollDelta : dy;
-      const computed = computeScheduleDragMinutes({
-        mode,
-        origStartMin,
-        origEndMin,
-        effectiveDy,
-        hourHeight,
-        moveSnapMinutes: snapMinutes,
-        resizeSnapMinutes,
-        minDurationMin: MIN_DURATION_MIN
-      });
-      latestStartMin = computed.startMin;
-      latestEndMin = computed.endMin;
+
+      const canvasRect = canvasRef?.current?.getBoundingClientRect?.();
+
+      if (mode === "move" && canvasRect && canvasRect.height > 0) {
+        const computed = computeTimelineMoveMinutes({
+          clientY,
+          canvasTop: canvasRect.top,
+          hourHeight,
+          durationMin: origDuration,
+          grabOffsetMin,
+          snapMinutes
+        });
+        latestStartMin = computed.startMin;
+        latestEndMin = computed.endMin;
+      } else {
+        const computed = computeScheduleDragMinutes({
+          mode,
+          origStartMin,
+          origEndMin,
+          effectiveDy: dy,
+          hourHeight,
+          moveSnapMinutes: snapMinutes,
+          resizeSnapMinutes,
+          minDurationMin: MIN_DURATION_MIN
+        });
+        latestStartMin = computed.startMin;
+        latestEndMin = computed.endMin;
+      }
 
       const nextStart = dateFromMinute(dayStart, latestStartMin);
       const nextEnd = dateFromMinute(dayStart, latestEndMin);
@@ -232,7 +252,7 @@ export function useDayViewScheduleDrag({
         clientY,
         dragCardWidth,
         dragCardHeight,
-        isDetachedToCursor: mode === "move" && (latestOverArchive || Math.abs(dx) > 36),
+        isDetachedToCursor: mode === "move" && latestOverArchive,
         isOverArchive: latestOverArchive,
         archiveInsertIndex: latestArchiveIndex,
         isConflicting: Boolean(violation)
@@ -332,7 +352,7 @@ export function useDayViewScheduleDrag({
     window.addEventListener("pointermove", handlePointerMove);
     window.addEventListener("pointerup", handlePointerUp);
     window.addEventListener("pointercancel", handlePointerCancel);
-  }, [dayStart, hourHeight, snapMinutes, resizeSnapMinutes, dayTimedEntries, draftTimes, gridScrollRef, bodyRef, archivePanelRef, archiveItemCount, onArchiveActivity, onShowWarning]);
+  }, [dayStart, hourHeight, snapMinutes, resizeSnapMinutes, dayTimedEntries, draftTimes, gridScrollRef, canvasRef, bodyRef, archivePanelRef, archiveItemCount, onArchiveActivity, onShowWarning]);
 
   const discardDraft = useCallback((calendarId) => {
     setDraftTimes((current) => {

@@ -144,7 +144,7 @@
         /* Portal lives outside .reminder-app-container so it remains visible
            in Activity Mode. Re-declare the small local palette here; without
            it unresolved var(--g-*) values make the chat transparent. */
-        .telegram-chat-portal { --g-blue:#D85A30; --g-blue-hover:#B74623; --g-blue-light:#F9E8E1; --g-surface:#fff; --g-background:#F7F6F2; --g-on-surface:#1C1C1A; --g-on-surface-variant:#8A8A85; --g-outline:#E4E2DC; --g-outline-variant:#EDEBE5; font-family:'Google Sans','Roboto',system-ui,sans-serif; }
+        .telegram-chat-portal { --g-blue:#D85A30; --g-blue-hover:#B74623; --g-blue-light:#F9E8E1; --g-surface:#fff; --g-background:#F7F6F2; --g-on-surface:#1C1C1A; --g-on-surface-variant:#8A8A85; --g-outline:#E4E2DC; --g-outline-variant:#EDEBE5; font-family:var(--font-sans,'Noto Sans Thai',sans-serif); }
         html[data-theme="dark"] .telegram-chat-portal { --g-blue:#E8703F; --g-blue-hover:#F08A60; --g-blue-light:#4A2920; --g-surface:#292927; --g-background:#20201E; --g-on-surface:#F2F1ED; --g-on-surface-variant:#9C9C97; --g-outline:#3A3A38; --g-outline-variant:#30302E; }
         .telegram-web-chat { width:min(380px,100%); height:min(570px,calc(100vh - 36px)); display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--g-outline); border-radius:16px; background:var(--g-surface); box-shadow:0 18px 52px color-mix(in srgb, var(--g-on-surface) 28%, transparent); }
         .telegram-web-chat header { display:flex; align-items:center; justify-content:space-between; padding:13px 15px; color:var(--g-blue); background:color-mix(in srgb, var(--g-blue) 9%, var(--g-surface)); border-bottom:1px solid var(--g-outline); }

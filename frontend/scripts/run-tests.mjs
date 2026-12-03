@@ -19,6 +19,7 @@ const unitTests = [
   "src/features/activity/lib/activity-mutation-logic.test.mjs",
   "src/features/activity/lib/activity-popup-logic.test.mjs",
   "src/features/activity/lib/google-sheet-links.test.mjs",
+  "src/features/activity/lib/day-view-drag-preview.test.mjs",
   "src/features/activity/hooks/use-day-view-schedule-drag.test.mjs",
   "src/features/activity/services/activity-metadata-actions.test.mjs",
   "src/features/activity/services/activity-calendar-actions.test.mjs",

@@ -165,14 +165,39 @@ export function minutesFromDayStart(date, day) {
 }
 
 /**
- * Lays out overlapping activities side by side: activities are grouped into
- * clusters of mutually-overlapping time ranges, then assigns lanes. Visual
- * consumers render them as at most three offset, stacked building cards;
- * further lanes are represented by a +N badge on the third card.
+ * Unified overlap layout for all timeline items (saved, locked, draft/staged,
+ * timeline move preview, and archive drag preview).
+ *
+ * Invariants:
+ *  1. Maximum 3 visible concurrent layers (`MAX_OVERLAP_STACKS = 3`).
+ *  2. Whenever two entries overlap in time, the longer-duration entry is
+ *     always placed strictly to the right (`col(shorter) < col(longer)`).
+ *  3. No two time-overlapping visible entries ever intersect horizontally.
+ *  4. Entries expand (`span`) across contiguous empty columns to the right,
+ *     and fill 100% width (`columns: 1, span: 1`) when non-overlapping.
+ *  5. Deterministic output regardless of input order; malformed/NaN entries
+ *     are safely ignored so they can never corrupt a cluster.
+ *
  * @param {Array<{id: string, startMin: number, endMin: number}>} entries
  */
 export function layoutOverlaps(entries) {
-  const sorted = [...entries].sort((a, b) => a.startMin - b.startMin);
+  const validEntries = [];
+  for (const entry of entries || []) {
+    if (!entry || entry.id == null) continue;
+    const startMin = Number(entry.startMin);
+    const endMin = Number(entry.endMin);
+    if (!Number.isFinite(startMin) || !Number.isFinite(endMin) || endMin <= startMin) continue;
+    validEntries.push(
+      startMin === entry.startMin && endMin === entry.endMin
+        ? entry
+        : { ...entry, startMin, endMin }
+    );
+  }
+
+  const compareId = (a, b) => String(a.id).localeCompare(String(b.id));
+  const sorted = validEntries.sort(
+    (a, b) => a.startMin - b.startMin || a.endMin - b.endMin || compareId(a, b)
+  );
   const layout = {};
   let cluster = [];
   let clusterEnd = -Infinity;
@@ -182,7 +207,7 @@ export function layoutOverlaps(entries) {
     const ordered = [...cluster].sort((a, b) => {
       const durA = a.endMin - a.startMin;
       const durB = b.endMin - b.startMin;
-      return durA - durB || a.startMin - b.startMin || a.endMin - b.endMin;
+      return durA - durB || a.startMin - b.startMin || a.endMin - b.endMin || compareId(a, b);
     });
     const byId = new Map(cluster.map((entry) => [entry.id, entry]));
     const columns = [];
@@ -213,10 +238,21 @@ export function layoutOverlaps(entries) {
       assigned.set(entry.id, col);
     }
     const totalColumns = columns.length;
+    const visibleCols = Math.min(totalColumns, MAX_OVERLAP_STACKS);
     const longestDuration = Math.max(...cluster.map((entry) => entry.endMin - entry.startMin));
     for (const entry of cluster) {
       const column = assigned.get(entry.id);
       const duration = entry.endMin - entry.startMin;
+      let span = 1;
+      if (column < visibleCols) {
+        for (let nextCol = column + 1; nextCol < visibleCols; nextCol += 1) {
+          const blocked = columns[nextCol].some(
+            (other) => other.endMin > entry.startMin && other.startMin < entry.endMin
+          );
+          if (blocked) break;
+          span += 1;
+        }
+      }
       // Find the first 30-minute vertical slot that isn't covered by a
       // shorter (therefore visually higher) activity. The title keeps its
       // top position when clear, moves inside the long block when possible,
@@ -245,6 +281,7 @@ export function layoutOverlaps(entries) {
       layout[entry.id] = {
         column,
         columns: totalColumns,
+        span,
         stackIndex: Math.min(column, MAX_OVERLAP_STACKS - 1),
         hidden: column >= MAX_OVERLAP_STACKS,
         hiddenCount,

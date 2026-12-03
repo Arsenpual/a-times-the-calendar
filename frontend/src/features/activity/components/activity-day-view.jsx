@@ -3,10 +3,12 @@ import { formatTime, isSameDay } from "../../../shared/lib/date-utils.js";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
 import {
   detectScheduleConstraintViolation,
+  exceedsOverlapLimit,
   formatScheduleConstraintError,
   layoutOverlaps
 } from "../../../shared/lib/timeline-layout.js";
 import { durationLabel, minuteLabel } from "../lib/daily-planner-layout.js";
+import { isPointInTimelinePreviewBox } from "../lib/day-view-drag-preview.js";
 import { useDayViewScheduleDrag } from "../hooks/use-day-view-schedule-drag.js";
 import { isStagedArchiveId, useDayViewArchiveDrop } from "../hooks/use-day-view-archive-drop.js";
 import { isStagedDuplicateId } from "../hooks/use-week-spine-time-changes.js";
@@ -56,6 +58,7 @@ export default function ActivityDayView({
 }) {
   const gridScrollRef = useRef(null);
   const canvasRef = useRef(null);
+  const scheduleBarRef = useRef(null);
   const dayTimedEntriesRef = useRef([]);
   const bodyRef = useRef(null);
   const archivePanelRef = useRef(null);
@@ -63,6 +66,8 @@ export default function ActivityDayView({
   const zoomToastTimerRef = useRef(null);
   const [zoomIndex, setZoomIndex] = useState(0);
   const [showZoomIndicator, setShowZoomIndicator] = useState(false);
+  const [isPointerInArchiveSlot, setIsPointerInArchiveSlot] = useState(false);
+  const [lockedAgendaShimmer, setLockedAgendaShimmer] = useState(null);
   const todayTabKey = toDayTabKey(today);
   const activeTabKey = toDayTabKey(day);
   const [openTabKeys, setOpenTabKeys] = useState(() => (
@@ -124,6 +129,7 @@ export default function ActivityDayView({
     snapMinutes: activeZoom.minutes <= 15 ? 5 : 15,
     gridScrollRef,
     canvasRef,
+    scheduleBarRef,
     archivePanelRef,
     categoryById,
     dayTimedEntriesRef,
@@ -200,6 +206,7 @@ export default function ActivityDayView({
     resizeSnapMinutes: 5,
     dayTimedEntries: baseTimedEntries,
     gridScrollRef,
+    canvasRef,
     bodyRef,
     archivePanelRef,
     archiveItemCount: visibleArchiveItems.length,
@@ -227,12 +234,15 @@ export default function ActivityDayView({
   const dayTimedEntries = useMemo(() => {
     return baseTimedEntries
       .map((entry) => {
-        const draggingThis = scheduleDrag.activeDrag?.id === entry.calendarId ? scheduleDrag.activeDrag : null;
+        const resizingThis =
+          scheduleDrag.activeDrag?.id === entry.calendarId && scheduleDrag.activeDrag?.mode !== "move"
+            ? scheduleDrag.activeDrag
+            : null;
         const draft = scheduleDrag.draftTimes.get(entry.calendarId) || null;
-        const effectiveStart = draggingThis?.start || draft?.start || entry.start;
-        const effectiveEnd = draggingThis?.end || draft?.end || entry.end;
-        const startMin = draggingThis ? draggingThis.startMin : minutesInDay(effectiveStart, dayStart);
-        const endMin = draggingThis ? draggingThis.endMin : Math.min(1440, Math.max(startMin + 5, minutesInDay(effectiveEnd, dayStart)));
+        const effectiveStart = resizingThis?.start || draft?.start || entry.start;
+        const effectiveEnd = resizingThis?.end || draft?.end || entry.end;
+        const startMin = resizingThis ? resizingThis.startMin : minutesInDay(effectiveStart, dayStart);
+        const endMin = resizingThis ? resizingThis.endMin : Math.min(1440, Math.max(startMin + 5, minutesInDay(effectiveEnd, dayStart)));
         return {
           ...entry,
           start: effectiveStart,
@@ -245,33 +255,70 @@ export default function ActivityDayView({
       .sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin || a.title.localeCompare(b.title));
   }, [baseTimedEntries, scheduleDrag.activeDrag, scheduleDrag.draftTimes, dayStart]);
 
-  const ARCHIVE_DROP_PREVIEW_ID = "__archive-drop-preview__";
+  const TIMELINE_DROP_PREVIEW_ID = "__timeline-drop-preview__";
   const activeArchiveDropPreview = archiveDrop.isScheduleDropActive &&
-    archiveDrop.dropPreview &&
+    archiveDrop.dropPreview?.isLiveCanvas &&
     isSameDay(archiveDrop.dropPreview.targetDate, day)
-    ? archiveDrop.dropPreview
+    ? {
+        ...archiveDrop.dropPreview,
+        excludedEntryId: null
+      }
     : null;
-  const overlapLayout = useMemo(() => {
-    if (!activeArchiveDropPreview) return layoutOverlaps(dayTimedEntries);
-    return layoutOverlaps([
-      ...dayTimedEntries,
+  const activeTimelineMovePreview =
+    scheduleDrag.activeDrag?.mode === "move" &&
+    !scheduleDrag.activeDrag?.isOverArchive
+      ? {
+          start: scheduleDrag.activeDrag.start,
+          end: scheduleDrag.activeDrag.end,
+          startMinute: scheduleDrag.activeDrag.startMin,
+          endMinute: scheduleDrag.activeDrag.endMin,
+          title: scheduleDrag.activeDrag.title,
+          color: scheduleDrag.activeDrag.color || "#16a34a",
+          excludedEntryId: scheduleDrag.activeDrag.id
+        }
+      : null;
+  const activeTimelinePreview = activeTimelineMovePreview || activeArchiveDropPreview;
+  const overlapLayout = useMemo(() => layoutOverlaps(dayTimedEntries), [dayTimedEntries]);
+  const previewBaseEntries = useMemo(() => {
+    if (!activeTimelinePreview) return dayTimedEntries;
+    return activeTimelinePreview.excludedEntryId
+      ? dayTimedEntries.filter((entry) => entry.calendarId !== activeTimelinePreview.excludedEntryId)
+      : dayTimedEntries;
+  }, [dayTimedEntries, activeTimelinePreview]);
+  const isPreviewOverflowConflict = useMemo(() => {
+    if (!activeTimelinePreview) return false;
+    return exceedsOverlapLimit([
+      ...previewBaseEntries,
       {
-        id: ARCHIVE_DROP_PREVIEW_ID,
-        start: activeArchiveDropPreview.start,
-        end: activeArchiveDropPreview.end,
-        startMin: activeArchiveDropPreview.startMinute,
-        endMin: activeArchiveDropPreview.endMinute,
-        title: activeArchiveDropPreview.title
+        start: activeTimelinePreview.start,
+        end: activeTimelinePreview.end
       }
     ]);
-  }, [dayTimedEntries, activeArchiveDropPreview]);
+  }, [previewBaseEntries, activeTimelinePreview]);
+  const previewOverlapLayout = useMemo(() => {
+    if (!activeTimelinePreview) return overlapLayout;
+    if (isPreviewOverflowConflict) return layoutOverlaps(previewBaseEntries);
+    return layoutOverlaps([
+      ...previewBaseEntries,
+      {
+        id: TIMELINE_DROP_PREVIEW_ID,
+        start: activeTimelinePreview.start,
+        end: activeTimelinePreview.end,
+        startMin: activeTimelinePreview.startMinute,
+        endMin: activeTimelinePreview.endMinute,
+        title: activeTimelinePreview.title
+      }
+    ]);
+  }, [previewBaseEntries, overlapLayout, activeTimelinePreview, isPreviewOverflowConflict]);
   const maxOverlapCols = useMemo(() => {
     let maxCols = 1;
-    for (const placement of Object.values(overlapLayout)) {
-      if (!placement.hidden) maxCols = Math.max(maxCols, Math.min(placement.columns || 1, 3));
+    for (const layoutMap of [overlapLayout, previewOverlapLayout]) {
+      for (const placement of Object.values(layoutMap)) {
+        if (!placement.hidden) maxCols = Math.max(maxCols, Math.min(placement.columns || 1, 3));
+      }
     }
     return maxCols;
-  }, [overlapLayout]);
+  }, [overlapLayout, previewOverlapLayout]);
   const gridMinWidth = maxOverlapCols > 1 ? `max(100%, ${58 + maxOverlapCols * 220}px)` : "100%";
   dayTimedEntriesRef.current = dayTimedEntries;
   const conflictingCalendarIds = useMemo(() => {
@@ -471,7 +518,65 @@ export default function ActivityDayView({
   const weekdayText = day.toLocaleDateString(locale, { weekday: "long" });
   const monthYearText = day.toLocaleDateString(locale, { month: "long", year: "numeric" });
 
+  const timelinePreviewMetrics = useMemo(() => {
+    if (!activeTimelinePreview) return null;
+    const topPx = (activeTimelinePreview.startMinute / 60) * hourHeight;
+    const heightPx = Math.max(
+      24,
+      ((activeTimelinePreview.endMinute - activeTimelinePreview.startMinute) / 60) * hourHeight - 2
+    );
+    const previewPlacement = previewOverlapLayout[TIMELINE_DROP_PREVIEW_ID] || {
+      column: 0,
+      columns: isPreviewOverflowConflict ? 3 : 1,
+      span: 1,
+      stackIndex: isPreviewOverflowConflict ? 2 : 0,
+      hidden: isPreviewOverflowConflict
+    };
+    const isOverflowConflict = Boolean(isPreviewOverflowConflict || previewPlacement.hidden);
+    const visibleCols = Math.min(Math.max(previewPlacement.columns || 1, 1), 3);
+    const stackIndex = isOverflowConflict ? visibleCols - 1 : (previewPlacement.stackIndex || 0);
+    const colSpan = isOverflowConflict
+      ? 1
+      : Math.min(visibleCols - stackIndex, Math.max(1, previewPlacement.span || 1));
+    const baseColWidth = 100 / visibleCols;
+    const colWidth = baseColWidth * colSpan;
+    const leftPct = stackIndex * baseColWidth;
+    return {
+      topPx,
+      heightPx,
+      isCompact: heightPx < 44,
+      isOverflowConflict,
+      colWidth,
+      leftPct
+    };
+  }, [activeTimelinePreview, hourHeight, previewOverlapLayout, isPreviewOverflowConflict]);
+
+  const activeTimelinePointer = activeTimelineMovePreview
+    ? { x: scheduleDrag.activeDrag?.clientX, y: scheduleDrag.activeDrag?.clientY }
+    : activeArchiveDropPreview
+      ? { x: archiveDrop.dragCursor?.x, y: archiveDrop.dragCursor?.y }
+      : null;
+
+  const pointerInTimelinePreviewBox = Boolean(
+    timelinePreviewMetrics &&
+    activeTimelinePointer &&
+    Number.isFinite(activeTimelinePointer.x) &&
+    Number.isFinite(activeTimelinePointer.y) &&
+    isPointInTimelinePreviewBox(activeTimelinePointer.x, activeTimelinePointer.y, {
+      canvasRect: canvasRef.current?.getBoundingClientRect?.(),
+      scrollRect: gridScrollRef.current?.getBoundingClientRect?.(),
+      topPx: timelinePreviewMetrics.topPx,
+      heightPx: timelinePreviewMetrics.heightPx,
+      leftPct: timelinePreviewMetrics.leftPct,
+      colWidth: timelinePreviewMetrics.colWidth
+    })
+  );
+
   const dragMode = scheduleDrag.activeDrag?.mode || null;
+  const hideTimelineDragGhost = Boolean(
+    (activeTimelineMovePreview && pointerInTimelinePreviewBox) ||
+    (scheduleDrag.activeDrag?.isOverArchive && isPointerInArchiveSlot)
+  );
 
   return (
     <div className={`activity-day-view${isResizingArchive ? " is-resizing-archive" : ""}${dragMode ? " is-dragging-event" : ""}${dragMode && dragMode !== "move" ? " is-resizing-event" : ""}${scheduleDrag.activeDrag?.isDetachedToCursor ? " is-detached-drag" : ""}`}>
@@ -583,18 +688,37 @@ export default function ActivityDayView({
                     type="button"
                     className={`activity-day-view-agenda-item${isOngoing ? " is-ongoing" : ""}${selectedActivityIds?.has(entry.calendarId) ? " is-series-selected" : ""}`}
                     style={{ "--block-color": entry.color.border }}
+                    onPointerDown={(event) => {
+                      if (entry.isLocked && (event.button === 0 || event.pointerType !== "mouse")) {
+                        setLockedAgendaShimmer((current) => ({
+                          id: entry.segmentId,
+                          key: (current?.key || 0) + 1
+                        }));
+                      }
+                    }}
                     onClick={(event) => handleOpenActivity(event, entry)}
                     onContextMenu={(event) => onOpenContextMenu?.(event, entry)}
                   >
-                    <span className="activity-day-view-agenda-dot" aria-hidden="true" />
+                    {entry.isLocked && lockedAgendaShimmer?.id === entry.segmentId && (
+                      <span
+                        key={lockedAgendaShimmer.key}
+                        className="activity-day-view-lock-shimmer"
+                        onAnimationEnd={() => setLockedAgendaShimmer(null)}
+                        aria-hidden="true"
+                      />
+                    )}
                     <span className="activity-day-view-agenda-main">
+                      <span className="activity-day-view-agenda-meta">
+                        <span className="activity-day-view-agenda-dot" aria-hidden="true" />
+                        <small>
+                          {formatTime(entry.start, language)}–{formatTime(entry.end, language)}
+                          {isOngoing && " · กำลังทำอยู่"}
+                        </small>
+                      </span>
                       <strong>
                         {entry.isLocked ? "🔒 " : ""}
                         {entry.title}
                       </strong>
-                      <small>
-                        {formatTime(entry.start, language)}–{formatTime(entry.end, language)}
-                      </small>
                     </span>
                   </button>
                 </li>
@@ -605,7 +729,7 @@ export default function ActivityDayView({
         </aside>
 
         <div
-          className={`activity-day-view-schedule${archiveDrop.isScheduleDropActive ? " is-archive-drop-target" : ""}`}
+          className={`activity-day-view-schedule${archiveDrop.isScheduleDropActive || activeTimelineMovePreview ? " is-archive-drop-target" : ""}`}
           onDragEnter={archiveDrop.handleScheduleDragEnter}
           onDragOver={archiveDrop.handleScheduleDragOver}
           onDragLeave={archiveDrop.handleScheduleDragLeave}
@@ -621,6 +745,7 @@ export default function ActivityDayView({
             </div>
           )}
           <DayViewTabs
+            barRef={scheduleBarRef}
             tabKeys={openTabKeys}
             activeKey={activeTabKey}
             todayKey={todayTabKey}
@@ -675,7 +800,12 @@ export default function ActivityDayView({
                 )}
 
                 {dayTimedEntries.map((entry) => {
-                  const placement = overlapLayout[entry.id] || {
+                  const isMoveDraggingThis = Boolean(
+                    scheduleDrag.activeDrag?.id === entry.calendarId && scheduleDrag.activeDrag?.mode === "move"
+                  );
+                  if (isMoveDraggingThis && activeTimelineMovePreview) return null;
+                  const activeLayoutMap = isMoveDraggingThis ? overlapLayout : previewOverlapLayout;
+                  const placement = activeLayoutMap[entry.id] || {
                     column: 0,
                     columns: 1,
                     stackIndex: 0,
@@ -685,6 +815,9 @@ export default function ActivityDayView({
                   };
                   if (placement.hidden) return null;
                   const isDirty = Boolean(entry.isStagedArchive || entry.isStagedDuplicate || scheduleDrag.draftTimes.has(entry.calendarId));
+                  const isResizeDraggingThis = Boolean(
+                    scheduleDrag.activeDrag?.id === entry.calendarId && scheduleDrag.activeDrag?.mode !== "move"
+                  );
                   return (
                     <DayViewEventBlock
                       key={entry.segmentId}
@@ -694,10 +827,11 @@ export default function ActivityDayView({
                       language={language}
                       isSelected={Boolean(selectedActivityIds?.has(entry.calendarId))}
                       isDirty={isDirty}
-                      isDragging={scheduleDrag.activeDrag?.id === entry.calendarId}
+                      isDragging={isResizeDraggingThis}
+                      isDragOrigin={isMoveDraggingThis}
                       dragMode={scheduleDrag.activeDrag?.id === entry.calendarId ? scheduleDrag.activeDrag.mode : null}
                       isConflicting={Boolean(
-                        (scheduleDrag.activeDrag?.id === entry.calendarId && scheduleDrag.activeDrag?.isConflicting) ||
+                        (isResizeDraggingThis && scheduleDrag.activeDrag?.isConflicting) ||
                         (isDirty && conflictingCalendarIds.has(entry.calendarId))
                       )}
                       isSaving={Boolean(scheduleDrag.savingIds.has(entry.calendarId) || archiveDrop.savingStagedIds.has(entry.calendarId) || savingStagedDuplicateIds?.has(entry.calendarId))}
@@ -735,27 +869,23 @@ export default function ActivityDayView({
                   );
                 })()}
 
-                {activeArchiveDropPreview && (() => {
-                  const preview = activeArchiveDropPreview;
-                  const topPx = (preview.startMinute / 60) * hourHeight;
-                  const heightPx = Math.max(24, ((preview.endMinute - preview.startMinute) / 60) * hourHeight - 2);
-                  const isCompact = heightPx < 44;
+                {activeTimelinePreview && timelinePreviewMetrics && (() => {
+                  const preview = activeTimelinePreview;
+                  const {
+                    topPx,
+                    heightPx,
+                    isCompact,
+                    isOverflowConflict,
+                    colWidth,
+                    leftPct
+                  } = timelinePreviewMetrics;
                   const previewBucket = Math.floor(preview.start.getTime() / 60000);
                   const isSameStartConflict = dayTimedEntries.some(
-                    (entry) => Math.floor(entry.start.getTime() / 60000) === previewBucket
+                    (entry) =>
+                      entry.calendarId !== preview.excludedEntryId &&
+                      Math.floor(entry.start.getTime() / 60000) === previewBucket
                   );
-                  const previewPlacement = overlapLayout[ARCHIVE_DROP_PREVIEW_ID] || {
-                    column: 0,
-                    columns: 1,
-                    stackIndex: 0,
-                    hidden: false
-                  };
-                  const isOverflowConflict = Boolean(previewPlacement.hidden);
                   const isPreviewConflicting = isSameStartConflict || isOverflowConflict;
-                  const visibleCols = Math.min(Math.max(previewPlacement.columns || 1, 1), 3);
-                  const colWidth = 100 / visibleCols;
-                  const stackIndex = isOverflowConflict ? visibleCols - 1 : (previewPlacement.stackIndex || 0);
-                  const leftPct = stackIndex * colWidth;
                   return (
                     <>
                       <div
@@ -811,16 +941,20 @@ export default function ActivityDayView({
             language={language}
             draggingArchiveId={archiveDrop.draggingArchiveId}
             dragCursor={archiveDrop.dragCursor}
+            hideGhost={Boolean(activeArchiveDropPreview && pointerInTimelinePreviewBox)}
             ghostPlacement="pointer"
             ghostAccentFallback="#16a34a"
             onCardDragStart={(event, item) => archiveDrop.handleCardDragStart(event, item)}
             onCardDragEnd={archiveDrop.handleCardDragEnd}
+            onDropSlotPointerChange={setIsPointerInArchiveSlot}
             externalIncomingDrag={scheduleDrag.activeDrag?.isOverArchive ? {
               title: scheduleDrag.activeDrag.title,
               color: scheduleDrag.activeDrag.color || "#16a34a",
               start: scheduleDrag.activeDrag.origStart,
               end: scheduleDrag.activeDrag.origEnd,
               insertIndex: scheduleDrag.activeDrag.archiveInsertIndex ?? 0,
+              clientX: scheduleDrag.activeDrag.clientX,
+              clientY: scheduleDrag.activeDrag.clientY,
               showReceiveHint: true
             } : null}
             expandOnReceive
@@ -843,9 +977,9 @@ export default function ActivityDayView({
         />
       )}
 
-      {scheduleDrag.activeDrag?.isDetachedToCursor && (
+      {scheduleDrag.activeDrag?.mode === "move" && (
         <div
-          className="activity-day-view-drag-ghost"
+          className={`activity-day-view-drag-ghost${hideTimelineDragGhost ? " is-hidden-in-preview" : ""}`}
           style={{
             left: `${scheduleDrag.activeDrag.clientX - scheduleDrag.activeDrag.dragCardWidth / 2}px`,
             top: `${scheduleDrag.activeDrag.clientY - scheduleDrag.activeDrag.dragCardHeight / 2}px`,

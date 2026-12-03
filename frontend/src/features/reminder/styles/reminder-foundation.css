@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@400;500&family=Roboto+Mono:wght@500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Roboto+Mono:wght@500&display=swap');
 
         * { box-sizing: border-box; }
 
@@ -42,7 +42,7 @@
           --g-toggle-off: #bdc1c6;
           --g-major-hour-tint: rgba(248, 249, 250, 0.6);
 
-          font-family: 'Google Sans', 'Roboto', -apple-system, sans-serif;
+          font-family: var(--font-sans, 'Noto Sans Thai', sans-serif);
           display: flex;
           flex-direction: column;
           height: 100vh;
