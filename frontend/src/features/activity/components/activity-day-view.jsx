@@ -943,7 +943,7 @@ export default function ActivityDayView({
             dragCursor={archiveDrop.dragCursor}
             hideGhost={Boolean(activeArchiveDropPreview && pointerInTimelinePreviewBox)}
             ghostPlacement="pointer"
-            ghostAccentFallback="#16a34a"
+            ghostAccentFallback="#1c1b18"
             onCardDragStart={(event, item) => archiveDrop.handleCardDragStart(event, item)}
             onCardDragEnd={archiveDrop.handleCardDragEnd}
             onDropSlotPointerChange={setIsPointerInArchiveSlot}
