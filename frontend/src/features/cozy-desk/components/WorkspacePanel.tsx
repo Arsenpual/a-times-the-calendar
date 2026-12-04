@@ -4,11 +4,13 @@ import {
   MinaKnowledgeFollowUps,
   StructuredResponse,
 } from './WorkspaceSubcomponents';
+import { MinaActivityDraftCard } from './MinaActivityDraftCard';
 import { useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   BookOpen,
   BookmarkPlus,
+  CalendarPlus,
   Check,
   Copy,
   Download,
@@ -24,6 +26,7 @@ import {
 import type {
   AssistantMood,
   ChatMessage,
+  CozyActivityDraft,
   SavedDraft,
   TaskAssistantId,
   WorkMode,
@@ -62,6 +65,8 @@ interface WorkspacePanelProps {
   ) => Promise<void>;
   onCancelChatTask: (messageId: string) => void;
   onSaveToDrive?: (payload: { content: string; title?: string; assistantName: string }) => void;
+  onOpenActivityDraftForm?: (draft: CozyActivityDraft) => void;
+  onConfirmActivityPlan?: (drafts: CozyActivityDraft[]) => Promise<unknown>;
   onOpenPinboard: () => void;
   onCloseWorkspace: () => void;
 }
@@ -75,7 +80,7 @@ const WORK_MODES: Array<{
 }> = [
   {
     id: 'qa',
-    label: 'ถาม-ตอบช่วยงาน',
+    label: 'ถาม-ตอบ',
     icon: MessageCircle,
     placeholder: 'ถามเรื่องงาน เช็ค/สรุป Google Tasks หรือสั่งเพิ่มงานใหม่...',
     starters: [
@@ -85,24 +90,29 @@ const WORK_MODES: Array<{
     ],
   },
   {
+    id: 'activity',
+    label: 'สร้างกิจกรรม',
+    icon: CalendarPlus,
+    placeholder: 'บอกกิจกรรม วันเวลา หรือให้มีน่าช่วยหาเวลาว่างลงปฏิทิน...',
+    starters: [
+      'พรุ่งนี้ 09:00 ประชุมวางแผนงาน 1 ชั่วโมง',
+      'หาเวลาว่าง 1 ชั่วโมงพรุ่งนี้สำหรับออกกำลังกาย',
+      'ช่วยวางแผนอ่านหนังสือ 2 ชั่วโมง และทำสรุป 1 ชั่วโมง วันพรุ่งนี้',
+    ],
+  },
+  {
     id: 'brainstorm',
     label: 'คิดไอเดีย',
     icon: Lightbulb,
     placeholder: 'บอกโจทย์หรือหัวข้อที่อยากให้มีน่าช่วยระดมสมอง...',
-    starters: [
-      'ช่วยคิดไอเดียฟีเจอร์เสริมสำหรับเกม 2D จำลองบ้านในเวอร์ชันถัดไป 5 อย่าง',
-      'ช่วยระดมไอเดียหัวข้อบทความสั้นๆ สำหรับคนทำงานสายสร้างสรรค์',
-    ],
+    starters: [],
   },
   {
     id: 'draft',
     label: 'ร่างเอกสาร',
     icon: FileText,
     placeholder: 'ระบุประเภทเอกสาร เช่น อีเมล โครงร่างงาน หรือสรุปประชุม...',
-    starters: [
-      'ช่วยร่างอีเมลอัปเดตความคืบหน้าโปรเจกต์ให้ทีมแบบสุภาพ กระชับ ชัดเจน',
-      'ช่วยร่างโครงร่างเอกสารสรุปแนวคิด Prototype สำหรับนำเสนอใน 1 หน้า',
-    ],
+    starters: [],
   },
 ];
 
@@ -128,6 +138,8 @@ export function WorkspacePanel({
   onConfirmChatTask,
   onCancelChatTask,
   onSaveToDrive,
+  onOpenActivityDraftForm,
+  onConfirmActivityPlan,
   onOpenPinboard,
   onCloseWorkspace,
 }: WorkspacePanelProps) {
@@ -322,7 +334,7 @@ export function WorkspacePanel({
         <>
           {/* Work Mode Selector */}
           <div className="shrink-0 border-b border-[#E8DFD3] bg-[#FAF6F0] px-5 py-3">
-            <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-[#EFE7DC] p-1">
+            <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-[#EFE7DC] p-1 sm:grid-cols-4">
               {WORK_MODES.map((mode) => {
                 const Icon = mode.icon;
                 const active = workMode === mode.id;
@@ -367,22 +379,24 @@ export function WorkspacePanel({
                   onSelectQuestion={onSendGeneralQuestion}
                 />
 
-                <div className="space-y-2">
-                  <p className="text-xs font-medium text-[#7A6D62]">
-                    ตัวอย่างคำสั่งสำหรับโหมดนี้
-                  </p>
-                  {currentModeConfig.starters.map((promptText) => (
-                    <button
-                      key={promptText}
-                      type="button"
-                      onClick={() => onSendMessage(promptText)}
-                      disabled={isStreaming}
-                      className="block w-full cursor-pointer rounded-xl border border-[#E2D9CC] bg-white px-4 py-3 text-left text-sm leading-snug text-[#3D342D] transition-colors duration-150 hover:border-[#D97736] hover:bg-[#FFFDF9] disabled:opacity-50"
-                    >
-                      {promptText}
-                    </button>
-                  ))}
-                </div>
+                {currentModeConfig.starters.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-xs font-medium text-[#7A6D62]">
+                      ตัวอย่างคำสั่งสำหรับโหมดนี้
+                    </p>
+                    {currentModeConfig.starters.map((promptText) => (
+                      <button
+                        key={promptText}
+                        type="button"
+                        onClick={() => onSendMessage(promptText)}
+                        disabled={isStreaming}
+                        className="block w-full cursor-pointer rounded-xl border border-[#E2D9CC] bg-white px-4 py-3 text-left text-sm leading-snug text-[#3D342D] transition-colors duration-150 hover:border-[#D97736] hover:bg-[#FFFDF9] disabled:opacity-50"
+                      >
+                        {promptText}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
@@ -456,6 +470,19 @@ export function WorkspacePanel({
                           questions={msg.followUpQuestions ?? []}
                           disabled={isStreaming}
                           onSelectQuestion={onSendGeneralQuestion}
+                        />
+                      )}
+
+                    {!isUser &&
+                      (msg.activityDraft ||
+                        Boolean(msg.activityScheduleOptions?.length) ||
+                        Boolean(msg.activityPlanDrafts?.length)) && (
+                        <MinaActivityDraftCard
+                          draft={msg.activityDraft}
+                          scheduleOptions={msg.activityScheduleOptions}
+                          planDrafts={msg.activityPlanDrafts}
+                          onOpenActivityDraftForm={onOpenActivityDraftForm}
+                          onConfirmActivityPlan={onConfirmActivityPlan}
                         />
                       )}
 

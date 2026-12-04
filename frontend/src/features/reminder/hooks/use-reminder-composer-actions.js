@@ -89,7 +89,12 @@ export function useReminderComposerActions({
   };
 
   const deleteReminder = (reminderId) => {
-    updateReminders((prev) => prev.filter((r) => r.id !== reminderId));
+    updateReminders((prev) => prev.filter((r) => r.id !== reminderId && r.sourceReminderId !== reminderId));
+    if (editingId === reminderId) {
+      setEditingId(null);
+      setDraft(createBlankDraft());
+      setIsComposerOpen(false);
+    }
   };
 
   const deleteEditingReminder = () => {

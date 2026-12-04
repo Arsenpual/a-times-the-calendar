@@ -143,13 +143,19 @@ export function useDueReminders({
           if (!areTelegramNotificationsEnabled(firebaseUser?.uid) || sentTelegramReminderKeysRef.current.has(key)) return;
           const existing = pendingTelegramRemindersRef.current.get(key);
           pendingTelegramRemindersRef.current.set(key, {
+            reminderId: r.id,
             title: formattedTitle,
             notificationKind: "reminder",
             nextRetryAt: existing?.nextRetryAt || 0,
             attempts: existing?.attempts || 0
           });
         });
+        const activeReminderIds = new Set(reminders.filter((r) => r.enabled && !r.completedAt).map((r) => r.id));
         for (const [key, delivery] of pendingTelegramRemindersRef.current) {
+          if (delivery.reminderId && !activeReminderIds.has(delivery.reminderId)) {
+            pendingTelegramRemindersRef.current.delete(key);
+            continue;
+          }
           if (sentTelegramReminderKeysRef.current.has(key) || sendingTelegramReminderKeysRef.current.has(key)) continue;
           if (delivery.nextRetryAt && now < delivery.nextRetryAt) continue;
           sendingTelegramReminderKeysRef.current.add(key);

@@ -329,6 +329,7 @@
         }
 
         .reminder-active-buffer-slot {
+          position: relative;
           display: grid;
           grid-template-rows: 29px minmax(11px, auto);
           align-items: center;
@@ -337,6 +338,35 @@
           gap: 2px;
           width: var(--reminder-buffer-slot-width);
           min-width: var(--reminder-buffer-slot-width);
+        }
+
+        .reminder-buffer-slot-dismiss {
+          position: absolute;
+          top: -4px;
+          right: -2px;
+          width: 16px;
+          height: 16px;
+          padding: 0;
+          border: 1px solid var(--g-outline);
+          border-radius: 999px;
+          background: var(--g-surface);
+          color: var(--g-on-surface-variant);
+          font-size: 10px;
+          line-height: 1;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+        }
+
+        .reminder-buffer-slot-dismiss:hover {
+          background: var(--g-red-light, #fce8e6);
+          border-color: var(--g-red-dark, #c5221f);
+          color: var(--g-red-dark, #c5221f);
+        }
+
+        .reminder-buffer-dismiss-btn {
+          flex-shrink: 0;
         }
 
         .reminder-active-buffer-slot--countdown { grid-column: 1; }

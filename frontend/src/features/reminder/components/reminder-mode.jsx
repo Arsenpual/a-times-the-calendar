@@ -159,7 +159,7 @@ export default function ReminderDashboard({
   });
 
   const {
-    triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, toggleReminder
+    triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, toggleReminder, dismissEventAnchorBuffer
   } = useReminderActions({
     updateReminders,
     onWarning: (message) => window.alert(message)
@@ -281,6 +281,7 @@ export default function ReminderDashboard({
       onCloseMenu={closeCardMenu}
       onMarkCompleted={markCompleted}
       onDelete={deleteReminder}
+      onDismissEventAnchorBuffer={dismissEventAnchorBuffer}
     />
   );
   const topbarNode = (

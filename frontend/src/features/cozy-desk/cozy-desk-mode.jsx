@@ -102,6 +102,7 @@ export default function CozyDeskMode({
   activityCategoryMap = {},
   calendarAccessToken = null,
   telegramMessages = [],
+  cozyActivityAssistantBridge = null,
   cozyReminderBridge = null,
   onSwitchToActivityMode,
   onSwitchToReminderMode,
@@ -149,6 +150,7 @@ export default function CozyDeskMode({
             activityCategoryMap={activityCategoryMap}
             calendarAccessToken={calendarAccessToken}
             telegramMessages={telegramMessages}
+            cozyActivityAssistantBridge={cozyActivityAssistantBridge}
             cozyReminderBridge={cozyReminderBridge}
             onSwitchToActivityMode={onSwitchToActivityMode}
             onSwitchToReminderMode={onSwitchToReminderMode}

@@ -1,18 +1,12 @@
 import { useCallback, useEffect } from 'react';
 import type { ChatMessage, SavedDraft, WorkMode } from '../types/game';
-import {
-  fetchGmailUnreadStatus,
-  GmailApiError,
-} from '../api/gmailApi';
+import { fetchGmailUnreadStatus, GmailApiError } from '../api/gmailApi';
 import { buildMinaTaskNotes } from '../lib/minaTaskScheduler';
 import { soundEngine } from '../lib/sound';
-import {
-  createTask,
-  fetchAllTaskListsWithTasks,
-  GoogleTasksApiError,
-} from '../api/tasksApi';
+import { createTask, fetchAllTaskListsWithTasks, GoogleTasksApiError } from '../api/tasksApi';
 import { cozyApiFetch } from '../api/cozyApi';
 import { executeMinaGeneralQuestion } from '../api/productKnowledgeApi';
+import { executeMinaActivityCreation } from '../lib/minaActivityCreator';
 import { summarizeMinaTask } from '../lib/cozyDeskDefaults';
 
 export function useCozyAssistantStreaming(ctx: any) {
@@ -59,6 +53,7 @@ export function useCozyAssistantStreaming(ctx: any) {
     workMode,
     isStreaming,
     setDrafts,
+    cozyActivityAssistantBridge,
   } = ctx;
 
   const syncGmailUnreadStatus = useCallback(
@@ -698,17 +693,18 @@ export function useCozyAssistantStreaming(ctx: any) {
     [showMinaBubble]
   );
 
+  const runActivityCreation = (text: string, history: ChatMessage[]) =>
+    void executeMinaActivityCreation({
+      text, history, bridge: cozyActivityAssistantBridge,
+      setMessages, setIsStreaming, setApiError, setAssistantMood, showMinaBubble,
+    });
+
   const handleSendMessage = (text: string) => {
     soundEngine.playMessageSent();
-    const userMsg: ChatMessage = {
-      id: `user-${Date.now()}`,
-      role: 'user',
-      content: text,
-      mode: workMode,
-      createdAt: Date.now(),
-    };
+    const userMsg: ChatMessage = { id: `user-${Date.now()}`, role: 'user', content: text, mode: workMode, createdAt: Date.now() };
     const nextHistory = [...messages, userMsg];
     setMessages(nextHistory);
+    if (workMode === 'activity' && cozyActivityAssistantBridge) return runActivityCreation(text, nextHistory);
     void streamAssistantResponse(nextHistory, workMode);
   };
 
@@ -721,19 +717,19 @@ export function useCozyAssistantStreaming(ctx: any) {
 
   const handleRetryLast = () => {
     if (isStreaming || messages.length === 0) return;
-    // Retry from last user message
     const lastUserIdx = [...messages].reverse().findIndex((m) => m.role === 'user');
     if (lastUserIdx === -1) return;
-    const actualIdx = messages.length - 1 - lastUserIdx;
-    const trimmedHistory = messages.slice(0, actualIdx + 1);
+    const trimmedHistory = messages.slice(0, messages.length - lastUserIdx);
     const lastUserMsg = trimmedHistory[trimmedHistory.length - 1];
     setMessages(trimmedHistory);
     if (lastUserMsg?.source === 'knowledge') {
-      void executeMinaGeneralQuestion({
+      return void executeMinaGeneralQuestion({
         question: lastUserMsg.content, workMode, isStreaming, skipUserMessage: true,
         abortControllerRef, setMessages, setIsStreaming, setApiError, setAssistantMood, showMinaBubble,
       });
-      return;
+    }
+    if (lastUserMsg?.mode === 'activity' && cozyActivityAssistantBridge) {
+      return runActivityCreation(lastUserMsg.content, trimmedHistory);
     }
     void streamAssistantResponse(trimmedHistory, workMode);
   };

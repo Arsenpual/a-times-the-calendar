@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { REMINDER_TYPE, computeNextDueAt, initializeEventAnchorSchedule } from "../lib/reminder-due-logic.js";
+import { REMINDER_TYPE, advanceEventAnchorSchedule, computeNextDueAt, initializeEventAnchorSchedule } from "../lib/reminder-due-logic.js";
 import { logReminderEvent } from "../lib/reminder-telemetry.js";
 
 /** Runtime commands for a reminder card. UI components only invoke these actions. */
@@ -62,5 +62,39 @@ export function useReminderActions({ updateReminders, onWarning }) {
     }));
   }, [onWarning, updateReminders]);
 
-  return { triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, toggleReminder };
+  const dismissEventAnchorBuffer = useCallback((reminderId, phase) => {
+    const now = Date.now();
+    updateReminders((previous) => previous.map((reminder) => {
+      if (reminder.id !== reminderId) return reminder;
+      if (phase === "countdown") {
+        const primaryAt = Number.isFinite(reminder.eventAnchorPrimaryDueAt)
+          ? reminder.eventAnchorPrimaryDueAt
+          : reminder.nextDueAt;
+        if (!Number.isFinite(primaryAt)) return reminder;
+        return {
+          ...reminder,
+          eventAnchorDismissedCountdownAt: primaryAt,
+          ...(reminder.eventAnchorNotificationPhase === "countdown"
+            ? { eventAnchorNotificationPhase: "main", nextDueAt: primaryAt }
+            : {})
+        };
+      }
+      if (phase === "stopwatch") {
+        const primaryAt = Number.isFinite(reminder.eventAnchorStartedAt)
+          ? reminder.eventAnchorStartedAt
+          : (Number.isFinite(reminder.nextDueAt) && reminder.nextDueAt <= now ? reminder.nextDueAt : null);
+        const nextSchedule = reminder.eventAnchorNotificationPhase === "stopwatch"
+          ? advanceEventAnchorSchedule(reminder, now)
+          : {};
+        return {
+          ...reminder,
+          ...(Number.isFinite(primaryAt) ? { eventAnchorDismissedStopwatchAt: primaryAt } : {}),
+          ...nextSchedule
+        };
+      }
+      return reminder;
+    }));
+  }, [updateReminders]);
+
+  return { triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, toggleReminder, dismissEventAnchorBuffer };
 }

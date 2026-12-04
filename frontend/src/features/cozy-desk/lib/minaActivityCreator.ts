@@ -1,0 +1,105 @@
+import type { Dispatch, SetStateAction } from 'react';
+import type {
+  AssistantMood,
+  ChatMessage,
+  CozyActivityAssistantBridge,
+  CozyActivityDraft,
+} from '../types/game';
+import { soundEngine } from './sound';
+
+function isValidActivityDraft(draft: CozyActivityDraft | null | undefined): draft is CozyActivityDraft {
+  if (!draft || typeof draft.title !== 'string' || !draft.title.trim()) return false;
+  if (typeof draft.startLocal !== 'string' || typeof draft.endLocal !== 'string') return false;
+  const start = new Date(draft.startLocal);
+  const end = new Date(draft.endLocal);
+  return Number.isFinite(start.getTime()) && Number.isFinite(end.getTime()) && end > start;
+}
+
+export async function executeMinaActivityCreation({
+  text,
+  history,
+  bridge,
+  setMessages,
+  setIsStreaming,
+  setApiError,
+  setAssistantMood,
+  showMinaBubble,
+}: {
+  text: string;
+  history: ChatMessage[];
+  bridge: CozyActivityAssistantBridge;
+  setMessages: Dispatch<SetStateAction<ChatMessage[]>>;
+  setIsStreaming: Dispatch<SetStateAction<boolean>>;
+  setApiError: Dispatch<SetStateAction<string | null>>;
+  setAssistantMood: Dispatch<SetStateAction<AssistantMood>>;
+  showMinaBubble: (text: string, durationMs?: number) => void;
+}): Promise<void> {
+  setIsStreaming(true);
+  setApiError(null);
+  setAssistantMood('thinking');
+
+  try {
+    const compactHistory = history
+      .filter((m) => m.mode === 'activity' && (m.role === 'user' || m.role === 'assistant') && m.content.trim())
+      .slice(-12)
+      .map((m) => ({
+        role: m.role as 'user' | 'assistant',
+        text: m.content.trim(),
+      }));
+
+    if (compactHistory.at(-1)?.role === 'user' && compactHistory.at(-1)?.text === text.trim()) {
+      compactHistory.pop();
+    }
+
+    const result = await bridge.continueActivityConversation(text.trim(), compactHistory);
+    const readyDraft = result.ready && isValidActivityDraft(result.draft) ? result.draft : undefined;
+    const scheduleOptions = Array.isArray(result.scheduling?.options)
+      ? result.scheduling.options.filter((opt) => opt?.startLocal && opt?.endLocal)
+      : [];
+    const planDrafts = Array.isArray(result.planning?.drafts)
+      ? result.planning.drafts.filter((draft) => isValidActivityDraft(draft))
+      : [];
+
+    const replyText =
+      String(result.reply || '').trim() ||
+      (readyDraft
+        ? `เตรียมร่างกิจกรรม "${readyDraft.title}" ให้แล้วครับ ตรวจสอบและกดบันทึกในฟอร์มได้เลย`
+        : 'รับทราบครับ บอกรายละเอียดวันเวลาเพิ่มเติมได้เลยนะครับ');
+
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `assistant-activity-${Date.now()}`,
+        role: 'assistant',
+        content: replyText,
+        mode: 'activity',
+        createdAt: Date.now(),
+        source: result.source === 'deterministic' || result.source === 'knowledge' ? 'knowledge' : 'ai',
+        ...(readyDraft ? { activityDraft: readyDraft } : {}),
+        ...(scheduleOptions.length > 0 ? { activityScheduleOptions: scheduleOptions } : {}),
+        ...(planDrafts.length > 0 ? { activityPlanDrafts: planDrafts } : {}),
+      },
+    ]);
+
+    soundEngine.playMessageReceived();
+    setAssistantMood('speaking');
+
+    if (readyDraft) {
+      bridge.openActivityDraftForm(readyDraft);
+      showMinaBubble('เปิดฟอร์มร่างกิจกรรมให้ตรวจสอบแล้วครับ!', 4200);
+    } else if (planDrafts.length > 0) {
+      showMinaBubble(`จัดแผนให้ ${planDrafts.length} กิจกรรมแล้ว กดบันทึกได้เลยครับ`, 4200);
+    } else if (scheduleOptions.length > 0) {
+      showMinaBubble('มีช่วงเวลาว่างให้เลือกแล้ว กดเลือกได้เลยครับ', 4200);
+    } else {
+      showMinaBubble('เรียบร้อยครับ ลองดูรายละเอียดในแชทได้เลย', 3500);
+    }
+  } catch (err) {
+    setApiError(
+      err instanceof Error ? err.message : 'ไม่สามารถร่างกิจกรรมได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง'
+    );
+    setAssistantMood('idle');
+  } finally {
+    setIsStreaming(false);
+  }
+}

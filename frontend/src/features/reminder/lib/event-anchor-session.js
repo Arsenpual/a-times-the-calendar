@@ -25,7 +25,13 @@ export function deriveEventAnchorSessions(reminders, now = Date.now()) {
       ? source.eventAnchorPrimaryDueAt
       : source.nextDueAt;
 
-    if (source.enabled && !source.completedAt && countdownMinutes && Number.isFinite(nextPrimaryAt)) {
+    if (
+      source.enabled &&
+      !source.completedAt &&
+      countdownMinutes &&
+      Number.isFinite(nextPrimaryAt) &&
+      source.eventAnchorDismissedCountdownAt !== nextPrimaryAt
+    ) {
       const startedAt = nextPrimaryAt - countdownMinutes * MINUTE_MS;
       if (startedAt <= now && now < nextPrimaryAt) {
         derived.push({
@@ -47,7 +53,11 @@ export function deriveEventAnchorSessions(reminders, now = Date.now()) {
     }
 
     const primaryAt = sourceOccurrenceAt(source, now);
-    if (stopwatchMinutes && Number.isFinite(primaryAt)) {
+    if (
+      stopwatchMinutes &&
+      Number.isFinite(primaryAt) &&
+      source.eventAnchorDismissedStopwatchAt !== primaryAt
+    ) {
       const endsAt = primaryAt + stopwatchMinutes * MINUTE_MS;
       if (primaryAt <= now && now < endsAt) {
         derived.push({

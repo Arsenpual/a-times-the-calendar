@@ -61,7 +61,7 @@ import {
 } from './hooks/useGrandfatherClockActivities';
 import { useRoomNotebookReminders } from './hooks/useRoomNotebookReminders';
 import { useTelegramMinaNotifications } from './hooks/useTelegramMinaNotifications';
-import type { TelegramMirrorMessage } from './types/game';
+import type { CozyActivityAssistantBridge, TelegramMirrorMessage } from './types/game';
 
 export interface CozyDeskAppProps {
   isVisible?: boolean;
@@ -72,6 +72,7 @@ export interface CozyDeskAppProps {
   activityCategoryMap?: Record<string, string>;
   calendarAccessToken?: string | null;
   telegramMessages?: TelegramMirrorMessage[];
+  cozyActivityAssistantBridge?: CozyActivityAssistantBridge | null;
   onSwitchToActivityMode?: () => void;
   cozyReminderBridge?: CozyReminderBridge | null;
   onSwitchToReminderMode?: () => void;
@@ -88,6 +89,7 @@ export default function CozyDeskApp({
   activityCategoryMap,
   calendarAccessToken = null,
   telegramMessages = [],
+  cozyActivityAssistantBridge = null,
   onSwitchToActivityMode,
   cozyReminderBridge = null,
   onSwitchToReminderMode,
@@ -363,6 +365,7 @@ export default function CozyDeskApp({
     workMode,
     isStreaming,
     setDrafts,
+    cozyActivityAssistantBridge,
   });
 
   useTelegramMinaNotifications({
@@ -620,6 +623,8 @@ export default function CozyDeskApp({
                 soundEngine.playInteract();
                 setSaveToDriveRequest(payload);
               }}
+              onOpenActivityDraftForm={cozyActivityAssistantBridge?.openActivityDraftForm}
+              onConfirmActivityPlan={cozyActivityAssistantBridge?.confirmActivityPlan}
               onOpenPinboard={() => {
                 soundEngine.playInteract();
                 setIsPinboardOpen(true);

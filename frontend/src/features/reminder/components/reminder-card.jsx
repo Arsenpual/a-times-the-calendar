@@ -55,7 +55,7 @@ export default function ReminderCard({
   reminder, nowTick, t, groups, typeOptions, daysOfWeek, cardMenu,
   onFocusTimeline, onStartEdit, onTriggerAnchor, onAdvanceRoutine,
   onToggleStopwatch, onResetStopwatch, onToggleReminder, onToggleMenu,
-  onCloseMenu, onMarkCompleted, onDelete
+  onCloseMenu, onMarkCompleted, onDelete, onDismissEventAnchorBuffer
 }) {
   const typeLabel = t(typeOptions.find((option) => option.type === reminder.type)?.labelKey || "reminder.type.interval");
   const group = reminder.groupId ? groups.find((item) => item.id === reminder.groupId) : null;
@@ -104,12 +104,54 @@ export default function ReminderCard({
       {hasCountdownBuffer && <div className="reminder-active-buffer-slot reminder-active-buffer-slot--countdown">
         <span className={`reminder-active-buffer-icon reminder-active-buffer-icon--countdown${countdownVisualState}`} aria-hidden="true">⏳</span>
         <span className="reminder-active-buffer-description">{countdownBufferDescription}</span>
+        {activeBufferPhases.has("countdown") && (
+          <button
+            type="button"
+            className="reminder-buffer-slot-dismiss"
+            onClick={(event) => {
+              event.stopPropagation();
+              onDismissEventAnchorBuffer?.(sourceReminder.id, "countdown");
+            }}
+            title="ลบบัฟเฟอร์ Countdown ที่กำลังทำงาน"
+            aria-label={`ลบบัฟเฟอร์ Countdown ของ ${sourceReminder.title}`}
+          >
+            ✕
+          </button>
+        )}
       </div>}
       {hasStopwatchBuffer && <div className="reminder-active-buffer-slot reminder-active-buffer-slot--stopwatch">
         <span className={`reminder-active-buffer-icon reminder-active-buffer-icon--stopwatch${stopwatchVisualState}`} aria-hidden="true">⏱️</span>
         <span className="reminder-active-buffer-description">{stopwatchBufferDescription}</span>
+        {activeBufferPhases.has("stopwatch") && (
+          <button
+            type="button"
+            className="reminder-buffer-slot-dismiss"
+            onClick={(event) => {
+              event.stopPropagation();
+              onDismissEventAnchorBuffer?.(sourceReminder.id, "stopwatch");
+            }}
+            title="ลบบัฟเฟอร์ Stopwatch ที่กำลังทำงาน"
+            aria-label={`ลบบัฟเฟอร์ Stopwatch ของ ${sourceReminder.title}`}
+          >
+            ✕
+          </button>
+        )}
       </div>}
     </div>}
+    {isDerivedSession && (
+      <button
+        type="button"
+        className="icon-btn reminder-buffer-dismiss-btn"
+        onClick={(event) => {
+          event.stopPropagation();
+          onDismissEventAnchorBuffer?.(sourceReminder.id, reminder.eventAnchorPhase);
+        }}
+        title="ลบบัฟเฟอร์นี้"
+        aria-label={`ลบบัฟเฟอร์ ${reminder.title}`}
+      >
+        ✕
+      </button>
+    )}
     {!isDerivedSession && (reminder.type === REMINDER_TYPE.STOPWATCH ? <div className="stopwatch-controls"><button type="button" className={`btn-stopwatch ${reminder.enabled ? "stop" : "start"}`} onClick={() => onToggleStopwatch(reminder.id)}>{reminder.enabled ? "⏸ Stop" : "▶ Start"}</button><button type="button" className="icon-btn" onClick={() => onResetStopwatch(reminder.id)} title="รีเซ็ตเป็น 0">↺</button></div> : <button type="button" className={`toggle-switch ${reminder.enabled ? "on" : ""}`} onClick={() => onToggleReminder(reminder.id)} aria-label="สวิตช์เปิดปิด" />)}
     {!isDerivedSession && <div className={`reminder-card-actions ${isMenuOpen ? "menu-open" : ""}`}><button type="button" className="icon-btn" onClick={(event) => onToggleMenu(event, reminder.id)} title="ตัวเลือกเพิ่มเติม" aria-haspopup="true" aria-expanded={isMenuOpen}>⋮</button>
       {isMenuOpen && createPortal(<div className="card-dropdown-menu" role="menu" onPointerDown={(event) => event.stopPropagation()} style={{ "--card-menu-x": `${cardMenu.position.x}px`, "--card-menu-y": `${cardMenu.position.y}px` }}><button type="button" role="menuitem" onClick={() => { onCloseMenu(); onStartEdit(reminder); }}>✏️ แก้ไข</button>{isOneShotType(reminder.type) && !reminder.completedAt && <button type="button" role="menuitem" onClick={() => { onCloseMenu(); onMarkCompleted(reminder.id); }}>✓ ทำเสร็จแล้ว</button>}<button type="button" role="menuitem" className="is-danger" onClick={() => { onCloseMenu(); onDelete(reminder.id); }}>🗑️ ลบ</button></div>, document.body)}

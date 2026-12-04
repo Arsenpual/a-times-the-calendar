@@ -21,4 +21,8 @@ assert.equal(duringStopwatch[0].eventAnchorEndsAt, primaryAt + 10 * 60000);
 
 assert.equal(deriveEventAnchorSessions([{ ...source, eventAnchorStartedAt: primaryAt }], primaryAt + 11 * 60000).length, 0);
 assert.equal(deriveEventAnchorSessions([{ ...source, type: "interval" }], primaryAt - 5 * 60000).length, 0);
+assert.equal(deriveEventAnchorSessions([], primaryAt - 5 * 60000).length, 0, "deleting a reminder removes its running countdown buffer");
+assert.equal(deriveEventAnchorSessions([], primaryAt + 5 * 60000).length, 0, "deleting a reminder removes its running stopwatch buffer");
+assert.equal(deriveEventAnchorSessions([{ ...source, eventAnchorDismissedCountdownAt: primaryAt }], primaryAt - 5 * 60000).length, 0, "dismissing countdown buffer removes it immediately");
+assert.equal(deriveEventAnchorSessions([{ ...source, eventAnchorStartedAt: primaryAt, eventAnchorDismissedStopwatchAt: primaryAt }], primaryAt + 5 * 60000).length, 0, "dismissing stopwatch buffer removes it immediately");
 console.log("event anchor session tests passed");

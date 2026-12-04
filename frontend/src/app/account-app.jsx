@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useAppNavigation } from "./hooks/use-app-navigation.js";
 import { useAppShellUi } from "./hooks/use-app-shell-ui.js";
 import { useDisplayPreferences } from "../features/settings/hooks/use-display-preferences.js";
@@ -14,6 +14,9 @@ import SettingsDrawer from "../features/settings/components/settings-drawer.jsx"
 import { useActivityWorkspace } from "../features/activity/hooks/use-activity-workspace.js";
 import { useAssistantActivityActions } from "../features/activity/assistant/hooks/use-assistant-activity-actions.js";
 import { useAssistantPreferences } from "../features/activity/assistant/hooks/use-assistant-preferences.js";
+import { continueActivityAssistant } from "../features/activity/assistant/api/activity-assistant-api.js";
+import { buildAssistantScheduleContext } from "../features/activity/assistant/lib/activity-schedule-context.js";
+import { toDateInputValue } from "../shared/lib/date-utils.js";
 import { useAnnouncementMessage } from "../features/announcements/hooks/use-announcement-message.js";
 import { useActivityTelegramNotifications } from "../features/notifications/hooks/use-activity-telegram-notifications.js";
 import { usePushNotifications } from "../features/notifications/hooks/use-push-notifications.js";
@@ -273,6 +276,38 @@ export default function AccountApp({ auth }) {
 
   useActivityTelegramNotifications({ firebaseUser, activities, archivedActivityIds });
 
+  const cozyActivityAssistantBridge = useMemo(() => ({
+    continueActivityConversation: (text, history) => {
+      const referenceDate = toDateInputValue(new Date());
+      const userTags = [...new Set(Object.values(activityTagMap || {}).flat().filter(Boolean))].slice(0, 60);
+      return continueActivityAssistant({
+        text,
+        history,
+        referenceDate,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        categories: categories.map((category) => category.name),
+        userTags,
+        assistantPreferences: assistantPreferences.values,
+        scheduleContext: buildAssistantScheduleContext(
+          calendarActivities.length > 0 ? calendarActivities : visibleActivities,
+          lockedActivities,
+          referenceDate
+        )
+      });
+    },
+    openActivityDraftForm: handleOpenActivityFormFromAssistant,
+    confirmActivityPlan: saveAssistantPlan
+  }), [
+    activityTagMap,
+    assistantPreferences.values,
+    calendarActivities,
+    categories,
+    handleOpenActivityFormFromAssistant,
+    lockedActivities,
+    saveAssistantPlan,
+    visibleActivities
+  ]);
+
   const headerInSummary = mode === "activity" && !isSearchingTags;
   const appHeader = (
     <AppHeader
@@ -412,6 +447,7 @@ export default function AccountApp({ auth }) {
             activityCategoryMap={displayedActivityCategoryMap}
             calendarAccessToken={calendarAccessToken}
             telegramMessages={telegramChat.messages}
+            cozyActivityAssistantBridge={cozyActivityAssistantBridge}
             cozyReminderBridge={cozyReminderBridge}
             onSwitchToActivityMode={() => setMode("activity")}
             onSwitchToReminderMode={() => setMode("reminder")}
