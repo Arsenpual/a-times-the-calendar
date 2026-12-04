@@ -166,6 +166,25 @@ function createCentralErrorHandler({
   };
 }
 
+function resolveListenPort(env = process.env) {
+  const appPort = Number(env.APP_PORT);
+  if (Number.isInteger(appPort) && appPort > 0) {
+    return appPort;
+  }
+  const hasNginxPortCollision =
+    Boolean(env.NGINX_PORT) &&
+    String(env.PORT || "").trim() === String(env.NGINX_PORT).trim();
+  const envPort = Number(env.PORT);
+  if (Number.isInteger(envPort) && envPort > 0 && !hasNginxPortCollision) {
+    return envPort;
+  }
+  const defaultPort = Number(env.DEFAULT_APP_PORT);
+  if (Number.isInteger(defaultPort) && defaultPort > 0) {
+    return defaultPort;
+  }
+  return 3000;
+}
+
 module.exports = {
   toOrigin,
   parseOrigins,
@@ -176,5 +195,6 @@ module.exports = {
   createSecurityHeadersMiddleware,
   isFirestoreQuotaError,
   resolveTelegramWebhookBaseUrl,
+  resolveListenPort,
   createCentralErrorHandler
 };

@@ -27,6 +27,7 @@ const cozyDeskRouter = require("./routes/cozy-desk.js");
 const { firestoreQuotaExhaustedPayload } = require("./lib/firestore-quota.js");
 const { startStartupTask } = require("./lib/startup-task.js");
 const {
+  auth,
   isFirebaseAdminConfigured,
   assertProductionFirebaseConfigured
 } = require("./lib/firestore-db.js");
@@ -35,14 +36,13 @@ const {
   isLocalhostRequest,
   createSecurityHeadersMiddleware,
   resolveTelegramWebhookBaseUrl,
+  resolveListenPort,
   createCentralErrorHandler
 } = require("./lib/server-security.js");
 
 const app = express();
 app.disable("x-powered-by");
-const PORT =
-  Number(process.env.APP_PORT) ||
-  (process.env.PORT && process.env.PORT !== "8080" ? Number(process.env.PORT) : 3000);
+const PORT = resolveListenPort(process.env);
 // Render วาง Express ไว้หลัง reverse proxy และส่ง X-Forwarded-For มาให้.
 // ระบุจำนวน proxy ที่เชื่อถือได้ก่อนสร้าง rate limiter เพื่อไม่ให้
 // express-rate-limit ปฏิเสธ request ปกติจาก public site.
@@ -301,7 +301,16 @@ app.use(
 // ใต้ users/{userId}/... จึงไม่มี "collection กลาง" ให้ seed ล่วงหน้าได้อีก
 // ต่อไป — seed เกิดขึ้นต่อ user แบบ lazy เมื่อเรียก GET /api/categories
 // เท่านั้น เพื่อไม่เพิ่ม Firestore read ให้ทุก authenticated endpoint
-assertProductionFirebaseConfigured();
+const hasFrontendBundle = fs.existsSync(frontendIndexHtml);
+if (!isFirebaseAdminConfigured) {
+  if (hasFrontendBundle && auth?.isFailClosed) {
+    console.warn(
+      "[times-the-calendar backend] Firebase Admin credentials are not configured — serving static frontend with fail-closed API authentication."
+    );
+  } else {
+    assertProductionFirebaseConfigured();
+  }
+}
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`times-the-calendar backend รันที่ http://0.0.0.0:${PORT}`);

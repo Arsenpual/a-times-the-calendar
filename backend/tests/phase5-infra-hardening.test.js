@@ -13,6 +13,7 @@ const {
   createSecurityHeadersMiddleware,
   isFirestoreQuotaError,
   resolveTelegramWebhookBaseUrl,
+  resolveListenPort,
   createCentralErrorHandler
 } = require("../lib/server-security.js");
 const { createTelegramWebhookHandlers } = require("../lib/telegram-webhook.js");
@@ -267,4 +268,17 @@ test("Phase 5 / SEC-18: Google News XML parser disables entity expansion and enf
     () => searchGoogleNews("AI", { fetchImpl: async () => bigStreamRes }),
     /ขนาดใหญ่เกินกำหนด/
   );
+});
+
+test("Deploy readiness: resolveListenPort honors Cloud Run PORT=8080 while avoiding AI Studio nginx collision", () => {
+  // Cloud Run / standalone deploy sets PORT=8080 without NGINX_PORT
+  assert.equal(resolveListenPort({ PORT: "8080", K_SERVICE: "my-cloud-run-svc" }), 8080);
+  // Render deploy sets custom PORT
+  assert.equal(resolveListenPort({ PORT: "10000", RENDER: "true" }), 10000);
+  // AI Studio dev preview has NGINX_PORT=8080 colliding with PORT=8080 -> falls back to DEFAULT_APP_PORT (3000)
+  assert.equal(resolveListenPort({ PORT: "8080", NGINX_PORT: "8080", DEFAULT_APP_PORT: "3000" }), 3000);
+  // Explicit APP_PORT always wins
+  assert.equal(resolveListenPort({ APP_PORT: "3000", PORT: "8080" }), 3000);
+  // Default fallback
+  assert.equal(resolveListenPort({}), 3000);
 });
