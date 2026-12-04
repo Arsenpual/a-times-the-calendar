@@ -1,6 +1,12 @@
 // This is deliberately data, not JSX. New template-chat branches can be added
 // without turning ActivityAiAssistant into a long chain of conditions.
 // `available: false` keeps a planned branch out of the UI until it is built.
+import {
+  PRODUCT_KNOWLEDGE_ROOT_QUESTIONS,
+  getProductKnowledgeFollowUps,
+  getProductKnowledgeRootQuestions,
+} from "../../../../shared/config/product-knowledge-questions.js";
+
 export const ACTIVITY_ASSISTANT_CONVERSATION_TREE = {
   home: {
     prompt: "อยากให้ผมช่วยเรื่องไหนครับ?",
@@ -123,11 +129,7 @@ export const ACTIVITY_ASSISTANT_CONVERSATION_TREE = {
 
 // Root questions separate the product overview, features, and data analysis.
 // Follow-up questions appear below the answer that introduced them.
-export const ACTIVITY_ASSISTANT_ROOT_QUESTIONS = [
-  "T.i.M.E.S. คืออะไร?",
-  "T.i.M.E.S. มีฟีเจอร์อะไรบ้าง?",
-  "Data Lab คืออะไร?"
-];
+export const ACTIVITY_ASSISTANT_ROOT_QUESTIONS = PRODUCT_KNOWLEDGE_ROOT_QUESTIONS;
 
 // These have a fixed, verifiable calculation over a bounded Calendar range.
 // They are intentionally kept out of Gemini so an answer never costs AI quota.
@@ -146,65 +148,12 @@ export const CALENDAR_AI_QUESTION_SUGGESTIONS = [
   "ช่วยวางแผนสัปดาห์หน้าจากตารางของฉัน"
 ];
 
-const ACTIVITY_ASSISTANT_KNOWLEDGE_FOLLOW_UPS = {
-  "mr.zettascale ทำอะไรได้บ้าง?": ["หาเวลาว่างทำงานอย่างไร?", "วางแผนหลายกิจกรรมอย่างไร?", "แบ่งงานและเวลาพักอย่างไร?", "คำสั่งไหนใช้ AI quota?"],
-  "ตั้งค่าความชอบของผู้ช่วยอย่างไร?": ["ผู้ช่วยเรียนรู้ความชอบเองไหม?"],
-  "data lab คืออะไร?": ["ส่งออกข้อมูล Data Lab อย่างไร?", "Insight Review ใช้อย่างไร?", "Priority Confidence คืออะไร?", "Weekly Time Pattern คืออะไร?"],
-  "ส่งออกข้อมูล data lab อย่างไร?": ["Activity Export ต่างจาก report อย่างไร?"],
-  "insight review ใช้อย่างไร?": ["Activity Export ต่างจาก report อย่างไร?", "ใช้ Insight เป็นบริบทผู้ช่วยอย่างไร?"],
-  "priority confidence คืออะไร?": ["ระบบใช้ Eisenhower Matrix แล้วหรือยัง?"],
-  "คำถามทั่วไปใช้ ai ไหม?": ["คำสั่งไหนใช้ AI quota?"],
-  "t.i.m.e.s. คืออะไร?": [
-    "Activity Mode คืออะไร?",
-    "Reminder Mode คืออะไร?",
-    "การซิงก์ข้อมูลและ Google Calendar ทำงานอย่างไร?"
-  ],
-  "activity mode คืออะไร?": [
-    "Week Spine และ Cycle คืออะไร?",
-    "กิจกรรมที่เวลาเหลื่อมกันจัดการอย่างไร?",
-    "Activity Popup แก้ไขอะไรได้บ้าง?"
-  ],
-  "reminder mode คืออะไร?": [
-    "Reminder มีประเภทอะไรบ้าง?",
-    "Buffer ของ Reminder ทำงานอย่างไร?",
-    "โควต้าการแจ้งเตือนทำงานอย่างไร?"
-  ],
-  "การซิงก์ข้อมูลและ google calendar ทำงานอย่างไร?": [
-    "Firestore เก็บข้อมูลอะไรบ้าง?",
-    "ข้อมูลซิงก์ข้ามอุปกรณ์อย่างไร?",
-    "Refresh Token ช่วยอะไร?"
-  ],
-  "t.i.m.e.s. มีฟีเจอร์อะไรบ้าง?": [
-    "MR.Zettascale ทำอะไรได้บ้าง?",
-    "ฟีเจอร์วางแผนกิจกรรมมีอะไรบ้าง?",
-    "ฟีเจอร์ Reminder และการแจ้งเตือนมีอะไรบ้าง?",
-    "ฟีเจอร์การเชื่อมต่อและการตั้งค่ามีอะไรบ้าง?"
-  ],
-  "ฟีเจอร์วางแผนกิจกรรมมีอะไรบ้าง?": [
-    "Week Spine และ Cycle ใช้อย่างไร?",
-    "ย้าย ปรับเวลา และทำสำเนากิจกรรมอย่างไร?",
-    "กิจกรรมทั้งวัน หมวดหมู่ และ Tag ใช้อย่างไร?"
-  ],
-  "ฟีเจอร์ reminder และการแจ้งเตือนมีอะไรบ้าง?": [
-    "Reminder มีประเภทอะไรบ้าง?",
-    "Buffer ของ Reminder ทำงานอย่างไร?",
-    "Telegram แจ้งเตือนแยกตามอุปกรณ์อย่างไร?"
-  ],
-  "ฟีเจอร์การเชื่อมต่อและการตั้งค่ามีอะไรบ้าง?": [
-    "ตั้งค่าความชอบของผู้ช่วยอย่างไร?",
-    "คำถามทั่วไปใช้ AI ไหม?",
-    "Google Calendar เชื่อมต่ออย่างไร?",
-    "ข้อมูลซิงก์ข้ามอุปกรณ์อย่างไร?",
-    "ตั้งค่าธีมและภาษาได้อย่างไร?"
-  ]
-};
-
 export function getActivityAssistantRootQuestions() {
-  return ACTIVITY_ASSISTANT_ROOT_QUESTIONS;
+  return getProductKnowledgeRootQuestions();
 }
 
 export function getActivityAssistantKnowledgeFollowUps(question) {
-  return ACTIVITY_ASSISTANT_KNOWLEDGE_FOLLOW_UPS[String(question || "").trim().toLowerCase()] || [];
+  return getProductKnowledgeFollowUps(question);
 }
 
 export function getActivityAssistantConversationNode(nodeId) {

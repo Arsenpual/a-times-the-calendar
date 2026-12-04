@@ -313,6 +313,7 @@ export default function CozyDeskApp({
     handleCancelChatTask,
     handleMinaMissionEvent,
     handleSendMessage,
+    handleSendGeneralQuestion,
     handleRetryLast,
     handleClearChat,
     handleSaveDraft,
@@ -601,6 +602,7 @@ export default function CozyDeskApp({
               onGoogleSignIn={() => void handleGoogleSignIn()}
               onChangeWorkMode={setWorkMode}
               onSendMessage={handleSendMessage}
+              onSendGeneralQuestion={handleSendGeneralQuestion}
               onRetryLast={handleRetryLast}
               onClearChat={handleClearChat}
               onSaveDraft={handleSaveDraft}

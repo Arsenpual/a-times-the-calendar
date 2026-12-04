@@ -606,6 +606,8 @@ export interface ChatMessage {
   content: string;
   mode: WorkMode;
   createdAt: number;
+  source?: 'ai' | 'knowledge';
+  followUpQuestions?: string[];
   taskProposal?: ChatTaskProposal;
 }
 

@@ -4,11 +4,7 @@ import {
   fetchGmailUnreadStatus,
   GmailApiError,
 } from '../api/gmailApi';
-import {
-  buildMinaTaskNotes,
-  formatThaiShortDateTime,
-} from '../lib/minaTaskScheduler';
-import { formatSleepTimeSummary } from '../api/sleepLogsApi';
+import { buildMinaTaskNotes } from '../lib/minaTaskScheduler';
 import { soundEngine } from '../lib/sound';
 import {
   createTask,
@@ -16,8 +12,8 @@ import {
   GoogleTasksApiError,
 } from '../api/tasksApi';
 import { cozyApiFetch } from '../api/cozyApi';
+import { executeMinaGeneralQuestion } from '../api/productKnowledgeApi';
 import { summarizeMinaTask } from '../lib/cozyDeskDefaults';
-
 
 export function useCozyAssistantStreaming(ctx: any) {
   const {
@@ -720,6 +716,13 @@ export function useCozyAssistantStreaming(ctx: any) {
     void streamAssistantResponse(nextHistory, workMode);
   };
 
+  const handleSendGeneralQuestion = (question: string) => {
+    void executeMinaGeneralQuestion({
+      question, workMode, isStreaming, abortControllerRef,
+      setMessages, setIsStreaming, setApiError, setAssistantMood, showMinaBubble,
+    });
+  };
+
   const handleRetryLast = () => {
     if (isStreaming || messages.length === 0) return;
     // Retry from last user message
@@ -727,7 +730,15 @@ export function useCozyAssistantStreaming(ctx: any) {
     if (lastUserIdx === -1) return;
     const actualIdx = messages.length - 1 - lastUserIdx;
     const trimmedHistory = messages.slice(0, actualIdx + 1);
+    const lastUserMsg = trimmedHistory[trimmedHistory.length - 1];
     setMessages(trimmedHistory);
+    if (lastUserMsg?.source === 'knowledge') {
+      void executeMinaGeneralQuestion({
+        question: lastUserMsg.content, workMode, isStreaming, skipUserMessage: true,
+        abortControllerRef, setMessages, setIsStreaming, setApiError, setAssistantMood, showMinaBubble,
+      });
+      return;
+    }
     void streamAssistantResponse(trimmedHistory, workMode);
   };
 
@@ -777,6 +788,7 @@ export function useCozyAssistantStreaming(ctx: any) {
     handleCancelChatTask,
     handleMinaMissionEvent,
     handleSendMessage,
+    handleSendGeneralQuestion,
     handleRetryLast,
     handleClearChat,
     handleSaveDraft,

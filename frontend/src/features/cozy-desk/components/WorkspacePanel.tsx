@@ -1,7 +1,13 @@
-import { ChatTaskProposalCard, StructuredResponse } from './WorkspaceSubcomponents';
+import {
+  ChatTaskProposalCard,
+  MinaGeneralQuestionsCard,
+  MinaKnowledgeFollowUps,
+  StructuredResponse,
+} from './WorkspaceSubcomponents';
 import { useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
+  BookOpen,
   BookmarkPlus,
   Calendar,
   Check,
@@ -57,6 +63,7 @@ interface WorkspacePanelProps {
   onGoogleSignIn: () => void;
   onChangeWorkMode: (mode: WorkMode) => void;
   onSendMessage: (text: string) => void;
+  onSendGeneralQuestion: (question: string) => void;
   onRetryLast: () => void;
   onClearChat: () => void;
   onSaveDraft: (message: ChatMessage) => void;
@@ -136,6 +143,7 @@ export function WorkspacePanel({
   onGoogleSignIn,
   onChangeWorkMode,
   onSendMessage,
+  onSendGeneralQuestion,
   onRetryLast,
   onClearChat,
   onSaveDraft,
@@ -151,6 +159,7 @@ export function WorkspacePanel({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const [portraitFailed, setPortraitFailed] = useState(false);
+  const [showGeneralDrawer, setShowGeneralDrawer] = useState(false);
 
   const listEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -297,15 +306,33 @@ export function WorkspacePanel({
         </div>
 
         {activeTab === 'chat' && messages.length > 0 && (
-          <button
-            type="button"
-            onClick={onClearChat}
-            disabled={isStreaming}
-            className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#7A6D62] transition-colors hover:text-[#B5472A] disabled:opacity-40"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            <span>ล้างแชท</span>
-          </button>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setShowGeneralDrawer((prev) => !prev)}
+              disabled={isStreaming}
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors disabled:opacity-40 ${
+                showGeneralDrawer
+                  ? 'border-[#3B7A67] bg-[#E7F3EE] text-[#23473C]'
+                  : 'border-[#C9DDD4] bg-[#F1F7F4] text-[#2B5A4C] hover:border-[#3B7A67]'
+              }`}
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              <span>คำถามทั่วไป</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowGeneralDrawer(false);
+                onClearChat();
+              }}
+              disabled={isStreaming}
+              className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#7A6D62] transition-colors hover:text-[#B5472A] disabled:opacity-40"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>ล้างแชท</span>
+            </button>
+          </div>
         )}
       </div>
 
@@ -447,6 +474,11 @@ export function WorkspacePanel({
                   </p>
                 </div>
 
+                <MinaGeneralQuestionsCard
+                  disabled={isStreaming}
+                  onSelectQuestion={onSendGeneralQuestion}
+                />
+
                 <div className="space-y-2">
                   <p className="text-xs font-medium text-[#7A6D62]">
                     ตัวอย่างคำสั่งสำหรับโหมดนี้
@@ -467,8 +499,10 @@ export function WorkspacePanel({
             ) : (
               messages.map((msg) => {
                 const isUser = msg.role === 'user';
-                const modeLabel =
-                  WORK_MODES.find((m) => m.id === msg.mode)?.label ?? 'ถาม-ตอบ';
+                const isKnowledge = msg.source === 'knowledge';
+                const modeLabel = isKnowledge
+                  ? 'คำถามทั่วไป · ไม่ใช้ AI quota'
+                  : (WORK_MODES.find((m) => m.id === msg.mode)?.label ?? 'ถาม-ตอบ');
                 const isSaved = savedIds.has(msg.id);
 
                 return (
@@ -481,14 +515,18 @@ export function WorkspacePanel({
                         {isUser ? 'คุณ' : 'มีน่า'}
                       </span>
                       <span aria-hidden="true">·</span>
-                      <span>{modeLabel}</span>
+                      <span className={isKnowledge ? 'font-medium text-[#3B7A67]' : undefined}>
+                        {modeLabel}
+                      </span>
                     </div>
 
                     <div
                       className={`max-w-[92%] rounded-xl px-4 py-3 text-[15px] leading-relaxed ${
                         isUser
                           ? 'bg-[#29221D] text-[#FAF6F0]'
-                          : 'border border-[#E2D9CC] bg-white text-[#29221D]'
+                          : isKnowledge
+                            ? 'border border-[#C9DDD4] bg-[#F8FCFA] text-[#29221D]'
+                            : 'border border-[#E2D9CC] bg-white text-[#29221D]'
                       }`}
                     >
                       {isUser ? (
@@ -501,6 +539,16 @@ export function WorkspacePanel({
                         </span>
                       )}
                     </div>
+
+                    {!isUser &&
+                      Boolean(msg.followUpQuestions?.length) &&
+                      !(isStreaming && msg === messages[messages.length - 1]) && (
+                        <MinaKnowledgeFollowUps
+                          questions={msg.followUpQuestions ?? []}
+                          disabled={isStreaming}
+                          onSelectQuestion={onSendGeneralQuestion}
+                        />
+                      )}
 
                     {!isUser && msg.taskProposal && (
                       <ChatTaskProposalCard
@@ -596,6 +644,20 @@ export function WorkspacePanel({
 
             <div ref={listEndRef} />
           </div>
+
+          {/* Quick General Questions Drawer (when chat already has messages) */}
+          {messages.length > 0 && showGeneralDrawer && (
+            <div className="shrink-0 border-t border-[#D7E6DF] bg-[#F7FBF9] px-4 py-2.5">
+              <MinaGeneralQuestionsCard
+                compact
+                disabled={isStreaming}
+                onSelectQuestion={(question) => {
+                  setShowGeneralDrawer(false);
+                  onSendGeneralQuestion(question);
+                }}
+              />
+            </div>
+          )}
 
           {/* Message Composer */}
           <form

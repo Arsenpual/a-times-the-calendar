@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
+  BookOpen,
   Calendar,
   CheckCircle2,
   Clock,
@@ -9,6 +10,7 @@ import {
   Pin,
   Sparkles,
 } from 'lucide-react';
+import { COZY_GENERAL_ROOT_QUESTIONS } from '../api/productKnowledgeApi';
 import type { ChatTaskProposal, TaskAssistantId } from '../types/game';
 import { detectMinaMentionInTitle } from '../lib/minaTaskScheduler';
 
@@ -454,3 +456,78 @@ function renderInline(text: string) {
     return <span key={idx}>{token}</span>;
   });
 }
+
+export function MinaGeneralQuestionsCard({
+  disabled,
+  compact = false,
+  onSelectQuestion,
+}: {
+  disabled: boolean;
+  compact?: boolean;
+  onSelectQuestion: (question: string) => void;
+}) {
+  return (
+    <div
+      className={`rounded-xl border border-[#C9DDD4] bg-[#F1F7F4] ${
+        compact ? 'px-3.5 py-2.5' : 'p-3.5'
+      }`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#23473C]">
+          <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#3B7A67]" />
+          <span>คำถามทั่วไป</span>
+        </div>
+        <span className="text-[11px] font-medium text-[#3C6457]">
+          ไม่ใช้ข้อมูลส่วนตัว · ไม่ใช้ AI quota
+        </span>
+      </div>
+
+      <div className="mt-2.5 flex flex-wrap gap-1.5">
+        {COZY_GENERAL_ROOT_QUESTIONS.map((question) => (
+          <button
+            key={question}
+            type="button"
+            disabled={disabled}
+            onClick={() => onSelectQuestion(question)}
+            className="cursor-pointer rounded-lg border border-[#BBD4C9] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#1F3F37] transition-colors duration-150 hover:border-[#3B7A67] hover:bg-[#E7F3EE] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {question}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function MinaKnowledgeFollowUps({
+  questions,
+  disabled,
+  onSelectQuestion,
+}: {
+  questions: string[];
+  disabled: boolean;
+  onSelectQuestion: (question: string) => void;
+}) {
+  if (!questions.length) return null;
+  return (
+    <div className="mt-2 w-full max-w-[92%] space-y-1.5">
+      <p className="px-0.5 text-[11px] font-medium text-[#3C6457]">
+        ถามต่อได้ทันที · ไม่ใช้ AI quota
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {questions.map((question) => (
+          <button
+            key={question}
+            type="button"
+            disabled={disabled}
+            onClick={() => onSelectQuestion(question)}
+            className="cursor-pointer rounded-lg border border-[#C3D8CF] bg-[#F4FAF7] px-2.5 py-1.5 text-left text-xs font-medium text-[#23473C] transition-colors duration-150 hover:border-[#3B7A67] hover:bg-[#E5F2EC] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {question}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
