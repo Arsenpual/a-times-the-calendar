@@ -177,6 +177,7 @@ html[data-theme="dark"] .app--ai .brand-wordmark .brand-wordmark-dark { display:
 .taskbar-item.is-active .taskbar-icon { background: var(--blue-tint); }
 .taskbar-item:active .taskbar-icon { background: color-mix(in srgb, var(--text-primary) 12%, var(--blue-tint)); }
 .app-taskbar .google-calendar-sync-btn { margin-top: auto; }
+.app-taskbar.is-mode-switch-hidden .google-calendar-sync-btn { margin-top: 0; }
 .app-taskbar .google-calendar-sync-btn:disabled { opacity: .65; cursor: wait; }
 .app-taskbar .google-calendar-sync-btn img { width: 22px; height: 22px; }
 .app-taskbar .taskbar-icon { position: relative; }

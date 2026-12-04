@@ -56,6 +56,9 @@ import {
   isDiningChairSeatId,
   isPointInsideCar,
   isPointInShowerWetZone,
+  LOT_MAX_X,
+  LOT_MIN_X,
+  LOT_W,
   MAILBOX_RECT,
   MAP_COLS,
   MAP_ROWS,
@@ -303,21 +306,21 @@ export function stepGameCanvasFrame(stateCtx: any, dt: number, tick: number) {
         const onRoad = greenCar.y >= (ROAD_ROW_START - 0.65) * TILE;
         if (onRoad) {
           const camNow = cameraRef.current;
-          if (greenCar.x > WORLD_W) {
-            greenCar.x -= WORLD_W;
+          if (greenCar.x > LOT_MAX_X) {
+            greenCar.x -= LOT_W;
             if (camNow.focusMode === 'follow') {
-              camNow.x -= WORLD_W;
-              camNow.targetX -= WORLD_W;
+              camNow.x -= LOT_W;
+              camNow.targetX -= LOT_W;
             }
             if (wrapToastCooldownRef.current <= 0) {
               wrapToastCooldownRef.current = 3.2;
               propsRef.current.onCarWrapHome?.('right');
             }
-          } else if (greenCar.x < 0) {
-            greenCar.x += WORLD_W;
+          } else if (greenCar.x < LOT_MIN_X) {
+            greenCar.x += LOT_W;
             if (camNow.focusMode === 'follow') {
-              camNow.x += WORLD_W;
-              camNow.targetX += WORLD_W;
+              camNow.x += LOT_W;
+              camNow.targetX += LOT_W;
             }
             if (wrapToastCooldownRef.current <= 0) {
               wrapToastCooldownRef.current = 3.2;

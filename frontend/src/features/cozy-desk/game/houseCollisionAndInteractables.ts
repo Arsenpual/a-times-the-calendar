@@ -12,6 +12,10 @@ import {
   GARAGE_FLOOR_ROW_START,
   GYM_SQUAT_RACK_RECT,
   KITCHEN_DINING_RECT,
+  LOT_MAX_X,
+  LOT_MAX_Y,
+  LOT_MIN_X,
+  LOT_MIN_Y,
   LOWER_EAST_WALL_COL,
   LOWER_MID_WALL_ROW,
   MAILBOX_RECT,
@@ -294,6 +298,10 @@ export const INTERACTABLES: InteractableObject[] = [
 ];
 
 export function getRoomZone(x: number, y = 0): RoomZone {
+  // Surrounding grassy yard outside the house footprint (West, East & North lawns)
+  if (x < 0 || x >= WORLD_W || y < 0) {
+    return 'entryway';
+  }
   if (
     y >= GARAGE_FLOOR_ROW_START * TILE &&
     y < SIDEWALK_ROW_START * TILE &&
@@ -554,10 +562,10 @@ export function findSafeCarExitPos(
     [64, 36],
   ];
 
-  const minX = 18;
-  const maxX = WORLD_W - 18;
-  const minY = 2.2 * TILE;
-  const maxY = WORLD_H - 18;
+  const minX = LOT_MIN_X + 18;
+  const maxX = LOT_MAX_X - 18;
+  const minY = LOT_MIN_Y + 18;
+  const maxY = LOT_MAX_Y - 18;
 
   for (const [lx, ly] of candidates) {
     const px = Math.round(car.x + lx * cos - ly * sin);

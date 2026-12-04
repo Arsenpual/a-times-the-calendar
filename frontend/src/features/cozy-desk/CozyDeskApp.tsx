@@ -47,7 +47,6 @@ import {
 import {
   CozyBottomActionBar,
   CozyCameraToolbar,
-  CozyFullscreenOverlays,
   CozyWorldToastAndHelp,
 } from './components/CozyViewportChrome';
 import { CozyModalsLayer } from './components/CozyModalsLayer';
@@ -232,7 +231,7 @@ export default function CozyDeskApp({
   });
 
   const {
-    enterFullscreenMap, exitFullscreenMap, toggleFullscreenMap, handleStartGame, handleZoneChange,
+    toggleFullscreenMap, handleStartGame, handleZoneChange,
     handleMinaProximityEvent, handleAntigravityProximityEvent, handleAiStudioProximityEvent, handleRequestMinaMenu,
     handleDismissMinaMenu, handleSelectMinaSummonMode, handleMinaSummonArrived, handleInteract, handleCarWrapHome,
     handleAddCustomTvItem, handleDeleteCustomTvItem, handleGoogleSignIn, handleGoogleSignOut,
@@ -391,68 +390,68 @@ export default function CozyDeskApp({
   return (
     <div
       ref={appRootRef}
-      className="cozy-desk-mode flex h-full w-full flex-col overflow-hidden bg-[#1C1917] text-[#F5EFE6]"
+      className={`cozy-desk-mode flex flex-col overflow-hidden bg-[#1C1917] text-[#F5EFE6] ${
+        isFullscreenMap ? 'cozy-desk-fullscreen-root' : 'h-full w-full'
+      }`}
     >
-      {!isFullscreenMap && (
-        <TopHud
-          zone={zone}
-          gameState={gameState}
-          timeOfDay={timeOfDay}
-          muted={muted}
-          showHelp={showHelp}
-          navigationExpanded={navigationExpanded}
-          onToggleNavigation={onToggleNavigation}
-          hasLoggedTodaySleep={hasLoggedTodaySleep}
-          todaySleepLabel={todaySleepSummary?.hudLabel ?? null}
-          onOpenSleepQuest={() => {
-            soundEngine.playInteract();
-            setIsSleepLogOpen(true);
-          }}
-          hasWateredPlantsToday={hasWateredPlantsToday}
-          todayPlantWaterLabel={todayPlantWaterLabel}
-          onFocusPlantQuest={() => {
-            soundEngine.playInteract();
-            setCameraCommand({ id: Date.now(), type: 'preset', preset: 'entryway' });
-            showToast(
-              hasWateredPlantsToday
-                ? `รดน้ำกระถางต้นไม้ทั้ง 5 ต้นเรียบร้อยแล้ววันนี้ (${todayPlantWaterLabel ?? 'สำเร็จ'}) · รีเซ็ตอัตโนมัติตอนเที่ยงคืน 00:00 น.`
-                : 'ภารกิจประจำวัน: คลิกที่กระถางต้นไม้ 5 ต้นตรงระเบียงโถงทางเข้า หรือเดินไปกด E เพื่อรดน้ำได้เลยครับ',
-              'house'
-            );
-          }}
-          minaReadyReviewCount={minaReadyReviewCount}
-          onOpenMinaReviewTasks={() => {
-            soundEngine.playInteract();
-            setIsPinboardOpen(true);
-          }}
-          onChangeTimeOfDay={(tod) => {
-            soundEngine.playInteract();
-            setTimeOfDay(tod);
-          }}
-          onToggleMute={handleToggleMute}
-          onToggleHelp={() => setShowHelp((s) => !s)}
-          onToggleWorkspace={handleToggleWorkspace}
-          onToggleFullscreenMap={toggleFullscreenMap}
-        />
-      )}
+      <TopHud
+        zone={zone}
+        gameState={gameState}
+        timeOfDay={timeOfDay}
+        muted={muted}
+        showHelp={showHelp}
+        navigationExpanded={navigationExpanded}
+        onToggleNavigation={isFullscreenMap ? undefined : onToggleNavigation}
+        hasLoggedTodaySleep={hasLoggedTodaySleep}
+        todaySleepLabel={todaySleepSummary?.hudLabel ?? null}
+        onOpenSleepQuest={() => {
+          soundEngine.playInteract();
+          setIsSleepLogOpen(true);
+        }}
+        hasWateredPlantsToday={hasWateredPlantsToday}
+        todayPlantWaterLabel={todayPlantWaterLabel}
+        onFocusPlantQuest={() => {
+          soundEngine.playInteract();
+          setCameraCommand({ id: Date.now(), type: 'preset', preset: 'entryway' });
+          showToast(
+            hasWateredPlantsToday
+              ? `รดน้ำกระถางต้นไม้ทั้ง 5 ต้นเรียบร้อยแล้ววันนี้ (${todayPlantWaterLabel ?? 'สำเร็จ'}) · รีเซ็ตอัตโนมัติตอนเที่ยงคืน 00:00 น.`
+              : 'ภารกิจประจำวัน: คลิกที่กระถางต้นไม้ 5 ต้นตรงระเบียงโถงทางเข้า หรือเดินไปกด E เพื่อรดน้ำได้เลยครับ',
+            'house'
+          );
+        }}
+        minaReadyReviewCount={minaReadyReviewCount}
+        onOpenMinaReviewTasks={() => {
+          soundEngine.playInteract();
+          setIsPinboardOpen(true);
+        }}
+        onChangeTimeOfDay={(tod) => {
+          soundEngine.playInteract();
+          setTimeOfDay(tod);
+        }}
+        onToggleMute={handleToggleMute}
+        onToggleHelp={() => setShowHelp((s) => !s)}
+        onToggleWorkspace={handleToggleWorkspace}
+        isFullscreenMap={isFullscreenMap}
+        onToggleFullscreenMap={toggleFullscreenMap}
+      />
 
       {/* Main Split Stage: 2D Pixel House + Slide-in Home Office AI Workspace */}
       <div className="relative flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* Left/Center: 2D Pixel Art House Viewport */}
         <main
           className={`relative flex min-h-0 flex-1 flex-col items-center justify-center ${
-            isFullscreenMap ? 'p-0' : 'p-2 sm:p-3'
+            isFullscreenMap ? 'p-2' : 'p-2 sm:p-3'
           }`}
         >
           <div className="relative flex h-full w-full flex-col items-center justify-center">
-            {!isFullscreenMap && (
-              <CozyCameraToolbar
-                cameraUi={cameraUi}
-                roomNotebookStatuses={roomNotebookStatuses}
-                onCommand={setCameraCommand}
-                onEnterFullscreen={enterFullscreenMap}
-              />
-            )}
+            <CozyCameraToolbar
+              cameraUi={cameraUi}
+              roomNotebookStatuses={roomNotebookStatuses}
+              isFullscreenMap={isFullscreenMap}
+              onCommand={setCameraCommand}
+              onToggleFullscreen={toggleFullscreenMap}
+            />
 
             <div className="relative flex min-h-0 w-full flex-1 items-center justify-center">
               <div className="relative h-full w-full">
@@ -569,28 +568,7 @@ export default function CozyDeskApp({
               </div>
             </div>
 
-            {!isFullscreenMap && (
-              <CozyBottomActionBar
-                isWorking={isWorking}
-                playerSeat={playerSeat}
-                drivingHud={drivingHud}
-                workoutReps={workoutReps}
-                nearestInteractable={nearestInteractable}
-                effectiveMailboxUnreadCount={effectiveMailboxUnreadCount}
-                hasLoggedTodaySleep={hasLoggedTodaySleep}
-                todaySleepHudLabel={todaySleepSummary?.hudLabel ?? null}
-                hasWateredPlantsToday={hasWateredPlantsToday}
-                todayPlantWaterLabel={todayPlantWaterLabel}
-                roomNotebookStatuses={roomNotebookStatuses}
-                zone={zone}
-                onClearSeat={() => setPlayerSeat(null)}
-                onInteract={handleInteract}
-              />
-            )}
-          </div>
-
-          {isFullscreenMap && (
-            <CozyFullscreenOverlays
+            <CozyBottomActionBar
               isWorking={isWorking}
               playerSeat={playerSeat}
               drivingHud={drivingHud}
@@ -602,11 +580,11 @@ export default function CozyDeskApp({
               hasWateredPlantsToday={hasWateredPlantsToday}
               todayPlantWaterLabel={todayPlantWaterLabel}
               roomNotebookStatuses={roomNotebookStatuses}
-              onExitFullscreen={exitFullscreenMap}
+              zone={zone}
               onClearSeat={() => setPlayerSeat(null)}
               onInteract={handleInteract}
             />
-          )}
+          </div>
 
           <CozyWorldToastAndHelp
             toast={toast}

@@ -61,6 +61,78 @@
   background: var(--dv-surface);
 }
 
+.activity-day-view-header:has(> .activity-view-mode-switch) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+}
+
+.activity-day-view-header:has(> .activity-view-mode-switch) > .activity-day-view-heading {
+  justify-self: start;
+}
+
+.activity-day-view-header:has(> .activity-view-mode-switch) > .activity-view-mode-switch {
+  justify-self: center;
+}
+
+.activity-day-view-header:has(> .activity-view-mode-switch) > .activity-day-view-actions {
+  justify-self: end;
+}
+
+.activity-day-view-header .activity-view-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  padding: 3px;
+  box-sizing: border-box;
+  border: 1px solid var(--dv-border);
+  border-radius: 9px;
+  background: var(--dv-bg);
+}
+
+.activity-day-view-header .activity-view-mode-switch button {
+  height: 26px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.activity-day-view-header .activity-view-mode-switch button:hover {
+  background: var(--dv-hover);
+  color: var(--text-primary);
+}
+
+.activity-day-view-header .activity-view-mode-switch button.is-active {
+  background: var(--dv-active-bg);
+  color: var(--dv-active-text);
+}
+
+.activity-day-view-header .activity-view-mode-switch button:focus-visible {
+  outline: 2px solid var(--dv-active-bg);
+  outline-offset: 1px;
+}
+
+@media (max-width: 1040px) {
+  .activity-day-view-header:has(> .activity-view-mode-switch) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .activity-day-view-header:has(> .activity-view-mode-switch) > .activity-view-mode-switch {
+    margin-inline: auto;
+  }
+}
+
 .activity-day-view-heading {
   display: flex;
   align-items: center;

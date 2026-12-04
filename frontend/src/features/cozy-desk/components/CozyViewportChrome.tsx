@@ -49,13 +49,15 @@ const CAMERA_PRESETS: Array<{ id: CameraPresetId; label: string; icon?: typeof C
 export function CozyCameraToolbar({
   cameraUi,
   roomNotebookStatuses,
+  isFullscreenMap = false,
   onCommand,
-  onEnterFullscreen,
+  onToggleFullscreen,
 }: {
   cameraUi: CameraUiState;
   roomNotebookStatuses?: Partial<Record<RoomNotebookRoomId, RoomNotebookStatusSummary>>;
+  isFullscreenMap?: boolean;
   onCommand: (cmd: CameraCommand) => void;
-  onEnterFullscreen: () => void;
+  onToggleFullscreen: () => void;
 }) {
   return (
     <div className="mb-2.5 flex w-full flex-wrap items-center justify-between gap-2 px-1">
@@ -154,14 +156,18 @@ export function CozyCameraToolbar({
           type="button"
           onClick={(e) => {
             e.currentTarget.blur();
-            onEnterFullscreen();
+            onToggleFullscreen();
           }}
-          aria-label="แสดงแมพทั้งแมพแบบเต็มจอ"
-          title="แสดงแมพทั้งแมพแบบเต็มจอ (F)"
-          className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#2F2823] bg-[#211C18] px-2.5 text-xs font-medium text-[#D8CEC2] transition-colors duration-150 hover:border-[#D97736] hover:bg-[#2C241E] hover:text-[#FAF6F0]"
+          aria-label={isFullscreenMap ? 'ออกจากมุมมองเต็มจอ' : 'แสดงแมพทั้งแมพแบบเต็มจอ'}
+          title={isFullscreenMap ? 'ออกจากมุมมองเต็มจอ (Esc / F)' : 'แสดงแมพทั้งแมพแบบเต็มจอ (F)'}
+          className={`inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-medium transition-colors duration-150 ${
+            isFullscreenMap
+              ? 'border-[#D97736] bg-[#33271F] text-[#FAF6F0] hover:bg-[#3E2E23]'
+              : 'border-[#2F2823] bg-[#211C18] text-[#D8CEC2] hover:border-[#D97736] hover:bg-[#2C241E] hover:text-[#FAF6F0]'
+          }`}
         >
-          <Expand className="h-3.5 w-3.5" />
-          <span>เต็มจอ</span>
+          {isFullscreenMap ? <Minimize2 className="h-3.5 w-3.5" /> : <Expand className="h-3.5 w-3.5" />}
+          <span>{isFullscreenMap ? 'ออกจากเต็มจอ' : 'เต็มจอ'}</span>
         </button>
       </div>
     </div>

@@ -104,18 +104,24 @@ export function useCozyGoogleAuthActions(ctx: any) {
     setIsSigningInGoogle(true);
     setGoogleAuthError(null);
     try {
-      const { user, accessToken } = await requestGoogleDriveWriteAccess();
+      const { user } = await requestGoogleDriveWriteAccess();
       setGoogleUser(user);
-      setYoutubeToken(accessToken);
       soundEngine.playInteract();
       showToast('ได้รับสิทธิ์บันทึกไฟล์ลง Google Drive แล้วครับ', 'house');
       return true;
     } catch (err) {
-      setGoogleAuthError(
-        err instanceof Error
-          ? err.message
-          : 'ไม่สามารถขอสิทธิ์เขียน Google Drive ได้ (อาจถูกจำกัดโดย OAuth Client ของโปรเจกต์)'
-      );
+      const errCode = (err as { code?: string })?.code ?? '';
+      if (errCode === 'auth/popup-closed-by-user' || errCode === 'auth/cancelled-popup-request') {
+        setGoogleAuthError('ยกเลิกหน้าต่างขอสิทธิ์ Google Drive แล้ว สามารถกดขอสิทธิ์ใหม่ได้ทุกเมื่อ');
+      } else if (errCode === 'auth/popup-blocked') {
+        setGoogleAuthError('เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป กรุณาอนุญาตป๊อปอัปแล้วกดขอสิทธิ์เขียน Google Drive อีกครั้ง');
+      } else {
+        setGoogleAuthError(
+          err instanceof Error
+            ? err.message
+            : 'ไม่สามารถขอสิทธิ์เขียน Google Drive ได้ (อาจถูกจำกัดโดย OAuth Client ของโปรเจกต์)'
+        );
+      }
       return false;
     } finally {
       setIsSigningInGoogle(false);

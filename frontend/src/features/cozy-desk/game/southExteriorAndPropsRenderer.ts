@@ -33,6 +33,11 @@ import {
   GYM_FLOOR_COL_START,
   GYM_FLOOR_ROW_END,
   GYM_FLOOR_ROW_START,
+  LOT_H,
+  LOT_MAX_X,
+  LOT_MIN_X,
+  LOT_MIN_Y,
+  LOT_W,
   LOWER_EAST_WALL_COL,
   LOWER_MID_WALL_ROW,
   MAILBOX_RECT,
@@ -216,7 +221,7 @@ export function drawGreenCar(
 ) {
   ctx.save();
   ctx.beginPath();
-  ctx.rect(0, 0, WORLD_W, WORLD_H);
+  ctx.rect(LOT_MIN_X, LOT_MIN_Y, LOT_W, LOT_H);
   ctx.clip();
 
   drawGreenCarSprite(ctx, car.x, car.y, car, timeOfDay, tick);
@@ -224,10 +229,10 @@ export function drawGreenCar(
   // Seamless wrap-around dual rendering along the 2-lane street edges
   const onRoad = car.y >= (ROAD_ROW_START - 0.65) * TILE;
   if (onRoad) {
-    if (car.x > WORLD_W - GREEN_CAR_L) {
-      drawGreenCarSprite(ctx, car.x - WORLD_W, car.y, car, timeOfDay, tick);
-    } else if (car.x < GREEN_CAR_L) {
-      drawGreenCarSprite(ctx, car.x + WORLD_W, car.y, car, timeOfDay, tick);
+    if (car.x > LOT_MAX_X - GREEN_CAR_L) {
+      drawGreenCarSprite(ctx, car.x - LOT_W, car.y, car, timeOfDay, tick);
+    } else if (car.x < LOT_MIN_X + GREEN_CAR_L) {
+      drawGreenCarSprite(ctx, car.x + LOT_W, car.y, car, timeOfDay, tick);
     }
   }
 
@@ -478,21 +483,22 @@ export function drawSouthRoomsFurniture(
   pxRect(ctx, tcX + 4, tcY + 20, tcW - 8, 3, '#991B1B');
   pxRect(ctx, tcX + 12, tcY + 21, tcW - 24, 1, '#E2E8F0');
 
-  // 6c. Heavy-Duty Metal Storage Shelving Rack (cols 27.6..30.2, rows 22.0..22.85)
-  const shX = Math.round(27.6 * TILE);
-  const shY = Math.round(22.0 * TILE);
-  const shW = Math.round(2.6 * TILE);
-  const shH = Math.round(0.85 * TILE);
-  pxRect(ctx, shX + 2, shY + shH - 1, shW - 4, 5, 'rgba(24, 28, 34, 0.24)');
+  // 6c. Relocated Heavy-Duty Metal Storage Shelving Rack along Garage East Wall (cols 30.85..31.8, rows 24.85..27.4)
+  //     (Moved clear of the new Home Gym <-> 2-Car Garage connecting archway at cols 28..29!)
+  const shX = Math.round(30.85 * TILE);
+  const shY = Math.round(24.85 * TILE);
+  const shW = Math.round(0.95 * TILE);
+  const shH = Math.round(2.55 * TILE);
+  pxRect(ctx, shX - 2, shY + 2, shW + 2, shH, 'rgba(24, 28, 34, 0.22)');
   pxRect(ctx, shX, shY, shW, shH, '#334155');
   pxRect(ctx, shX + 2, shY + 2, shW - 4, shH - 4, '#475569');
-  // Neatly organized plastic storage totes & paint cans
-  pxRect(ctx, shX + 5, shY + 4, 20, 15, '#1D4ED8');
-  pxRect(ctx, shX + 7, shY + 6, 16, 11, '#3B82F6');
-  pxRect(ctx, shX + 29, shY + 4, 20, 15, '#B45309');
-  pxRect(ctx, shX + 31, shY + 6, 16, 11, '#F59E0B');
-  pxRect(ctx, shX + 54, shY + 5, 11, 13, '#CBD5E1');
-  pxRect(ctx, shX + 67, shY + 6, 11, 12, '#5E9C74');
+  // Vertically arranged plastic storage totes & paint cans along the east rack
+  pxRect(ctx, shX + 5, shY + 5, 19, 20, '#1D4ED8');
+  pxRect(ctx, shX + 7, shY + 7, 15, 16, '#3B82F6');
+  pxRect(ctx, shX + 5, shY + 29, 19, 20, '#B45309');
+  pxRect(ctx, shX + 7, shY + 31, 15, 16, '#F59E0B');
+  pxRect(ctx, shX + 6, shY + 53, 17, 11, '#CBD5E1');
+  pxRect(ctx, shX + 6, shY + 67, 17, 10, '#5E9C74');
 
   // 6d. North-East Upright Family Bicycle & Spare Tire Rack (cols 30.7..31.85, rows 22.1..24.3)
   const bkX = Math.round(30.75 * TILE);
@@ -752,7 +758,7 @@ export function drawSouthRoomsForeground(ctx: CanvasRenderingContext2D, tick = 0
   // Classic Warm Cast-Iron Neighborhood Streetlamps along the pushed-back sidewalk border (row 38.85)
   const lampPulse = Math.floor(tick / 18) % 2 === 0 ? '#FFF3BE' : '#FDE68A';
   const lampBaseY = Math.round((SIDEWALK_ROW_START - 0.15) * TILE);
-  for (const lampCol of [4.8, 11.4, 17.6, 31.95]) {
+  for (const lampCol of [-3.1, 4.8, 11.4, 17.6, 31.95, 35.85]) {
     const lx = Math.round(lampCol * TILE);
     pxRect(ctx, lx - 5, lampBaseY - 2, 10, 6, '#262930');
     pxRect(ctx, lx - 2, lampBaseY - 42, 4, 41, '#313640');

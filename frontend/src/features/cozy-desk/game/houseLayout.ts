@@ -34,25 +34,38 @@ export const WORLD_W = MAP_COLS * TILE; // 1056
 export const LOWER_WORLD_W = (LOWER_EAST_WALL_COL + 1) * TILE; // 640
 export const WORLD_H = MAP_ROWS * TILE; // 1440
 
+// Lush surrounding grassy yard margins around the house perimeter (West, East & North backyard)
+export const YARD_PAD_WEST = 5 * TILE; // 160px west side lawn
+export const YARD_PAD_EAST = 5 * TILE; // 160px east side lawn
+export const YARD_PAD_NORTH = 5 * TILE; // 160px north backyard lawn
+export const LOT_MIN_X = -YARD_PAD_WEST; // -160
+export const LOT_MAX_X = WORLD_W + YARD_PAD_EAST; // 1216
+export const LOT_MIN_Y = -YARD_PAD_NORTH; // -160
+export const LOT_MAX_Y = WORLD_H; // 1440
+export const LOT_W = LOT_MAX_X - LOT_MIN_X; // 1376
+export const LOT_H = LOT_MAX_Y - LOT_MIN_Y; // 1600
+export const LOT_CENTER_X = (LOT_MIN_X + LOT_MAX_X) / 2; // 528
+export const LOT_CENTER_Y = (LOT_MIN_Y + LOT_MAX_Y) / 2; // 640
+
 // Widescreen camera viewport (1.5x base resolution for crisp pixel & overview rendering)
 export const VIEW_W = 960;
 export const VIEW_H = 624;
 export const CAMERA_BASE_SCALE = 1.5;
 export const CAMERA_MIN_ZOOM = Math.min(
-  VIEW_W / (WORLD_W * CAMERA_BASE_SCALE),
-  VIEW_H / (WORLD_H * CAMERA_BASE_SCALE)
-); // Fits entire family house, long front walkway, 2-car garage & front road cleanly
+  VIEW_W / (LOT_W * CAMERA_BASE_SCALE),
+  VIEW_H / (LOT_H * CAMERA_BASE_SCALE)
+); // Fits entire family house, surrounding grassy lawn, long front walkway, 2-car garage & front road cleanly
 export const CAMERA_MAX_ZOOM = 2.0;
 export const CAMERA_DEFAULT_ZOOM = 1.12;
 
 // Crisp 2x full-map viewport dimensions
-export const FULLMAP_VIEW_W = WORLD_W * 2;
-export const FULLMAP_VIEW_H = WORLD_H * 2;
+export const FULLMAP_VIEW_W = LOT_W * 2;
+export const FULLMAP_VIEW_H = LOT_H * 2;
 export const FULLMAP_BASE_SCALE = 2;
 export const FULLMAP_MIN_ZOOM = 1.0;
 
 export const ROOM_CAMERA_TARGETS = {
-  overview: { x: WORLD_W / 2, y: WORLD_H / 2, zoom: CAMERA_MIN_ZOOM },
+  overview: { x: LOT_CENTER_X, y: LOT_CENTER_Y, zoom: CAMERA_MIN_ZOOM },
   bedroom: { x: 4.9 * TILE, y: 6.5 * TILE, zoom: 1.2 },
   living: { x: (5.2 + CORE_OFFSET_COLS) * TILE, y: 6.3 * TILE, zoom: 1.2 },
   office: { x: (16.8 + CORE_OFFSET_COLS) * TILE, y: 6.4 * TILE, zoom: 1.08 },
@@ -99,13 +112,15 @@ export const BEDROOM_FLOOR_COL_END = 8;
 export const BEDROOM_FLOOR_ROW_START = 2;
 export const BEDROOM_FLOOR_ROW_END = 11;
 
-// Home Gym (middle-east wing, cols 20..31, rows 14..19 — directly below Home Office, entered via Office south archway)
+// Home Gym (middle-east wing, cols 20..31, rows 14..19 — connects Home Office above & 2-Car Garage below)
 export const GYM_FLOOR_COL_START = 20;
 export const GYM_FLOOR_COL_END = 31;
 export const GYM_FLOOR_ROW_START = 14;
 export const GYM_FLOOR_ROW_END = 19;
 export const GYM_DOOR_COL_START = 19 + CORE_OFFSET_COLS; // 28 — open archway connecting Home Office <-> Home Gym
 export const GYM_DOOR_COL_END = 20 + CORE_OFFSET_COLS; // 29
+export const GYM_GARAGE_DOOR_COL_START = GYM_DOOR_COL_START; // 28 — open archway connecting Home Gym <-> 2-Car Garage
+export const GYM_GARAGE_DOOR_COL_END = GYM_DOOR_COL_END; // 29
 
 // Attached 2-Car Family Garage (east wing, cols 20..31, rows 22..29) + Concrete Driveway (cols 21..30, rows 31..38)
 export const GARAGE_NORTH_WALL_ROW = 20; // occupies rows 20..21 (2 tiles tall for 3/4 north wall face inside garage)
@@ -386,20 +401,20 @@ export const MINA_RETURN_DESK_WAYPOINTS = [
 // Static collision boxes in world coordinates
 export const COLLIDERS: Rect[] = [
   // =========================================================================
-  // 1. OUTER STRUCTURAL WALLS & DECORATIVE SIDE YARD BOUNDARIES
+  // 1. OUTER STRUCTURAL WALLS & SURROUNDING LAWN PERIMETER FENCES
   // =========================================================================
   { x: 0, y: 0, w: WORLD_W, h: 2 * TILE }, // Full North outer wall (rows 0..1, cols 0..32)
-  { x: 0, y: 0, w: TILE, h: (LOWER_MID_WALL_ROW + 1) * TILE }, // West outer wall of Master Bedroom & Bathroom (col 0, rows 0..22)
+  { x: 0, y: 0, w: TILE, h: (LOWER_MID_WALL_ROW + 2) * TILE }, // West outer wall of Master Bedroom & Bathroom (col 0, rows 0..23)
+  { x: 0, y: LOWER_MID_WALL_ROW * TILE, w: (WEST_DIVIDER_COL + 1) * TILE, h: 2 * TILE }, // Bathroom south exterior wall (cols 0..9, rows 22..23)
+  {
+    x: WEST_DIVIDER_COL * TILE,
+    y: LOWER_MID_WALL_ROW * TILE,
+    w: TILE,
+    h: (FOYER_SOUTH_WALL_ROW - LOWER_MID_WALL_ROW + 1) * TILE,
+  }, // Entryway west exterior wall (col 9, rows 22..28)
   { x: OFFICE_EAST_WALL_COL * TILE, y: 0, w: TILE, h: (MID_WALL_ROW + 1) * TILE }, // Office East outer wall (col 32, rows 0..12)
 
-  // West Front Garden decorative yard (cols 0..9, rows 22..38.8 — south of Bathroom & west of Entryway/Porch/Walkway)
-  {
-    x: 0,
-    y: LOWER_MID_WALL_ROW * TILE,
-    w: (WEST_DIVIDER_COL + 1) * TILE,
-    h: (SIDEWALK_ROW_START - LOWER_MID_WALL_ROW) * TILE,
-  },
-  // Shared Kitchen <-> Home Gym vertical dividing wall (col 19, rows 12..21 — solid; Gym is entered exclusively via Home Office)
+  // Shared Kitchen <-> Home Gym vertical dividing wall (col 19, rows 12..21)
   {
     x: LOWER_EAST_WALL_COL * TILE,
     y: MID_WALL_ROW * TILE,
@@ -413,13 +428,19 @@ export const COLLIDERS: Rect[] = [
     w: TILE,
     h: (GARAGE_FLOOR_ROW_START - MID_WALL_ROW) * TILE,
   },
-  // Shared Home Gym <-> 2-Car Garage horizontal dividing wall (cols 20..31, rows 20..21)
+  // Shared Home Gym <-> 2-Car Garage horizontal dividing wall (rows 20..21) with open archway at cols 28..29
   {
     x: GYM_FLOOR_COL_START * TILE,
     y: GARAGE_NORTH_WALL_ROW * TILE,
-    w: (GYM_FLOOR_COL_END - GYM_FLOOR_COL_START + 1) * TILE,
+    w: (GYM_GARAGE_DOOR_COL_START - GYM_FLOOR_COL_START) * TILE,
     h: 2 * TILE,
-  },
+  }, // cols 20..27
+  {
+    x: (GYM_GARAGE_DOOR_COL_END + 1) * TILE,
+    y: GARAGE_NORTH_WALL_ROW * TILE,
+    w: (GYM_FLOOR_COL_END - GYM_GARAGE_DOOR_COL_END) * TILE,
+    h: 2 * TILE,
+  }, // cols 30..31
   // 2-Car Garage East outer wall (col 32, rows 22..30)
   {
     x: OFFICE_EAST_WALL_COL * TILE,
@@ -427,23 +448,39 @@ export const COLLIDERS: Rect[] = [
     w: TILE,
     h: (GARAGE_BAY_OPENING_ROW - GARAGE_FLOOR_ROW_START + 1) * TILE,
   },
-  // East front garden strip right of the 2-Car Driveway (cols 31.15..33, rows 31..38.8)
+
+  // Surrounding grassy yard outer wooden privacy fence (North, West & East property lines)
+  { x: LOT_MIN_X, y: LOT_MIN_Y, w: LOT_W, h: 0.65 * TILE }, // North backyard fence
+  { x: LOT_MIN_X, y: LOT_MIN_Y, w: 0.55 * TILE, h: SIDEWALK_ROW_START * TILE - LOT_MIN_Y }, // West side yard fence
+  {
+    x: LOT_MAX_X - 0.55 * TILE,
+    y: LOT_MIN_Y,
+    w: 0.55 * TILE,
+    h: SIDEWALK_ROW_START * TILE - LOT_MIN_Y,
+  }, // East side yard fence
+  // Front white wooden picket fence borders along sidewalk (leaving Front Walkway cols 13..15 & Driveway cols 21..30 open)
+  {
+    x: LOT_MIN_X,
+    y: 38.35 * TILE,
+    w: (FRONT_DOOR_COL_START - 0.15) * TILE - LOT_MIN_X,
+    h: 0.6 * TILE,
+  }, // West front picket fence
   {
     x: (DRIVEWAY_COL_END + 1.15) * TILE,
-    y: (GARAGE_BAY_OPENING_ROW + 1) * TILE,
-    w: (MAP_COLS - DRIVEWAY_COL_END - 1.15) * TILE,
-    h: (SIDEWALK_ROW_START - GARAGE_BAY_OPENING_ROW - 1) * TILE,
-  },
+    y: 38.35 * TILE,
+    w: LOT_MAX_X - (DRIVEWAY_COL_END + 1.15) * TILE,
+    h: 0.6 * TILE,
+  }, // East front picket fence
 
-  // Street perimeter stops (left, right, and south edge of the 2-lane neighborhood road)
-  { x: 0, y: SIDEWALK_ROW_START * TILE, w: 0.45 * TILE, h: (MAP_ROWS - SIDEWALK_ROW_START) * TILE }, // Left road edge
+  // Street perimeter stops (left, right, and south edge of the 2-lane neighborhood road across full lot width)
+  { x: LOT_MIN_X, y: SIDEWALK_ROW_START * TILE, w: 0.45 * TILE, h: (MAP_ROWS - SIDEWALK_ROW_START) * TILE }, // Left road edge
   {
-    x: (MAP_COLS - 0.45) * TILE,
+    x: LOT_MAX_X - 0.45 * TILE,
     y: SIDEWALK_ROW_START * TILE,
     w: 0.45 * TILE,
     h: (MAP_ROWS - SIDEWALK_ROW_START) * TILE,
   }, // Right road edge
-  { x: 0, y: (MAP_ROWS - 0.35) * TILE, w: WORLD_W, h: 0.5 * TILE }, // Bottom road edge
+  { x: LOT_MIN_X, y: (MAP_ROWS - 0.35) * TILE, w: LOT_W, h: 0.5 * TILE }, // Bottom road edge
 
   // =========================================================================
   // 2. INTERIOR DIVIDING WALLS & DOORWAYS
@@ -547,13 +584,20 @@ export const COLLIDERS: Rect[] = [
   { x: LOWER_EAST_WALL_COL * TILE, y: GARAGE_BAY_OPENING_ROW * TILE, w: 1.85 * TILE, h: TILE }, // Left garage pier
   { x: (DRIVEWAY_COL_END + 1.15) * TILE, y: GARAGE_BAY_OPENING_ROW * TILE, w: 1.85 * TILE, h: TILE }, // Right garage pier
 
-  // Front Porch south railings & Extended Front Lawn beds flanking the Long Front Walkway (cols 13..15)
-  // West front porch railing + manicured lawn bed left of walkway (cols 10..12.85, rows 30.85..38.8)
+  // Front Porch railings & Pocket Lawn beds flanking the Long Front Walkway (cols 13..15)
+  // Porch west side rail (prevents stepping sideways off raised cedar porch deck)
+  {
+    x: (WEST_DIVIDER_COL + 0.75) * TILE,
+    y: PORCH_ROW_START * TILE,
+    w: 0.35 * TILE,
+    h: 2.15 * TILE,
+  },
+  // West front porch south railing (cols 10..12.85, rows 30.85..31.45 — leaves West Lawn garden entrance wide open below!)
   {
     x: (WEST_DIVIDER_COL + 1) * TILE,
     y: 30.85 * TILE,
     w: (FRONT_DOOR_COL_START - WEST_DIVIDER_COL - 1.15) * TILE,
-    h: (SIDEWALK_ROW_START - 30.85) * TILE,
+    h: 0.65 * TILE,
   },
   // Upper middle pocket lawn + right porch railing (cols 16.15..20.85, rows 30.85..32.85)
   // Leaves horizontal garden connector path WIDE OPEN at rows 32.85..34.45 between Long Walkway & 2-Car Driveway!
@@ -663,11 +707,11 @@ export const COLLIDERS: Rect[] = [
   // =========================================================================
   { x: 22.3 * TILE, y: 22.0 * TILE, w: 3.1 * TILE, h: 0.85 * TILE }, // Garage wooden workbench & vise
   { x: 25.8 * TILE, y: 22.0 * TILE, w: 1.4 * TILE, h: 0.85 * TILE }, // Rolling red mechanic tool chest
-  { x: 27.6 * TILE, y: 22.0 * TILE, w: 2.6 * TILE, h: 0.85 * TILE }, // Heavy-duty metal storage shelves
   { x: 30.7 * TILE, y: 22.1 * TILE, w: 1.15 * TILE, h: 2.2 * TILE }, // NE bicycle & spare tire rack
+  { x: 30.85 * TILE, y: 24.85 * TILE, w: 0.95 * TILE, h: 2.55 * TILE }, // Relocated heavy-duty metal storage shelves (east wall, clear of Gym doorway)
 
   // =========================================================================
-  // 10. HOME GYM / FITNESS STUDIO EQUIPMENT (cols 20..31, rows 14..19 — entered via Home Office)
+  // 10. HOME GYM / FITNESS STUDIO EQUIPMENT (cols 20..31, rows 14..19 — connects Office & Garage)
   // =========================================================================
   { ...GYM_SQUAT_RACK_RECT }, // Power Squat Rack & Olympic Barbell (NW)
   { x: 23.25 * TILE, y: 14.55 * TILE, w: 1.55 * TILE, h: 0.9 * TILE }, // Adjustable Weight Bench (North-center)
@@ -687,4 +731,30 @@ export const COLLIDERS: Rect[] = [
     w: MAILBOX_RECT.w - 12,
     h: MAILBOX_RECT.h - 14,
   },
+
+  // =========================================================================
+  // 12. SURROUNDING LAWN TREES & NORTH BACKYARD GARDEN BENCH (compact trunks for smooth strolling)
+  // =========================================================================
+  // West Front Lawn trees
+  { x: 2.15 * TILE, y: 25.25 * TILE, w: 0.55 * TILE, h: 0.55 * TILE },
+  { x: 6.55 * TILE, y: 26.65 * TILE, w: 0.55 * TILE, h: 0.55 * TILE },
+  { x: 3.35 * TILE, y: 33.45 * TILE, w: 0.55 * TILE, h: 0.55 * TILE },
+  { x: 8.55 * TILE, y: 35.05 * TILE, w: 0.55 * TILE, h: 0.55 * TILE },
+  // West Side Lawn trees
+  { x: -3.95 * TILE, y: 3.05 * TILE, w: 0.55 * TILE, h: 0.55 * TILE },
+  { x: -3.95 * TILE, y: 13.55 * TILE, w: 0.55 * TILE, h: 0.55 * TILE },
+  { x: -3.95 * TILE, y: 23.05 * TILE, w: 0.55 * TILE, h: 0.55 * TILE },
+  { x: -3.95 * TILE, y: 32.05 * TILE, w: 0.55 * TILE, h: 0.55 * TILE },
+  // North Backyard Lawn trees & cedar garden bench
+  { x: -1.45 * TILE, y: -3.35 * TILE, w: 0.55 * TILE, h: 0.55 * TILE },
+  { x: 4.95 * TILE, y: -3.35 * TILE, w: 0.55 * TILE, h: 0.55 * TILE },
+  { x: 14.0 * TILE, y: -3.55 * TILE, w: 2.4 * TILE, h: 0.8 * TILE }, // Cedar backyard bench
+  { x: 21.25 * TILE, y: -3.35 * TILE, w: 0.55 * TILE, h: 0.55 * TILE },
+  { x: 29.55 * TILE, y: -3.35 * TILE, w: 0.55 * TILE, h: 0.55 * TILE },
+  { x: 35.75 * TILE, y: -3.35 * TILE, w: 0.55 * TILE, h: 0.55 * TILE },
+  // East Side Lawn trees
+  { x: 36.25 * TILE, y: 5.05 * TILE, w: 0.55 * TILE, h: 0.55 * TILE },
+  { x: 36.25 * TILE, y: 15.55 * TILE, w: 0.55 * TILE, h: 0.55 * TILE },
+  { x: 36.25 * TILE, y: 25.55 * TILE, w: 0.55 * TILE, h: 0.55 * TILE },
+  { x: 35.85 * TILE, y: 35.25 * TILE, w: 0.55 * TILE, h: 0.55 * TILE },
 ];

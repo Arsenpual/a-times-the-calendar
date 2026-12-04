@@ -33,6 +33,12 @@ import {
   GYM_FLOOR_COL_START,
   GYM_FLOOR_ROW_END,
   GYM_FLOOR_ROW_START,
+  GYM_GARAGE_DOOR_COL_END,
+  GYM_GARAGE_DOOR_COL_START,
+  LOT_MAX_X,
+  LOT_MIN_X,
+  LOT_MIN_Y,
+  LOT_W,
   LOWER_EAST_WALL_COL,
   LOWER_MID_WALL_ROW,
   MAILBOX_RECT,
@@ -89,52 +95,118 @@ export {
   drawWestBedroomWalls,
 };
 
-export function drawSouthRoomsFloors(
+/**
+ * Draws the full lush surrounding grassy lawn around all sides of the house
+ * (North backyard, West side lawn, East side lawn, and Front yards), complete with
+ * mowed stripes, wildflowers, house perimeter ground shadows, and wraparound stepping stones.
+ * Must be called BEFORE interior house room floors so the house sits cleanly atop the lawn.
+ */
+export function drawSurroundingLawnBase(
   ctx: CanvasRenderingContext2D,
   timeOfDay: TimeOfDay,
   tick: number
 ) {
   const grassA = timeOfDay === 'evening' ? '#334F3A' : '#5A8954';
+  const grassStripe = timeOfDay === 'evening' ? '#304B37' : '#558450';
   const grassB = timeOfDay === 'evening' ? '#2B4431' : '#4E7D4A';
   const grassHi = timeOfDay === 'evening' ? '#406348' : '#73A66A';
 
-  // 0a. Front & Side Yard Grass Base (West Front Yard cols 0..18 rows 23..38 + East Front Strips flanking Driveway cols 19..32 rows 30..38)
-  const westLawnY = (LOWER_MID_WALL_ROW + 1) * TILE;
-  const westLawnW = LOWER_EAST_WALL_COL * TILE;
-  const westLawnH = (SIDEWALK_ROW_START - LOWER_MID_WALL_ROW - 1) * TILE;
-  pxRect(ctx, 0, westLawnY, westLawnW, westLawnH, grassA);
+  const lawnH = SIDEWALK_ROW_START * TILE - LOT_MIN_Y;
+  pxRect(ctx, LOT_MIN_X, LOT_MIN_Y, LOT_W, lawnH, grassA);
 
-  const eastLawnX = LOWER_EAST_WALL_COL * TILE;
-  const eastLawnY = GARAGE_BAY_OPENING_ROW * TILE;
-  const eastLawnW = (MAP_COLS - LOWER_EAST_WALL_COL) * TILE;
-  const eastLawnH = (SIDEWALK_ROW_START - GARAGE_BAY_OPENING_ROW) * TILE;
-  pxRect(ctx, eastLawnX, eastLawnY, eastLawnW, eastLawnH, grassA);
+  // Soft alternating mowed lawn stripes across the entire property
+  const stripeW = 2 * TILE;
+  for (let sx = LOT_MIN_X; sx < LOT_MAX_X; sx += stripeW * 2) {
+    pxRect(ctx, sx, LOT_MIN_Y, Math.min(stripeW, LOT_MAX_X - sx), lawnH, grassStripe);
+  }
 
-  // Subtle mowed grass texture across west & front lawns
-  for (let gy = westLawnY; gy < SIDEWALK_ROW_START * TILE; gy += 24) {
-    for (let gx = 4; gx < WORLD_W - 12; gx += 28) {
-      if (gx >= eastLawnX && gy < eastLawnY) continue;
-      const shift = ((gy / 24) % 2) * 12;
+  // Subtle mowed grass texture tufts across the full surrounding lawn
+  for (let gy = LOT_MIN_Y + 8; gy < SIDEWALK_ROW_START * TILE - 8; gy += 24) {
+    for (let gx = LOT_MIN_X + 6; gx < LOT_MAX_X - 14; gx += 28) {
+      // Skip interior house footprint where room floors cover the ground
+      if (gx >= TILE && gx < WORLD_W - TILE && gy >= TILE && gy < LOWER_MID_WALL_ROW * TILE) {
+        continue;
+      }
+      const shift = (Math.abs(Math.floor(gy / 24)) % 2) * 12;
       pxRect(ctx, gx + shift, gy + 6, 12, 10, grassB);
       pxRect(ctx, gx + shift + 3, gy + 8, 5, 2, grassHi);
     }
   }
 
-  // Decorative stone stepping path curving across West Front Lawn toward walkway
-  for (const [sx, sy] of [
-    [2.6, 28.5],
-    [4.4, 29.8],
-    [6.3, 31.0],
-    [8.2, 32.1],
-    [10.2, 33.1],
-  ]) {
-    pxRect(ctx, sx * TILE, sy * TILE, 24, 13, '#A89F92');
-    pxRect(ctx, sx * TILE + 2, sy * TILE + 2, 20, 9, '#CFC7BA');
+  // Grounded exterior foundation drop shadow hugging the house walls on the surrounding lawn
+  pxRect(ctx, -6, 4, 7, (LOWER_MID_WALL_ROW + 2) * TILE, 'rgba(18, 28, 16, 0.24)'); // West outer wall shadow
+  pxRect(ctx, WORLD_W, 4, 7, (GARAGE_BAY_OPENING_ROW + 1) * TILE, 'rgba(18, 28, 16, 0.24)'); // East outer wall shadow
+  pxRect(ctx, -4, -5, WORLD_W + 8, 6, 'rgba(18, 28, 16, 0.20)'); // North outer wall shadow
+  pxRect(ctx, 0, (LOWER_MID_WALL_ROW + 2) * TILE, (WEST_DIVIDER_COL + 1) * TILE, 6, 'rgba(18, 28, 16, 0.24)'); // Bathroom south wall shadow
+
+  // Cozy Flagstone Backyard Patio Pad in front of the North Cedar Garden Bench (cols 13.7..16.7, rows -2.65..-1.45)
+  const patX = Math.round(13.7 * TILE);
+  const patY = Math.round(-2.65 * TILE);
+  const patW = Math.round(3.0 * TILE);
+  const patH = Math.round(1.15 * TILE);
+  pxRect(ctx, patX - 2, patY - 2, patW + 4, patH + 4, '#8F8578');
+  pxRect(ctx, patX, patY, patW, patH, '#B9AEA0');
+  for (let px = patX + 3; px < patX + patW - 14; px += 22) {
+    pxRect(ctx, px, patY + 3, 19, 14, '#D5CBBF');
+    pxRect(ctx, px + 1, patY + 4, 17, 2, '#E8E0D4');
+    pxRect(ctx, px + 2, patY + 19, 18, 14, '#CFC5B8');
+    pxRect(ctx, px + 3, patY + 20, 16, 2, '#E4DCD0');
   }
 
-  // Cheerful scattered lawn wildflowers across West Lawn & Pocket Lawn
+  // Helper for individual handcrafted garden stepping stones
+  const drawSteppingStone = (sx: number, sy: number, w = 24, h = 13) => {
+    const px = Math.round(sx * TILE);
+    const py = Math.round(sy * TILE);
+    pxRect(ctx, px + 1, py + 2, w, h, 'rgba(18, 28, 16, 0.20)');
+    pxRect(ctx, px, py, w, h, '#A89F92');
+    pxRect(ctx, px + 2, py + 2, w - 4, h - 4, '#CFC7BA');
+    pxRect(ctx, px + 3, py + 2, w - 7, 2, '#E6E0D5');
+  };
+
+  // West Front Lawn stepping stones branching from Front Walkway (col 12.6) -> curving up to West Side Lawn
+  for (const [sx, sy] of [
+    [11.8, 33.15],
+    [10.2, 33.1],
+    [8.2, 32.1],
+    [6.3, 31.0],
+    [4.4, 29.8],
+    [2.6, 28.5],
+    [0.7, 27.6],
+    [-1.0, 26.8],
+  ]) {
+    drawSteppingStone(sx, sy);
+  }
+
+  // West Side Lawn stepping path running north along col -2.0 (rows 25.0 -> -1.5)
+  for (let row = 24.6; row >= -1.2; row -= 2.35) {
+    const wobble = Math.sin(row * 0.7) * 0.18;
+    drawSteppingStone(-2.15 + wobble, row, 20, 15);
+  }
+
+  // North Backyard stepping path running east along row -1.65 (cols -0.5 -> 34.4)
+  for (let col = -0.3; col <= 34.2; col += 2.3) {
+    // Skip where the bench patio pad sits
+    if (col >= 13.2 && col <= 16.6) continue;
+    const wobble = Math.cos(col * 0.6) * 0.14;
+    drawSteppingStone(col, -1.7 + wobble, 24, 13);
+  }
+
+  // East Side Lawn stepping path running south along col 34.7 (rows 0.4 -> 33.3) -> connecting to Concrete Driveway
+  for (let row = 0.4; row <= 32.8; row += 2.35) {
+    const wobble = Math.sin(row * 0.65) * 0.18;
+    drawSteppingStone(34.6 + wobble, row, 20, 15);
+  }
+  for (const [sx, sy] of [
+    [33.3, 33.25],
+    [31.8, 33.25],
+  ]) {
+    drawSteppingStone(sx, sy);
+  }
+
+  // Cheerful scattered lawn wildflowers across West, North, East & Front lawns
   const flowerBob = Math.floor(tick / 30) % 2;
   const lawnFlowers: Array<[number, number, string]> = [
+    // Front & West Front Lawn
     [1.6, 24.5, '#FDE68A'],
     [3.1, 25.4, '#FCA5A5'],
     [6.4, 24.8, '#FAF6F0'],
@@ -143,10 +215,38 @@ export function drawSouthRoomsFloors(
     [10.6, 36.4, '#FAF6F0'],
     [17.4, 36.2, '#FDE68A'],
     [19.2, 35.5, '#FCA5A5'],
+    // West Side Lawn
+    [-3.1, 6.2, '#FDE68A'],
+    [-1.0, 9.8, '#FCA5A5'],
+    [-3.4, 17.4, '#FAF6F0'],
+    [-0.9, 20.6, '#FDE68A'],
+    [-2.8, 28.5, '#FCA5A5'],
+    [-1.4, 35.4, '#FAF6F0'],
+    // North Backyard Lawn
+    [1.8, -2.6, '#FDE68A'],
+    [8.6, -2.9, '#FCA5A5'],
+    [11.4, -0.9, '#FAF6F0'],
+    [18.8, -2.7, '#FDE68A'],
+    [25.2, -2.5, '#FCA5A5'],
+    [32.6, -2.8, '#FAF6F0'],
+    // East Side Lawn
+    [33.8, 3.2, '#FDE68A'],
+    [35.9, 10.6, '#FCA5A5'],
+    [33.7, 19.2, '#FAF6F0'],
+    [36.0, 29.0, '#FDE68A'],
+    [33.6, 35.8, '#FCA5A5'],
+    [36.4, 36.6, '#FAF6F0'],
   ];
   for (const [fx, fy, col] of lawnFlowers) {
     pxRect(ctx, fx * TILE, fy * TILE + flowerBob, 3, 3, col);
   }
+}
+
+export function drawSouthRoomsFloors(
+  ctx: CanvasRenderingContext2D,
+  _timeOfDay: TimeOfDay,
+  _tick: number
+) {
 
   // =========================================================================
   // 0b. HOME GYM / FITNESS STUDIO FLOOR (cols 20..31, rows 14..19)
@@ -246,6 +346,25 @@ export function drawSouthRoomsFloors(
   pxRect(ctx, gymDoorX, gymNorthWallY + 26, gymDoorW, 12, '#6E492C');
   pxRect(ctx, gymDoorX + 2, gymNorthWallY + 28, gymDoorW - 4, 8, '#936540');
   pxRect(ctx, gymDoorX + 4, gymNorthWallY + 29, gymDoorW - 8, 2, '#B5845B');
+
+  // Home Gym <-> 2-Car Garage Open Archway Threshold (cols 28..29, rows 20..21)
+  const gymGarDoorX = GYM_GARAGE_DOOR_COL_START * TILE;
+  const gymGarDoorW = (GYM_GARAGE_DOOR_COL_END - GYM_GARAGE_DOOR_COL_START + 1) * TILE;
+  const gymGarWallY = GARAGE_NORTH_WALL_ROW * TILE;
+  // Upper tile (row 20) continues Home Gym athletic maple planks
+  pxRect(ctx, gymGarDoorX, gymGarWallY, gymGarDoorW, TILE, '#D4B48A');
+  pxRect(ctx, gymGarDoorX, gymGarWallY + 10, gymGarDoorW, 1, '#AE8B61');
+  pxRect(ctx, gymGarDoorX, gymGarWallY + 21, gymGarDoorW, 1, '#AE8B61');
+  pxRect(ctx, gymGarDoorX, gymGarWallY + 1, gymGarDoorW, 1, '#E2C69F');
+  pxRect(ctx, gymGarDoorX, gymGarWallY + 11, gymGarDoorW, 1, '#E2C69F');
+  // Lower tile (row 21) transitions smoothly into sealed Garage concrete slab
+  pxRect(ctx, gymGarDoorX, gymGarWallY + TILE, gymGarDoorW, TILE, '#A5AAB0');
+  pxRect(ctx, gymGarDoorX + 1, gymGarWallY + TILE + 1, TILE - 1, TILE - 1, '#AEB3B9');
+  pxRect(ctx, gymGarDoorX + TILE + 1, gymGarWallY + TILE + 1, TILE - 1, TILE - 1, '#A7ACB2');
+  // Brushed steel & oak interior fire-door threshold sill bar across passage
+  pxRect(ctx, gymGarDoorX, gymGarWallY + 26, gymGarDoorW, 12, '#4B525C');
+  pxRect(ctx, gymGarDoorX + 2, gymGarWallY + 28, gymGarDoorW - 4, 8, '#7B848E');
+  pxRect(ctx, gymGarDoorX + 4, gymGarWallY + 29, gymGarDoorW - 8, 2, '#CBD5E1');
 
   // 1. Entryway / Foyer warm stone-and-terracotta checkerboard tiles (cols 10..18, rows 24..27)
   for (let row = FOYER_FLOOR_ROW_START; row <= FOYER_FLOOR_ROW_END; row++) {
@@ -503,11 +622,13 @@ export function drawSouthRoomsFloors(
   const swY = SIDEWALK_ROW_START * TILE;
   const swH = (SIDEWALK_ROW_END - SIDEWALK_ROW_START + 1) * TILE;
 
-  // Concrete neighborhood sidewalk running full width (cols 0..32, rows 39..40)
-  pxRect(ctx, 0, swY, WORLD_W, swH, '#C4BCB0');
-  for (let col = 0; col < MAP_COLS; col++) {
+  // Concrete neighborhood sidewalk running full lot width (LOT_MIN_X .. LOT_MAX_X, rows 39..40)
+  const startCol = Math.floor(LOT_MIN_X / TILE);
+  const endCol = Math.ceil(LOT_MAX_X / TILE);
+  pxRect(ctx, LOT_MIN_X, swY, LOT_W, swH, '#C4BCB0');
+  for (let col = startCol; col < endCol; col++) {
     const sx = col * TILE;
-    const tone = col % 2 === 0 ? '#CCC5B9' : '#C6BEB2';
+    const tone = Math.abs(col) % 2 === 0 ? '#CCC5B9' : '#C6BEB2';
     pxRect(ctx, sx + 1, swY + 2, TILE - 2, swH - 10, tone);
     pxRect(ctx, sx + 2, swY + 3, TILE - 4, 2, '#DED8CD');
     pxRect(ctx, sx + 1, swY + TILE - 1, TILE - 2, 1, '#9E968A');
@@ -530,9 +651,9 @@ export function drawSouthRoomsFloors(
 
   // Raised Concrete Roadside Curb & Gutter separating sidewalk and asphalt street
   const curbY = (SIDEWALK_ROW_END + 1) * TILE - 7;
-  pxRect(ctx, 0, curbY, WORLD_W, 5, '#DFD9CE');
-  pxRect(ctx, 0, curbY + 5, WORLD_W, 3, '#8D867B');
-  for (let cx = 0; cx < WORLD_W; cx += 48) {
+  pxRect(ctx, LOT_MIN_X, curbY, LOT_W, 5, '#DFD9CE');
+  pxRect(ctx, LOT_MIN_X, curbY + 5, LOT_W, 3, '#8D867B');
+  for (let cx = LOT_MIN_X; cx < LOT_MAX_X; cx += 48) {
     pxRect(ctx, cx, curbY, 1, 7, '#7A746A');
   }
   // Smooth dipped curb ramp at Front Crosswalk (cols 13..15)
@@ -541,14 +662,14 @@ export function drawSouthRoomsFloors(
   pxRect(ctx, drvX - 4, curbY + 1, drvW + 8, 7, '#B8B3AB');
   pxRect(ctx, drvX - 2, curbY + 2, drvW + 4, 2, '#D3CFC7');
 
-  // 2-Lane Neighborhood Asphalt Street (cols 0..32, rows 41..44)
+  // 2-Lane Neighborhood Asphalt Street spanning full lot width (LOT_MIN_X .. LOT_MAX_X, rows 41..44)
   const roadY = ROAD_ROW_START * TILE;
   const roadH = (ROAD_ROW_END - ROAD_ROW_START + 1) * TILE;
-  pxRect(ctx, 0, roadY, WORLD_W, roadH, '#363C44');
-  pxRect(ctx, 0, roadY, WORLD_W, 4, 'rgba(15, 18, 24, 0.35)');
+  pxRect(ctx, LOT_MIN_X, roadY, LOT_W, roadH, '#363C44');
+  pxRect(ctx, LOT_MIN_X, roadY, LOT_W, 4, 'rgba(15, 18, 24, 0.35)');
   for (let ry = roadY + 6; ry < WORLD_H - 6; ry += 12) {
-    for (let rx = 8; rx < WORLD_W - 8; rx += 22) {
-      const hash = (rx * 7 + ry * 13) % 5;
+    for (let rx = LOT_MIN_X + 8; rx < LOT_MAX_X - 8; rx += 22) {
+      const hash = Math.abs(rx * 7 + ry * 13) % 5;
       if (hash === 0) {
         pxRect(ctx, rx, ry, 4, 2, '#3E454E');
       } else if (hash === 2) {
@@ -558,12 +679,12 @@ export function drawSouthRoomsFloors(
   }
 
   // Crisp White Outer Shoulder Edge Lines
-  pxRect(ctx, 0, roadY + 7, WORLD_W, 2, 'rgba(235, 240, 244, 0.72)');
-  pxRect(ctx, 0, WORLD_H - 12, WORLD_W, 2, 'rgba(235, 240, 244, 0.72)');
+  pxRect(ctx, LOT_MIN_X, roadY + 7, LOT_W, 2, 'rgba(235, 240, 244, 0.72)');
+  pxRect(ctx, LOT_MIN_X, WORLD_H - 12, LOT_W, 2, 'rgba(235, 240, 244, 0.72)');
 
   // Golden-Yellow Dashed Center Lane Divider (separating westbound & eastbound lanes)
   const centerLineY = roadY + Math.floor(roadH / 2) - 2;
-  for (let lx = 14; lx < WORLD_W - 14; lx += 44) {
+  for (let lx = LOT_MIN_X + 14; lx < LOT_MAX_X - 14; lx += 44) {
     if (lx + 26 > stepX - 10 && lx < stepX + stepW + 10) continue;
     pxRect(ctx, lx, centerLineY, 26, 4, '#EAB308');
     pxRect(ctx, lx + 2, centerLineY + 1, 22, 1, '#FDE047');
@@ -578,7 +699,7 @@ export function drawSouthRoomsFloors(
   }
 
   // Subtle south asphalt shoulder verge at very bottom edge
-  pxRect(ctx, 0, WORLD_H - 6, WORLD_W, 6, '#2A3038');
+  pxRect(ctx, LOT_MIN_X, WORLD_H - 6, LOT_W, 6, '#2A3038');
 }
 
 export { drawSouthRoomsWalls } from './southWallsRenderer';

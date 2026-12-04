@@ -17,6 +17,7 @@ import DayViewEventBlock from "./day-view-event-block.jsx";
 import DayViewSheetPopover from "./day-view-sheet-popover.jsx";
 import DayViewTabs, { fromDayTabKey, reorderDayTabKeys, toDayTabKey } from "./day-view-tabs.jsx";
 import ActivityArchivePanel, { DEFAULT_ARCHIVE_WIDTH } from "./activity-archive-panel.jsx";
+import ActivityViewModeSwitch from "./activity-view-mode-switch.jsx";
 import { mergeActivitySheets } from "../lib/google-sheet-links.js";
 import "../styles/activity-day-view.css";
 
@@ -30,6 +31,8 @@ export default function ActivityDayView({
   weekStart,
   weekEnd,
   weekDays = [],
+  viewMode = "day",
+  onSelectViewMode = null,
   language = "th",
   timedSegments = [],
   allDayActivities = [],
@@ -602,6 +605,11 @@ export default function ActivityDayView({
             <p>{monthYearText}</p>
           </div>
         </div>
+
+        <ActivityViewModeSwitch
+          viewMode={viewMode}
+          onSelectViewMode={onSelectViewMode}
+        />
 
         <div className="activity-day-view-actions">
           {archive && (

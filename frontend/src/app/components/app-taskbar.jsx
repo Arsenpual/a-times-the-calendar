@@ -10,25 +10,27 @@ function TaskbarIcon({ name }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
 
-export default function AppTaskbar({ mode, expanded, onClose, onSelectMode, onOpenAssistant, unreadCount = 0, onSyncGoogleCalendar, googleCalendarSyncing = false }) {
+export default function AppTaskbar({ mode, expanded, onClose, onSelectMode, onOpenAssistant, unreadCount = 0, onSyncGoogleCalendar, googleCalendarSyncing = false, hideModeSwitch = false }) {
   const closeAndFocus = () => {
     onClose();
     document.getElementById("app-navigation-toggle")?.focus();
   };
-  return <nav id="app-taskbar" className={`app-taskbar${expanded ? " is-expanded" : ""}`} aria-label="ฟีเจอร์หลัก" onKeyDown={(event) => {
+  return <nav id="app-taskbar" className={`app-taskbar${expanded ? " is-expanded" : ""}${hideModeSwitch ? " is-mode-switch-hidden" : ""}`} aria-label="ฟีเจอร์หลัก" onKeyDown={(event) => {
     if (event.key === "Escape" && expanded) { event.stopPropagation(); closeAndFocus(); }
   }}>
-    <div className="taskbar-destinations">
-      {[{ id: "activity", label: "Activity" }, { id: "reminder", label: "Reminder" }].map(({ id, label }) =>
-        <button key={id} type="button" className={`taskbar-item${mode === id ? " is-active" : ""}`} aria-current={mode === id ? "page" : undefined} onClick={() => { onSelectMode(id); document.getElementById("app-navigation-toggle")?.focus(); }}>
-          <span className="taskbar-icon"><TaskbarIcon name={id} /></span><span>{label}</span>
+    {!hideModeSwitch && (
+      <div className="taskbar-destinations">
+        {[{ id: "activity", label: "Activity" }, { id: "reminder", label: "Reminder" }].map(({ id, label }) =>
+          <button key={id} type="button" className={`taskbar-item${mode === id ? " is-active" : ""}`} aria-current={mode === id ? "page" : undefined} onClick={() => { onSelectMode(id); document.getElementById("app-navigation-toggle")?.focus(); }}>
+            <span className="taskbar-icon"><TaskbarIcon name={id} /></span><span>{label}</span>
+          </button>
+        )}
+        <button type="button" className={`taskbar-item${mode === "ai" ? " is-active" : ""}`} onClick={() => { onOpenAssistant(); document.getElementById("app-navigation-toggle")?.focus(); }} aria-pressed={mode === "ai"} aria-controls="ai-mode-workspace" aria-label={`${mode === "ai" ? "ออกจาก AI Mode" : "เปิด AI Mode MR.Zettascale"}${unreadCount > 0 ? ` มี ${unreadCount} ข้อความที่ยังไม่อ่าน` : ""}`}><span className="taskbar-icon"><TaskbarIcon name="assistant" />{unreadCount > 0 && <span className="taskbar-unread" aria-hidden="true">{unreadCount > 99 ? "99+" : unreadCount}</span>}</span><span>AI Mode</span></button>
+        <button type="button" className={`taskbar-item${mode === "cozy" ? " is-active" : ""}`} aria-current={mode === "cozy" ? "page" : undefined} onClick={() => { onSelectMode("cozy"); document.getElementById("app-navigation-toggle")?.focus(); }}>
+          <span className="taskbar-icon"><TaskbarIcon name="cozy" /></span><span>Cozy Desk</span>
         </button>
-      )}
-      <button type="button" className={`taskbar-item${mode === "ai" ? " is-active" : ""}`} onClick={() => { onOpenAssistant(); document.getElementById("app-navigation-toggle")?.focus(); }} aria-pressed={mode === "ai"} aria-controls="ai-mode-workspace" aria-label={`${mode === "ai" ? "ออกจาก AI Mode" : "เปิด AI Mode MR.Zettascale"}${unreadCount > 0 ? ` มี ${unreadCount} ข้อความที่ยังไม่อ่าน` : ""}`}><span className="taskbar-icon"><TaskbarIcon name="assistant" />{unreadCount > 0 && <span className="taskbar-unread" aria-hidden="true">{unreadCount > 99 ? "99+" : unreadCount}</span>}</span><span>AI Mode</span></button>
-      <button type="button" className={`taskbar-item${mode === "cozy" ? " is-active" : ""}`} aria-current={mode === "cozy" ? "page" : undefined} onClick={() => { onSelectMode("cozy"); document.getElementById("app-navigation-toggle")?.focus(); }}>
-        <span className="taskbar-icon"><TaskbarIcon name="cozy" /></span><span>Cozy Desk</span>
-      </button>
-    </div>
+      </div>
+    )}
     <button type="button" className="taskbar-item google-calendar-sync-btn" onClick={onSyncGoogleCalendar} disabled={googleCalendarSyncing} aria-busy={googleCalendarSyncing} aria-label={googleCalendarSyncing ? "กำลังซิงค์ Google Calendar" : "ซิงค์ Google Calendar"} title="ดึงกิจกรรมสัปดาห์นี้">
       <span className="taskbar-icon"><img src={`${import.meta.env.BASE_URL}logo/google-calendar.svg`} alt="" /></span>
       <span>{googleCalendarSyncing ? "กำลังซิงค์" : "Sync"}</span>

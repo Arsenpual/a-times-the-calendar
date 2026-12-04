@@ -151,6 +151,15 @@ function makeMemoryStorage(initial = {}) {
     false,
     "must not request full auth/drive scope"
   );
+  const driveWriteFnStart = ytAuthSrc.indexOf("export const requestGoogleDriveWriteAccess");
+  const driveWriteFnEnd = ytAuthSrc.indexOf("export const getGoogleDriveWriteAccessToken", driveWriteFnStart);
+  assert.ok(driveWriteFnStart > 0 && driveWriteFnEnd > driveWriteFnStart, "requestGoogleDriveWriteAccess function must exist");
+  const driveWriteFnBody = ytAuthSrc.slice(driveWriteFnStart, driveWriteFnEnd);
+  assert.equal(
+    driveWriteFnBody.includes("SCOPES") || driveWriteFnBody.includes("youtube.readonly"),
+    false,
+    "requestGoogleDriveWriteAccess must not combine youtube.readonly with drive.file"
+  );
   assert.match(ytAuthSrc, /registerSignOutCleanup\(signOutGoogle\)/);
 
   const streamingSrc = readFrontendFile("src/features/cozy-desk/hooks/useCozyAssistantStreaming.ts");

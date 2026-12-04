@@ -19,6 +19,12 @@ import {
   GYM_DOOR_COL_START,
   GYM_FLOOR_COL_END,
   GYM_FLOOR_COL_START,
+  GYM_GARAGE_DOOR_COL_END,
+  GYM_GARAGE_DOOR_COL_START,
+  LOT_MAX_X,
+  LOT_MIN_X,
+  LOT_MIN_Y,
+  LOT_W,
   LOWER_EAST_WALL_COL,
   LOWER_MID_WALL_ROW,
   MAP_COLS,
@@ -275,23 +281,49 @@ export function drawSouthRoomsWalls(
   }
 
   // 3b. ATTACHED 2-CAR GARAGE NORTH & EAST ARCHITECTURAL WALLS (cols 19..32, rows 20..30)
+  //     Divides Home Gym (above) from 2-Car Garage (below) with open archway at cols 28..29
   const garNorthY = GARAGE_NORTH_WALL_ROW * TILE;
   const garFaceY = garNorthY + 18;
   const garFaceH = 2 * TILE - 18;
-  const garInX = GARAGE_FLOOR_COL_START * TILE;
-  const garInW = (GARAGE_FLOOR_COL_END - GARAGE_FLOOR_COL_START + 1) * TILE;
   const garEastX = OFFICE_EAST_WALL_COL * TILE;
 
-  // North structural roof beam & garage east outer timber wall
-  drawWallSegmentTopBeam(ctx, foyerEastX, garNorthY, (MAP_COLS - LOWER_EAST_WALL_COL) * TILE, 18);
+  // North structural roof beams split around Home Gym <-> 2-Car Garage archway (cols 28..29)
+  drawWallSegmentTopBeam(
+    ctx,
+    foyerEastX,
+    garNorthY,
+    (GYM_GARAGE_DOOR_COL_START - LOWER_EAST_WALL_COL) * TILE,
+    18
+  );
+  drawWallSegmentTopBeam(
+    ctx,
+    (GYM_GARAGE_DOOR_COL_END + 1) * TILE,
+    garNorthY,
+    (MAP_COLS - GYM_GARAGE_DOOR_COL_END - 1) * TILE,
+    18
+  );
+  // Crisp wooden/steel door jamb trim posts flanking Home Gym <-> 2-Car Garage archway
+  pxRect(ctx, GYM_GARAGE_DOOR_COL_START * TILE - 4, garNorthY, 4, 2 * TILE, '#5B3E2B');
+  pxRect(ctx, (GYM_GARAGE_DOOR_COL_END + 1) * TILE, garNorthY, 4, 2 * TILE, '#5B3E2B');
+
+  // Garage east outer timber wall (col 32, rows 20..30)
   pxRect(ctx, garEastX, garNorthY, TILE, garBayY + TILE - garNorthY, '#3B281E');
   pxRect(ctx, garEastX, garNorthY + 18, 5, garBayY - (garNorthY + 18), '#5B3E2B');
 
-  // Painted warm-grey/off-white garage interior north wall (cols 20..31, rows 20.5..21.99)
-  pxRect(ctx, garInX, garFaceY, garInW, garFaceH, '#D5D8DC');
-  pxRect(ctx, garInX, garFaceY + garFaceH - 12, garInW, 12, '#8F969E'); // Concrete wainscoting base
-  pxRect(ctx, garInX, garFaceY + garFaceH - 13, garInW, 2, '#6E757D');
-  pxRect(ctx, garInX, garFaceY + garFaceH - 2, garInW, 2, '#4E545C');
+  // Painted warm-grey/off-white garage interior north wall segments (cols 20..27 left, cols 30..31 right)
+  const garLeftX = GARAGE_FLOOR_COL_START * TILE;
+  const garLeftW = (GYM_GARAGE_DOOR_COL_START - GARAGE_FLOOR_COL_START) * TILE;
+  const garRightX = (GYM_GARAGE_DOOR_COL_END + 1) * TILE;
+  const garRightW = (GARAGE_FLOOR_COL_END - GYM_GARAGE_DOOR_COL_END) * TILE;
+  for (const seg of [
+    { x: garLeftX, w: garLeftW },
+    { x: garRightX, w: garRightW },
+  ]) {
+    pxRect(ctx, seg.x, garFaceY, seg.w, garFaceH, '#D5D8DC');
+    pxRect(ctx, seg.x, garFaceY + garFaceH - 12, seg.w, 12, '#8F969E'); // Concrete wainscoting base
+    pxRect(ctx, seg.x, garFaceY + garFaceH - 13, seg.w, 2, '#6E757D');
+    pxRect(ctx, seg.x, garFaceY + garFaceH - 2, seg.w, 2, '#4E545C');
+  }
 
   // Garage North Wall Details:
   // (i) Coiled Green Garden Hose Reel on left garage wall (col 20.5..21.6)
@@ -317,21 +349,29 @@ export function drawSouthRoomsWalls(
   pxRect(ctx, pbX + 46, pbY + 6, 14, 9, '#94A3B8'); // Hand saw blade
   pxRect(ctx, pbX + 44, pbY + 6, 5, 7, '#D97706'); // Saw handle
   pxRect(ctx, pbX + 68, pbY + 6, 6, 11, '#3B82F6'); // Cordless tool silhouette
-  // (iii) Overhead Steel Garage Wall Cabinets (cols 26.0..29.8)
-  for (const cabCol of [26.0, 27.9]) {
-    const cx = Math.round(cabCol * TILE);
-    pxRect(ctx, cx, garFaceY + 4, 54, 24, '#3B424C');
-    pxRect(ctx, cx + 2, garFaceY + 6, 24, 20, '#525B68');
-    pxRect(ctx, cx + 28, garFaceY + 6, 24, 20, '#525B68');
-    pxRect(ctx, cx + 23, garFaceY + 13, 2, 6, '#CBD5E1');
-    pxRect(ctx, cx + 29, garFaceY + 13, 2, 6, '#CBD5E1');
-  }
-  // (iv) Overhead Twin Cool-White LED Shop Light Tubes along Garage Wall Top
+  // (iii) Overhead Steel Garage Wall Cabinet (cols 25.85..27.55, clear of Gym doorway)
+  const cabX = Math.round(25.85 * TILE);
+  pxRect(ctx, cabX, garFaceY + 4, 54, 24, '#3B424C');
+  pxRect(ctx, cabX + 2, garFaceY + 6, 24, 20, '#525B68');
+  pxRect(ctx, cabX + 28, garFaceY + 6, 24, 20, '#525B68');
+  pxRect(ctx, cabX + 23, garFaceY + 13, 2, 6, '#CBD5E1');
+  pxRect(ctx, cabX + 29, garFaceY + 13, 2, 6, '#CBD5E1');
+  // (iii-b) Wall-Mounted Red Safety Fire Extinguisher & Key Box on right wall segment (cols 30.3..31.6)
+  const feX = Math.round(30.35 * TILE);
+  pxRect(ctx, feX, garFaceY + 11, 8, 17, '#DC2626');
+  pxRect(ctx, feX + 2, garFaceY + 13, 2, 12, '#EF4444');
+  pxRect(ctx, feX + 2, garFaceY + 8, 4, 3, '#1E293B');
+  pxRect(ctx, feX + 16, garFaceY + 10, 18, 15, '#475569');
+  pxRect(ctx, feX + 18, garFaceY + 12, 14, 11, '#CBD5E1');
+  pxRect(ctx, feX + 20, garFaceY + 14, 10, 3, '#334155');
+  // (iv) Overhead Cool-White LED Shop Light Tubes along Garage Wall Top (clear of cols 28..29 doorway)
   const shopGlow = timeOfDay === 'evening' ? '#F8FAFC' : '#E2E8F0';
   pxRect(ctx, Math.round(22.6 * TILE), garNorthY + 18, 72, 4, '#334155');
   pxRect(ctx, Math.round(22.6 * TILE) + 4, garNorthY + 19, 64, 2, shopGlow);
-  pxRect(ctx, Math.round(27.4 * TILE), garNorthY + 18, 72, 4, '#334155');
-  pxRect(ctx, Math.round(27.4 * TILE) + 4, garNorthY + 19, 64, 2, shopGlow);
+  pxRect(ctx, Math.round(25.55 * TILE), garNorthY + 18, 60, 4, '#334155');
+  pxRect(ctx, Math.round(25.55 * TILE) + 4, garNorthY + 19, 52, 2, shopGlow);
+  pxRect(ctx, Math.round(30.3 * TILE), garNorthY + 18, 36, 4, '#334155');
+  pxRect(ctx, Math.round(30.3 * TILE) + 4, garNorthY + 19, 28, 2, shopGlow);
 
   // Garage South Double-Bay Corner Piers (row 30: cols 19..20.85 left, cols 31.15..32.99 right)
   const leftPierW = Math.round(1.85 * TILE);
@@ -389,8 +429,44 @@ export function drawSouthRoomsWalls(
   pxRect(ctx, foyerWestX + TILE - 5, fsY + TILE, 5, 2 * TILE, '#6A472D');
   pxRect(ctx, foyerEastX, fsY + TILE, 5, 2 * TILE, '#6A472D');
 
+  // 4b. Warm Cedar Wooden Perimeter Privacy Fence framing the North, West & East Surrounding Lawns
+  const fenceDark = '#5C3B24';
+  const fenceMid = '#875B3A';
+  const fenceLight = '#A67750';
+  const yardSouthFenceY = Math.round((SIDEWALK_ROW_START - 0.48) * TILE);
+
+  // North horizontal wooden privacy fence along LOT_MIN_Y
+  pxRect(ctx, LOT_MIN_X, LOT_MIN_Y + 17, LOT_W, 4, 'rgba(18, 28, 16, 0.24)');
+  pxRect(ctx, LOT_MIN_X, LOT_MIN_Y + 2, LOT_W, 16, fenceDark);
+  for (let fx = LOT_MIN_X + 2; fx < LOT_MAX_X - 4; fx += 10) {
+    pxRect(ctx, fx, LOT_MIN_Y + 4, 8, 12, fenceMid);
+    pxRect(ctx, fx + 1, LOT_MIN_Y + 4, 6, 2, fenceLight);
+  }
+  pxRect(ctx, LOT_MIN_X, LOT_MIN_Y + 7, LOT_W, 2, '#6E482C');
+  pxRect(ctx, LOT_MIN_X, LOT_MIN_Y + 13, LOT_W, 2, '#6E482C');
+  for (let px = LOT_MIN_X; px <= LOT_MAX_X - 10; px += 96) {
+    pxRect(ctx, px, LOT_MIN_Y, 10, 19, fenceDark);
+    pxRect(ctx, px + 2, LOT_MIN_Y + 1, 6, 16, fenceLight);
+  }
+  pxRect(ctx, LOT_MAX_X - 10, LOT_MIN_Y, 10, 19, fenceDark);
+  pxRect(ctx, LOT_MAX_X - 8, LOT_MIN_Y + 1, 6, 16, fenceLight);
+
+  // West & East vertical wooden privacy fences from LOT_MIN_Y down to the Front White Picket Fence
+  const sideFenceH = yardSouthFenceY - LOT_MIN_Y;
+  for (const sideX of [LOT_MIN_X, LOT_MAX_X - 14]) {
+    const shadowX = sideX === LOT_MIN_X ? sideX + 14 : sideX - 4;
+    pxRect(ctx, shadowX, LOT_MIN_Y + 16, 4, sideFenceH - 16, 'rgba(18, 28, 16, 0.22)');
+    pxRect(ctx, sideX, LOT_MIN_Y + 14, 14, sideFenceH - 14, fenceDark);
+    pxRect(ctx, sideX + 2, LOT_MIN_Y + 14, 10, sideFenceH - 14, fenceMid);
+    pxRect(ctx, sideX + 4, LOT_MIN_Y + 14, 4, sideFenceH - 14, fenceLight);
+    for (let fy = LOT_MIN_Y + 32; fy < yardSouthFenceY - 12; fy += 64) {
+      pxRect(ctx, sideX - 1, fy, 16, 10, fenceDark);
+      pxRect(ctx, sideX + 1, fy + 1, 12, 7, fenceLight);
+    }
+  }
+
   // 5. White Wooden Front Picket Fence along Sidewalk Border (row 38.52) with Open Garden Gate & Open 2-Car Driveway Entrance
-  const fenceY = Math.round((SIDEWALK_ROW_START - 0.48) * TILE);
+  const fenceY = yardSouthFenceY;
   const drawPicketFence = (xStart: number, xEnd: number) => {
     const fw = xEnd - xStart;
     if (fw < 14) return;
@@ -405,15 +481,15 @@ export function drawSouthRoomsWalls(
     pxRect(ctx, xStart, fenceY - 3, 6, 16, '#E8E0D4');
     pxRect(ctx, xEnd - 6, fenceY - 3, 6, 16, '#E8E0D4');
   };
-  // Left front yard picket fence (cols 0.25..12.6)
-  drawPicketFence(8, Math.round((FRONT_DOOR_COL_START - 0.35) * TILE));
+  // Left front yard picket fence spanning full extended west lawn (LOT_MIN_X + 8 .. col 12.65)
+  drawPicketFence(LOT_MIN_X + 8, Math.round((FRONT_DOOR_COL_START - 0.35) * TILE));
   // Middle pocket lawn picket fence (cols 16.35..20.6)
   drawPicketFence(
     Math.round((FRONT_DOOR_COL_END + 1.35) * TILE),
     Math.round((DRIVEWAY_COL_START - 0.35) * TILE)
   );
-  // Right east-edge picket fence cap (cols 31.35..32.75)
-  drawPicketFence(Math.round((DRIVEWAY_COL_END + 1.35) * TILE), WORLD_W - 8);
+  // Right front yard picket fence spanning full extended east lawn (col 31.35 .. LOT_MAX_X - 8)
+  drawPicketFence(Math.round((DRIVEWAY_COL_END + 1.35) * TILE), LOT_MAX_X - 8);
 
   // Twin Stone Entrance Gate Pillars flanking Long Front Walkway (cols 12.65 & 16.05) + Driveway Stone Piers (cols 20.65 & 31.05)
   const drawStonePillar = (px: number, py: number, withLantern: boolean) => {
@@ -431,12 +507,12 @@ export function drawSouthRoomsWalls(
   drawStonePillar(Math.round((DRIVEWAY_COL_START - 0.48) * TILE), fenceY - 4, true);
   drawStonePillar(Math.round((DRIVEWAY_COL_END + 1.04) * TILE), fenceY - 4, true);
 
-  // 5b. Low Warm Solar Garden Path Lanterns lining BOTH sides of the Long Front Walkway (rows 33.0, 35.4, 37.3)
+  // 5b. Low Warm Solar Garden Path Lanterns lining the Long Front Walkway & North Backyard Bench
   for (const lampRow of [33.0, 35.4, 37.3]) {
     const ly = Math.round(lampRow * TILE);
     for (const lampCol of [12.68, 16.22]) {
-      // Skip right lamp at row 33.0 where the horizontal garden connector path branches off to the driveway!
-      if (lampRow === 33.0 && lampCol > 15) continue;
+      // Leave row 33.0 open on BOTH sides for the West Lawn stepping entrance & East Driveway connector path!
+      if (lampRow === 33.0) continue;
       const lx = Math.round(lampCol * TILE);
       pxRect(ctx, lx - 2, ly + 4, 6, 3, 'rgba(20, 26, 18, 0.28)');
       pxRect(ctx, lx, ly - 5, 2, 10, '#2B2F36');
@@ -444,9 +520,67 @@ export function drawSouthRoomsWalls(
       pxRect(ctx, lx - 1, ly - 7, 4, 3, lanternPulse);
     }
   }
+  // Twin low warm solar lanterns flanking the North Backyard cedar garden bench
+  for (const bLampCol of [13.35, 17.05]) {
+    const lx = Math.round(bLampCol * TILE);
+    const ly = Math.round(-2.95 * TILE);
+    pxRect(ctx, lx - 2, ly + 4, 6, 3, 'rgba(20, 26, 18, 0.28)');
+    pxRect(ctx, lx, ly - 5, 2, 10, '#2B2F36');
+    pxRect(ctx, lx - 2, ly - 9, 6, 5, '#262930');
+    pxRect(ctx, lx - 1, ly - 7, 4, 3, lanternPulse);
+  }
 
-  // 6. Lush Front Yard & Backyard Trees, Flowering Hedges & East Patio Bench
-  // West Front Garden (cols 0..12, rows 24..38)
+  // 6. Lush Surrounding Yard Landscaping: Trees, Flowering Shrubs & Cozy North Backyard Cedar Bench
+  // (a) North Backyard Cedar Garden Bench (cols 14.0..16.4, row -3.55)
+  const bnX = Math.round(14.0 * TILE);
+  const bnY = Math.round(-3.55 * TILE);
+  const bnW = Math.round(2.4 * TILE);
+  pxRect(ctx, bnX + 2, bnY + 22, bnW - 4, 5, 'rgba(18, 28, 16, 0.28)');
+  pxRect(ctx, bnX, bnY, bnW, 11, '#5C3B24'); // Slatted backrest frame
+  pxRect(ctx, bnX + 3, bnY + 2, bnW - 6, 3, '#A67750');
+  pxRect(ctx, bnX + 3, bnY + 6, bnW - 6, 3, '#8F613E');
+  pxRect(ctx, bnX - 2, bnY + 10, bnW + 4, 13, '#4E311D'); // Seat & armrests
+  pxRect(ctx, bnX + 2, bnY + 12, bnW - 4, 9, '#B5855A');
+  pxRect(ctx, bnX + 3, bnY + 13, bnW - 6, 2, '#CCA074');
+  // Cozy sage & cream outdoor bench throw pillows
+  pxRect(ctx, bnX + 7, bnY + 9, 12, 8, '#5E8A78');
+  pxRect(ctx, bnX + 9, bnY + 10, 8, 5, '#7BA896');
+  pxRect(ctx, bnX + bnW - 19, bnY + 9, 12, 8, '#EFE6D8');
+  pxRect(ctx, bnX + bnW - 17, bnY + 10, 8, 5, '#FAF6F0');
+
+  // (b) North Backyard Trees & Flowering Hedges (row -3.4)
+  drawGardenTree(ctx, Math.round(-1.2 * TILE), Math.round(-3.4 * TILE), timeOfDay, tick, 'pine');
+  drawGardenTree(ctx, Math.round(5.2 * TILE), Math.round(-3.4 * TILE), timeOfDay, tick, 'oak');
+  drawGardenTree(ctx, Math.round(21.5 * TILE), Math.round(-3.4 * TILE), timeOfDay, tick, 'pine');
+  drawGardenTree(ctx, Math.round(29.8 * TILE), Math.round(-3.4 * TILE), timeOfDay, tick, 'oak');
+  drawGardenTree(ctx, Math.round(36.0 * TILE), Math.round(-3.4 * TILE), timeOfDay, tick, 'pine');
+  drawGardenShrub(ctx, Math.round(1.1 * TILE), Math.round(-3.9 * TILE), 56, timeOfDay, '#F472B6');
+  drawGardenShrub(ctx, Math.round(9.2 * TILE), Math.round(-3.9 * TILE), 64, timeOfDay, '#FDE047');
+  drawGardenShrub(ctx, Math.round(17.7 * TILE), Math.round(-3.9 * TILE), 54, timeOfDay, '#FB923C');
+  drawGardenShrub(ctx, Math.round(24.6 * TILE), Math.round(-3.9 * TILE), 64, timeOfDay, '#F472B6');
+  drawGardenShrub(ctx, Math.round(32.0 * TILE), Math.round(-3.9 * TILE), 52, timeOfDay, '#FDE047');
+
+  // (c) West Side Lawn Trees & Flowering Hedges (cols -4.2 .. -0.8)
+  drawGardenTree(ctx, Math.round(-3.7 * TILE), Math.round(3.0 * TILE), timeOfDay, tick, 'oak');
+  drawGardenTree(ctx, Math.round(-3.7 * TILE), Math.round(13.5 * TILE), timeOfDay, tick, 'pine');
+  drawGardenTree(ctx, Math.round(-3.7 * TILE), Math.round(23.0 * TILE), timeOfDay, tick, 'oak');
+  drawGardenTree(ctx, Math.round(-3.7 * TILE), Math.round(32.0 * TILE), timeOfDay, tick, 'pine');
+  drawGardenShrub(ctx, Math.round(-4.3 * TILE), Math.round(8.2 * TILE), 44, timeOfDay, '#FDE047');
+  drawGardenShrub(ctx, Math.round(-4.3 * TILE), Math.round(18.5 * TILE), 44, timeOfDay, '#F472B6');
+  drawGardenShrub(ctx, Math.round(-4.3 * TILE), Math.round(27.8 * TILE), 44, timeOfDay, '#FB923C');
+  drawGardenShrub(ctx, Math.round(-4.1 * TILE), Math.round(36.7 * TILE), 54, timeOfDay, '#FDE047');
+
+  // (d) East Side Lawn Trees & Flowering Hedges (cols 33.4 .. 37.2)
+  drawGardenTree(ctx, Math.round(36.5 * TILE), Math.round(5.0 * TILE), timeOfDay, tick, 'oak');
+  drawGardenTree(ctx, Math.round(36.5 * TILE), Math.round(15.5 * TILE), timeOfDay, tick, 'pine');
+  drawGardenTree(ctx, Math.round(36.5 * TILE), Math.round(25.5 * TILE), timeOfDay, tick, 'oak');
+  drawGardenTree(ctx, Math.round(36.1 * TILE), Math.round(35.2 * TILE), timeOfDay, tick, 'pine');
+  drawGardenShrub(ctx, Math.round(35.8 * TILE), Math.round(10.2 * TILE), 44, timeOfDay, '#F472B6');
+  drawGardenShrub(ctx, Math.round(35.8 * TILE), Math.round(20.6 * TILE), 44, timeOfDay, '#FDE047');
+  drawGardenShrub(ctx, Math.round(35.8 * TILE), Math.round(30.4 * TILE), 44, timeOfDay, '#FB923C');
+  drawGardenShrub(ctx, Math.round(32.2 * TILE), Math.round(36.7 * TILE), 52, timeOfDay, '#F472B6');
+
+  // (e) West Front Garden (cols 0..12, rows 24..38)
   drawGardenTree(ctx, Math.round(2.4 * TILE), Math.round(25.2 * TILE), timeOfDay, tick, 'oak');
   drawGardenTree(ctx, Math.round(6.8 * TILE), Math.round(26.6 * TILE), timeOfDay, tick, 'pine');
   drawGardenTree(ctx, Math.round(3.6 * TILE), Math.round(33.4 * TILE), timeOfDay, tick, 'oak');
@@ -456,7 +590,7 @@ export function drawSouthRoomsWalls(
   drawGardenShrub(ctx, Math.round(10.3 * TILE), Math.round(31.5 * TILE), 52, timeOfDay, '#FB923C');
   drawGardenShrub(ctx, Math.round(10.5 * TILE), Math.round(36.6 * TILE), 50, timeOfDay, '#F472B6');
 
-  // Middle Pocket Front Lawn shrubs framing the walkway & connector path (cols 16.5..20.2)
+  // (f) Middle Pocket Front Lawn shrubs framing the walkway & connector path (cols 16.5..20.2)
   drawGardenShrub(ctx, Math.round(16.7 * TILE), Math.round(31.5 * TILE), 56, timeOfDay, '#FDE047');
   drawGardenShrub(ctx, Math.round(16.8 * TILE), Math.round(35.6 * TILE), 58, timeOfDay, '#F472B6');
   drawGardenShrub(ctx, Math.round(18.6 * TILE), Math.round(36.8 * TILE), 48, timeOfDay, '#FB923C');

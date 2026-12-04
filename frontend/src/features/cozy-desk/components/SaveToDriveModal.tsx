@@ -23,6 +23,10 @@ import {
   uploadConvertedDriveDocument,
 } from '../api/driveApi';
 import {
+  clearGoogleDriveWriteAccessToken,
+  getGoogleDriveWriteAccessToken,
+} from '../api/youtubeAuth';
+import {
   type DriveExportFormat,
   extractCleanDocumentBody,
   markdownToGoogleDocHtml,
@@ -166,9 +170,26 @@ export function SaveToDriveModal({
     setNeedsScopeReauth(false);
 
     try {
+      let writeToken = getGoogleDriveWriteAccessToken(googleUser?.uid);
+      if (!writeToken) {
+        if (!onRequestDriveWriteAccess) {
+          setNeedsScopeReauth(true);
+          setSaveError(
+            'ยังไม่มีสิทธิ์บันทึกไฟล์ลง Google Drive กรุณาอนุญาตสิทธิ์เขียนไฟล์ก่อนครับ'
+          );
+          return;
+        }
+        const granted = await onRequestDriveWriteAccess();
+        writeToken = getGoogleDriveWriteAccessToken(googleUser?.uid);
+        if (!granted || !writeToken) {
+          setNeedsScopeReauth(true);
+          return;
+        }
+      }
+
       let parentFolderId: string | undefined;
       if (targetFolder === 'cozy_folder') {
-        const cozyFolder = await ensureCozyDeskDriveFolder(accessToken);
+        const cozyFolder = await ensureCozyDeskDriveFolder(writeToken);
         parentFolderId = cozyFolder.id;
       } else if (targetFolder !== 'root') {
         parentFolderId = targetFolder;
@@ -198,7 +219,7 @@ export function SaveToDriveModal({
         uploadContent = contentText;
       }
 
-      const created = await uploadConvertedDriveDocument(accessToken, {
+      const created = await uploadConvertedDriveDocument(writeToken, {
         name: uploadName,
         targetMimeType,
         sourceMimeType,
@@ -211,11 +232,26 @@ export function SaveToDriveModal({
     } catch (err) {
       if (err instanceof GoogleDriveApiError) {
         if (err.status === 401) {
-          onTokenExpired();
-        } else if (err.status === 403) {
+          clearGoogleDriveWriteAccessToken();
           setNeedsScopeReauth(true);
+          setSaveError(
+            'สิทธิ์บันทึกไฟล์ Google Drive หมดอายุ กรุณากด "ขอสิทธิ์เขียน Google Drive" เพื่อยืนยันอีกครั้ง'
+          );
+        } else if (err.status === 403) {
+          clearGoogleDriveWriteAccessToken();
+          setNeedsScopeReauth(true);
+          setSaveError(err.message);
+        } else if (
+          err.status === 404 &&
+          targetFolder !== 'cozy_folder' &&
+          targetFolder !== 'root'
+        ) {
+          setSaveError(
+            'สิทธิ์บันทึกไฟล์แบบปลอดภัย (drive.file) บันทึกได้เฉพาะโฟลเดอร์ "Cozy Desk AI" หรือ "My Drive" เท่านั้น กรุณาเปลี่ยนโฟลเดอร์ปลายทางแล้วลองบันทึกใหม่ครับ'
+          );
+        } else {
+          setSaveError(err.message);
         }
-        setSaveError(err.message);
       } else {
         setSaveError('ไม่สามารถบันทึกลง Google Drive ได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง');
       }

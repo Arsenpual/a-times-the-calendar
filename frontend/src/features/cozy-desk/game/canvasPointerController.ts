@@ -58,6 +58,12 @@ import {
   isPointInsideCar,
   isPointInShowerWetZone,
   isRoomNotebookInteractableId,
+  LOT_H,
+  LOT_MAX_X,
+  LOT_MAX_Y,
+  LOT_MIN_X,
+  LOT_MIN_Y,
+  LOT_W,
   MAILBOX_RECT,
   MAP_COLS,
   MAP_ROWS,
@@ -183,10 +189,16 @@ export function createCanvasPointerHandlers(ctx: any) {
       const scale = cam.zoom * vp.baseScale;
       const worldDx = ((dx / rect.width) * vp.viewW) / scale;
       const worldDy = ((dy / rect.height) * vp.viewH) / scale;
-      const marginX = WORLD_W * 0.25;
-      const marginY = WORLD_H * 0.25;
-      cam.targetX = Math.max(-marginX, Math.min(WORLD_W + marginX, drag.startCamX - worldDx));
-      cam.targetY = Math.max(-marginY, Math.min(WORLD_H + marginY, drag.startCamY - worldDy));
+      const marginX = LOT_W * 0.25;
+      const marginY = LOT_H * 0.25;
+      cam.targetX = Math.max(
+        LOT_MIN_X - marginX,
+        Math.min(LOT_MAX_X + marginX, drag.startCamX - worldDx)
+      );
+      cam.targetY = Math.max(
+        LOT_MIN_Y - marginY,
+        Math.min(LOT_MAX_Y + marginY, drag.startCamY - worldDy)
+      );
     }
   };
 
@@ -272,8 +284,8 @@ export function createCanvasPointerHandlers(ctx: any) {
     const cam = cameraRef.current;
     const { wx, wy } = viewportToWorld(vx, vy, cam.x, cam.y, cam.zoom, vp);
 
-    // Ignore clicks landing on the dark margin outside the house perimeter
-    if (wx < 0 || wx > WORLD_W || wy < 0 || wy > WORLD_H) {
+    // Ignore clicks landing on the dark margin outside the landscaped property lot
+    if (wx < LOT_MIN_X || wx > LOT_MAX_X || wy < LOT_MIN_Y || wy > LOT_MAX_Y) {
       return;
     }
 
@@ -577,15 +589,15 @@ export function createCanvasPointerHandlers(ctx: any) {
       return;
     }
 
-    // Clamp clicked floor target inside playable neighborhood lot (6 rooms, porch, sidewalk & front road)
+    // Clamp clicked floor target inside playable neighborhood lot (house rooms, surrounding lawns, porch, sidewalk & front road)
     // Clicking inside the NW bathroom shower wet-zone routes directly to the automatic shower spot
     const clickedInShower = isPointInShowerWetZone(wx, wy);
     const clampedX = clickedInShower
       ? SHOWER_STAND_POS.x
-      : Math.max(0.65 * TILE, Math.min((MAP_COLS - 0.65) * TILE, wx));
+      : Math.max(LOT_MIN_X + 0.7 * TILE, Math.min(LOT_MAX_X - 0.7 * TILE, wx));
     const clampedY = clickedInShower
       ? SHOWER_STAND_POS.y
-      : Math.max(2.35 * TILE, Math.min((MAP_ROWS - 0.55) * TILE, wy));
+      : Math.max(LOT_MIN_Y + 0.75 * TILE, Math.min(LOT_MAX_Y - 0.55 * TILE, wy));
     const path = findWalkablePath(player.x, player.y, clampedX, clampedY);
     waypointsRef.current = path;
     pendingInteractRef.current = null;

@@ -37,7 +37,7 @@ export function drawSpeechBubble(
   borderColor: string
 ) {
   ctx.save();
-  ctx.font = '600 11px "IBM Plex Sans Thai", sans-serif';
+  ctx.font = '600 11px "Noto Sans Thai", sans-serif';
   const truncated = text.length > 26 ? `${text.slice(0, 25)}…` : text;
   const metrics = ctx.measureText(truncated);
   const padX = 8;
@@ -521,13 +521,13 @@ export function drawActiveCharacterOverlay(
   }
 
   ctx.save();
-  ctx.font = '700 9.5px "IBM Plex Sans Thai", sans-serif';
+  ctx.font = '700 9.5px "Noto Sans Thai", sans-serif';
   const nameW = Math.ceil(ctx.measureText(charName).width);
   const cueText = showInlineInteractCue ? '[E]' : '';
-  ctx.font = '700 8.5px monospace';
+  ctx.font = '700 8.5px "Noto Sans Thai", sans-serif';
   const cueW = cueText ? Math.ceil(ctx.measureText(cueText).width) + 8 : 0;
 
-  ctx.font = '500 9px "IBM Plex Sans Thai", sans-serif';
+  ctx.font = '500 9px "Noto Sans Thai", sans-serif';
   const detailW = Math.ceil(ctx.measureText(detailText).width);
 
   const headerRowW = 8 + nameW + (cueW > 0 ? 10 + cueW : 0);
@@ -548,7 +548,7 @@ export function drawActiveCharacterOverlay(
 
   // Row 1: status dot + character name + optional inline [E] badge
   pxRect(ctx, plateX + 7, plateTopY + 7, 4, 4, dotColor);
-  ctx.font = '700 9.5px "IBM Plex Sans Thai", sans-serif';
+  ctx.font = '700 9.5px "Noto Sans Thai", sans-serif';
   ctx.fillStyle = '#F8FAFC';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
@@ -558,14 +558,14 @@ export function drawActiveCharacterOverlay(
     const badgeW = cueW;
     const badgeX = plateX + plateW - badgeW - 5;
     pxRect(ctx, badgeX, plateTopY + 3.5, badgeW, 11, '#D97736');
-    ctx.font = '700 8px monospace';
+    ctx.font = '700 8px "Noto Sans Thai", sans-serif';
     ctx.fillStyle = '#FAF6F0';
     ctx.textAlign = 'center';
     ctx.fillText(cueText, badgeX + badgeW / 2, plateTopY + 9.2);
   }
 
   // Row 2: single concise status line (token+reset / busy task / unavailable reason)
-  ctx.font = '500 9px "IBM Plex Sans Thai", sans-serif';
+  ctx.font = '500 9px "Noto Sans Thai", sans-serif';
   ctx.fillStyle = detailColor;
   ctx.textAlign = 'left';
   ctx.fillText(detailText, plateX + 7, plateTopY + 22.5, plateW - 14);

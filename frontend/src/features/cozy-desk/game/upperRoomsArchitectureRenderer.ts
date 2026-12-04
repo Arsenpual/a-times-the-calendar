@@ -345,7 +345,7 @@ export function drawPendulumClockAnnouncement(
   if (isNearClock) {
     pxRect(ctx, bx + 2, by + 2, boxW - 4, headerH - 2, '#3D2214');
     pxRect(ctx, bx + 2, by + headerH, boxW - 4, 1, '#6E492A');
-    ctx.font = '600 8.5px "IBM Plex Sans Thai", sans-serif';
+    ctx.font = '600 8.5px "Noto Sans Thai", sans-serif';
     ctx.fillStyle = '#F5CB69';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -355,7 +355,7 @@ export function drawPendulumClockAnnouncement(
   const rowY = by + headerH;
 
   // Left chime-time or live countdown pill
-  ctx.font = '700 8px "IBM Plex Sans Thai", monospace';
+  ctx.font = '700 8px "Noto Sans Thai", sans-serif';
   const timeText = badgeLabel.replace(/\s*น\.$/, '');
   const timeW = Math.ceil(ctx.measureText(timeText).width) + 8;
   pxRect(ctx, bx + 3, rowY + 3, timeW, mainH - 6, '#432515');
@@ -376,7 +376,7 @@ export function drawPendulumClockAnnouncement(
   ctx.rect(innerX, innerY, innerW, innerH);
   ctx.clip();
 
-  ctx.font = '600 9.5px "IBM Plex Sans Thai", sans-serif';
+  ctx.font = '600 9.5px "Noto Sans Thai", sans-serif';
   ctx.fillStyle = '#FAF3E3';
   ctx.textBaseline = 'middle';
   const textW = ctx.measureText(title).width;

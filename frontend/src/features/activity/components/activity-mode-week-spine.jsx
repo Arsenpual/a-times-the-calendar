@@ -18,6 +18,7 @@ import LonthNavBar from "./lonth-nav-bar.jsx";
 import MonthNavBar from "./month-nav-bar.jsx";
 import WeekNameField from "./week-name-field.jsx";
 import ActivityDayView from "./activity-day-view.jsx";
+import ActivityViewModeSwitch from "./activity-view-mode-switch.jsx";
 import ActivityArchivePanel from "./activity-archive-panel.jsx";
 import { useWeekSpineSelection } from "../hooks/use-week-spine-selection.js";
 import { useWeekSpineUiState } from "../hooks/use-week-spine-ui-state.js";
@@ -99,6 +100,7 @@ function WeekSpineContent({
   onEditArchivedActivity,
   userId,
   viewMode = "week",
+  onSelectViewMode = null,
   weekRangeOverride,
   cycleStartDate,
   monthAnchorDate,
@@ -618,6 +620,8 @@ function WeekSpineContent({
                 onNavigate={onNavigateMonth}
                 onSelectDate={onSelectMonthDate}
                 onAddActivity={() => onAddActivity?.(isCurrentMonth ? today : activeMonthDate)}
+                viewMode={viewMode}
+                onSelectViewMode={onSelectViewMode}
                 language={language}
               />
             )}
@@ -631,6 +635,8 @@ function WeekSpineContent({
                 onNavigate={onNavigateCycle}
                 onSelectDate={onSelectLonthDate}
                 onAddActivity={() => onAddActivity?.(isCurrentLonth ? today : cycle.start)}
+                viewMode={viewMode}
+                onSelectViewMode={onSelectViewMode}
                 language={language}
               />
             )}
@@ -694,6 +700,8 @@ function WeekSpineContent({
             weekStart={weekStart}
             weekEnd={weekEnd}
             weekDays={weekDays}
+            viewMode={viewMode}
+            onSelectViewMode={onSelectViewMode}
             language={language}
             timedSegments={timelineSegments}
             allDayActivities={visibleAllDayActivities}
@@ -845,6 +853,11 @@ function WeekSpineContent({
               <p>{weekRangeText}</p>
             </div>
           </div>
+
+          <ActivityViewModeSwitch
+            viewMode={viewMode}
+            onSelectViewMode={onSelectViewMode}
+          />
 
           <div className="week-spine-view-actions">
             <button

@@ -174,7 +174,7 @@ function drawWeightliftingPlayer(
   if (player.workoutReps > 0) {
     ctx.save();
     const label = `×${player.workoutReps}`;
-    ctx.font = '700 9px "IBM Plex Sans Thai", monospace';
+    ctx.font = '700 9px "Noto Sans Thai", sans-serif';
     const tw = Math.ceil(ctx.measureText(label).width);
     const bw = Math.max(24, tw + 10);
     const bh = 14;

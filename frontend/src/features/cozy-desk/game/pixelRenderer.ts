@@ -30,6 +30,10 @@ import {
   getRoomZone,
   isRoomNotebookInteractableId,
   KITCHEN_DINING_RECT,
+  LOT_H,
+  LOT_MIN_X,
+  LOT_MIN_Y,
+  LOT_W,
   MAILBOX_RECT,
   MID_WALL_ROW,
   MINA_APPROACH_RADIUS,
@@ -65,6 +69,7 @@ import {
   drawSouthRoomsForeground,
   drawSouthRoomsFurniture,
   drawSouthRoomsWalls,
+  drawSurroundingLawnBase,
   drawWestBedroomFloor,
   drawWestBedroomFurniture,
   drawWestBedroomWalls,
@@ -170,7 +175,7 @@ function drawInteractableHighlight(
   const cx = item.x + item.w / 2;
   const cy = item.id === 'clock' ? item.y - 6 : Math.max(26, item.y - 8);
   const label = `[E] ${item.actionLabel}`;
-  ctx.font = '600 11px "IBM Plex Sans Thai", sans-serif';
+  ctx.font = '600 11px "Noto Sans Thai", sans-serif';
   const w = Math.ceil(ctx.measureText(label).width) + 14;
   const h = 20;
   let bx = Math.round(cx - w / 2);
@@ -277,9 +282,9 @@ export function renderHouseScene(
   ctx.scale(scale, scale);
   ctx.translate(-state.camera.x, -state.camera.y);
 
-  // Clean outer frame drop shadow around the full 33x38 house lot & street
+  // Clean outer frame drop shadow around the full landscaped house lot & street
   ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-  ctx.fillRect(6, 6, WORLD_W, WORLD_H);
+  ctx.fillRect(LOT_MIN_X + 6, LOT_MIN_Y + 6, LOT_W, LOT_H);
 
   // TV turns on visually either when the YouTube modal is open or when the player clicks the remote on the sofa
   const sofaWatchingTv =
@@ -289,7 +294,8 @@ export function renderHouseScene(
     state.player.sofaActivityElapsed >= 0.85;
   const tvScreenActive = state.isTvOn || sofaWatchingTv;
 
-  // 1. Floors, Rugs & Assistant Proximity Zones
+  // 1. Surrounding Grassy Lawn Base, Interior Floors, Rugs & Assistant Proximity Zones
+  drawSurroundingLawnBase(ctx, state.timeOfDay, state.tick);
   drawWestBedroomFloor(ctx);
   ctx.save();
   ctx.translate(CORE_OFFSET_X, 0);

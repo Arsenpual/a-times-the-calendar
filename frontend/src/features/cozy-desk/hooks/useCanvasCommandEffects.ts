@@ -12,6 +12,8 @@ import {
   GYM_SQUAT_RACK_LIFT_POS,
   GYM_SQUAT_RACK_STAND_POS,
   isDiningChairSeatId,
+  LOT_CENTER_X,
+  LOT_CENTER_Y,
   MINA_GREET_STOP_DIST,
   MINA_PINBOARD_SPOT,
   PORCH_PLANTER_RECT,
@@ -23,8 +25,6 @@ import {
   VIEW_W,
   WORK_SEAT_POS,
   WORK_STAND_POS,
-  WORLD_H,
-  WORLD_W,
 } from '../game/houseMap';
 import {
   buildMinaToPinboardPath,
@@ -711,8 +711,8 @@ export function useCanvasCommandEffects(ctx: any) {
         cam.focusMode = 'free';
         cam.activePreset = 'overview';
         cam.targetZoom = vp.minZoom;
-        cam.targetX = WORLD_W / 2;
-        cam.targetY = WORLD_H / 2;
+        cam.targetX = LOT_CENTER_X;
+        cam.targetY = LOT_CENTER_Y;
       } else if (key === 'c') {
         e.preventDefault();
         const cam = cameraRef.current;

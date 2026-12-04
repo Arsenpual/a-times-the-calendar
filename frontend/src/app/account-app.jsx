@@ -312,6 +312,10 @@ export default function AccountApp({ auth }) {
         setAccountMenuOpen={setAccountMenuOpen}
         setSettingsOpen={setSettingsOpen}
         handleLogout={handleLogout}
+        hideViewSwitch={headerInSummary}
+        onSelectMode={(nextMode) => { setMode(nextMode); setNavigationExpanded(false); }}
+        onOpenAssistant={() => { toggleAiMode(); setNavigationExpanded(false); }}
+        unreadCount={telegramChat.unreadCount}
       />
   );
 
@@ -359,6 +363,7 @@ export default function AccountApp({ auth }) {
           unreadCount={telegramChat.unreadCount}
           onSyncGoogleCalendar={handleManualCalendarSync}
           googleCalendarSyncing={loading}
+          hideModeSwitch={mode === "activity"}
         />}
       <main className="app-main" id="app-workspace-content">
         {firebaseUser && (
@@ -507,6 +512,7 @@ export default function AccountApp({ auth }) {
                     onEditArchivedActivity={openEditActivityById}
                     userId={firebaseUser.uid}
                     viewMode={weekSpineViewMode}
+                    onSelectViewMode={setWeekSpineView}
                     weekRangeOverride={weekRangeOverride}
                     cycleStartDate={cycleAnchorDate}
                     monthAnchorDate={monthAnchorDate}

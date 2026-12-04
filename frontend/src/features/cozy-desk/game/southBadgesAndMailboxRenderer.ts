@@ -122,7 +122,7 @@ export function drawRoadsideMailboxNotification(
   ctx.stroke();
 
   const countLabel = unreadCount > 99 ? '99+' : String(unreadCount);
-  ctx.font = '700 10px "IBM Plex Sans Thai", sans-serif';
+  ctx.font = '700 10px "Noto Sans Thai", sans-serif';
   const countW = Math.ceil(ctx.measureText(countLabel).width);
   const iconW = 13;
   const padX = 6;
@@ -203,7 +203,7 @@ export function drawBedroomSleepQuestBadge(
     ctx.stroke();
   }
 
-  ctx.font = '600 9.5px "IBM Plex Sans Thai", sans-serif';
+  ctx.font = '600 9.5px "Noto Sans Thai", sans-serif';
   const textW = Math.ceil(ctx.measureText(label).width);
   const iconW = 10;
   const padX = 6;
@@ -291,7 +291,7 @@ export function drawPorchPlantQuestBadge(
     ctx.stroke();
   }
 
-  ctx.font = '600 9.5px "IBM Plex Sans Thai", sans-serif';
+  ctx.font = '600 9.5px "Noto Sans Thai", sans-serif';
   const textW = Math.ceil(ctx.measureText(label).width);
   const iconW = 10;
   const padX = 6;
@@ -397,7 +397,7 @@ export function drawBedroomSleepDarkness(
     const zy = baseZ_Y - phase * 24;
     const alpha = Math.sin(phase * Math.PI) * 0.92;
     const size = i === 0 ? 8 : i === 1 ? 10 : 12;
-    ctx.font = `700 ${size}px "IBM Plex Sans Thai", sans-serif`;
+    ctx.font = `700 ${size}px "Noto Sans Thai", sans-serif`;
     ctx.fillStyle = `rgba(224, 231, 255, ${alpha.toFixed(2)})`;
     ctx.fillText('Z', zx, zy);
   }
@@ -478,7 +478,7 @@ export function drawRoomNotebookReminderBadges(
       ctx.arc(cx, rect.y + rect.h / 2, 26, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.font = '700 9.5px "IBM Plex Sans Thai", sans-serif';
+      ctx.font = '700 9.5px "Noto Sans Thai", sans-serif';
       const rawTitle = status.alertTitle || 'Reminder ถึงเวลาแล้ว';
       const clipped = truncateCanvasText(ctx, rawTitle, 94);
       const suffix = status.dueCount > 1 ? ` +${status.dueCount - 1}` : '';
@@ -519,7 +519,7 @@ export function drawRoomNotebookReminderBadges(
     } else {
       // Quiet compact indicator showing assigned active Reminder count on this room's notebook
       const countText = String(status.activeCount);
-      ctx.font = '700 8.5px "IBM Plex Sans Thai", sans-serif';
+      ctx.font = '700 8.5px "Noto Sans Thai", sans-serif';
       const textW = Math.ceil(ctx.measureText(countText).width);
       const w = 13 + textW;
       const h = 13;

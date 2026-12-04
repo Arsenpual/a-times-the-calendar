@@ -21,6 +21,14 @@ import {
   getGreenCarInteractable,
   getRoomZone,
   INTERACTABLES,
+  LOT_CENTER_X,
+  LOT_CENTER_Y,
+  LOT_H,
+  LOT_MAX_X,
+  LOT_MAX_Y,
+  LOT_MIN_X,
+  LOT_MIN_Y,
+  LOT_W,
   MINA_APPROACH_RADIUS,
   MINA_LEAVE_RADIUS,
   MINA_PINBOARD_SPOT,
@@ -28,8 +36,6 @@ import {
   TILE,
   VIEW_H,
   VIEW_W,
-  WORLD_H,
-  WORLD_W,
 } from './houseMap';
 import { findWalkablePath } from './pathfinding';
 
@@ -58,8 +64,8 @@ export function getViewportMetrics(
   const viewW = dynamicSize?.viewW ?? VIEW_W;
   const viewH = dynamicSize?.viewH ?? VIEW_H;
   const minZoom = Math.min(
-    viewW / (WORLD_W * CAMERA_BASE_SCALE),
-    viewH / (WORLD_H * CAMERA_BASE_SCALE)
+    viewW / (LOT_W * CAMERA_BASE_SCALE),
+    viewH / (LOT_H * CAMERA_BASE_SCALE)
   );
   return {
     viewW,
@@ -87,13 +93,13 @@ export function clampCameraCenter(
   const padX = overscanT * Math.min(halfW * 0.72, 220);
   const padY = overscanT * Math.min(halfH * 0.72, 180);
 
-  const minX = halfW - padX;
-  const maxX = WORLD_W - halfW + padX;
-  const minY = halfH - padY;
-  const maxY = WORLD_H - halfH + padY;
+  const minX = LOT_MIN_X + halfW - padX;
+  const maxX = LOT_MAX_X - halfW + padX;
+  const minY = LOT_MIN_Y + halfH - padY;
+  const maxY = LOT_MAX_Y - halfH + padY;
 
-  const clampedX = minX >= maxX ? WORLD_W / 2 : Math.max(minX, Math.min(maxX, x));
-  const clampedY = minY >= maxY ? WORLD_H / 2 : Math.max(minY, Math.min(maxY, y));
+  const clampedX = minX >= maxX ? LOT_CENTER_X : Math.max(minX, Math.min(maxX, x));
+  const clampedY = minY >= maxY ? LOT_CENTER_Y : Math.max(minY, Math.min(maxY, y));
 
   return { x: clampedX, y: clampedY };
 }

@@ -2,12 +2,14 @@ import type { Rect } from '../types/game';
 import {
   COLLIDERS,
   collidesWithWorld,
-  MAP_COLS,
-  MAP_ROWS,
+  LOT_H,
+  LOT_MAX_X,
+  LOT_MAX_Y,
+  LOT_MIN_X,
+  LOT_MIN_Y,
+  LOT_W,
   rectsOverlap,
   TILE,
-  WORLD_H,
-  WORLD_W,
 } from './houseMap';
 
 export interface Point {
@@ -16,9 +18,9 @@ export interface Point {
 }
 
 const CELL = 8;
-const GRID_COLS = Math.floor(WORLD_W / CELL); // 80
-const GRID_ROWS = Math.floor(WORLD_H / CELL); // 52
-const GRID_SIZE = GRID_COLS * GRID_ROWS; // 4160
+const GRID_COLS = Math.floor(LOT_W / CELL);
+const GRID_ROWS = Math.floor(LOT_H / CELL);
+const GRID_SIZE = GRID_COLS * GRID_ROWS;
 
 // Precompute static walkability & soft clearance penalty once for instant (<0.5ms) A* queries
 const walkableGrid = new Uint8Array(GRID_SIZE);
@@ -26,9 +28,9 @@ const clearancePenalty = new Float32Array(GRID_SIZE);
 
 function initNavigationGrid() {
   for (let row = 0; row < GRID_ROWS; row++) {
-    const cy = row * CELL + CELL / 2;
+    const cy = LOT_MIN_Y + row * CELL + CELL / 2;
     for (let col = 0; col < GRID_COLS; col++) {
-      const cx = col * CELL + CELL / 2;
+      const cx = LOT_MIN_X + col * CELL + CELL / 2;
       const idx = row * GRID_COLS + col;
       walkableGrid[idx] = collidesWithWorld(cx, cy) ? 0 : 1;
     }
@@ -74,17 +76,17 @@ function clampRow(row: number): number {
 }
 
 function cellCenterX(col: number): number {
-  return col * CELL + CELL / 2;
+  return LOT_MIN_X + col * CELL + CELL / 2;
 }
 
 function cellCenterY(row: number): number {
-  return row * CELL + CELL / 2;
+  return LOT_MIN_Y + row * CELL + CELL / 2;
 }
 
 function worldToCell(x: number, y: number): { col: number; row: number } {
   return {
-    col: clampCol(Math.floor(x / CELL)),
-    row: clampRow(Math.floor(y / CELL)),
+    col: clampCol(Math.floor((x - LOT_MIN_X) / CELL)),
+    row: clampRow(Math.floor((y - LOT_MIN_Y) / CELL)),
   };
 }
 
@@ -469,10 +471,10 @@ export function findMeetingPathForMina(
       const ty = playerY + Math.sin(angle) * radius;
 
       if (
-        tx < 0.8 * TILE ||
-        tx > (MAP_COLS - 0.8) * TILE ||
-        ty < 2.25 * TILE ||
-        ty > (MAP_ROWS - 0.8) * TILE
+        tx < LOT_MIN_X + 0.8 * TILE ||
+        tx > LOT_MAX_X - 0.8 * TILE ||
+        ty < LOT_MIN_Y + 0.8 * TILE ||
+        ty > LOT_MAX_Y - 0.8 * TILE
       ) {
         continue;
       }

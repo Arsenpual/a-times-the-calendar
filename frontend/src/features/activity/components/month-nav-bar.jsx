@@ -1,4 +1,5 @@
 import React from "react";
+import ActivityViewModeSwitch from "./activity-view-mode-switch.jsx";
 
 /**
  * Top navigation header for standard Month view:
@@ -13,6 +14,8 @@ export default function MonthNavBar({
   onNavigate,
   onSelectDate,
   onAddActivity,
+  viewMode = "month",
+  onSelectViewMode = null,
   language = "th"
 }) {
   const anchor = activeDate instanceof Date ? activeDate : new Date(activeDate || Date.now());
@@ -52,6 +55,11 @@ export default function MonthNavBar({
           <p>{monthRangeText}</p>
         </div>
       </div>
+
+      <ActivityViewModeSwitch
+        viewMode={viewMode}
+        onSelectViewMode={onSelectViewMode}
+      />
 
       <div className="week-spine-view-actions">
         {onAddActivity && (

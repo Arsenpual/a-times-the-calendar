@@ -1,10 +1,12 @@
 import type { TimeOfDay } from '../types/game';
 import {
   CORE_OFFSET_X,
+  LOT_H,
+  LOT_MIN_X,
+  LOT_MIN_Y,
+  LOT_W,
   MAILBOX_RECT,
   TILE,
-  WORLD_H,
-  WORLD_W,
 } from './houseMap';
 
 export function drawAtmosphereLighting(
@@ -70,13 +72,13 @@ export function drawAtmosphereLighting(
     ctx.fill();
   }
 
-  // Full neighborhood lot atmospheric tint (house + side yards + front street)
+  // Full neighborhood lot atmospheric tint (house + surrounding lawns + front street)
   if (timeOfDay === 'evening') {
     ctx.fillStyle = 'rgba(18, 22, 38, 0.34)';
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    ctx.fillRect(LOT_MIN_X, LOT_MIN_Y, LOT_W, LOT_H);
   } else if (timeOfDay === 'afternoon') {
     ctx.fillStyle = 'rgba(230, 140, 60, 0.06)';
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    ctx.fillRect(LOT_MIN_X, LOT_MIN_Y, LOT_W, LOT_H);
   }
 
   // Warm radial glow pools across all 6 rooms, front porch & streetlamps
@@ -125,11 +127,16 @@ export function drawAtmosphereLighting(
     { x: 14.5 * TILE, y: 33.2 * TILE, r: 66 * lampFlicker, color: `rgba(255, 212, 128, ${streetGlowAlpha * 0.72})` },
     { x: 14.5 * TILE, y: 35.6 * TILE, r: 66 * lampFlicker, color: `rgba(255, 212, 128, ${streetGlowAlpha * 0.72})` },
     { x: 14.5 * TILE, y: 37.8 * TILE, r: 72 * lampFlicker, color: `rgba(255, 212, 128, ${streetGlowAlpha * 0.82})` },
+    // North Backyard cedar bench solar lanterns
+    { x: 13.35 * TILE, y: -2.95 * TILE, r: 68 * lampFlicker, color: `rgba(255, 212, 128, ${streetGlowAlpha * 0.78})` },
+    { x: 17.05 * TILE, y: -2.95 * TILE, r: 68 * lampFlicker, color: `rgba(255, 212, 128, ${streetGlowAlpha * 0.78})` },
     // Pushed-Back Front Sidewalk & Neighborhood Streetlamps (row 39.0)
+    { x: -3.1 * TILE, y: 39.0 * TILE, r: 96 * lampFlicker, color: `rgba(255, 204, 112, ${streetGlowAlpha})` },
     { x: 4.8 * TILE, y: 39.0 * TILE, r: 96 * lampFlicker, color: `rgba(255, 204, 112, ${streetGlowAlpha})` },
     { x: 11.4 * TILE, y: 39.0 * TILE, r: 96 * lampFlicker, color: `rgba(255, 204, 112, ${streetGlowAlpha})` },
     { x: 17.6 * TILE, y: 39.0 * TILE, r: 96 * lampFlicker, color: `rgba(255, 204, 112, ${streetGlowAlpha})` },
     { x: 31.95 * TILE, y: 39.0 * TILE, r: 96 * lampFlicker, color: `rgba(255, 204, 112, ${streetGlowAlpha})` },
+    { x: 35.85 * TILE, y: 39.0 * TILE, r: 96 * lampFlicker, color: `rgba(255, 204, 112, ${streetGlowAlpha})` },
   ];
 
   if (isTvOn) {
@@ -171,7 +178,7 @@ export function drawAtmosphereLighting(
   }
 
   // Subtle floor zone labels painted near bottom of each zone
-  ctx.font = '600 10px "Prompt", "IBM Plex Sans Thai", sans-serif';
+  ctx.font = '600 10px "Noto Sans Thai", sans-serif';
   ctx.fillStyle = timeOfDay === 'evening' ? 'rgba(250, 246, 240, 0.55)' : 'rgba(65, 42, 26, 0.45)';
   ctx.textAlign = 'left';
   ctx.fillText('ห้องนอนใหญ่', 1.4 * TILE, 11.65 * TILE);
@@ -190,6 +197,8 @@ export function drawAtmosphereLighting(
   ctx.fillText('โรงจอดรถ (2 คัน)', 26.0 * TILE, 29.7 * TILE);
   ctx.fillStyle = timeOfDay === 'evening' ? 'rgba(236, 240, 246, 0.55)' : 'rgba(244, 240, 232, 0.58)';
   ctx.fillText('ถนนหน้าบ้าน', 14.5 * TILE, 43.8 * TILE);
+  ctx.fillStyle = timeOfDay === 'evening' ? 'rgba(230, 246, 232, 0.52)' : 'rgba(245, 250, 242, 0.66)';
+  ctx.fillText('สนามหญ้ารอบบ้าน', 15.2 * TILE, -0.45 * TILE);
 
   ctx.restore();
 }

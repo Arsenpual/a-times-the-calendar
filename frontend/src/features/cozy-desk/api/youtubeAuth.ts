@@ -22,7 +22,9 @@ export const SCOPES = [
   'https://www.googleapis.com/auth/gmail.readonly',
 ] as const;
 
+export const DRIVE_WRITE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 export const COZY_GOOGLE_TOKEN_STORAGE_KEY = 'cozy_desk_google_oauth_token_v1';
+export const COZY_GOOGLE_DRIVE_WRITE_TOKEN_STORAGE_KEY = 'cozy_desk_google_drive_write_token_v1';
 const COZY_FIREBASE_APP_NAME = 'cozy-desk-google-auth';
 // Google OAuth access tokens minted via Firebase signInWithPopup last ~60 minutes.
 // Keep a conservative 55-minute client TTL so reloads in the current session reuse the valid token.
@@ -47,22 +49,23 @@ function getCozyGoogleAuth(): Auth | null {
   return cachedCozyAuth;
 }
 
-function clearLegacyLocalStorageToken(): void {
+function clearLegacyLocalStorageToken(storageKey: string): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.removeItem(COZY_GOOGLE_TOKEN_STORAGE_KEY);
+    window.localStorage.removeItem(storageKey);
   } catch {
     // Ignore storage access errors
   }
 }
 
-function readPersistedToken(
+function readPersistedTokenForKey(
+  storageKey: string,
   expectedUid?: string | null,
   expectedOwnerUid?: string | null
 ): PersistedGoogleToken | null {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = window.sessionStorage.getItem(COZY_GOOGLE_TOKEN_STORAGE_KEY);
+    const raw = window.sessionStorage.getItem(storageKey);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<PersistedGoogleToken> | null;
     if (
@@ -74,11 +77,11 @@ function readPersistedToken(
       typeof parsed.expiresAt !== 'number' ||
       !Number.isFinite(parsed.expiresAt)
     ) {
-      window.sessionStorage.removeItem(COZY_GOOGLE_TOKEN_STORAGE_KEY);
+      window.sessionStorage.removeItem(storageKey);
       return null;
     }
     if (Date.now() >= parsed.expiresAt) {
-      window.sessionStorage.removeItem(COZY_GOOGLE_TOKEN_STORAGE_KEY);
+      window.sessionStorage.removeItem(storageKey);
       return null;
     }
     const targetOwnerUid = expectedOwnerUid ?? primaryAuth.currentUser?.uid ?? null;
@@ -102,9 +105,14 @@ function readPersistedToken(
   }
 }
 
-function writePersistedToken(accessToken: string, uid: string, ownerUid: string | null): number {
+function writePersistedTokenForKey(
+  storageKey: string,
+  accessToken: string,
+  uid: string,
+  ownerUid: string | null
+): number {
   const expiresAt = Date.now() + GOOGLE_ACCESS_TOKEN_TTL_MS;
-  clearLegacyLocalStorageToken();
+  clearLegacyLocalStorageToken(storageKey);
   if (typeof window !== 'undefined') {
     try {
       const payload: PersistedGoogleToken = {
@@ -113,7 +121,7 @@ function writePersistedToken(accessToken: string, uid: string, ownerUid: string 
         ownerUid,
         expiresAt,
       };
-      window.sessionStorage.setItem(COZY_GOOGLE_TOKEN_STORAGE_KEY, JSON.stringify(payload));
+      window.sessionStorage.setItem(storageKey, JSON.stringify(payload));
     } catch {
       // Ignore storage quota / private-browsing errors and keep in-memory cache working
     }
@@ -121,11 +129,11 @@ function writePersistedToken(accessToken: string, uid: string, ownerUid: string 
   return expiresAt;
 }
 
-function clearPersistedToken(): void {
-  clearLegacyLocalStorageToken();
+function clearPersistedTokenForKey(storageKey: string): void {
+  clearLegacyLocalStorageToken(storageKey);
   if (typeof window === 'undefined') return;
   try {
-    window.sessionStorage.removeItem(COZY_GOOGLE_TOKEN_STORAGE_KEY);
+    window.sessionStorage.removeItem(storageKey);
   } catch {
     // Ignore storage access errors
   }
@@ -149,11 +157,33 @@ let cachedTokenUid: string | null = null;
 let cachedTokenOwnerUid: string | null = null;
 let cachedTokenExpiresAt: number | null = null;
 
+let cachedDriveWriteToken: string | null = null;
+let cachedDriveWriteUid: string | null = null;
+let cachedDriveWriteOwnerUid: string | null = null;
+let cachedDriveWriteExpiresAt: number | null = null;
+
 function setCachedToken(accessToken: string, uid: string, ownerUid: string | null): void {
   cachedAccessToken = accessToken;
   cachedTokenUid = uid;
   cachedTokenOwnerUid = ownerUid;
-  cachedTokenExpiresAt = writePersistedToken(accessToken, uid, ownerUid);
+  cachedTokenExpiresAt = writePersistedTokenForKey(
+    COZY_GOOGLE_TOKEN_STORAGE_KEY,
+    accessToken,
+    uid,
+    ownerUid
+  );
+}
+
+function setCachedDriveWriteToken(accessToken: string, uid: string, ownerUid: string | null): void {
+  cachedDriveWriteToken = accessToken;
+  cachedDriveWriteUid = uid;
+  cachedDriveWriteOwnerUid = ownerUid;
+  cachedDriveWriteExpiresAt = writePersistedTokenForKey(
+    COZY_GOOGLE_DRIVE_WRITE_TOKEN_STORAGE_KEY,
+    accessToken,
+    uid,
+    ownerUid
+  );
 }
 
 export const getCurrentCozyGoogleUser = (expectedOwnerUid?: string | null): User | null => {
@@ -245,6 +275,9 @@ export const signInWithGoogleForYouTube = async (): Promise<{
     if (!credential?.accessToken) {
       throw new Error('ไม่ได้รับสิทธิ์เข้าถึงบัญชี Google กรุณาลองเข้าสู่ระบบอีกครั้ง');
     }
+    if (cachedDriveWriteUid && cachedDriveWriteUid !== result.user.uid) {
+      clearGoogleDriveWriteAccessToken();
+    }
     setCachedToken(
       credential.accessToken,
       result.user.uid,
@@ -258,7 +291,8 @@ export const signInWithGoogleForYouTube = async (): Promise<{
 
 /**
  * Requests incremental least-privilege Google Drive write scope (`https://www.googleapis.com/auth/drive.file`)
- * only when saving/exporting documents created by this app, avoiding full-drive write/delete access.
+ * in a standalone OAuth request so it never collides with `youtube.readonly` (which Google OAuth forbids
+ * combining with `drive.file` in a single request) and preserves the existing Cozy Desk Google token.
  */
 export const requestGoogleDriveWriteAccess = async (): Promise<{
   user: User;
@@ -270,13 +304,7 @@ export const requestGoogleDriveWriteAccess = async (): Promise<{
   }
 
   const driveWriteProvider = new GoogleAuthProvider();
-  for (const scope of SCOPES) {
-    if (scope === 'https://www.googleapis.com/auth/drive.readonly') {
-      driveWriteProvider.addScope('https://www.googleapis.com/auth/drive.file');
-    } else {
-      driveWriteProvider.addScope(scope);
-    }
-  }
+  driveWriteProvider.addScope(DRIVE_WRITE_SCOPE);
   const activeCozyEmail = cozyAuth.currentUser?.email;
   const customParams: Record<string, string> = activeCozyEmail
     ? { prompt: 'consent', login_hint: activeCozyEmail }
@@ -290,7 +318,7 @@ export const requestGoogleDriveWriteAccess = async (): Promise<{
     if (!credential?.accessToken) {
       throw new Error('ไม่ได้รับสิทธิ์เขียนไฟล์ลง Google Drive กรุณาลองใหม่อีกครั้ง');
     }
-    setCachedToken(
+    setCachedDriveWriteToken(
       credential.accessToken,
       result.user.uid,
       primaryAuth.currentUser?.uid ?? null
@@ -299,6 +327,54 @@ export const requestGoogleDriveWriteAccess = async (): Promise<{
   } finally {
     isSigningIn = false;
   }
+};
+
+export const getGoogleDriveWriteAccessToken = (
+  expectedUid?: string | null,
+  expectedOwnerUid?: string | null
+): string | null => {
+  const cozyAuth = getCozyGoogleAuth();
+  const targetUid = expectedUid ?? cozyAuth?.currentUser?.uid ?? null;
+  const targetOwnerUid = expectedOwnerUid ?? primaryAuth.currentUser?.uid ?? null;
+  if (!targetUid) {
+    return null;
+  }
+
+  if (cachedDriveWriteToken) {
+    if (cachedDriveWriteExpiresAt && Date.now() >= cachedDriveWriteExpiresAt) {
+      clearGoogleDriveWriteAccessToken();
+      return null;
+    }
+    const uidMatches = !cachedDriveWriteUid || cachedDriveWriteUid === targetUid;
+    const ownerMatches =
+      !targetOwnerUid || !cachedDriveWriteOwnerUid || cachedDriveWriteOwnerUid === targetOwnerUid;
+    if (uidMatches && ownerMatches) {
+      return cachedDriveWriteToken;
+    }
+  }
+
+  const persisted = readPersistedTokenForKey(
+    COZY_GOOGLE_DRIVE_WRITE_TOKEN_STORAGE_KEY,
+    targetUid,
+    targetOwnerUid
+  );
+  if (persisted) {
+    cachedDriveWriteToken = persisted.accessToken;
+    cachedDriveWriteUid = persisted.uid;
+    cachedDriveWriteOwnerUid = persisted.ownerUid;
+    cachedDriveWriteExpiresAt = persisted.expiresAt;
+    return persisted.accessToken;
+  }
+
+  return null;
+};
+
+export const clearGoogleDriveWriteAccessToken = () => {
+  cachedDriveWriteToken = null;
+  cachedDriveWriteUid = null;
+  cachedDriveWriteOwnerUid = null;
+  cachedDriveWriteExpiresAt = null;
+  clearPersistedTokenForKey(COZY_GOOGLE_DRIVE_WRITE_TOKEN_STORAGE_KEY);
 };
 
 export const getYouTubeAccessToken = (
@@ -324,7 +400,11 @@ export const getYouTubeAccessToken = (
     }
   }
 
-  const persisted = readPersistedToken(targetUid, targetOwnerUid);
+  const persisted = readPersistedTokenForKey(
+    COZY_GOOGLE_TOKEN_STORAGE_KEY,
+    targetUid,
+    targetOwnerUid
+  );
   if (persisted) {
     cachedAccessToken = persisted.accessToken;
     cachedTokenUid = persisted.uid;
@@ -341,18 +421,31 @@ export const clearYouTubeAccessToken = () => {
   cachedTokenUid = null;
   cachedTokenOwnerUid = null;
   cachedTokenExpiresAt = null;
-  clearPersistedToken();
+  clearPersistedTokenForKey(COZY_GOOGLE_TOKEN_STORAGE_KEY);
+  clearGoogleDriveWriteAccessToken();
 };
 
 /**
- * Fully signs out Cozy Desk's isolated Google Auth session and revokes its OAuth access token,
+ * Fully signs out Cozy Desk's isolated Google Auth session and revokes its OAuth access tokens,
  * without terminating the main T.i.M.E.S. Firebase session.
  */
 export const signOutGoogle = async (): Promise<void> => {
   const cozyAuth = getCozyGoogleAuth();
   const tokenToRevoke =
     cachedAccessToken ??
-    readPersistedToken(cozyAuth?.currentUser?.uid, primaryAuth.currentUser?.uid)?.accessToken ??
+    readPersistedTokenForKey(
+      COZY_GOOGLE_TOKEN_STORAGE_KEY,
+      cozyAuth?.currentUser?.uid,
+      primaryAuth.currentUser?.uid
+    )?.accessToken ??
+    null;
+  const driveWriteTokenToRevoke =
+    cachedDriveWriteToken ??
+    readPersistedTokenForKey(
+      COZY_GOOGLE_DRIVE_WRITE_TOKEN_STORAGE_KEY,
+      cozyAuth?.currentUser?.uid,
+      primaryAuth.currentUser?.uid
+    )?.accessToken ??
     null;
 
   clearYouTubeAccessToken();
@@ -360,6 +453,11 @@ export const signOutGoogle = async (): Promise<void> => {
   await Promise.allSettled([
     cozyAuth ? firebaseSignOut(cozyAuth) : Promise.resolve(),
     revokeGoogleAccessTokenBestEffort(tokenToRevoke, { timeoutMs: REVOKE_TIMEOUT_MS }),
+    driveWriteTokenToRevoke && driveWriteTokenToRevoke !== tokenToRevoke
+      ? revokeGoogleAccessTokenBestEffort(driveWriteTokenToRevoke, {
+          timeoutMs: REVOKE_TIMEOUT_MS,
+        })
+      : Promise.resolve(),
   ]);
 };
 

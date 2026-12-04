@@ -579,6 +579,76 @@
   border-bottom: 1px solid var(--border, #e3e8f0);
   background: var(--bg-muted, #fff);
 }
+.week-spine-view-header:has(> .activity-view-mode-switch),
+.lonth-nav-bar.month-nav-bar:has(> .activity-view-mode-switch),
+.lonth-nav-bar.lonth-view-header:has(> .activity-view-mode-switch) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+}
+.week-spine-view-header:has(> .activity-view-mode-switch) > .week-spine-view-heading,
+.lonth-nav-bar.month-nav-bar:has(> .activity-view-mode-switch) > .week-spine-view-heading,
+.lonth-nav-bar.lonth-view-header:has(> .activity-view-mode-switch) > .week-spine-view-heading {
+  justify-self: start;
+}
+.week-spine-view-header:has(> .activity-view-mode-switch) > .activity-view-mode-switch,
+.lonth-nav-bar.month-nav-bar:has(> .activity-view-mode-switch) > .activity-view-mode-switch,
+.lonth-nav-bar.lonth-view-header:has(> .activity-view-mode-switch) > .activity-view-mode-switch {
+  justify-self: center;
+}
+.week-spine-view-header:has(> .activity-view-mode-switch) > .week-spine-view-actions,
+.lonth-nav-bar.month-nav-bar:has(> .activity-view-mode-switch) > .week-spine-view-actions,
+.lonth-nav-bar.lonth-view-header:has(> .activity-view-mode-switch) > .week-spine-view-actions {
+  justify-self: end;
+}
+.week-spine-view-header .activity-view-mode-switch,
+.lonth-nav-bar.month-nav-bar .activity-view-mode-switch,
+.lonth-nav-bar.lonth-view-header .activity-view-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  padding: 3px;
+  box-sizing: border-box;
+  border: 1px solid var(--border, #e3e8f0);
+  border-radius: 9px;
+  background: #f4f7fb;
+}
+.week-spine-view-header .activity-view-mode-switch button,
+.lonth-nav-bar.month-nav-bar .activity-view-mode-switch button,
+.lonth-nav-bar.lonth-view-header .activity-view-mode-switch button {
+  height: 26px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary, #566174);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.week-spine-view-header .activity-view-mode-switch button:hover,
+.lonth-nav-bar.month-nav-bar .activity-view-mode-switch button:hover,
+.lonth-nav-bar.lonth-view-header .activity-view-mode-switch button:hover {
+  background: color-mix(in srgb, var(--today, #2d4fe8) 12%, #fff);
+  color: var(--text-primary, #0f1a2e);
+}
+.week-spine-view-header .activity-view-mode-switch button.is-active,
+.lonth-nav-bar.month-nav-bar .activity-view-mode-switch button.is-active,
+.lonth-nav-bar.lonth-view-header .activity-view-mode-switch button.is-active {
+  background: var(--today, #2d4fe8);
+  color: #fff;
+}
+.week-spine-view-header .activity-view-mode-switch button:focus-visible,
+.lonth-nav-bar.month-nav-bar .activity-view-mode-switch button:focus-visible,
+.lonth-nav-bar.lonth-view-header .activity-view-mode-switch button:focus-visible {
+  outline: 2px solid var(--today, #2d4fe8);
+  outline-offset: 1px;
+}
 html[data-theme="dark"] .lonth-nav-bar.month-nav-bar,
 html[data-theme="dark"] .lonth-nav-bar.lonth-view-header {
   --bg: #0d1522;
@@ -598,11 +668,35 @@ html[data-theme="dark"] .lonth-nav-bar.lonth-view-header .week-spine-view-step-g
   border-color: #33445c;
   color: #f1f5f9;
 }
+html[data-theme="dark"] .lonth-nav-bar.month-nav-bar .activity-view-mode-switch,
+html[data-theme="dark"] .lonth-nav-bar.lonth-view-header .activity-view-mode-switch {
+  background: #131d2e;
+  border-color: #33445c;
+}
+html[data-theme="dark"] .lonth-nav-bar.month-nav-bar .activity-view-mode-switch button:hover,
+html[data-theme="dark"] .lonth-nav-bar.lonth-view-header .activity-view-mode-switch button:hover {
+  background: #1e2d45;
+  color: #f1f5f9;
+}
 html[data-theme="dark"] .lonth-nav-bar.month-nav-bar .week-spine-view-today-pill.is-today {
   color: #93c5fd;
 }
 html[data-theme="dark"] .lonth-nav-bar.lonth-view-header .week-spine-view-today-pill.is-today {
   color: #fde047;
+}
+@media (max-width: 1040px) {
+  .week-spine-view-header:has(> .activity-view-mode-switch),
+  .lonth-nav-bar.month-nav-bar:has(> .activity-view-mode-switch),
+  .lonth-nav-bar.lonth-view-header:has(> .activity-view-mode-switch) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .week-spine-view-header:has(> .activity-view-mode-switch) > .activity-view-mode-switch,
+  .lonth-nav-bar.month-nav-bar:has(> .activity-view-mode-switch) > .activity-view-mode-switch,
+  .lonth-nav-bar.lonth-view-header:has(> .activity-view-mode-switch) > .activity-view-mode-switch {
+    margin-inline: auto;
+  }
 }
 @media (max-width: 640px) {
   .lonth-nav-bar.month-nav-bar,
@@ -688,7 +782,8 @@ html[data-theme="dark"] .lonth-nav-bar.lonth-view-header .week-spine-view-today-
 .activity-dashboard.has-summary-hero .activity-summary-hero-header { border-color: #855037; }
 .activity-dashboard.has-summary-hero .activity-summary-hero-header .app-header { --bg: #48281c; --bg-muted: #623925; --text-primary: #fff6ef; --text-secondary: #f0c8ae; --border: #a26848; --hover: #70432e; --blue-dark: #ffd2ad; --blue-tint: #844a2b; --header-control: #623925; --header-selected: #a94f20; --today: #f18a43; color: #fff6ef; }
 .activity-dashboard.has-summary-hero .app-header .header-week-spine-view-switch { border: 0; background: transparent; padding: 0; }
-.activity-dashboard.has-summary-hero .app-header .header-week-spine-view-switch button.is-active { background: #d76b29; color: #fff; }
+.activity-dashboard.has-summary-hero .app-header .header-week-spine-view-switch button.is-active,
+.activity-dashboard.has-summary-hero .app-header .header-mode-nav .header-mode-nav-btn.is-active { background: #d76b29; color: #fff; }
 .activity-dashboard.has-summary-hero .app-header .app-title-week-name { background: transparent; border-color: transparent; color: #fff6ef; }
 .activity-dashboard.has-summary-hero .app-header .app-title-week-name:hover,
 .activity-dashboard.has-summary-hero .app-header .app-title-week-name:focus-visible,
@@ -706,7 +801,8 @@ html[data-theme="dark"] .lonth-nav-bar.lonth-view-header .week-spine-view-today-
 .activity-dashboard.has-summary-hero .activity-summary-hero.is-month .activity-summary-hero-header { padding-bottom: 0; border-bottom: 0; border-color: #2c5178; }
 .activity-dashboard.has-summary-hero .activity-summary-hero.is-month .activity-summary-hero-header .app-header { --bg: #102947; --bg-muted: #1c3b5c; --text-primary: #f2f7ff; --text-secondary: #bdd5f2; --border: #456787; --hover: #294b6e; --blue-dark: #bfdbfe; --blue-tint: #1e426b; --header-control: #1c3b5c; --header-selected: #2563eb; --today: #60a5fa; color: #f2f7ff; }
 .activity-dashboard.has-summary-hero .activity-summary-hero.is-month .app-header .header-week-spine-view-switch { background: transparent; border: 0; padding: 0; }
-.activity-dashboard.has-summary-hero .activity-summary-hero.is-month .app-header .header-week-spine-view-switch button.is-active { background: #2563eb; color: #fff; }
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-month .app-header .header-week-spine-view-switch button.is-active,
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-month .app-header .header-mode-nav .header-mode-nav-btn.is-active { background: #2563eb; color: #fff; }
 
 /* 4. Lonth month view — Moonlight yellow/gold palette */
 .activity-dashboard.has-summary-hero .activity-summary-hero.is-lonth,
@@ -718,14 +814,17 @@ html[data-theme="dark"] .lonth-nav-bar.lonth-view-header .week-spine-view-today-
 .activity-dashboard.has-summary-hero .activity-summary-hero.is-lonth .app-header .header-week-spine-view-switch,
 .activity-dashboard.has-summary-hero .activity-summary-hero.is-cycle .app-header .header-week-spine-view-switch { background: transparent; border: 0; padding: 0; }
 .activity-dashboard.has-summary-hero .activity-summary-hero.is-lonth .app-header .header-week-spine-view-switch button.is-active,
-.activity-dashboard.has-summary-hero .activity-summary-hero.is-cycle .app-header .header-week-spine-view-switch button.is-active { background: #f2c94c; color: #241b06; font-weight: 700; }
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-cycle .app-header .header-week-spine-view-switch button.is-active,
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-lonth .app-header .header-mode-nav .header-mode-nav-btn.is-active,
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-cycle .app-header .header-mode-nav .header-mode-nav-btn.is-active { background: #f2c94c; color: #241b06; font-weight: 700; }
 
 /* 1. Day view — Green palette */
 .activity-dashboard.has-summary-hero .activity-summary-hero.is-day { grid-column: 1 / -1; border-radius: 0; background: #143522; border-color: #143522; color: #f2fbf5; }
 .activity-dashboard.has-summary-hero .activity-summary-hero.is-day .activity-summary-hero-header { padding-bottom: 0; border-bottom: 0; border-color: #2c6142; }
 .activity-dashboard.has-summary-hero .activity-summary-hero.is-day .activity-summary-hero-header .app-header { --bg: #143522; --bg-muted: #1d4d31; --text-primary: #f2fbf5; --text-secondary: #b8e0c7; --border: #3c7a55; --hover: #245e3c; --blue-dark: #bbf7d0; --blue-tint: #1f5c39; --header-control: #1d4d31; --header-selected: #16a34a; --today: #4ade80; color: #f2fbf5; }
 .activity-dashboard.has-summary-hero .activity-summary-hero.is-day .app-header .header-week-spine-view-switch { background: transparent; border: 0; padding: 0; }
-.activity-dashboard.has-summary-hero .activity-summary-hero.is-day .app-header .header-week-spine-view-switch button.is-active { background: #16a34a; color: #fff; }
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-day .app-header .header-week-spine-view-switch button.is-active,
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-day .app-header .header-mode-nav .header-mode-nav-btn.is-active { background: #16a34a; color: #fff; }
 
 /* Fit Week view cleanly to full viewport height at all times — whether 0, 1,
    or all 7 days have Daily Planners open. */

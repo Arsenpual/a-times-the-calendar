@@ -236,7 +236,7 @@ export function markdownToGoogleDocHtml(title: string, markdown: string): string
     '<!DOCTYPE html>',
     '<html lang="th">',
     '<head><meta charset="UTF-8" /><title>' + safeTitle + '</title></head>',
-    '<body style="font-family:sans-serif;line-height:1.6;color:#1f2937;">',
+    '<body style="font-family:\'Noto Sans Thai\',sans-serif;line-height:1.6;color:#1f2937;">',
     hasMatchingH1 ? '' : `<h1>${safeTitle}</h1>`,
     ...htmlParts,
     '</body>',

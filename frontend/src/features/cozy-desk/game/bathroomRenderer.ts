@@ -466,7 +466,7 @@ export function drawGlassShowerEnclosure(
               : 'อาบน้ำอัตโนมัติ · ปิดกระจกทึบ';
 
     ctx.save();
-    ctx.font = '600 10px "IBM Plex Sans Thai", sans-serif';
+    ctx.font = '600 10px "Noto Sans Thai", sans-serif';
     const textW = Math.ceil(ctx.measureText(statusText).width);
     const bw = textW + 16;
     const bh = 18;

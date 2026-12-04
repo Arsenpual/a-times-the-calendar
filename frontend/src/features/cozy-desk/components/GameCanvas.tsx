@@ -642,9 +642,9 @@ export function GameCanvas({
         onPointerLeave={handlePointerLeave}
         onContextMenu={handleContextMenu}
         aria-label="แผนที่บ้านจำลอง 2D ห้องนอนใหญ่ ห้องพักผ่อน ห้องทำงาน ห้องออกกำลังกาย ห้องน้ำ ห้องครัว โถงทางเข้า ทางเดินหน้าบ้าน โรงจอดรถ 2 คัน และถนนหน้าบ้าน"
-        className={`pixelated block h-full w-full touch-none select-none bg-[#1B1612] ${
-          isFullscreenMap ? 'rounded-none border-0' : 'rounded-xl border border-[#3B3129] shadow-2xl'
-        } ${isPanningUi ? 'cursor-grabbing' : 'cursor-pointer'}`}
+        className={`pixelated block h-full w-full touch-none select-none rounded-xl border border-[#3B3129] bg-[#1B1612] shadow-2xl ${
+          isPanningUi ? 'cursor-grabbing' : 'cursor-pointer'
+        }`}
       />
 
       {revealedInspect && !isModalOpen && (

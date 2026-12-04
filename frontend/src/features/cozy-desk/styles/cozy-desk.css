@@ -44,4 +44,9 @@
 .cozy-sleep-scroll::-webkit-scrollbar-thumb{background:rgba(168,156,144,.26);border-radius:9999px}
 .cozy-sleep-scroll::-webkit-scrollbar-thumb:hover{background:rgba(168,156,144,.48)}
 .cozy-sleep-scroll::-webkit-scrollbar-corner{background:transparent}
+.cozy-desk-mode{--font-sans:"Noto Sans Thai",system-ui,-apple-system,sans-serif;--font-mono:"Noto Sans Thai",system-ui,-apple-system,sans-serif;--default-font-family:"Noto Sans Thai",system-ui,-apple-system,sans-serif;--default-mono-font-family:"Noto Sans Thai",system-ui,-apple-system,sans-serif;font-family:"Noto Sans Thai",system-ui,-apple-system,sans-serif}
+.cozy-desk-mode .font-display,.cozy-desk-mode .font-pixel,.cozy-desk-mode .font-sans,.cozy-desk-mode .font-mono,.cozy-desk-mode code,.cozy-desk-mode kbd,.cozy-desk-mode samp,.cozy-desk-mode pre,.cozy-desk-mode button,.cozy-desk-mode input,.cozy-desk-mode textarea,.cozy-desk-mode select{font-family:"Noto Sans Thai",system-ui,-apple-system,sans-serif}
+.cozy-desk-fullscreen-root{position:fixed;inset:0;z-index:9500;width:100vw;height:100vh}
+
+
 

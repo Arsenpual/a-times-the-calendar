@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { findLonthByDate, formatLonthRange } from "../../../shared/lib/date-utils.js";
+import ActivityViewModeSwitch from "./activity-view-mode-switch.jsx";
 
 /**
  * Top navigation header for Lonth view (TIMES-CAL-001):
@@ -14,6 +15,8 @@ export default function LonthNavBar({
   onNavigate,
   onSelectDate,
   onAddActivity,
+  viewMode = "four-weeks",
+  onSelectViewMode = null,
   language = "th"
 }) {
   const safeDate = activeDate instanceof Date && !Number.isNaN(activeDate.getTime()) ? activeDate : new Date();
@@ -48,6 +51,11 @@ export default function LonthNavBar({
           <p>{rangeLabel} · {activeLonth.dayCount} วัน</p>
         </div>
       </div>
+
+      <ActivityViewModeSwitch
+        viewMode={viewMode}
+        onSelectViewMode={onSelectViewMode}
+      />
 
       <div className="week-spine-view-actions">
         {onAddActivity && (
