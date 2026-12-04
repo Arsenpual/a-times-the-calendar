@@ -22,18 +22,19 @@ import {
   MID_WALL_ROW,
   OFFICE_EAST_WALL_COL,
   PORCH_PLANTER_RECT,
-  ROAD_ROW_START,
   ROOM_NOTEBOOK_IDS,
   ROOM_NOTEBOOK_META,
   ROOM_NOTEBOOK_RECTS,
   isRoomNotebookInteractableId,
   SHOWER_WET_ZONE_RECT,
-  SIDEWALK_ROW_END,
+  SIDEWALK_OUTER_MAX_X,
+  SIDEWALK_OUTER_MAX_Y,
+  SIDEWALK_OUTER_MIN_X,
+  SIDEWALK_OUTER_MIN_Y,
   SIDEWALK_ROW_START,
   SLEEP_STATION_RECT,
   TILE,
   WEST_DIVIDER_COL,
-  WORLD_H,
   WORLD_W,
 } from './houseLayout';
 
@@ -455,15 +456,11 @@ export function isPointInsideCar(
   );
 }
 
-function isRoadEdgeStopCollider(col: Rect): boolean {
-  return col.y >= SIDEWALK_ROW_START * TILE && col.w <= TILE;
-}
-
 /**
  * Checks whether the green car at (x, y, angle) collides with walls, garage props,
- * yard boundaries, mailbox, or non-drivable pedestrian zones.
- * On the 2-lane asphalt road (y >= (ROAD_ROW_START - 0.55) * TILE), horizontal
- * map edges are intentionally open so the car wraps seamlessly around to the opposite side!
+ * yard/sidewalk boundaries, mailbox, or outer road curbs.
+ * Allows smooth driving out of the 2-Car Garage & Driveway and all the way around
+ * the 4-sided wraparound 2-lane asphalt road loop!
  */
 export function carCollidesWithWorld(x: number, y: number, angle: number): boolean {
   const cos = Math.cos(angle);
@@ -484,42 +481,41 @@ export function carCollidesWithWorld(x: number, y: number, angle: number): boole
     [0, 0],
   ];
 
-  const roadApronY = (SIDEWALK_ROW_END + 0.35) * TILE; // ~40.35 * TILE — dipped apron into street
-  const roadZoneY = (ROAD_ROW_START - 0.55) * TILE; // ~40.45 * TILE — full-width drivable road
   const garageWestLimitX = (GARAGE_FLOOR_COL_START + 0.08) * TILE; // Keep car out of Entryway & Walkway
   const drivewayEastLimitX = (DRIVEWAY_COL_END + 1.15) * TILE;
   const garageNorthLimitY = (GARAGE_FLOOR_ROW_START + 0.05) * TILE;
-  const roadSouthLimitY = WORLD_H - 12;
+  const outerMinX = LOT_MIN_X + 14;
+  const outerMaxX = LOT_MAX_X - 14;
+  const outerMinY = LOT_MIN_Y + 14;
+  const outerMaxY = LOT_MAX_Y - 14;
 
   for (const [lx, ly] of samples) {
     const px = x + lx * cos - ly * sin;
     const py = y + lx * sin + ly * cos;
 
-    // Never drive north of the garage north interior wall or south off the road curb
-    if (py < garageNorthLimitY || py > roadSouthLimitY) {
+    // Keep car strictly within the 4 outer edges of the wraparound road
+    if (px < outerMinX || px > outerMaxX || py < outerMinY || py > outerMaxY) {
       return true;
     }
 
-    // Above the street lane, keep the car strictly inside the 2-Car Garage & Driveway corridor
-    // (blocks entering the Entryway pedestrian door, front walkway connector path, and side lawns)
-    if (py < roadApronY) {
-      if (px < garageWestLimitX) {
+    // Check whether sample point sits on any of the 4 asphalt perimeter road bands
+    const onPerimeterRoad =
+      px <= SIDEWALK_OUTER_MIN_X + 4 ||
+      px >= SIDEWALK_OUTER_MAX_X - 4 ||
+      py <= SIDEWALK_OUTER_MIN_Y + 4 ||
+      py >= SIDEWALK_OUTER_MAX_Y - 8;
+
+    // Inside the central block (sidewalks, lawn, house), keep the car strictly inside the Garage & Driveway corridor
+    if (!onPerimeterRoad) {
+      if (py < garageNorthLimitY || px < garageWestLimitX || px > OFFICE_EAST_WALL_COL * TILE - 2) {
         return true;
       }
       if (py >= (GARAGE_BAY_OPENING_ROW + 0.65) * TILE && px > drivewayEastLimitX) {
         return true;
       }
-      if (px > OFFICE_EAST_WALL_COL * TILE - 2) {
-        return true;
-      }
     }
 
-    // Check against world static colliders (skip left/right road perimeter stops when on the road!)
-    const onRoadBand = py >= roadZoneY;
     for (const col of COLLIDERS) {
-      if (onRoadBand && isRoadEdgeStopCollider(col)) {
-        continue;
-      }
       if (
         px >= col.x - 2 &&
         px <= col.x + col.w + 2 &&

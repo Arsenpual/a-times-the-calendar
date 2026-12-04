@@ -95,7 +95,6 @@ export default function CozyDeskApp({
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('afternoon');
   const [muted, setMuted] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-  const [isFullscreenMap, setIsFullscreenMap] = useState(false);
 
   const [nearestInteractable, setNearestInteractable] =
     useState<InteractableObject | null>(null);
@@ -198,7 +197,6 @@ export default function CozyDeskApp({
   const toastTimerRef = useRef<number | null>(null);
   const bubbleTimerRef = useRef<number | null>(null);
   const appRootRef = useRef<HTMLDivElement | null>(null);
-  const enteredNativeFullscreenRef = useRef(false);
 
   const {
     fetchCharacterStatuses, handleUpdateCharacterActivity, characterStatuses, showToast, showMinaBubble,
@@ -231,7 +229,7 @@ export default function CozyDeskApp({
   });
 
   const {
-    toggleFullscreenMap, handleStartGame, handleZoneChange,
+    handleStartGame, handleZoneChange,
     handleMinaProximityEvent, handleAntigravityProximityEvent, handleAiStudioProximityEvent, handleRequestMinaMenu,
     handleDismissMinaMenu, handleSelectMinaSummonMode, handleMinaSummonArrived, handleInteract, handleCarWrapHome,
     handleAddCustomTvItem, handleDeleteCustomTvItem, handleGoogleSignIn, handleGoogleSignOut,
@@ -239,7 +237,7 @@ export default function CozyDeskApp({
     tasksBoardRefreshNonce, setTasksBoardRefreshNonce, minaReadyReviewCount, setMinaReadyReviewCount,
     runningMinaTaskIdsRef, isScanningMinaTasksRef, pendingDeliveriesRef, inFlightDeliveryRef, uiBlockersRef,
   } = useCozyWorldInteractions({
-    appRootRef, enteredNativeFullscreenRef, isFullscreenMap, setIsFullscreenMap, showHelp, setShowHelp, isVisible,
+    showHelp, setShowHelp, isVisible,
     isClockScheduleOpen, setIsClockScheduleOpen, activeNotebookRoom, setActiveNotebookRoom, isSleepLogOpen,
     setIsSleepLogOpen, isMailboxOpen, setIsMailboxOpen, isAiStudioOpen, setIsAiStudioOpen, isAntigravityOpen,
     setIsAntigravityOpen, isDriveOpen, setIsDriveOpen, isPinboardOpen, setIsPinboardOpen, isTvOpen, setIsTvOpen,
@@ -390,9 +388,7 @@ export default function CozyDeskApp({
   return (
     <div
       ref={appRootRef}
-      className={`cozy-desk-mode flex flex-col overflow-hidden bg-[#1C1917] text-[#F5EFE6] ${
-        isFullscreenMap ? 'cozy-desk-fullscreen-root' : 'h-full w-full'
-      }`}
+      className="cozy-desk-mode flex h-full w-full flex-col overflow-hidden bg-[#1C1917] text-[#F5EFE6]"
     >
       <TopHud
         zone={zone}
@@ -401,7 +397,7 @@ export default function CozyDeskApp({
         muted={muted}
         showHelp={showHelp}
         navigationExpanded={navigationExpanded}
-        onToggleNavigation={isFullscreenMap ? undefined : onToggleNavigation}
+        onToggleNavigation={onToggleNavigation}
         hasLoggedTodaySleep={hasLoggedTodaySleep}
         todaySleepLabel={todaySleepSummary?.hudLabel ?? null}
         onOpenSleepQuest={() => {
@@ -432,25 +428,17 @@ export default function CozyDeskApp({
         onToggleMute={handleToggleMute}
         onToggleHelp={() => setShowHelp((s) => !s)}
         onToggleWorkspace={handleToggleWorkspace}
-        isFullscreenMap={isFullscreenMap}
-        onToggleFullscreenMap={toggleFullscreenMap}
       />
 
       {/* Main Split Stage: 2D Pixel House + Slide-in Home Office AI Workspace */}
       <div className="relative flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* Left/Center: 2D Pixel Art House Viewport */}
-        <main
-          className={`relative flex min-h-0 flex-1 flex-col items-center justify-center ${
-            isFullscreenMap ? 'p-2' : 'p-2 sm:p-3'
-          }`}
-        >
+        <main className="relative flex min-h-0 flex-1 flex-col items-center justify-center p-2 sm:p-3">
           <div className="relative flex h-full w-full flex-col items-center justify-center">
             <CozyCameraToolbar
               cameraUi={cameraUi}
               roomNotebookStatuses={roomNotebookStatuses}
-              isFullscreenMap={isFullscreenMap}
               onCommand={setCameraCommand}
-              onToggleFullscreen={toggleFullscreenMap}
             />
 
             <div className="relative flex min-h-0 w-full flex-1 items-center justify-center">
@@ -505,7 +493,6 @@ export default function CozyDeskApp({
                     Boolean(activeNotebookRoom) ||
                     Boolean(saveToDriveRequest)
                   }
-                  isFullscreenMap={isFullscreenMap}
                   onZoneChange={handleZoneChange}
                   onNearestChange={setNearestInteractable}
                   onInteract={handleInteract}

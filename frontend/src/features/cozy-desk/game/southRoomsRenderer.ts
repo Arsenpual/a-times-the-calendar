@@ -35,7 +35,9 @@ import {
   GYM_FLOOR_ROW_START,
   GYM_GARAGE_DOOR_COL_END,
   GYM_GARAGE_DOOR_COL_START,
+  LOT_H,
   LOT_MAX_X,
+  LOT_MAX_Y,
   LOT_MIN_X,
   LOT_MIN_Y,
   LOT_W,
@@ -47,8 +49,11 @@ import {
   OFFICE_EAST_WALL_COL,
   PORCH_PLANTER_RECT,
   PORCH_ROW_START,
-  ROAD_ROW_END,
   ROAD_ROW_START,
+  SIDEWALK_OUTER_MAX_X,
+  SIDEWALK_OUTER_MAX_Y,
+  SIDEWALK_OUTER_MIN_X,
+  SIDEWALK_OUTER_MIN_Y,
   SIDEWALK_ROW_END,
   SIDEWALK_ROW_START,
   SLEEP_STATION_RECT,
@@ -58,6 +63,12 @@ import {
   WEST_DIVIDER_COL,
   WORLD_H,
   WORLD_W,
+  YARD_H,
+  YARD_MAX_X,
+  YARD_MAX_Y,
+  YARD_MIN_X,
+  YARD_MIN_Y,
+  YARD_W,
 } from './houseMap';
 
 import {
@@ -106,23 +117,155 @@ export function drawSurroundingLawnBase(
   timeOfDay: TimeOfDay,
   tick: number
 ) {
+  // -------------------------------------------------------------------------
+  // A. FULL 4-SIDED 2-LANE ASPHALT RING ROAD AROUND THE PROPERTY
+  // -------------------------------------------------------------------------
+  pxRect(ctx, LOT_MIN_X, LOT_MIN_Y, LOT_W, LOT_H, '#363C44');
+  // Subtle outer road verge border on all 4 edges
+  pxRect(ctx, LOT_MIN_X, LOT_MIN_Y, LOT_W, 6, '#2A3038');
+  pxRect(ctx, LOT_MIN_X, LOT_MAX_Y - 6, LOT_W, 6, '#2A3038');
+  pxRect(ctx, LOT_MIN_X, LOT_MIN_Y, 6, LOT_H, '#2A3038');
+  pxRect(ctx, LOT_MAX_X - 6, LOT_MIN_Y, 6, LOT_H, '#2A3038');
+
+  // Subtle asphalt aggregate speckles across all 4 ring road bands (skipping inner sidewalk/yard)
+  for (let ry = LOT_MIN_Y + 8; ry < LOT_MAX_Y - 8; ry += 14) {
+    for (let rx = LOT_MIN_X + 8; rx < LOT_MAX_X - 8; rx += 24) {
+      if (
+        rx >= SIDEWALK_OUTER_MIN_X - 4 &&
+        rx < SIDEWALK_OUTER_MAX_X + 4 &&
+        ry >= SIDEWALK_OUTER_MIN_Y - 4 &&
+        ry < SIDEWALK_OUTER_MAX_Y + 4
+      ) {
+        continue;
+      }
+      const hash = Math.abs(rx * 7 + ry * 13) % 5;
+      if (hash === 0) {
+        pxRect(ctx, rx, ry, 4, 2, '#3E454E');
+      } else if (hash === 2) {
+        pxRect(ctx, rx + 5, ry + 3, 3, 2, '#2E343B');
+      }
+    }
+  }
+
+  // Crisp White Outer Shoulder Edge Lines framing the full ring road
+  const shoulder = 'rgba(235, 240, 244, 0.72)';
+  pxRect(ctx, LOT_MIN_X + 8, LOT_MIN_Y + 8, LOT_W - 16, 2, shoulder); // North outer
+  pxRect(ctx, LOT_MIN_X + 8, LOT_MAX_Y - 12, LOT_W - 16, 2, shoulder); // South outer
+  pxRect(ctx, LOT_MIN_X + 8, LOT_MIN_Y + 8, 2, LOT_H - 18, shoulder); // West outer
+  pxRect(ctx, LOT_MAX_X - 10, LOT_MIN_Y + 8, 2, LOT_H - 18, shoulder); // East outer
+
+  // Crisp White Inner Road-Edge Shoulder Lines hugging the wraparound sidewalk curb
+  const swOuterW = SIDEWALK_OUTER_MAX_X - SIDEWALK_OUTER_MIN_X;
+  const swOuterH = SIDEWALK_OUTER_MAX_Y - SIDEWALK_OUTER_MIN_Y;
+  pxRect(ctx, SIDEWALK_OUTER_MIN_X - 7, SIDEWALK_OUTER_MIN_Y - 7, swOuterW + 14, 2, shoulder); // North inner
+  pxRect(ctx, SIDEWALK_OUTER_MIN_X - 7, SIDEWALK_OUTER_MAX_Y + 7, swOuterW + 14, 2, shoulder); // South inner
+  pxRect(ctx, SIDEWALK_OUTER_MIN_X - 7, SIDEWALK_OUTER_MIN_Y - 7, 2, swOuterH + 16, shoulder); // West inner
+  pxRect(ctx, SIDEWALK_OUTER_MAX_X + 5, SIDEWALK_OUTER_MIN_Y - 7, 2, swOuterH + 16, shoulder); // East inner
+
+  // Golden-Yellow Dashed Center Lane Dividers looping cleanly around all 4 sides of the house
+  const roadBandHalf = 2 * TILE; // 64px center of 128px road
+  const northCenterY = LOT_MIN_Y + roadBandHalf - 2;
+  const southCenterY = ROAD_ROW_START * TILE + roadBandHalf - 2;
+  const westCenterX = LOT_MIN_X + roadBandHalf - 2;
+  const eastCenterX = SIDEWALK_OUTER_MAX_X + roadBandHalf - 2;
+  const cwStepX = FRONT_DOOR_COL_START * TILE;
+  const cwStepW = (FRONT_DOOR_COL_END - FRONT_DOOR_COL_START + 1) * TILE;
+
+  for (let lx = westCenterX + 18; lx < eastCenterX - 16; lx += 44) {
+    const dashW = Math.min(26, eastCenterX - 10 - lx);
+    if (dashW < 8) continue;
+    // North road centerline
+    pxRect(ctx, lx, northCenterY, dashW, 4, '#EAB308');
+    pxRect(ctx, lx + 2, northCenterY + 1, Math.max(4, dashW - 4), 1, '#FDE047');
+    // South road centerline (skip pedestrian crosswalk)
+    if (!(lx + dashW > cwStepX - 10 && lx < cwStepX + cwStepW + 10)) {
+      pxRect(ctx, lx, southCenterY, dashW, 4, '#EAB308');
+      pxRect(ctx, lx + 2, southCenterY + 1, Math.max(4, dashW - 4), 1, '#FDE047');
+    }
+  }
+  for (let ly = northCenterY + 18; ly < southCenterY - 16; ly += 44) {
+    const dashH = Math.min(26, southCenterY - 10 - ly);
+    if (dashH < 8) continue;
+    // West road centerline
+    pxRect(ctx, westCenterX, ly, 4, dashH, '#EAB308');
+    pxRect(ctx, westCenterX + 1, ly + 2, 1, Math.max(4, dashH - 4), '#FDE047');
+    // East road centerline
+    pxRect(ctx, eastCenterX, ly, 4, dashH, '#EAB308');
+    pxRect(ctx, eastCenterX + 1, ly + 2, 1, Math.max(4, dashH - 4), '#FDE047');
+  }
+  // Clean yellow corner turn markers where road centerlines meet
+  for (const [cx, cy] of [
+    [westCenterX, northCenterY],
+    [eastCenterX, northCenterY],
+    [westCenterX, southCenterY],
+    [eastCenterX, southCenterY],
+  ]) {
+    pxRect(ctx, cx, cy, 4, 4, '#EAB308');
+    pxRect(ctx, cx + 1, cy + 1, 2, 2, '#FDE047');
+  }
+
+  // Crisp White Pedestrian Crosswalk aligned with Long Front Walkway (cols 13..15) on South Road
+  const roadY = ROAD_ROW_START * TILE;
+  const cwX = cwStepX + 2;
+  const cwW = cwStepW - 4;
+  for (let sy = roadY + 14; sy < WORLD_H - 18; sy += 18) {
+    pxRect(ctx, cwX, sy, cwW, 10, 'rgba(241, 245, 249, 0.85)');
+    pxRect(ctx, cwX + 2, sy + 1, cwW - 4, 2, 'rgba(255, 255, 255, 0.92)');
+  }
+
+  // -------------------------------------------------------------------------
+  // B. FULL 4-SIDED WRAPAROUND CONCRETE SIDEWALK & CURB RING
+  // -------------------------------------------------------------------------
+  pxRect(ctx, SIDEWALK_OUTER_MIN_X - 3, SIDEWALK_OUTER_MIN_Y - 3, swOuterW + 6, swOuterH + 7, 'rgba(15, 18, 24, 0.34)');
+  pxRect(ctx, SIDEWALK_OUTER_MIN_X, SIDEWALK_OUTER_MIN_Y, swOuterW, swOuterH, '#C4BCB0');
+  // Concrete sidewalk slab grid around all 4 perimeter bands (skipping inner grassy yard)
+  const swStartCol = Math.floor(SIDEWALK_OUTER_MIN_X / TILE);
+  const swEndCol = Math.ceil(SIDEWALK_OUTER_MAX_X / TILE);
+  const swStartRow = Math.floor(SIDEWALK_OUTER_MIN_Y / TILE);
+  const swEndRow = Math.ceil(SIDEWALK_OUTER_MAX_Y / TILE);
+  for (let row = swStartRow; row < swEndRow; row++) {
+    const ty = row * TILE;
+    for (let col = swStartCol; col < swEndCol; col++) {
+      const tx = col * TILE;
+      if (tx >= YARD_MIN_X && tx < YARD_MAX_X && ty >= YARD_MIN_Y && ty < YARD_MAX_Y) {
+        continue;
+      }
+      const tone = Math.abs(col + row) % 2 === 0 ? '#CCC5B9' : '#C6BEB2';
+      pxRect(ctx, tx + 1, ty + 1, TILE - 2, TILE - 2, tone);
+      pxRect(ctx, tx + 2, ty + 2, TILE - 4, 2, '#DED8CD');
+      pxRect(ctx, tx, ty, 1, TILE, '#9E968A');
+      pxRect(ctx, tx, ty, TILE, 1, '#9E968A');
+    }
+  }
+  // Raised concrete curbs framing all 4 outer sidewalk edges
+  pxRect(ctx, SIDEWALK_OUTER_MIN_X, SIDEWALK_OUTER_MIN_Y, swOuterW, 5, '#DFD9CE'); // North curb top
+  pxRect(ctx, SIDEWALK_OUTER_MIN_X, SIDEWALK_OUTER_MIN_Y + 5, swOuterW, 2, '#8D867B');
+  pxRect(ctx, SIDEWALK_OUTER_MIN_X, SIDEWALK_OUTER_MAX_Y - 7, swOuterW, 5, '#DFD9CE'); // South curb top
+  pxRect(ctx, SIDEWALK_OUTER_MIN_X, SIDEWALK_OUTER_MAX_Y - 2, swOuterW, 3, '#8D867B');
+  pxRect(ctx, SIDEWALK_OUTER_MIN_X, SIDEWALK_OUTER_MIN_Y, 5, swOuterH, '#DFD9CE'); // West curb top
+  pxRect(ctx, SIDEWALK_OUTER_MIN_X + 5, SIDEWALK_OUTER_MIN_Y, 2, swOuterH, '#8D867B');
+  pxRect(ctx, SIDEWALK_OUTER_MAX_X - 7, SIDEWALK_OUTER_MIN_Y, 5, swOuterH, '#DFD9CE'); // East curb top
+  pxRect(ctx, SIDEWALK_OUTER_MAX_X - 2, SIDEWALK_OUTER_MIN_Y, 2, swOuterH, '#8D867B');
+
+  // -------------------------------------------------------------------------
+  // C. LUSH GRASSY YARD INSIDE THE LOW WHITE PERIMETER WALL
+  // -------------------------------------------------------------------------
   const grassA = timeOfDay === 'evening' ? '#334F3A' : '#5A8954';
   const grassStripe = timeOfDay === 'evening' ? '#304B37' : '#558450';
   const grassB = timeOfDay === 'evening' ? '#2B4431' : '#4E7D4A';
   const grassHi = timeOfDay === 'evening' ? '#406348' : '#73A66A';
 
-  const lawnH = SIDEWALK_ROW_START * TILE - LOT_MIN_Y;
-  pxRect(ctx, LOT_MIN_X, LOT_MIN_Y, LOT_W, lawnH, grassA);
+  pxRect(ctx, YARD_MIN_X, YARD_MIN_Y, YARD_W, YARD_H, grassA);
 
-  // Soft alternating mowed lawn stripes across the entire property
+  // Soft alternating mowed lawn stripes across the entire enclosed yard
   const stripeW = 2 * TILE;
-  for (let sx = LOT_MIN_X; sx < LOT_MAX_X; sx += stripeW * 2) {
-    pxRect(ctx, sx, LOT_MIN_Y, Math.min(stripeW, LOT_MAX_X - sx), lawnH, grassStripe);
+  for (let sx = YARD_MIN_X; sx < YARD_MAX_X; sx += stripeW * 2) {
+    pxRect(ctx, sx, YARD_MIN_Y, Math.min(stripeW, YARD_MAX_X - sx), YARD_H, grassStripe);
   }
 
-  // Subtle mowed grass texture tufts across the full surrounding lawn
-  for (let gy = LOT_MIN_Y + 8; gy < SIDEWALK_ROW_START * TILE - 8; gy += 24) {
-    for (let gx = LOT_MIN_X + 6; gx < LOT_MAX_X - 14; gx += 28) {
+  // Subtle mowed grass texture tufts inside the enclosed yard
+  for (let gy = YARD_MIN_Y + 8; gy < YARD_MAX_Y - 8; gy += 24) {
+    for (let gx = YARD_MIN_X + 6; gx < YARD_MAX_X - 14; gx += 28) {
       // Skip interior house footprint where room floors cover the ground
       if (gx >= TILE && gx < WORLD_W - TILE && gy >= TILE && gy < LOWER_MID_WALL_ROW * TILE) {
         continue;
@@ -617,25 +760,14 @@ export function drawSouthRoomsFloors(
   }
 
   // =========================================================================
-  // 7. PUSHED-BACK FRONT SIDEWALK (rows 39..40) & 2-LANE ASPHALT ROAD (rows 41..44)
+  // 7. SOUTH SIDEWALK ENTRANCE APRONS & DIPPED CURB RAMPS (Walkway + Driveway)
+  //    (Full 4-sided sidewalk & ring road base is rendered in drawSurroundingLawnBase)
   // =========================================================================
   const swY = SIDEWALK_ROW_START * TILE;
   const swH = (SIDEWALK_ROW_END - SIDEWALK_ROW_START + 1) * TILE;
+  const curbY = (SIDEWALK_ROW_END + 1) * TILE - 7;
 
-  // Concrete neighborhood sidewalk running full lot width (LOT_MIN_X .. LOT_MAX_X, rows 39..40)
-  const startCol = Math.floor(LOT_MIN_X / TILE);
-  const endCol = Math.ceil(LOT_MAX_X / TILE);
-  pxRect(ctx, LOT_MIN_X, swY, LOT_W, swH, '#C4BCB0');
-  for (let col = startCol; col < endCol; col++) {
-    const sx = col * TILE;
-    const tone = Math.abs(col) % 2 === 0 ? '#CCC5B9' : '#C6BEB2';
-    pxRect(ctx, sx + 1, swY + 2, TILE - 2, swH - 10, tone);
-    pxRect(ctx, sx + 2, swY + 3, TILE - 4, 2, '#DED8CD');
-    pxRect(ctx, sx + 1, swY + TILE - 1, TILE - 2, 1, '#9E968A');
-    pxRect(ctx, sx, swY, 1, swH - 6, '#9E968A');
-  }
-
-  // Flagstone house entrance apron on sidewalk connecting Long Walkway (cols 13..15) to Crosswalk
+  // Flagstone house entrance apron on south sidewalk connecting Long Walkway (cols 13..15) to Crosswalk
   pxRect(ctx, stepX - 4, swY + 1, stepW + 8, swH - 7, '#B5A897');
   for (let fy = swY + 3; fy < swY + swH - 10; fy += 18) {
     for (let fx = stepX - 2; fx < stepX + stepW + 2; fx += 24) {
@@ -644,62 +776,16 @@ export function drawSouthRoomsFloors(
     }
   }
 
-  // Reinforced concrete 2-car driveway apron across the sidewalk (cols 21..30)
+  // Reinforced concrete 2-car driveway apron across the south sidewalk (cols 21..30)
   pxRect(ctx, drvX - 2, swY + 1, drvW + 4, swH - 6, '#C8C3BB');
   pxRect(ctx, drvX, swY + 2, drvW, 2, '#DFDBD4');
   pxRect(ctx, drvX + Math.floor(drvW / 2), swY + 1, 2, swH - 7, '#9E988E');
 
-  // Raised Concrete Roadside Curb & Gutter separating sidewalk and asphalt street
-  const curbY = (SIDEWALK_ROW_END + 1) * TILE - 7;
-  pxRect(ctx, LOT_MIN_X, curbY, LOT_W, 5, '#DFD9CE');
-  pxRect(ctx, LOT_MIN_X, curbY + 5, LOT_W, 3, '#8D867B');
-  for (let cx = LOT_MIN_X; cx < LOT_MAX_X; cx += 48) {
-    pxRect(ctx, cx, curbY, 1, 7, '#7A746A');
-  }
   // Smooth dipped curb ramp at Front Crosswalk (cols 13..15)
   pxRect(ctx, stepX - 2, curbY + 1, stepW + 4, 6, '#C4BCB0');
-  // Wide flared dipped curb apron for 2-Car Driveway exit onto street (cols 21..30)
+  // Wide flared dipped curb apron for 2-Car Driveway exit onto ring road (cols 21..30)
   pxRect(ctx, drvX - 4, curbY + 1, drvW + 8, 7, '#B8B3AB');
   pxRect(ctx, drvX - 2, curbY + 2, drvW + 4, 2, '#D3CFC7');
-
-  // 2-Lane Neighborhood Asphalt Street spanning full lot width (LOT_MIN_X .. LOT_MAX_X, rows 41..44)
-  const roadY = ROAD_ROW_START * TILE;
-  const roadH = (ROAD_ROW_END - ROAD_ROW_START + 1) * TILE;
-  pxRect(ctx, LOT_MIN_X, roadY, LOT_W, roadH, '#363C44');
-  pxRect(ctx, LOT_MIN_X, roadY, LOT_W, 4, 'rgba(15, 18, 24, 0.35)');
-  for (let ry = roadY + 6; ry < WORLD_H - 6; ry += 12) {
-    for (let rx = LOT_MIN_X + 8; rx < LOT_MAX_X - 8; rx += 22) {
-      const hash = Math.abs(rx * 7 + ry * 13) % 5;
-      if (hash === 0) {
-        pxRect(ctx, rx, ry, 4, 2, '#3E454E');
-      } else if (hash === 2) {
-        pxRect(ctx, rx + 5, ry + 3, 3, 2, '#2E343B');
-      }
-    }
-  }
-
-  // Crisp White Outer Shoulder Edge Lines
-  pxRect(ctx, LOT_MIN_X, roadY + 7, LOT_W, 2, 'rgba(235, 240, 244, 0.72)');
-  pxRect(ctx, LOT_MIN_X, WORLD_H - 12, LOT_W, 2, 'rgba(235, 240, 244, 0.72)');
-
-  // Golden-Yellow Dashed Center Lane Divider (separating westbound & eastbound lanes)
-  const centerLineY = roadY + Math.floor(roadH / 2) - 2;
-  for (let lx = LOT_MIN_X + 14; lx < LOT_MAX_X - 14; lx += 44) {
-    if (lx + 26 > stepX - 10 && lx < stepX + stepW + 10) continue;
-    pxRect(ctx, lx, centerLineY, 26, 4, '#EAB308');
-    pxRect(ctx, lx + 2, centerLineY + 1, 22, 1, '#FDE047');
-  }
-
-  // Crisp White Pedestrian Crosswalk aligned with Long Front Walkway (cols 13..15)
-  const cwX = stepX + 2;
-  const cwW = stepW - 4;
-  for (let sy = roadY + 14; sy < WORLD_H - 18; sy += 18) {
-    pxRect(ctx, cwX, sy, cwW, 10, 'rgba(241, 245, 249, 0.85)');
-    pxRect(ctx, cwX + 2, sy + 1, cwW - 4, 2, 'rgba(255, 255, 255, 0.92)');
-  }
-
-  // Subtle south asphalt shoulder verge at very bottom edge
-  pxRect(ctx, LOT_MIN_X, WORLD_H - 6, LOT_W, 6, '#2A3038');
 }
 
 export { drawSouthRoomsWalls } from './southWallsRenderer';

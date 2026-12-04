@@ -3,9 +3,7 @@ import {
   Coffee,
   Compass,
   Crosshair,
-  Expand,
   Maximize2,
-  Minimize2,
   Minus,
   Plus,
   X,
@@ -49,15 +47,11 @@ const CAMERA_PRESETS: Array<{ id: CameraPresetId; label: string; icon?: typeof C
 export function CozyCameraToolbar({
   cameraUi,
   roomNotebookStatuses,
-  isFullscreenMap = false,
   onCommand,
-  onToggleFullscreen,
 }: {
   cameraUi: CameraUiState;
   roomNotebookStatuses?: Partial<Record<RoomNotebookRoomId, RoomNotebookStatusSummary>>;
-  isFullscreenMap?: boolean;
   onCommand: (cmd: CameraCommand) => void;
-  onToggleFullscreen: () => void;
 }) {
   return (
     <div className="mb-2.5 flex w-full flex-wrap items-center justify-between gap-2 px-1">
@@ -151,24 +145,6 @@ export function CozyCameraToolbar({
             <Plus className="h-3.5 w-3.5" />
           </button>
         </div>
-
-        <button
-          type="button"
-          onClick={(e) => {
-            e.currentTarget.blur();
-            onToggleFullscreen();
-          }}
-          aria-label={isFullscreenMap ? 'ออกจากมุมมองเต็มจอ' : 'แสดงแมพทั้งแมพแบบเต็มจอ'}
-          title={isFullscreenMap ? 'ออกจากมุมมองเต็มจอ (Esc / F)' : 'แสดงแมพทั้งแมพแบบเต็มจอ (F)'}
-          className={`inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-medium transition-colors duration-150 ${
-            isFullscreenMap
-              ? 'border-[#D97736] bg-[#33271F] text-[#FAF6F0] hover:bg-[#3E2E23]'
-              : 'border-[#2F2823] bg-[#211C18] text-[#D8CEC2] hover:border-[#D97736] hover:bg-[#2C241E] hover:text-[#FAF6F0]'
-          }`}
-        >
-          {isFullscreenMap ? <Minimize2 className="h-3.5 w-3.5" /> : <Expand className="h-3.5 w-3.5" />}
-          <span>{isFullscreenMap ? 'ออกจากเต็มจอ' : 'เต็มจอ'}</span>
-        </button>
       </div>
     </div>
   );
@@ -324,156 +300,6 @@ export function CozyBottomActionBar({
   );
 }
 
-export function CozyFullscreenOverlays({
-  isWorking,
-  playerSeat,
-  drivingHud,
-  workoutReps = 0,
-  nearestInteractable,
-  effectiveMailboxUnreadCount,
-  hasLoggedTodaySleep,
-  todaySleepHudLabel,
-  hasWateredPlantsToday,
-  todayPlantWaterLabel,
-  roomNotebookStatuses,
-  onExitFullscreen,
-  onClearSeat,
-  onInteract,
-}: {
-  isWorking: boolean;
-  playerSeat: PlayerSeatId | null;
-  drivingHud: DrivingHudState | null;
-  workoutReps?: number;
-  nearestInteractable: InteractableObject | null;
-  effectiveMailboxUnreadCount: number;
-  hasLoggedTodaySleep: boolean;
-  todaySleepHudLabel?: string | null;
-  hasWateredPlantsToday: boolean;
-  todayPlantWaterLabel: string | null;
-  roomNotebookStatuses?: Partial<Record<RoomNotebookRoomId, RoomNotebookStatusSummary>>;
-  onExitFullscreen: () => void;
-  onClearSeat: () => void;
-  onInteract: (id: InteractableId) => void;
-}) {
-  return (
-    <>
-      <button
-        type="button"
-        onClick={(e) => {
-          e.currentTarget.blur();
-          onExitFullscreen();
-        }}
-        aria-label="ออกจากมุมมองเต็มจอ"
-        title="ออกจากมุมมองเต็มจอ (Esc / F)"
-        className="absolute top-3 right-3 z-20 inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#3B3129] bg-[#181512]/75 px-2.5 text-xs font-medium text-[#FAF6F0] opacity-60 shadow-lg backdrop-blur-xs transition-all duration-150 hover:border-[#D97736] hover:bg-[#2E251F] hover:opacity-100"
-      >
-        <Minimize2 className="h-3.5 w-3.5" />
-        <span>ออกจากเต็มจอ</span>
-      </button>
-
-      {!isWorking && (playerSeat || nearestInteractable) && (
-        <div className="pointer-events-none absolute bottom-3 left-1/2 z-20 -translate-x-1/2">
-          {playerSeat === 'green_car' ? (
-            <div className="pointer-events-auto flex items-center gap-2 rounded-lg border border-[#3B4E4B] bg-[#1A2120]/90 p-1.5 shadow-xl backdrop-blur-xs">
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playInteract();
-                  onClearSeat();
-                }}
-                className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-md bg-[#D97736] px-3 py-1.5 text-xs font-semibold text-[#FAF6F0] transition-colors hover:bg-[#C6682A]"
-              >
-                <span className="font-pixel rounded bg-[#231D19]/40 px-1.5 py-0.5 text-[10px]">
-                  E
-                </span>
-                <span>จอดและลงจากรถ</span>
-              </button>
-              <div className="flex items-center gap-2 px-2 text-xs text-[#D6EAE6]">
-                <Car className="h-3.5 w-3.5 text-[#7AC4BA]" />
-                <span className="font-mono font-bold text-[#FDE68A]">
-                  {drivingHud?.gear ?? 'P'}
-                </span>
-                <span className="font-mono tabular-nums text-[#FAF6F0]">
-                  {drivingHud?.speedKmh ?? 0} km/h
-                </span>
-                <span className="hidden text-[#9BB7B3] sm:inline">
-                  · W/S เดินหน้า–ถอยหลัง · A/D เลี้ยว · Space เบรก · H แตร
-                </span>
-              </div>
-            </div>
-          ) : playerSeat ? (
-            <button
-              type="button"
-              onClick={() => {
-                if (playerSeat === 'gym_barbell') {
-                  soundEngine.playBarbellRack();
-                } else {
-                  soundEngine.playInteract();
-                }
-                onClearSeat();
-              }}
-              className="pointer-events-auto inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#D97736] px-3.5 py-2 text-xs font-semibold text-[#FAF6F0] shadow-xl transition-colors hover:bg-[#C6682A]"
-            >
-              <span className="font-pixel rounded bg-[#231D19]/40 px-1.5 py-0.5 text-[10px]">
-                E
-              </span>
-              <span>
-                {playerSeat === 'workdesk'
-                  ? 'กำลังนั่งหน้าคอมพิวเตอร์ — ลุกจากโต๊ะ'
-                  : playerSeat === 'sofa'
-                    ? 'กำลังนั่งพักบนโซฟา — ลุกจากโซฟา'
-                    : playerSeat === 'bedroom_bed'
-                      ? 'กำลังนอนพักผ่อนบนเตียง (ปิดไฟห้องนอน) — ลุกจากเตียง'
-                      : playerSeat === 'gym_barbell'
-                        ? `กำลังยกน้ำหนักบาร์เบล${workoutReps > 0 ? ` (${workoutReps} ครั้ง)` : ''} — วางบาร์เบลลง`
-                        : 'กำลังนั่งที่โต๊ะอาหารคริสต์มาส — ลุกจากเก้าอี้'}
-              </span>
-            </button>
-          ) : (
-            nearestInteractable && (
-              <button
-                type="button"
-                onClick={() => onInteract(nearestInteractable.id)}
-                className="pointer-events-auto inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#D97736] px-3.5 py-2 text-xs font-semibold text-[#FAF6F0] shadow-xl transition-colors hover:bg-[#C6682A]"
-              >
-                <span className="font-pixel rounded bg-[#231D19]/40 px-1.5 py-0.5 text-[10px]">
-                  E
-                </span>
-                <span>
-                  {nearestInteractable.label} —{' '}
-                  {nearestInteractable.id === 'mailbox' && effectiveMailboxUnreadCount > 0
-                    ? `เปิดอ่าน Gmail (${effectiveMailboxUnreadCount} ข้อความใหม่)`
-                    : nearestInteractable.id === 'sleep_log'
-                      ? hasLoggedTodaySleep
-                        ? `${todaySleepHudLabel ?? 'บันทึกการนอนแล้ว'} · ดูผล/อัปโหลดเพิ่ม`
-                        : 'ยังไม่ได้บันทึกการนอนวันนี้ (อัปโหลด .json)'
-                      : nearestInteractable.id === 'porch_plants'
-                        ? hasWateredPlantsToday
-                          ? `รดน้ำแล้ววันนี้ (${todayPlantWaterLabel ?? 'สำเร็จ'}) · รดน้ำเพิ่มอีกครั้ง`
-                          : 'รดน้ำต้นไม้ทั้ง 5 ต้น (ภารกิจประจำวัน)'
-                        : isRoomNotebookInteractableId(nearestInteractable.id)
-                          ? (() => {
-                              const roomId = ROOM_NOTEBOOK_INTERACTABLE_TO_ROOM[nearestInteractable.id];
-                              const status = roomNotebookStatuses?.[roomId];
-                              if (status && status.dueCount > 0) {
-                                return `มี ${status.dueCount} แจ้งเตือนถึงเวลา! · เปิดสมุด`;
-                              }
-                              if (status && status.totalCount > 0) {
-                                return `เปิดสมุดแจ้งเตือน (${status.totalCount} รายการ)`;
-                              }
-                              return 'เปิดสมุดเลือก Reminder ประจำห้อง';
-                            })()
-                          : nearestInteractable.actionLabel}
-                </span>
-              </button>
-            )
-          )}
-        </div>
-      )}
-    </>
-  );
-}
-
 export function CozyWorldToastAndHelp({
   toast,
   showHelp,
@@ -526,7 +352,7 @@ export function CozyWorldToastAndHelp({
           </div>
           <ul className="mt-3 space-y-2.5 text-xs leading-relaxed text-[#CFC4B6]">
             <li>
-              <strong className="text-[#FAF6F0]">WASD / ปุ่มลูกศร:</strong> เดินไปรอบห้องนอนใหญ่ ห้องพักผ่อน ห้องทำงาน ห้องออกกำลังกาย ห้องน้ำ ห้องครัว โถงทางเข้า โรงจอดรถ 2 คัน ทางเดินหน้าบ้าน และถนนหน้าบ้าน
+              <strong className="text-[#FAF6F0]">WASD / ปุ่มลูกศร:</strong> เดินไปรอบห้องนอนใหญ่ ห้องพักผ่อน ห้องทำงาน ห้องออกกำลังกาย ห้องน้ำ ห้องครัว โถงทางเข้า โรงจอดรถ 2 คัน สนามหญ้ารอบบ้าน และถนนรอบบ้าน
             </li>
             <li>
               <strong className="text-[#FAF6F0]">คลิกบนพื้นหรือเฟอร์นิเจอร์:</strong> เดินไปยังจุดนั้นอัตโนมัติ (ข้ามประตูให้เอง)
@@ -543,10 +369,10 @@ export function CozyWorldToastAndHelp({
               เดินเข้าใกล้รัศมีตัวละครเพื่อดูป้ายสถานะ Token, งานที่กำลังทำ หรือเหตุผลเมื่อใช้งานไม่ได้ แล้วกด E หรือคลิกที่โต๊ะเพื่อเปิดใช้งาน
             </li>
             <li>
-              <strong className="text-[#FAF6F0]">ซูมและเลือกจุดโฟกัสกล้อง:</strong> หมุนลูกกลิ้งเมาส์ (หรือปุ่ม +/-) เพื่อซูม, ลากบนแผนที่หรือคลิกขวาเพื่อเลือกจุดโฟกัสเอง, กด 0 ดูทั้งบ้าน, กด F แสดงแมพทั้งแมพแบบเต็มจอ หรือกด C เพื่อกลับมาตามตัวละคร
+              <strong className="text-[#FAF6F0]">ซูมและเลือกจุดโฟกัสกล้อง:</strong> หมุนลูกกลิ้งเมาส์ (หรือปุ่ม +/-) เพื่อซูม, ลากบนแผนที่หรือคลิกขวาเพื่อเลือกจุดโฟกัสเอง, กด 0 ดูทั้งบ้าน หรือกด C เพื่อกลับมาตามตัวละคร
             </li>
             <li>
-              <strong className="text-[#FAF6F0]">ขับรถคันสีเขียว (โรงจอดรถฝั่งซ้าย):</strong> เดินไปใกล้รถแล้วกด E หรือคลิกที่รถเพื่อขึ้นขับ — ใช้ W/S เดินหน้า–ถอยหลัง, A/D เลี้ยว, Space เบรก, H บีบแตร และขับออกไปจนสุดถนนฝั่งซ้ายหรือขวาเพื่อวนทะลุกลับมาอีกฝั่ง
+              <strong className="text-[#FAF6F0]">ขับรถคันสีเขียว (โรงจอดรถฝั่งซ้าย):</strong> เดินไปใกล้รถแล้วกด E หรือคลิกที่รถเพื่อขึ้นขับ — ใช้ W/S เดินหน้า–ถอยหลัง, A/D เลี้ยว, Space เบรก, H บีบแตร และขับวนรอบบ้านบนถนนรอบบ้านได้ครบทั้ง 4 ด้าน
             </li>
             <li>
               <strong className="text-[#FAF6F0]">สำรวจสิ่งของ (ห้องน้ำ / โรงจอดรถ):</strong> วางเมาส์ทาบค้างไว้บนวัตถุประมาณ 2 วินาที เพื่อแสดงชื่อและรายละเอียดของสิ่งนั้น

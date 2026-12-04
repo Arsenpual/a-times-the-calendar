@@ -34,29 +34,17 @@ import {
   GYM_FLOOR_ROW_END,
   GYM_FLOOR_ROW_START,
   LOT_H,
-  LOT_MAX_X,
   LOT_MIN_X,
   LOT_MIN_Y,
   LOT_W,
   LOWER_EAST_WALL_COL,
-  LOWER_MID_WALL_ROW,
-  MAILBOX_RECT,
-  MAP_COLS,
-  MID_WALL_ROW,
-  OFFICE_EAST_WALL_COL,
   PORCH_PLANTER_RECT,
-  PORCH_ROW_START,
-  ROAD_ROW_END,
-  ROAD_ROW_START,
-  SIDEWALK_ROW_END,
+  SIDEWALK_OUTER_MAX_X,
+  SIDEWALK_OUTER_MIN_X,
+  SIDEWALK_OUTER_MIN_Y,
   SIDEWALK_ROW_START,
-  SLEEP_STATION_RECT,
   TILE,
-  WALKWAY_ROW_END,
-  WALKWAY_ROW_START,
   WEST_DIVIDER_COL,
-  WORLD_H,
-  WORLD_W,
 } from './houseMap';
 
 import { drawGardenShrub, drawGardenTree, pxRect } from './westBedroomRenderer';
@@ -210,8 +198,7 @@ function drawGreenCarSprite(
 
 /**
  * Renders the drivable left sage-teal family hatchback clipped cleanly to the
- * neighborhood lot boundaries. When driving along the road edges, also draws
- * the seamless wrap-around twin emerging from the opposite side of the street!
+ * neighborhood ring-road lot boundaries.
  */
 export function drawGreenCar(
   ctx: CanvasRenderingContext2D,
@@ -225,16 +212,6 @@ export function drawGreenCar(
   ctx.clip();
 
   drawGreenCarSprite(ctx, car.x, car.y, car, timeOfDay, tick);
-
-  // Seamless wrap-around dual rendering along the 2-lane street edges
-  const onRoad = car.y >= (ROAD_ROW_START - 0.65) * TILE;
-  if (onRoad) {
-    if (car.x > LOT_MAX_X - GREEN_CAR_L) {
-      drawGreenCarSprite(ctx, car.x - LOT_W, car.y, car, timeOfDay, tick);
-    } else if (car.x < LOT_MIN_X + GREEN_CAR_L) {
-      drawGreenCarSprite(ctx, car.x + LOT_W, car.y, car, timeOfDay, tick);
-    }
-  }
 
   ctx.restore();
 }
@@ -755,19 +732,30 @@ export function drawSouthRoomsForeground(ctx: CanvasRenderingContext2D, tick = 0
   pxRect(ctx, bayX + 2, bayY + 6, bayW - 4, 1, '#C5BEB2');
   pxRect(ctx, bayX + Math.floor(bayW / 2) - 2, bayY + 1, 4, 9, '#948B7F'); // Double-bay center track seam
 
-  // Classic Warm Cast-Iron Neighborhood Streetlamps along the pushed-back sidewalk border (row 38.85)
+  // Classic Warm Cast-Iron Neighborhood Streetlamps lining all 4 perimeter sidewalks
   const lampPulse = Math.floor(tick / 18) % 2 === 0 ? '#FFF3BE' : '#FDE68A';
-  const lampBaseY = Math.round((SIDEWALK_ROW_START - 0.15) * TILE);
+  const drawStreetLamp = (lx: number, baseY: number) => {
+    pxRect(ctx, lx - 5, baseY - 2, 10, 6, '#262930');
+    pxRect(ctx, lx - 2, baseY - 42, 4, 41, '#313640');
+    pxRect(ctx, lx - 1, baseY - 42, 1, 41, '#525A68');
+    pxRect(ctx, lx - 6, baseY - 52, 12, 11, '#262930');
+    pxRect(ctx, lx - 4, baseY - 50, 8, 7, lampPulse);
+    pxRect(ctx, lx - 2, baseY - 49, 4, 5, '#FFFBEB');
+    pxRect(ctx, lx - 7, baseY - 54, 14, 3, '#1F2228');
+    pxRect(ctx, lx - 2, baseY - 56, 4, 2, '#3B414D');
+  };
+  const southLampY = Math.round((SIDEWALK_ROW_START - 0.15) * TILE);
   for (const lampCol of [-3.1, 4.8, 11.4, 17.6, 31.95, 35.85]) {
-    const lx = Math.round(lampCol * TILE);
-    pxRect(ctx, lx - 5, lampBaseY - 2, 10, 6, '#262930');
-    pxRect(ctx, lx - 2, lampBaseY - 42, 4, 41, '#313640');
-    pxRect(ctx, lx - 1, lampBaseY - 42, 1, 41, '#525A68');
-    pxRect(ctx, lx - 6, lampBaseY - 52, 12, 11, '#262930');
-    pxRect(ctx, lx - 4, lampBaseY - 50, 8, 7, lampPulse);
-    pxRect(ctx, lx - 2, lampBaseY - 49, 4, 5, '#FFFBEB');
-    pxRect(ctx, lx - 7, lampBaseY - 54, 14, 3, '#1F2228');
-    pxRect(ctx, lx - 2, lampBaseY - 56, 4, 2, '#3B414D');
+    drawStreetLamp(Math.round(lampCol * TILE), southLampY);
+  }
+  const northLampY = SIDEWALK_OUTER_MIN_Y + 26;
+  for (const lampCol of [-2.5, 7.5, 16.5, 25.5, 34.5]) {
+    drawStreetLamp(Math.round(lampCol * TILE), northLampY);
+  }
+  for (const lampRow of [2.5, 14.5, 26.5]) {
+    const ly = Math.round(lampRow * TILE);
+    drawStreetLamp(SIDEWALK_OUTER_MIN_X + 26, ly);
+    drawStreetLamp(SIDEWALK_OUTER_MAX_X - 26, ly);
   }
 }
 

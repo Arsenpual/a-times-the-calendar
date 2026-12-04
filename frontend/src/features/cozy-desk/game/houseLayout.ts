@@ -34,18 +34,41 @@ export const WORLD_W = MAP_COLS * TILE; // 1056
 export const LOWER_WORLD_W = (LOWER_EAST_WALL_COL + 1) * TILE; // 640
 export const WORLD_H = MAP_ROWS * TILE; // 1440
 
-// Lush surrounding grassy yard margins around the house perimeter (West, East & North backyard)
+// Extended Front Garden Walkway (rows 32..38), Concrete Sidewalk (rows 39..40) & 2-Lane Asphalt Street (rows 41..44)
+export const WALKWAY_ROW_START = 32;
+export const WALKWAY_ROW_END = 38;
+export const SIDEWALK_ROW_START = 39;
+export const SIDEWALK_ROW_END = 40;
+export const ROAD_ROW_START = 41;
+export const ROAD_ROW_END = 44;
+
+// Lush surrounding grassy yard inside the low white perimeter wall (West, East & North backyard)
 export const YARD_PAD_WEST = 5 * TILE; // 160px west side lawn
 export const YARD_PAD_EAST = 5 * TILE; // 160px east side lawn
 export const YARD_PAD_NORTH = 5 * TILE; // 160px north backyard lawn
-export const LOT_MIN_X = -YARD_PAD_WEST; // -160
-export const LOT_MAX_X = WORLD_W + YARD_PAD_EAST; // 1216
-export const LOT_MIN_Y = -YARD_PAD_NORTH; // -160
+export const YARD_MIN_X = -YARD_PAD_WEST; // -160
+export const YARD_MAX_X = WORLD_W + YARD_PAD_EAST; // 1216
+export const YARD_MIN_Y = -YARD_PAD_NORTH; // -160
+export const YARD_MAX_Y = SIDEWALK_ROW_START * TILE; // 1248
+export const YARD_W = YARD_MAX_X - YARD_MIN_X; // 1376
+export const YARD_H = YARD_MAX_Y - YARD_MIN_Y; // 1408
+
+// Full 4-sided wraparound concrete sidewalk (2 tiles) & 2-lane asphalt ring road (4 tiles) around the property
+export const PERIMETER_SIDEWALK_TILES = 2; // 64px sidewalk ring on all 4 sides
+export const PERIMETER_ROAD_TILES = 4; // 128px 2-lane asphalt road ring on all 4 sides
+export const SIDEWALK_OUTER_MIN_X = YARD_MIN_X - PERIMETER_SIDEWALK_TILES * TILE; // -224
+export const SIDEWALK_OUTER_MAX_X = YARD_MAX_X + PERIMETER_SIDEWALK_TILES * TILE; // 1280
+export const SIDEWALK_OUTER_MIN_Y = YARD_MIN_Y - PERIMETER_SIDEWALK_TILES * TILE; // -224
+export const SIDEWALK_OUTER_MAX_Y = (SIDEWALK_ROW_END + 1) * TILE; // 1312
+
+export const LOT_MIN_X = SIDEWALK_OUTER_MIN_X - PERIMETER_ROAD_TILES * TILE; // -352
+export const LOT_MAX_X = SIDEWALK_OUTER_MAX_X + PERIMETER_ROAD_TILES * TILE; // 1408
+export const LOT_MIN_Y = SIDEWALK_OUTER_MIN_Y - PERIMETER_ROAD_TILES * TILE; // -352
 export const LOT_MAX_Y = WORLD_H; // 1440
-export const LOT_W = LOT_MAX_X - LOT_MIN_X; // 1376
-export const LOT_H = LOT_MAX_Y - LOT_MIN_Y; // 1600
+export const LOT_W = LOT_MAX_X - LOT_MIN_X; // 1760
+export const LOT_H = LOT_MAX_Y - LOT_MIN_Y; // 1792
 export const LOT_CENTER_X = (LOT_MIN_X + LOT_MAX_X) / 2; // 528
-export const LOT_CENTER_Y = (LOT_MIN_Y + LOT_MAX_Y) / 2; // 640
+export const LOT_CENTER_Y = (LOT_MIN_Y + LOT_MAX_Y) / 2; // 544
 
 // Widescreen camera viewport (1.5x base resolution for crisp pixel & overview rendering)
 export const VIEW_W = 960;
@@ -54,7 +77,7 @@ export const CAMERA_BASE_SCALE = 1.5;
 export const CAMERA_MIN_ZOOM = Math.min(
   VIEW_W / (LOT_W * CAMERA_BASE_SCALE),
   VIEW_H / (LOT_H * CAMERA_BASE_SCALE)
-); // Fits entire family house, surrounding grassy lawn, long front walkway, 2-car garage & front road cleanly
+); // Fits entire family house, surrounding grassy lawn, low white perimeter wall & 4-sided ring road cleanly
 export const CAMERA_MAX_ZOOM = 2.0;
 export const CAMERA_DEFAULT_ZOOM = 1.12;
 
@@ -133,14 +156,6 @@ export const GARAGE_DOOR_ROW_START = 25;
 export const GARAGE_DOOR_ROW_END = 26; // col 19 interior access doorway connecting Entryway <-> 2-Car Garage
 export const DRIVEWAY_COL_START = 21;
 export const DRIVEWAY_COL_END = 30;
-
-// Extended Front Garden Walkway (rows 32..38), Concrete Sidewalk (rows 39..40) & 2-Lane Asphalt Street (rows 41..44)
-export const WALKWAY_ROW_START = 32;
-export const WALKWAY_ROW_END = 38;
-export const SIDEWALK_ROW_START = 39;
-export const SIDEWALK_ROW_END = 40;
-export const ROAD_ROW_START = 41;
-export const ROAD_ROW_END = 44;
 
 // Roadside Family Mailbox mounted at the concrete sidewalk curb beside the front crosswalk & street
 export const MAILBOX_RECT: Rect = {
@@ -449,38 +464,12 @@ export const COLLIDERS: Rect[] = [
     h: (GARAGE_BAY_OPENING_ROW - GARAGE_FLOOR_ROW_START + 1) * TILE,
   },
 
-  // Surrounding grassy yard outer wooden privacy fence (North, West & East property lines)
-  { x: LOT_MIN_X, y: LOT_MIN_Y, w: LOT_W, h: 0.65 * TILE }, // North backyard fence
-  { x: LOT_MIN_X, y: LOT_MIN_Y, w: 0.55 * TILE, h: SIDEWALK_ROW_START * TILE - LOT_MIN_Y }, // West side yard fence
-  {
-    x: LOT_MAX_X - 0.55 * TILE,
-    y: LOT_MIN_Y,
-    w: 0.55 * TILE,
-    h: SIDEWALK_ROW_START * TILE - LOT_MIN_Y,
-  }, // East side yard fence
-  // Front white wooden picket fence borders along sidewalk (leaving Front Walkway cols 13..15 & Driveway cols 21..30 open)
-  {
-    x: LOT_MIN_X,
-    y: 38.35 * TILE,
-    w: (FRONT_DOOR_COL_START - 0.15) * TILE - LOT_MIN_X,
-    h: 0.6 * TILE,
-  }, // West front picket fence
-  {
-    x: (DRIVEWAY_COL_END + 1.15) * TILE,
-    y: 38.35 * TILE,
-    w: LOT_MAX_X - (DRIVEWAY_COL_END + 1.15) * TILE,
-    h: 0.6 * TILE,
-  }, // East front picket fence
-
-  // Street perimeter stops (left, right, and south edge of the 2-lane neighborhood road across full lot width)
-  { x: LOT_MIN_X, y: SIDEWALK_ROW_START * TILE, w: 0.45 * TILE, h: (MAP_ROWS - SIDEWALK_ROW_START) * TILE }, // Left road edge
-  {
-    x: LOT_MAX_X - 0.45 * TILE,
-    y: SIDEWALK_ROW_START * TILE,
-    w: 0.45 * TILE,
-    h: (MAP_ROWS - SIDEWALK_ROW_START) * TILE,
-  }, // Right road edge
-  { x: LOT_MIN_X, y: (MAP_ROWS - 0.35) * TILE, w: LOT_W, h: 0.5 * TILE }, // Bottom road edge
+  // Open surrounding yard (no perimeter garden walls — player can walk freely across lawn, sidewalk & ring road)
+  // Outer perimeter road stops (all 4 outer edges of the wraparound 2-lane neighborhood ring road)
+  { x: LOT_MIN_X, y: LOT_MIN_Y, w: LOT_W, h: 0.35 * TILE }, // North outer road edge
+  { x: LOT_MIN_X, y: LOT_MAX_Y - 0.35 * TILE, w: LOT_W, h: 0.45 * TILE }, // South outer road edge
+  { x: LOT_MIN_X, y: LOT_MIN_Y, w: 0.35 * TILE, h: LOT_H }, // West outer road edge
+  { x: LOT_MAX_X - 0.35 * TILE, y: LOT_MIN_Y, w: 0.35 * TILE, h: LOT_H }, // East outer road edge
 
   // =========================================================================
   // 2. INTERIOR DIVIDING WALLS & DOORWAYS
@@ -599,20 +588,12 @@ export const COLLIDERS: Rect[] = [
     w: (FRONT_DOOR_COL_START - WEST_DIVIDER_COL - 1.15) * TILE,
     h: 0.65 * TILE,
   },
-  // Upper middle pocket lawn + right porch railing (cols 16.15..20.85, rows 30.85..32.85)
-  // Leaves horizontal garden connector path WIDE OPEN at rows 32.85..34.45 between Long Walkway & 2-Car Driveway!
+  // East front porch south railing (cols 16.15..19.0, rows 30.85..31.5 — leaves middle front lawn wide open below!)
   {
     x: (FRONT_DOOR_COL_END + 1.15) * TILE,
     y: 30.85 * TILE,
-    w: (DRIVEWAY_COL_START - FRONT_DOOR_COL_END - 1.3) * TILE,
-    h: 2.0 * TILE,
-  },
-  // Lower middle pocket lawn + picket fence between Long Walkway & 2-Car Driveway (cols 16.15..20.85, rows 34.45..38.8)
-  {
-    x: (FRONT_DOOR_COL_END + 1.15) * TILE,
-    y: 34.45 * TILE,
-    w: (DRIVEWAY_COL_START - FRONT_DOOR_COL_END - 1.3) * TILE,
-    h: (SIDEWALK_ROW_START - 34.45) * TILE,
+    w: (LOWER_EAST_WALL_COL - FRONT_DOOR_COL_END - 1.15) * TILE,
+    h: 0.65 * TILE,
   },
 
   // =========================================================================

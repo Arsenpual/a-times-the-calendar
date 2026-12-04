@@ -6,6 +6,9 @@ import {
   LOT_MIN_Y,
   LOT_W,
   MAILBOX_RECT,
+  SIDEWALK_OUTER_MAX_X,
+  SIDEWALK_OUTER_MIN_X,
+  SIDEWALK_OUTER_MIN_Y,
   TILE,
 } from './houseMap';
 
@@ -130,13 +133,35 @@ export function drawAtmosphereLighting(
     // North Backyard cedar bench solar lanterns
     { x: 13.35 * TILE, y: -2.95 * TILE, r: 68 * lampFlicker, color: `rgba(255, 212, 128, ${streetGlowAlpha * 0.78})` },
     { x: 17.05 * TILE, y: -2.95 * TILE, r: 68 * lampFlicker, color: `rgba(255, 212, 128, ${streetGlowAlpha * 0.78})` },
-    // Pushed-Back Front Sidewalk & Neighborhood Streetlamps (row 39.0)
+    // Perimeter Sidewalk & Ring-Road Streetlamps (South, North, West & East)
     { x: -3.1 * TILE, y: 39.0 * TILE, r: 96 * lampFlicker, color: `rgba(255, 204, 112, ${streetGlowAlpha})` },
     { x: 4.8 * TILE, y: 39.0 * TILE, r: 96 * lampFlicker, color: `rgba(255, 204, 112, ${streetGlowAlpha})` },
     { x: 11.4 * TILE, y: 39.0 * TILE, r: 96 * lampFlicker, color: `rgba(255, 204, 112, ${streetGlowAlpha})` },
     { x: 17.6 * TILE, y: 39.0 * TILE, r: 96 * lampFlicker, color: `rgba(255, 204, 112, ${streetGlowAlpha})` },
     { x: 31.95 * TILE, y: 39.0 * TILE, r: 96 * lampFlicker, color: `rgba(255, 204, 112, ${streetGlowAlpha})` },
     { x: 35.85 * TILE, y: 39.0 * TILE, r: 96 * lampFlicker, color: `rgba(255, 204, 112, ${streetGlowAlpha})` },
+    // North perimeter streetlamps
+    ...[-2.5, 7.5, 16.5, 25.5, 34.5].map((c) => ({
+      x: c * TILE,
+      y: SIDEWALK_OUTER_MIN_Y + 12,
+      r: 96 * lampFlicker,
+      color: `rgba(255, 204, 112, ${streetGlowAlpha})`,
+    })),
+    // West & East perimeter streetlamps
+    ...[2.5, 14.5, 26.5].flatMap((r) => [
+      {
+        x: SIDEWALK_OUTER_MIN_X + 26,
+        y: r * TILE - 14,
+        r: 96 * lampFlicker,
+        color: `rgba(255, 204, 112, ${streetGlowAlpha})`,
+      },
+      {
+        x: SIDEWALK_OUTER_MAX_X - 26,
+        y: r * TILE - 14,
+        r: 96 * lampFlicker,
+        color: `rgba(255, 204, 112, ${streetGlowAlpha})`,
+      },
+    ]),
   ];
 
   if (isTvOn) {
@@ -196,7 +221,7 @@ export function drawAtmosphereLighting(
   ctx.fillStyle = timeOfDay === 'evening' ? 'rgba(236, 242, 248, 0.58)' : 'rgba(54, 62, 72, 0.52)';
   ctx.fillText('โรงจอดรถ (2 คัน)', 26.0 * TILE, 29.7 * TILE);
   ctx.fillStyle = timeOfDay === 'evening' ? 'rgba(236, 240, 246, 0.55)' : 'rgba(244, 240, 232, 0.58)';
-  ctx.fillText('ถนนหน้าบ้าน', 14.5 * TILE, 43.8 * TILE);
+  ctx.fillText('ถนนรอบบ้าน', 14.5 * TILE, 43.8 * TILE);
   ctx.fillStyle = timeOfDay === 'evening' ? 'rgba(230, 246, 232, 0.52)' : 'rgba(245, 250, 242, 0.66)';
   ctx.fillText('สนามหญ้ารอบบ้าน', 15.2 * TILE, -0.45 * TILE);
 

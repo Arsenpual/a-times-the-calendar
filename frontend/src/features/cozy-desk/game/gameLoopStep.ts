@@ -56,9 +56,6 @@ import {
   isDiningChairSeatId,
   isPointInsideCar,
   isPointInShowerWetZone,
-  LOT_MAX_X,
-  LOT_MIN_X,
-  LOT_W,
   MAILBOX_RECT,
   MAP_COLS,
   MAP_ROWS,
@@ -71,7 +68,6 @@ import {
   PLAYER_START,
   PORCH_PLANTER_RECT,
   PORCH_PLANTER_STAND_POS,
-  ROAD_ROW_START,
   ROOM_CAMERA_TARGETS,
   SHOWER_STAND_POS,
   SLEEP_STATION_RECT,
@@ -301,33 +297,6 @@ export function stepGameCanvasFrame(stateCtx: any, dt: number, tick: number) {
 
       if (state === 'PLAYING' && !modalOpen && player.isSitting && player.seat === 'green_car') {
         stepGreenCarDriving(greenCar, keysRef.current, dt);
-
-        // Seamless road edge wrap-around ("ขับทะลุอีกฝั่งเพื่อกลับบ้าน")
-        const onRoad = greenCar.y >= (ROAD_ROW_START - 0.65) * TILE;
-        if (onRoad) {
-          const camNow = cameraRef.current;
-          if (greenCar.x > LOT_MAX_X) {
-            greenCar.x -= LOT_W;
-            if (camNow.focusMode === 'follow') {
-              camNow.x -= LOT_W;
-              camNow.targetX -= LOT_W;
-            }
-            if (wrapToastCooldownRef.current <= 0) {
-              wrapToastCooldownRef.current = 3.2;
-              propsRef.current.onCarWrapHome?.('right');
-            }
-          } else if (greenCar.x < LOT_MIN_X) {
-            greenCar.x += LOT_W;
-            if (camNow.focusMode === 'follow') {
-              camNow.x += LOT_W;
-              camNow.targetX += LOT_W;
-            }
-            if (wrapToastCooldownRef.current <= 0) {
-              wrapToastCooldownRef.current = 3.2;
-              propsRef.current.onCarWrapHome?.('left');
-            }
-          }
-        }
 
         player.x = greenCar.x;
         player.y = greenCar.y;

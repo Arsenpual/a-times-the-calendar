@@ -2,11 +2,9 @@ import {
   AlertCircle,
   CheckCircle2,
   Droplets,
-  Expand,
   HelpCircle,
   LampDesk,
   Menu,
-  Minimize2,
   Moon,
   Sparkles,
   Sun,
@@ -36,8 +34,6 @@ interface TopHudProps {
   onToggleMute: () => void;
   onToggleHelp: () => void;
   onToggleWorkspace: () => void;
-  isFullscreenMap?: boolean;
-  onToggleFullscreenMap?: () => void;
 }
 
 const TIME_OPTIONS: Array<{ id: TimeOfDay; label: string; icon: typeof Sun }> = [
@@ -66,8 +62,6 @@ export function TopHud({
   onToggleMute,
   onToggleHelp,
   onToggleWorkspace,
-  isFullscreenMap = false,
-  onToggleFullscreenMap,
 }: TopHudProps) {
   const isWorking = gameState === 'WORKING';
 
@@ -223,23 +217,6 @@ export function TopHud({
           >
             <LampDesk className="h-3.5 w-3.5" />
             <span>จบการสนทนา</span>
-          </button>
-        )}
-
-        {/* Fullscreen full-map view toggle */}
-        {onToggleFullscreenMap && (
-          <button
-            type="button"
-            onClick={onToggleFullscreenMap}
-            aria-label={isFullscreenMap ? 'ออกจากมุมมองเต็มจอ' : 'แสดงแมพทั้งแมพแบบเต็มจอ'}
-            title={isFullscreenMap ? 'ออกจากมุมมองเต็มจอ (Esc / F)' : 'แสดงแมพทั้งแมพแบบเต็มจอ (F)'}
-            className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border transition-colors duration-150 ${
-              isFullscreenMap
-                ? 'border-[#D97736] bg-[#33271F] text-[#FAF6F0]'
-                : 'border-[#2F2823] bg-[#211C18] text-[#D8CEC2] hover:border-[#D97736] hover:text-[#FAF6F0]'
-            }`}
-          >
-            {isFullscreenMap ? <Minimize2 className="h-4 w-4" /> : <Expand className="h-4 w-4" />}
           </button>
         )}
 

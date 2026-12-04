@@ -23,10 +23,6 @@ import { useCozyGoogleAuthActions } from './useCozyGoogleAuthActions';
 
 export function useCozyWorldInteractions(ctx: any) {
   const {
-    appRootRef,
-    enteredNativeFullscreenRef,
-    isFullscreenMap,
-    setIsFullscreenMap,
     showHelp,
     setShowHelp,
     isVisible,
@@ -83,51 +79,7 @@ export function useCozyWorldInteractions(ctx: any) {
     hasPolledGmailOnceRef,
   } = ctx;
 
-  const enterFullscreenMap = useCallback(() => {
-    soundEngine.playInteract();
-    setShowHelp(false);
-    setIsFullscreenMap(true);
-    const rootEl = appRootRef.current;
-    if (rootEl && typeof rootEl.requestFullscreen === 'function' && !document.fullscreenElement) {
-      rootEl.requestFullscreen().catch(() => {
-        // Gracefully stay in full-viewport CSS mode if browser blocks native fullscreen
-      });
-    }
-  }, []);
-
-  const exitFullscreenMap = useCallback(() => {
-    soundEngine.playInteract();
-    setIsFullscreenMap(false);
-    if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
-      document.exitFullscreen().catch(() => {
-        // Ignore if already exited
-      });
-    }
-  }, []);
-
-  const toggleFullscreenMap = useCallback(() => {
-    if (isFullscreenMap) {
-      exitFullscreenMap();
-    } else {
-      enterFullscreenMap();
-    }
-  }, [enterFullscreenMap, exitFullscreenMap, isFullscreenMap]);
-
-  // Sync React state when user exits native browser fullscreen (e.g. via Esc or browser UI)
-  useEffect(() => {
-    const handleFullscreenChange = () => {
-      if (document.fullscreenElement) {
-        enteredNativeFullscreenRef.current = true;
-      } else if (enteredNativeFullscreenRef.current) {
-        enteredNativeFullscreenRef.current = false;
-        setIsFullscreenMap(false);
-      }
-    };
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
-    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
-  }, []);
-
-  // Global Esc shortcut to close Sleep Quest, Mailbox, AI Studio, Antigravity, Drive, Pinboard, TV, help, stand up from desk, or exit fullscreen map
+  // Global Esc shortcut to close Sleep Quest, Mailbox, AI Studio, Antigravity, Drive, Pinboard, TV, help, or stand up from desk
   useEffect(() => {
     if (!isVisible) return;
     const handleEsc = (e: KeyboardEvent) => {
@@ -199,23 +151,17 @@ export function useCozyWorldInteractions(ctx: any) {
           soundEngine.playInteract();
         }
         setPlayerSeat(null);
-        return;
-      }
-      if (isFullscreenMap) {
-        exitFullscreenMap();
       }
     };
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
   }, [
     activeNotebookRoom,
-    exitFullscreenMap,
     gameState,
     isAiStudioOpen,
     isAntigravityOpen,
     isClockScheduleOpen,
     isDriveOpen,
-    isFullscreenMap,
     isMailboxOpen,
     isPinboardOpen,
     isSleepLogOpen,
@@ -226,53 +172,6 @@ export function useCozyWorldInteractions(ctx: any) {
     setActiveNotebookRoom,
     showHelp,
     showMinaBubble,
-  ]);
-
-  // Global 'F' shortcut to toggle fullscreen full-map view while playing
-  useEffect(() => {
-    if (!isVisible) return;
-    const handleFullscreenKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key.toLowerCase() !== 'f') return;
-      const target = e.target;
-      if (
-        target instanceof HTMLElement &&
-        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
-      ) {
-        return;
-      }
-      if (
-        gameState !== 'PLAYING' ||
-        isTvOpen ||
-        isPinboardOpen ||
-        isDriveOpen ||
-        isAntigravityOpen ||
-        isAiStudioOpen ||
-        isMailboxOpen ||
-        isSleepLogOpen ||
-        isClockScheduleOpen ||
-        Boolean(activeNotebookRoom)
-      ) {
-        return;
-      }
-      e.preventDefault();
-      toggleFullscreenMap();
-    };
-    window.addEventListener('keydown', handleFullscreenKey);
-    return () => window.removeEventListener('keydown', handleFullscreenKey);
-  }, [
-    activeNotebookRoom,
-    gameState,
-    isAiStudioOpen,
-    isAntigravityOpen,
-    isClockScheduleOpen,
-    isDriveOpen,
-    isMailboxOpen,
-    isPinboardOpen,
-    isSleepLogOpen,
-    isTvOpen,
-    isVisible,
-    toggleFullscreenMap,
   ]);
 
   const handleStartGame = () => {
@@ -707,9 +606,6 @@ export function useCozyWorldInteractions(ctx: any) {
   };
 
   return {
-    enterFullscreenMap,
-    exitFullscreenMap,
-    toggleFullscreenMap,
     handleStartGame,
     handleZoneChange,
     handleMinaProximityEvent,

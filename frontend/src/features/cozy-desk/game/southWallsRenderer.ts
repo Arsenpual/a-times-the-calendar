@@ -3,7 +3,6 @@ import {
   CORE_OFFSET_X,
   DIVIDER_COL,
   DRIVEWAY_COL_END,
-  DRIVEWAY_COL_START,
   FOYER_KITCHEN_DOOR_COL_END,
   FOYER_KITCHEN_DOOR_COL_START,
   FOYER_SOUTH_WALL_ROW,
@@ -21,16 +20,11 @@ import {
   GYM_FLOOR_COL_START,
   GYM_GARAGE_DOOR_COL_END,
   GYM_GARAGE_DOOR_COL_START,
-  LOT_MAX_X,
-  LOT_MIN_X,
-  LOT_MIN_Y,
-  LOT_W,
   LOWER_EAST_WALL_COL,
   LOWER_MID_WALL_ROW,
   MAP_COLS,
   MID_WALL_ROW,
   OFFICE_EAST_WALL_COL,
-  SIDEWALK_ROW_START,
   TILE,
   WEST_DIVIDER_COL,
   WORLD_W,
@@ -428,84 +422,6 @@ export function drawSouthRoomsWalls(
   // Porch west & east cedar side trim rails (rows 29..30)
   pxRect(ctx, foyerWestX + TILE - 5, fsY + TILE, 5, 2 * TILE, '#6A472D');
   pxRect(ctx, foyerEastX, fsY + TILE, 5, 2 * TILE, '#6A472D');
-
-  // 4b. Warm Cedar Wooden Perimeter Privacy Fence framing the North, West & East Surrounding Lawns
-  const fenceDark = '#5C3B24';
-  const fenceMid = '#875B3A';
-  const fenceLight = '#A67750';
-  const yardSouthFenceY = Math.round((SIDEWALK_ROW_START - 0.48) * TILE);
-
-  // North horizontal wooden privacy fence along LOT_MIN_Y
-  pxRect(ctx, LOT_MIN_X, LOT_MIN_Y + 17, LOT_W, 4, 'rgba(18, 28, 16, 0.24)');
-  pxRect(ctx, LOT_MIN_X, LOT_MIN_Y + 2, LOT_W, 16, fenceDark);
-  for (let fx = LOT_MIN_X + 2; fx < LOT_MAX_X - 4; fx += 10) {
-    pxRect(ctx, fx, LOT_MIN_Y + 4, 8, 12, fenceMid);
-    pxRect(ctx, fx + 1, LOT_MIN_Y + 4, 6, 2, fenceLight);
-  }
-  pxRect(ctx, LOT_MIN_X, LOT_MIN_Y + 7, LOT_W, 2, '#6E482C');
-  pxRect(ctx, LOT_MIN_X, LOT_MIN_Y + 13, LOT_W, 2, '#6E482C');
-  for (let px = LOT_MIN_X; px <= LOT_MAX_X - 10; px += 96) {
-    pxRect(ctx, px, LOT_MIN_Y, 10, 19, fenceDark);
-    pxRect(ctx, px + 2, LOT_MIN_Y + 1, 6, 16, fenceLight);
-  }
-  pxRect(ctx, LOT_MAX_X - 10, LOT_MIN_Y, 10, 19, fenceDark);
-  pxRect(ctx, LOT_MAX_X - 8, LOT_MIN_Y + 1, 6, 16, fenceLight);
-
-  // West & East vertical wooden privacy fences from LOT_MIN_Y down to the Front White Picket Fence
-  const sideFenceH = yardSouthFenceY - LOT_MIN_Y;
-  for (const sideX of [LOT_MIN_X, LOT_MAX_X - 14]) {
-    const shadowX = sideX === LOT_MIN_X ? sideX + 14 : sideX - 4;
-    pxRect(ctx, shadowX, LOT_MIN_Y + 16, 4, sideFenceH - 16, 'rgba(18, 28, 16, 0.22)');
-    pxRect(ctx, sideX, LOT_MIN_Y + 14, 14, sideFenceH - 14, fenceDark);
-    pxRect(ctx, sideX + 2, LOT_MIN_Y + 14, 10, sideFenceH - 14, fenceMid);
-    pxRect(ctx, sideX + 4, LOT_MIN_Y + 14, 4, sideFenceH - 14, fenceLight);
-    for (let fy = LOT_MIN_Y + 32; fy < yardSouthFenceY - 12; fy += 64) {
-      pxRect(ctx, sideX - 1, fy, 16, 10, fenceDark);
-      pxRect(ctx, sideX + 1, fy + 1, 12, 7, fenceLight);
-    }
-  }
-
-  // 5. White Wooden Front Picket Fence along Sidewalk Border (row 38.52) with Open Garden Gate & Open 2-Car Driveway Entrance
-  const fenceY = yardSouthFenceY;
-  const drawPicketFence = (xStart: number, xEnd: number) => {
-    const fw = xEnd - xStart;
-    if (fw < 14) return;
-    pxRect(ctx, xStart, fenceY + 11, fw, 3, 'rgba(20, 28, 18, 0.22)');
-    pxRect(ctx, xStart, fenceY + 3, fw, 2, '#D8D1C5');
-    pxRect(ctx, xStart, fenceY + 8, fw, 2, '#D8D1C5');
-    for (let px = xStart + 2; px < xEnd - 3; px += 8) {
-      pxRect(ctx, px, fenceY, 4, 12, '#FAF6F0');
-      pxRect(ctx, px + 1, fenceY - 1, 2, 2, '#FFFFFF');
-      pxRect(ctx, px + 3, fenceY + 1, 1, 11, '#D3CABD');
-    }
-    pxRect(ctx, xStart, fenceY - 3, 6, 16, '#E8E0D4');
-    pxRect(ctx, xEnd - 6, fenceY - 3, 6, 16, '#E8E0D4');
-  };
-  // Left front yard picket fence spanning full extended west lawn (LOT_MIN_X + 8 .. col 12.65)
-  drawPicketFence(LOT_MIN_X + 8, Math.round((FRONT_DOOR_COL_START - 0.35) * TILE));
-  // Middle pocket lawn picket fence (cols 16.35..20.6)
-  drawPicketFence(
-    Math.round((FRONT_DOOR_COL_END + 1.35) * TILE),
-    Math.round((DRIVEWAY_COL_START - 0.35) * TILE)
-  );
-  // Right front yard picket fence spanning full extended east lawn (col 31.35 .. LOT_MAX_X - 8)
-  drawPicketFence(Math.round((DRIVEWAY_COL_END + 1.35) * TILE), LOT_MAX_X - 8);
-
-  // Twin Stone Entrance Gate Pillars flanking Long Front Walkway (cols 12.65 & 16.05) + Driveway Stone Piers (cols 20.65 & 31.05)
-  const drawStonePillar = (px: number, py: number, withLantern: boolean) => {
-    pxRect(ctx, px - 1, py + 15, 16, 4, 'rgba(20, 24, 18, 0.28)');
-    pxRect(ctx, px, py, 14, 17, '#8E8579');
-    pxRect(ctx, px + 2, py + 2, 10, 13, '#C4BBB0');
-    pxRect(ctx, px - 1, py - 2, 16, 4, '#DDD5C9');
-    if (withLantern) {
-      pxRect(ctx, px + 3, py - 9, 8, 7, '#2E2823');
-      pxRect(ctx, px + 5, py - 7, 4, 4, lanternPulse);
-    }
-  };
-  drawStonePillar(Math.round((FRONT_DOOR_COL_START - 0.45) * TILE), fenceY - 4, true);
-  drawStonePillar(Math.round((FRONT_DOOR_COL_END + 1.02) * TILE), fenceY - 4, true);
-  drawStonePillar(Math.round((DRIVEWAY_COL_START - 0.48) * TILE), fenceY - 4, true);
-  drawStonePillar(Math.round((DRIVEWAY_COL_END + 1.04) * TILE), fenceY - 4, true);
 
   // 5b. Low Warm Solar Garden Path Lanterns lining the Long Front Walkway & North Backyard Bench
   for (const lampRow of [33.0, 35.4, 37.3]) {
