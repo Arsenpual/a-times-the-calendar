@@ -9,37 +9,26 @@ import type { User } from 'firebase/auth';
 import {
   BookOpen,
   BookmarkPlus,
-  Calendar,
   Check,
-  CheckCircle2,
-  ClipboardList,
-  Clock,
   Copy,
   Download,
-  ExternalLink,
   FileText,
   HardDriveUpload,
   Lightbulb,
-  Loader2,
   MessageCircle,
-  Pin,
-  RefreshCw,
   RotateCcw,
   Send,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
 import type {
   AssistantMood,
   ChatMessage,
-  ChatTaskProposal,
   SavedDraft,
   TaskAssistantId,
   WorkMode,
 } from '../types/game';
 import { ASSETS } from '../types/game';
-import { detectMinaMentionInTitle } from '../lib/minaTaskScheduler';
 
 interface WorkspacePanelProps {
   messages: ChatMessage[];
@@ -52,14 +41,6 @@ interface WorkspacePanelProps {
   accessToken: string | null;
   isSigningInGoogle: boolean;
   googleAuthError: string | null;
-  tasksSummary?: {
-    listCount: number;
-    pendingCount: number;
-    completedCount: number;
-  } | null;
-  isSyncingTasks?: boolean;
-  tasksSyncError?: string | null;
-  onSyncTasks?: () => void;
   onGoogleSignIn: () => void;
   onChangeWorkMode: (mode: WorkMode) => void;
   onSendMessage: (text: string) => void;
@@ -136,10 +117,6 @@ export function WorkspacePanel({
   accessToken,
   isSigningInGoogle,
   googleAuthError,
-  tasksSummary,
-  isSyncingTasks,
-  tasksSyncError,
-  onSyncTasks,
   onGoogleSignIn,
   onChangeWorkMode,
   onSendMessage,
@@ -166,6 +143,9 @@ export function WorkspacePanel({
 
   const currentModeConfig =
     WORK_MODES.find((m) => m.id === workMode) ?? WORK_MODES[0];
+  const hasConversationMessages = messages.some(
+    (m) => m.role !== 'system' && m.source !== 'telegram_notification' && m.source !== 'system'
+  );
 
   useEffect(() => {
     if (activeTab === 'chat') {
@@ -307,19 +287,21 @@ export function WorkspacePanel({
 
         {activeTab === 'chat' && messages.length > 0 && (
           <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setShowGeneralDrawer((prev) => !prev)}
-              disabled={isStreaming}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors disabled:opacity-40 ${
-                showGeneralDrawer
-                  ? 'border-[#3B7A67] bg-[#E7F3EE] text-[#23473C]'
-                  : 'border-[#C9DDD4] bg-[#F1F7F4] text-[#2B5A4C] hover:border-[#3B7A67]'
-              }`}
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              <span>คำถามทั่วไป</span>
-            </button>
+            {hasConversationMessages && (
+              <button
+                type="button"
+                onClick={() => setShowGeneralDrawer((prev) => !prev)}
+                disabled={isStreaming}
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors disabled:opacity-40 ${
+                  showGeneralDrawer
+                    ? 'border-[#3B7A67] bg-[#E7F3EE] text-[#23473C]'
+                    : 'border-[#C9DDD4] bg-[#F1F7F4] text-[#2B5A4C] hover:border-[#3B7A67]'
+                }`}
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                <span>คำถามทั่วไป</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -361,105 +343,11 @@ export function WorkspacePanel({
                 );
               })}
             </div>
-
-            {/* Google Tasks Sync & Connection Bar */}
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2D9CC] bg-[#F4EDE3]/80 px-3 py-2 text-xs">
-              {accessToken ? (
-                <>
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span
-                      className={`h-2 w-2 shrink-0 rounded-full ${
-                        tasksSyncError
-                          ? 'bg-[#C4513B]'
-                          : isSyncingTasks
-                            ? 'animate-pulse bg-[#D97736]'
-                            : 'bg-[#3B7A67]'
-                      }`}
-                    />
-                    <span className="truncate font-medium text-[#3D342D]">
-                      {isSyncingTasks
-                        ? 'กำลังซิงค์ Google Tasks...'
-                        : tasksSyncError
-                          ? tasksSyncError
-                          : tasksSummary
-                            ? `Google Tasks: ค้าง ${tasksSummary.pendingCount} · เสร็จ ${tasksSummary.completedCount} (${tasksSummary.listCount} รายการ)`
-                            : 'เชื่อมต่อ Google Tasks แล้ว'}
-                    </span>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    {onSyncTasks && (
-                      <button
-                        type="button"
-                        onClick={onSyncTasks}
-                        disabled={isSyncingTasks}
-                        title="ซิงค์รายการ Google Tasks ล่าสุด"
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#D8CCBC] bg-white px-2 py-1 text-[11px] font-medium text-[#52473E] transition-colors hover:border-[#D97736] hover:text-[#29221D] disabled:opacity-50"
-                      >
-                        <RefreshCw
-                          className={`h-3 w-3 ${isSyncingTasks ? 'animate-spin' : ''}`}
-                        />
-                        <span>ซิงค์</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={onOpenPinboard}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#D8CCBC] bg-white px-2 py-1 text-[11px] font-medium text-[#52473E] transition-colors hover:border-[#D97736] hover:text-[#29221D]"
-                    >
-                      <ClipboardList className="h-3 w-3" />
-                      <span>กระดาน</span>
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <div className="flex w-full flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[11px] font-medium text-[#5C5046]">
-                      เชื่อมต่อ Google เพื่อดูและรายงาน Google Tasks ทั้งหมด
-                    </p>
-                    {googleAuthError && (
-                      <p className="mt-0.5 text-[11px] text-[#8C2F1B]">{googleAuthError}</p>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={onGoogleSignIn}
-                    disabled={isSigningInGoogle}
-                    className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-[#747775] bg-white px-2.5 text-[11px] font-medium text-[#1F1F1F] transition-colors hover:bg-[#F8F9FA] disabled:opacity-60"
-                  >
-                    <svg
-                      version="1.1"
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 48 48"
-                      className="h-3.5 w-3.5 shrink-0"
-                    >
-                      <path
-                        fill="#EA4335"
-                        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
-                      />
-                      <path
-                        fill="#4285F4"
-                        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
-                      />
-                      <path
-                        fill="#FBBC05"
-                        d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
-                      />
-                      <path
-                        fill="#34A853"
-                        d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
-                      />
-                    </svg>
-                    <span>{isSigningInGoogle ? 'กำลังเชื่อมต่อ...' : 'Sign in with Google'}</span>
-                  </button>
-                </div>
-              )}
-            </div>
           </div>
 
           {/* Chat Messages Transcript */}
           <div className="cozy-scroll flex-1 space-y-4 overflow-y-auto px-5 py-4">
-            {messages.length === 0 ? (
+            {!hasConversationMessages && (
               <div className="space-y-4 py-4">
                 <div className="rounded-xl border border-[#E2D9CC] bg-[#F4EDE3] p-4">
                   <p className="text-sm font-semibold text-[#29221D]">
@@ -496,13 +384,24 @@ export function WorkspacePanel({
                   ))}
                 </div>
               </div>
-            ) : (
-              messages.map((msg) => {
-                const isUser = msg.role === 'user';
+            )}
+
+            {messages.map((msg) => {
+                const isSystemMessage =
+                  msg.role === 'system' ||
+                  msg.source === 'telegram_notification' ||
+                  msg.source === 'system';
+                const isTelegramNotification = msg.source === 'telegram_notification';
+                const isUser = msg.role === 'user' && !isSystemMessage;
                 const isKnowledge = msg.source === 'knowledge';
-                const modeLabel = isKnowledge
-                  ? 'คำถามทั่วไป · ไม่ใช้ AI quota'
-                  : (WORK_MODES.find((m) => m.id === msg.mode)?.label ?? 'ถาม-ตอบ');
+                const senderLabel = isUser ? 'คุณ' : isSystemMessage ? 'ระบบ' : 'มีน่า';
+                const modeLabel = isTelegramNotification
+                  ? 'แจ้งเตือน Telegram'
+                  : isSystemMessage
+                    ? 'แจ้งเตือนระบบ'
+                    : isKnowledge
+                      ? 'คำถามทั่วไป · ไม่ใช้ AI quota'
+                      : (WORK_MODES.find((m) => m.id === msg.mode)?.label ?? 'ถาม-ตอบ');
                 const isSaved = savedIds.has(msg.id);
 
                 return (
@@ -512,10 +411,18 @@ export function WorkspacePanel({
                   >
                     <div className="mb-1 flex items-center gap-1.5 text-xs text-[#7D7065]">
                       <span className="font-medium text-[#4A3F37]">
-                        {isUser ? 'คุณ' : 'มีน่า'}
+                        {senderLabel}
                       </span>
                       <span aria-hidden="true">·</span>
-                      <span className={isKnowledge ? 'font-medium text-[#3B7A67]' : undefined}>
+                      <span
+                        className={
+                          isTelegramNotification
+                            ? 'font-medium text-[#B45309]'
+                            : isKnowledge
+                              ? 'font-medium text-[#3B7A67]'
+                              : undefined
+                        }
+                      >
                         {modeLabel}
                       </span>
                     </div>
@@ -524,12 +431,14 @@ export function WorkspacePanel({
                       className={`max-w-[92%] rounded-xl px-4 py-3 text-[15px] leading-relaxed ${
                         isUser
                           ? 'bg-[#29221D] text-[#FAF6F0]'
-                          : isKnowledge
-                            ? 'border border-[#C9DDD4] bg-[#F8FCFA] text-[#29221D]'
-                            : 'border border-[#E2D9CC] bg-white text-[#29221D]'
+                          : isSystemMessage
+                            ? 'border border-[#E6C9A8] bg-[#FFF8F0] text-[#29221D]'
+                            : isKnowledge
+                              ? 'border border-[#C9DDD4] bg-[#F8FCFA] text-[#29221D]'
+                              : 'border border-[#E2D9CC] bg-white text-[#29221D]'
                       }`}
                     >
-                      {isUser ? (
+                      {isUser || isSystemMessage ? (
                         <p className="whitespace-pre-wrap">{msg.content}</p>
                       ) : msg.content ? (
                         <StructuredResponse content={msg.content} />
@@ -565,7 +474,7 @@ export function WorkspacePanel({
                       />
                     )}
 
-                    {!isUser && msg.content && !(isStreaming && msg === messages[messages.length - 1]) && (
+                    {!isUser && !isSystemMessage && msg.content && !(isStreaming && msg === messages[messages.length - 1]) && (
                       <div className="mt-1.5 flex items-center gap-3 px-1">
                         <button
                           type="button"
@@ -621,8 +530,7 @@ export function WorkspacePanel({
                     )}
                   </div>
                 );
-              })
-            )}
+              })}
 
             {error && (
               <div
@@ -646,7 +554,7 @@ export function WorkspacePanel({
           </div>
 
           {/* Quick General Questions Drawer (when chat already has messages) */}
-          {messages.length > 0 && showGeneralDrawer && (
+          {hasConversationMessages && showGeneralDrawer && (
             <div className="shrink-0 border-t border-[#D7E6DF] bg-[#F7FBF9] px-4 py-2.5">
               <MinaGeneralQuestionsCard
                 compact

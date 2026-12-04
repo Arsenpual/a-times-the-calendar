@@ -258,9 +258,9 @@ async function saveChatMessage(userId, { direction, text, telegramMessageId = nu
   });
 }
 
-async function sendChatReply(userId, chatId, text, options = {}) {
+async function sendChatReply(userId, chatId, text, options = {}, { kind = "chat" } = {}) {
   const sent = await sendTelegram(chatId, text, options);
-  await saveChatMessage(userId, { direction: "outgoing", text, telegramMessageId: sent?.message_id });
+  await saveChatMessage(userId, { direction: "outgoing", text, telegramMessageId: sent?.message_id, kind });
   return sent;
 }
 
@@ -548,7 +548,13 @@ async function checkPriorityNewsSubscription(subscriptionRef, before) {
     const priorityTopic = `⚡ ข่าวด่วน: ${before.topic}`;
     const brief = await summarizeTelegramNewsTopic(before.userId, priorityTopic, freshItems, { includeSummary: false });
     const result = formatGoogleNewsBrief(priorityTopic, freshItems, "1h", brief);
-    await sendChatReply(before.userId, before.chatId, result.text, { reply_markup: googleNewsArticleKeyboard(result.items) });
+    await sendChatReply(
+      before.userId,
+      before.chatId,
+      result.text,
+      { reply_markup: googleNewsArticleKeyboard(result.items) },
+      { kind: "notification" }
+    );
   } catch (error) {
     await releaseDeliveryClaim(deliveryClaim).catch(() => {});
     throw error;
@@ -818,7 +824,13 @@ router.post("/test", async (req, res, next) => {
   try {
     const data = (await telegramAuthDoc(req.userId).get()).data();
     if (!data?.chatId) return res.status(409).json({ error: "ยังไม่ได้เชื่อม Telegram" });
-    await sendChatReply(req.userId, data.chatId, "✅ MR.Zettascale เชื่อมต่อกับ T.i.M.E.S. สำเร็จแล้ว");
+    await sendChatReply(
+      req.userId,
+      data.chatId,
+      "✅ MR.Zettascale เชื่อมต่อกับ T.i.M.E.S. สำเร็จแล้ว",
+      {},
+      { kind: "notification" }
+    );
     res.json({ ok: true });
   } catch (error) { next(error); }
 });

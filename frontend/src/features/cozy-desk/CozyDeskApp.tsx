@@ -60,6 +60,8 @@ import {
   type ActivityModeEvent,
 } from './hooks/useGrandfatherClockActivities';
 import { useRoomNotebookReminders } from './hooks/useRoomNotebookReminders';
+import { useTelegramMinaNotifications } from './hooks/useTelegramMinaNotifications';
+import type { TelegramMirrorMessage } from './types/game';
 
 export interface CozyDeskAppProps {
   isVisible?: boolean;
@@ -69,6 +71,7 @@ export interface CozyDeskAppProps {
   categories?: ActivityModeCategory[];
   activityCategoryMap?: Record<string, string>;
   calendarAccessToken?: string | null;
+  telegramMessages?: TelegramMirrorMessage[];
   onSwitchToActivityMode?: () => void;
   cozyReminderBridge?: CozyReminderBridge | null;
   onSwitchToReminderMode?: () => void;
@@ -84,6 +87,7 @@ export default function CozyDeskApp({
   categories,
   activityCategoryMap,
   calendarAccessToken = null,
+  telegramMessages = [],
   onSwitchToActivityMode,
   cozyReminderBridge = null,
   onSwitchToReminderMode,
@@ -305,8 +309,6 @@ export default function CozyDeskApp({
     handleMarkMailRead,
     handleMarkAllMailRead,
     effectiveMailboxUnreadCount,
-    syncGoogleTasksForMina,
-    minaTasksSummary,
     handleToggleWorkspace,
     handleToggleMute,
     handleConfirmChatTask,
@@ -361,6 +363,14 @@ export default function CozyDeskApp({
     workMode,
     isStreaming,
     setDrafts,
+  });
+
+  useTelegramMinaNotifications({
+    telegramMessages,
+    isVisible,
+    setMessages,
+    showToast,
+    showMinaBubble,
   });
 
   // Sync soundEngine mute state when Cozy Desk mode visibility changes
@@ -595,10 +605,6 @@ export default function CozyDeskApp({
               accessToken={youtubeToken}
               isSigningInGoogle={isSigningInGoogle}
               googleAuthError={googleAuthError}
-              tasksSummary={minaTasksSummary}
-              isSyncingTasks={isSyncingTasks}
-              tasksSyncError={tasksSyncError}
-              onSyncTasks={() => void syncGoogleTasksForMina()}
               onGoogleSignIn={() => void handleGoogleSignIn()}
               onChangeWorkMode={setWorkMode}
               onSendMessage={handleSendMessage}

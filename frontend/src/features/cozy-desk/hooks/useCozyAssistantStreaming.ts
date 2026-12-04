@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect } from 'react';
 import type { ChatMessage, SavedDraft, WorkMode } from '../types/game';
 import {
   fetchGmailUnreadStatus,
@@ -202,7 +202,7 @@ export function useCozyAssistantStreaming(ctx: any) {
     [handleYouTubeTokenExpired, youtubeToken]
   );
 
-  // Auto-sync Google Tasks whenever signed in or opening Mina's Workspace
+  // Auto-sync Google Tasks whenever signed in, opening Mina's Workspace, or refocusing the window
   useEffect(() => {
     if (!youtubeToken) {
       setSyncedTaskLists(null);
@@ -212,25 +212,21 @@ export function useCozyAssistantStreaming(ctx: any) {
     if (gameState === 'WORKING' || !syncedTaskLists) {
       void syncGoogleTasksForMina(youtubeToken);
     }
+
+    if (gameState !== 'WORKING') return;
+
+    const handleWindowFocus = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return;
+      }
+      void syncGoogleTasksForMina(youtubeToken);
+    };
+    window.addEventListener('focus', handleWindowFocus);
+    return () => {
+      window.removeEventListener('focus', handleWindowFocus);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [youtubeToken, gameState]);
-
-  const minaTasksSummary = useMemo(() => {
-    if (!syncedTaskLists) return null;
-    let pendingCount = 0;
-    let completedCount = 0;
-    for (const list of syncedTaskLists) {
-      for (const task of list.tasks) {
-        if (task.status === 'completed') completedCount += 1;
-        else pendingCount += 1;
-      }
-    }
-    return {
-      listCount: syncedTaskLists.length,
-      pendingCount,
-      completedCount,
-    };
-  }, [syncedTaskLists]);
 
   const handleToggleWorkspace = () => {
     if (gameState !== 'WORKING') return;
@@ -780,7 +776,6 @@ export function useCozyAssistantStreaming(ctx: any) {
     handleMarkAllMailRead,
     effectiveMailboxUnreadCount,
     syncGoogleTasksForMina,
-    minaTasksSummary,
     handleToggleWorkspace,
     handleToggleMute,
     streamAssistantResponse,

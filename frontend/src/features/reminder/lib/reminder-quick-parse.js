@@ -34,7 +34,17 @@ export function parseReminderQuickInput(input) {
   const text = normalizeDigits(input.trim());
   if (!text) return { matched: false, confidence: 0, reminder: null, description: "" };
 
-  let match = text.match(/^เตือน\s*(.+?)\s*ทุกวัน\s*เวลา\s*(\d{1,2}:\d{2})$/);
+  let match = text.match(/^เตือน\s*(.+?)\s*ใน\s*(\d+)\s*นาที$/);
+  if (match && Number(match[2]) > 0) {
+    return {
+      matched: true,
+      confidence: 1,
+      reminder: { title: match[1].trim(), type: REMINDER_TYPE.COUNTDOWN, minutes: Number(match[2]) },
+      description: `นับถอยหลัง ${Number(match[2])} นาที`
+    };
+  }
+
+  match = text.match(/^เตือน\s*(.+?)\s*ทุกวัน\s*เวลา\s*(\d{1,2}:\d{2})$/);
   if (match && validTime(match[2])) {
     const time = match[2].padStart(5, "0");
     return {
@@ -59,5 +69,16 @@ export function parseReminderQuickInput(input) {
     }
   }
 
-  return { matched: false, confidence: 0, reminder: null, description: "เปิดฟอร์มสร้าง Reminder รายสัปดาห์พร้อมข้อความนี้" };
+  match = text.match(/^เตือน\s*(.+?)\s*ทุก\s*(\d+)\s*(นาที|นาท|ชม\.?|ชั่วโมง)$/);
+  if (match && Number(match[2]) > 0) {
+    const unit = /ชม|ชั่วโมง/.test(match[3]) ? "hours" : "minutes";
+    return {
+      matched: true,
+      confidence: 1,
+      reminder: { title: match[1].trim(), type: REMINDER_TYPE.INTERVAL, amount: Number(match[2]), unit },
+      description: `ทุก ${Number(match[2])} ${unit === "hours" ? "ชั่วโมง" : "นาที"}`
+    };
+  }
+
+  return { matched: false, confidence: 0, reminder: null, description: "เปิดฟอร์มสร้าง Reminder พร้อมข้อความนี้" };
 }

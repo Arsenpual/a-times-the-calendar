@@ -181,11 +181,14 @@ export default function ActivityAssistantDialog(props) {
       }}>ล้างสำเนา Telegram ในเว็บ</button>}
       {telegramArchiveError && <p className="activity-ai-error" role="alert">{telegramArchiveError}</p>}
       {telegramError && <p className="activity-ai-error">{telegramError}</p>}
-      {telegramMessages.map((message) => (
-        <div key={`telegram-${message.id}`} className={`activity-ai-message-group is-telegram-${message.direction === "incoming" ? "user" : "system"}`}>
-          <div className={`activity-ai-message is-${message.direction === "incoming" ? "user" : "assistant"} is-telegram-turn${message.direction !== "incoming" ? " is-system-turn" : ""}${message.kind === "notification" ? " is-telegram-notification" : ""}`}><span>{message.text}</span></div>
-        </div>
-      ))}
+      {telegramMessages.map((message) => {
+        const isUserMessage = message.direction === "incoming" && message.kind !== "notification";
+        return (
+          <div key={`telegram-${message.id}`} className={`activity-ai-message-group is-telegram-${isUserMessage ? "user" : "system"}`}>
+            <div className={`activity-ai-message is-${isUserMessage ? "user" : "assistant"} is-telegram-turn${!isUserMessage ? " is-system-turn" : ""}${message.kind === "notification" ? " is-telegram-notification" : ""}`}><span>{message.text}</span></div>
+          </div>
+        );
+      })}
       {(location === "rail" || location === "rail-full") && <form className="activity-ai-telegram-composer" onSubmit={async (event) => {
         event.preventDefault();
         const text = telegramInput.trim();

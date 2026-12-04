@@ -360,7 +360,7 @@ export default function ReminderDashboard({
           reminders={remindersForDisplay}
           groups={groups}
           typeOptions={TYPE_FILTER_OPTIONS}
-          composerTypeOptions={REMINDER_COMPOSER_TYPE_OPTIONS}
+          composerTypeOptions={editingId && draft.type === "event-anchored" ? REMINDER_DISPLAY_TYPE_OPTIONS : REMINDER_COMPOSER_TYPE_OPTIONS}
           daysOfWeek={DAYS_OF_WEEK}
           lineColorOptions={LINE_COLOR_OPTIONS}
           activeTypeFilter={activeTypeFilter}

@@ -600,13 +600,22 @@ export interface PlayerState {
   workoutReps: number;
 }
 
+export interface TelegramMirrorMessage {
+  id: string;
+  direction?: 'incoming' | 'outgoing' | string;
+  text: string;
+  kind?: 'notification' | 'chat' | string;
+  createdAt?: number;
+  readAt?: number;
+}
+
 export interface ChatMessage {
   id: string;
-  role: 'user' | 'assistant';
+  role: 'user' | 'assistant' | 'system';
   content: string;
   mode: WorkMode;
   createdAt: number;
-  source?: 'ai' | 'knowledge';
+  source?: 'ai' | 'knowledge' | 'telegram_notification' | 'system';
   followUpQuestions?: string[];
   taskProposal?: ChatTaskProposal;
 }

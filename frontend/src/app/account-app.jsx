@@ -97,11 +97,12 @@ export default function AccountApp({ auth }) {
   } = auth;
   const assistantPreferences = useAssistantPreferences(firebaseUser?.uid);
   const { isEnabled: isPushEnabled, unregisterOnLogout: unregisterPushOnLogout } = usePushNotifications({ firebaseUser });
-  const telegramIntegration = useTelegramConnection(firebaseUser);
-  const telegramChat = useTelegramWebChat(firebaseUser, telegramIntegration.telegramConnection.isConnected);
-  const announcement = useAnnouncementMessage(firebaseUser);
-
   const { mode, setMode, closeAiMode, toggleAiMode, settingsOpen, setSettingsOpen } = useAppNavigation();
+  const telegramIntegration = useTelegramConnection(firebaseUser);
+  const telegramChat = useTelegramWebChat(firebaseUser, telegramIntegration.telegramConnection.isConnected, {
+    active: mode === "cozy"
+  });
+  const announcement = useAnnouncementMessage(firebaseUser);
   const [navigationExpanded, setNavigationExpanded] = useState(() => window.matchMedia("(min-width: 761px)").matches);
   const {
     reminderTimelineColors, setReminderTimelineColors,
@@ -407,6 +408,7 @@ export default function AccountApp({ auth }) {
             categories={categories}
             activityCategoryMap={displayedActivityCategoryMap}
             calendarAccessToken={calendarAccessToken}
+            telegramMessages={telegramChat.messages}
             cozyReminderBridge={cozyReminderBridge}
             onSwitchToActivityMode={() => setMode("activity")}
             onSwitchToReminderMode={() => setMode("reminder")}

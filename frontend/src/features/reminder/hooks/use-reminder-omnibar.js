@@ -35,17 +35,29 @@ export function useReminderOmnibar({
     const reminder = {
       id: `reminder-${now}`,
       title: parsed.title,
-      type: REMINDER_TYPE.WEEKLY,
+      type: parsed.type,
       enabled: true,
       groupId: null,
       cozyRoom: null,
-      completedAt: null,
-      days: parsed.days,
-      time: parsed.time,
-      times: [parsed.time]
+      completedAt: null
     };
 
-    reminder.nextDueAt = computeNextDueAt(reminder, now);
+    if (parsed.type === REMINDER_TYPE.INTERVAL) {
+      reminder.amount = parsed.amount;
+      reminder.unit = parsed.unit;
+    } else if (parsed.type === REMINDER_TYPE.WEEKLY) {
+      reminder.days = parsed.days;
+      reminder.time = parsed.time;
+      reminder.times = [parsed.time];
+    } else if (parsed.type === REMINDER_TYPE.COUNTDOWN) {
+      reminder.durationMs = parsed.minutes * 60 * 1000;
+      reminder.startedAt = now;
+      reminder.lineColor = DEFAULT_LINE_COLOR;
+    }
+
+    reminder.nextDueAt = reminder.type === REMINDER_TYPE.INTERVAL
+      ? null
+      : computeNextDueAt(reminder, now);
     updateReminders((prev) => [...prev, reminder]);
     logReminderEvent("reminder_created", { reminder_type: reminder.type, creation_method: "omnibar" });
     setOmnibarInput("");

@@ -8,7 +8,7 @@ import { clearTelegramChat, getTelegramChat, getTelegramChatSummary, markTelegra
 const CLOSED_CHAT_SUMMARY_INTERVAL_MS = 60_000;
 const OPEN_CHAT_REFRESH_INTERVAL_MS = 8_000;
 
-export function useTelegramWebChat(firebaseUser, connected) {
+export function useTelegramWebChat(firebaseUser, connected, { active = false } = {}) {
   const uid = firebaseUser?.uid;
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -17,6 +17,7 @@ export function useTelegramWebChat(firebaseUser, connected) {
     state.current = { uid, connected, revision: "", inFlight: false, retryAt: 0, messagesAt: 0, summaryAt: 0 };
   }
   const [chat, setChat] = useState({ uid, isOpen: false, messages: [], unreadCount: 0, error: "" });
+  const isMessagesActive = chat.isOpen || active;
   const refresh = useCallback(async (messages, force = false) => {
     const request = state.current;
     const key = messages ? "messagesAt" : "summaryAt";
@@ -45,21 +46,21 @@ export function useTelegramWebChat(firebaseUser, connected) {
     setChat({ uid, isOpen: false, messages: [], unreadCount: 0, error: "" });
   }, [uid, connected]);
   useEffect(() => {
-    if (chat.uid !== uid || chat.isOpen) return undefined;
+    if (chat.uid !== uid || isMessagesActive) return undefined;
     refreshSummary();
     const timer = window.setInterval(refreshSummary, CLOSED_CHAT_SUMMARY_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [uid, chat.uid, chat.isOpen, refreshSummary]);
+  }, [uid, chat.uid, isMessagesActive, refreshSummary]);
   useEffect(() => {
-    if (chat.uid !== uid || !chat.isOpen) return undefined;
+    if (chat.uid !== uid || !isMessagesActive) return undefined;
     refreshMessages();
     const timer = window.setInterval(refreshMessages, OPEN_CHAT_REFRESH_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [uid, chat.uid, chat.isOpen, refreshMessages]);
+  }, [uid, chat.uid, isMessagesActive, refreshMessages]);
   useEffect(() => {
     const refreshWhenReturning = () => {
       if (document.visibilityState !== "visible") return;
-      if (chat.isOpen) refreshMessages();
+      if (isMessagesActive) refreshMessages();
       else refreshSummary();
     };
     document.addEventListener("visibilitychange", refreshWhenReturning);
@@ -68,7 +69,7 @@ export function useTelegramWebChat(firebaseUser, connected) {
       document.removeEventListener("visibilitychange", refreshWhenReturning);
       window.removeEventListener("focus", refreshWhenReturning);
     };
-  }, [chat.isOpen, refreshMessages, refreshSummary]);
+  }, [isMessagesActive, refreshMessages, refreshSummary]);
   const openChat = useCallback(() => {
     if (state.current) state.current.messagesAt = 0;
     setChat((previous) => ({ ...previous, isOpen: true }));

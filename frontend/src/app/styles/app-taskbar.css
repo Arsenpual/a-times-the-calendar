@@ -150,10 +150,10 @@ html[data-theme="dark"] .app--ai .brand-wordmark .brand-wordmark-dark { display:
 .activity-ai-rail-content .activity-ai-telegram-archive.is-rail-full { display: block; flex: 1; min-height: 0; max-height: none; margin: 0; padding: 16px; border: 0; overflow-y: auto; }
 .activity-ai-telegram-archive.is-rail-full > summary { display: none; }
 .activity-ai-telegram-archive.is-rail-full > p { flex: none; margin-top: 0; }
-.activity-ai-telegram-archive.is-rail-full .activity-ai-message-group { display: flex; width: 100%; margin-bottom: 9px; }
-.activity-ai-telegram-archive.is-rail-full .activity-ai-message-group.is-telegram-user { justify-content: flex-end; }
-.activity-ai-telegram-archive.is-rail-full .activity-ai-message-group.is-telegram-system { justify-content: flex-start; }
-.activity-ai-telegram-archive.is-rail-full .activity-ai-message-group .activity-ai-message { margin-inline: 0; }
+.activity-ai-telegram-archive .activity-ai-message-group { display: flex; width: 100%; margin-bottom: 9px; }
+.activity-ai-telegram-archive .activity-ai-message-group.is-telegram-user { justify-content: flex-end; }
+.activity-ai-telegram-archive .activity-ai-message-group.is-telegram-system { justify-content: flex-start; }
+.activity-ai-telegram-archive .activity-ai-message-group .activity-ai-message { margin-inline: 0; }
 .activity-ai-telegram-archive.is-rail-full .activity-ai-telegram-composer { position: sticky; bottom: -16px; margin: 16px -16px -16px; padding: 12px 16px; border-top: 1px solid var(--border); background: #ffffff; }
 .activity-ai-telegram-archive > summary { cursor: pointer; font-size: 13px; }
 .activity-ai-telegram-archive > p { line-height: 1.5; }

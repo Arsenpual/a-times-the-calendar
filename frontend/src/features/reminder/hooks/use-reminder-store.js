@@ -1,20 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRemindersSync } from "./use-reminders-sync.js";
-import { REMINDER_TYPE } from "../lib/reminder-due-logic.js";
 
 const INITIAL_LOAD_BLOCKED_MESSAGE = "ยังโหลดข้อมูล Reminder ไม่สำเร็จ กรุณารีเฟรชแล้วลองอีกครั้ง";
-
-function filterWeeklyReminders(list) {
-  return Array.isArray(list)
-    ? list.filter((item) => item && item.type === REMINDER_TYPE.WEEKLY)
-    : [];
-}
 
 function readCache(key, fallback) {
   try {
     const value = JSON.parse(localStorage.getItem(key));
-    return Array.isArray(value) ? filterWeeklyReminders(value) : filterWeeklyReminders(fallback);
-  } catch { return filterWeeklyReminders(fallback); }
+    return Array.isArray(value) ? value : fallback;
+  } catch { return fallback; }
 }
 
 // Local state updates (hydration/timers) never write to the API.
@@ -57,9 +50,9 @@ export function useReminderStore({ firebaseUser, storageKey, defaultReminders, e
     // The next 15-second poll applies the confirmed cloud result instead.
     if (pendingCloudWrites.current > 0) return;
     const cached = new Map(stateRef.current.map(item => [item.id, item]));
-    setReminders(filterWeeklyReminders(Object.entries(remoteReminders).map(([id, fields]) => ({
+    setReminders(Object.entries(remoteReminders).map(([id, fields]) => ({
       ...cached.get(id), ...fields, id
-    }))));
+    })));
   }, [remoteReminders, storageKey, setReminders]);
 
   useEffect(() => {
@@ -73,8 +66,7 @@ export function useReminderStore({ firebaseUser, storageKey, defaultReminders, e
       return;
     }
     const before = stateRef.current;
-    const rawNext = typeof update === "function" ? update(before) : update;
-    const next = filterWeeklyReminders(rawNext);
+    const next = typeof update === "function" ? update(before) : update;
     setReminders(next);
     if (!firebaseUser) return;
     const ownerKey = storageKey;
@@ -104,9 +96,11 @@ export function useReminderStore({ firebaseUser, storageKey, defaultReminders, e
     if (!firebaseUser) return stateRef.current;
     if (syncError) throw new Error(syncError);
     const latest = await fetchLatestReminders();
-    return filterWeeklyReminders(Object.entries(latest).map(([id, fields]) => ({
-      ...fields, id
-    })));
+    return Object.entries(latest).map(([id, fields]) => ({
+      ...fields, id,
+      ...(fields.type === "countdown" && Number.isFinite(fields.nextDueAt)
+        ? { startedAt: fields.nextDueAt - fields.durationMs } : {})
+    }));
   }, [firebaseUser, syncError, fetchLatestReminders]);
   return { reminders, setReminders, updateReminders, getExportReminders, syncError: syncError || loadError };
 }

@@ -177,18 +177,21 @@ export default function AssistantTranscript({ presentation, guidedActivity, rail
       </section>
     )}
     {presentation === "page" && renderTelegramArchive("mobile")}
-    {presentation !== "page" && telegramMessages.map((message) => (
-      <div
-        key={`telegram-${message.id}`}
-        className={`activity-ai-message-group is-telegram-${message.direction === "incoming" ? "user" : "system"}`}
-      >
+    {presentation !== "page" && telegramMessages.map((message) => {
+      const isUserMessage = message.direction === "incoming" && message.kind !== "notification";
+      return (
         <div
-          className={`activity-ai-message is-${message.direction === "incoming" ? "user" : "assistant"} is-telegram-turn${message.direction !== "incoming" ? " is-system-turn" : ""}${message.kind === "notification" ? " is-telegram-notification" : ""}`}
+          key={`telegram-${message.id}`}
+          className={`activity-ai-message-group is-telegram-${isUserMessage ? "user" : "system"}`}
         >
-          <span>{message.text}</span>
+          <div
+            className={`activity-ai-message is-${isUserMessage ? "user" : "assistant"} is-telegram-turn${!isUserMessage ? " is-system-turn" : ""}${message.kind === "notification" ? " is-telegram-notification" : ""}`}
+          >
+            <span>{message.text}</span>
+          </div>
         </div>
-      </div>
-    ))}
+      );
+    })}
     {presentation !== "page" && telegramError && (
       <p className="activity-ai-error">{telegramError}</p>
     )}

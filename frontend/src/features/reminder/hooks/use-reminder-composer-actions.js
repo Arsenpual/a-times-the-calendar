@@ -3,6 +3,14 @@ import { REMINDER_TYPE, initializeEventAnchorSchedule } from "../lib/reminder-du
 import { logReminderEvent } from "../lib/reminder-telemetry.js";
 import { findEventBufferOverlap } from "../lib/event-buffer-overlap.js";
 
+function toLocalDateInputValue(ms) {
+  const d = new Date(ms);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
 /** Composer commands; persistence goes through the existing reminder store. */
 export function useReminderComposerActions({
   draft, setDraft, editingId, setEditingId, isComposerOpen, setIsComposerOpen,
@@ -27,10 +35,21 @@ export function useReminderComposerActions({
     const existingReminder = editingId
       ? reminders.find((reminder) => reminder.id === editingId)
       : null;
-    const weeklyDraft = { ...draft, type: REMINDER_TYPE.WEEKLY };
-    const newReminder = buildReminderBase({ draft: weeklyDraft, editingId, existingReminder });
+    const newReminder = buildReminderBase({ draft, editingId, existingReminder });
 
-    applyReminderTypeFields(newReminder, { draft: weeklyDraft, editingId, existingReminder, defaultLineColor: DEFAULT_LINE_COLOR });
+    if (draft.type === REMINDER_TYPE.ONCE_AT) {
+      if (!draft.atDate || !draft.atTime) {
+        alert("กรุณากำหนดวันที่และเวลา");
+        return;
+      }
+      const atMs = new Date(`${draft.atDate}T${draft.atTime}:00`).getTime();
+      if (!editingId && atMs <= Date.now()) {
+        alert("เวลาที่เลือกผ่านไปแล้ว กรุณาเลือกวันที่และเวลาในอนาคต");
+        return;
+      }
+    }
+
+    applyReminderTypeFields(newReminder, { draft, editingId, existingReminder, defaultLineColor: DEFAULT_LINE_COLOR });
 
     const bufferOverlap = findEventBufferOverlap(newReminder, reminders);
     if (bufferOverlap) {
@@ -40,8 +59,22 @@ export function useReminderComposerActions({
     }
 
     const scheduleNow = Date.now();
-    Object.assign(newReminder, initializeEventAnchorSchedule(newReminder, scheduleNow));
-    newReminder.completedAt = editingId ? (existingReminder?.completedAt ?? null) : null;
+    if (newReminder.type === REMINDER_TYPE.INTERVAL) {
+      newReminder.nextDueAt = null;
+    } else {
+      Object.assign(newReminder, initializeEventAnchorSchedule(newReminder, scheduleNow));
+    }
+
+    if (
+      editingId &&
+      existingReminder?.completedAt &&
+      newReminder.type !== REMINDER_TYPE.ONCE_AT &&
+      newReminder.type !== REMINDER_TYPE.COUNTDOWN
+    ) {
+      newReminder.completedAt = existingReminder.completedAt;
+    } else {
+      newReminder.completedAt = null;
+    }
 
     if (editingId) {
       updateReminders((prev) => prev.map((r) => (r.id === editingId ? { ...r, ...newReminder } : r)));
@@ -70,12 +103,26 @@ export function useReminderComposerActions({
   const startEdit = (reminder) => {
     setIsComposerOpen(true);
     setEditingId(reminder.id);
+    const fallbackNow = Date.now();
+    const atSource = reminder.atMs || fallbackNow;
+    const hasIntervalWindow = Boolean(reminder.windowStart && reminder.windowEnd);
     setDraft({
       title: reminder.title,
-      type: REMINDER_TYPE.WEEKLY,
+      type: reminder.type,
+      amount: String(reminder.amount || 30),
+      unit: reminder.unit || "minutes",
+      runAllDay: !hasIntervalWindow,
+      windowStart: reminder.windowStart || "",
+      windowEnd: reminder.windowEnd || "",
+      atTime: new Date(atSource).toTimeString().slice(0, 5),
+      atDate: toLocalDateInputValue(atSource),
+      countdownMinutes: String(Math.max(1, Math.round((reminder.durationMs || 1200000) / 60000))),
       days: reminder.days?.length ? reminder.days : [1, 3, 5],
       time: reminder.time || "08:00",
       times: reminder.times?.length ? reminder.times : [reminder.time || "08:00"],
+      eventName: reminder.eventName || "",
+      afterAmount: String(reminder.afterAmount || 2),
+      afterUnit: reminder.afterUnit || "hours",
       eventAnchorCountdownEnabled: Number.isFinite(reminder.eventAnchorCountdownMinutes ?? reminder.notificationBufferBeforeMinutes),
       eventAnchorCountdownAmount: String(reminder.eventAnchorCountdownMinutes ?? reminder.notificationBufferBeforeMinutes ?? 10),
       eventAnchorCountdownUnit: "minutes",
@@ -84,9 +131,10 @@ export function useReminderComposerActions({
       eventAnchorStopwatchAmount: String(reminder.eventAnchorStopwatchMinutes ?? reminder.notificationBufferAfterMinutes ?? 10),
       eventAnchorStopwatchUnit: "minutes",
       eventAnchorStopwatchTitle: reminder.eventAnchorStopwatchTitle || "",
+      routineSteps: (reminder.steps || []).join(", "),
       lineColor: reminder.lineColor || DEFAULT_LINE_COLOR,
       groupId: reminder.groupId ?? null,
-      cozyRoom: reminder.cozyRoom ?? null
+      cozyRoom: reminder.type === REMINDER_TYPE.WEEKLY ? (reminder.cozyRoom ?? null) : null
     });
   };
 
