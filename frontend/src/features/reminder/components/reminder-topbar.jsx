@@ -2,34 +2,10 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import BrandWordmark from "../../../shared/ui/brand-wordmark.jsx";
 
-export default function ReminderTopbar({ t, omnibarInput, setOmnibarInput, submitOmnibar, omnibarEnabled, omnibarPreview, telegramConnection, areTelegramAlertsEnabled, handleTelegramAlertToggle, unreadTelegramMessages = 0, openTelegramChat, isPushEnabled, openStats, headerTarget, isVisible = true }) {
+export default function ReminderTopbar({ t, telegramConnection, areTelegramAlertsEnabled, handleTelegramAlertToggle, unreadTelegramMessages = 0, openTelegramChat, isPushEnabled, headerTarget, inline = false, isVisible = true }) {
 const [telegramMenuOpen, setTelegramMenuOpen] = useState(false);
 const controls = (
       <div className="reminder-header-tools">
-        <div className="topbar-omnibar-wrap">
-          <input
-            type="text"
-            className="topbar-omnibar"
-            value={omnibarInput}
-            onChange={(event) => setOmnibarInput(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                submitOmnibar();
-              }
-            }}
-            placeholder={t("reminder.omnibarPlaceholder")}
-            aria-label={t("reminder.omnibarCreateHint")}
-            disabled={!omnibarEnabled}
-            title={omnibarEnabled ? t("reminder.omnibarCreateHint") : t("reminder.omnibarDisabledHint")}
-          />
-          {omnibarEnabled && omnibarInput.trim() && (
-            <div className={`omnibar-preview ${omnibarPreview.matched ? "is-matched" : ""}`}>
-              <span>{omnibarPreview.matched ? `→ ${omnibarPreview.description}` : t("reminder.omnibarUnknown")}</span>
-              <button type="button" onClick={submitOmnibar}>{omnibarPreview.matched ? t("reminder.create") : t("reminder.openForm")}</button>
-            </div>
-          )}
-        </div>
         <div className="topbar-actions">
           <div className="topbar-telegram-control">
             <button
@@ -60,10 +36,12 @@ const controls = (
           >
             {isPushEnabled ? "🔔" : "🔕"}
           </button>
-          <button type="button" className="topbar-icon-btn" onClick={() => openStats()} title={t("reminder.viewStats")} aria-label={t("reminder.viewStats")}>📊</button>
         </div>
       </div>
 );
+if (inline) {
+  return isVisible ? controls : null;
+}
 // An explicit null target waits for the shared header to mount. Undefined
 // keeps standalone previews working. Hidden Reminder runtime must not paint
 // its controls into Activity Mode, because portals escape the hidden wrapper.

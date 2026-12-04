@@ -15,23 +15,18 @@ page.on("pageerror", error => errors.push(error.message));
 try {
   await page.goto(server.resolvedUrls.local[0] + "tests/fixtures/reminder-header.html");
   const header = page.locator(".app-header");
-  const input = header.locator(".topbar-omnibar");
-  await input.waitFor();
+  const telegramBtn = header.getByRole("button", { name: "เมนู Telegram", exact: true });
+  await telegramBtn.waitFor();
   assert.equal(await header.count(), 1);
   assert.equal(await page.locator(".app-topbar").count(), 0, "no second Reminder header");
   assert.equal(await page.locator(".brand-wordmark").count(), 1, "one brand mark");
-  await input.fill("ทดสอบ Reminder");
-  await input.press("Enter");
-  assert.deepEqual(await page.evaluate(() => window.headerFixture.submits), ["ทดสอบ Reminder"]);
 
-  await header.getByRole("button", { name: "เมนู Telegram", exact: true }).click();
+  await telegramBtn.click();
   await header.getByRole("menuitem", { name: "ปิดการแจ้งเตือน", exact: true }).click();
   assert.equal(await page.evaluate(() => window.headerFixture.alerts), 1);
   await header.getByRole("button", { name: "เมนู Telegram", exact: true }).click();
   await header.getByRole("menuitem", { name: "เปิดแชต", exact: true }).click();
   assert.equal(await page.evaluate(() => window.headerFixture.chats), 1);
-  await header.locator(".topbar-actions > .topbar-icon-btn:not(:disabled)").click();
-  assert.equal(await page.evaluate(() => window.headerFixture.stats), 1);
   await header.getByRole("button", { name: "เปิดเมนูบัญชีผู้ใช้" }).click();
   await header.getByRole("menuitem", { name: /การตั้งค่า/ }).click();
   assert.equal(await page.evaluate(() => window.headerFixture.settings), 1);
@@ -44,8 +39,7 @@ try {
   await page.waitForFunction(previous => window.headerFixture.ticks > previous, ticks);
   await header.getByRole("button", { name: "เปิดเมนูฟีเจอร์" }).click();
   await page.getByRole("navigation", { name: "ฟีเจอร์หลัก" }).getByRole("button", { name: "Reminder", exact: true }).click();
-  await input.waitFor();
-  assert.equal(await input.inputValue(), "ทดสอบ Reminder", "draft survives switching modes");
+  await telegramBtn.waitFor();
   assert.equal(await page.evaluate(() => window.headerFixture.mounts), 1, "Reminder runtime remains mounted");
 
   for (const width of [1440, 900, 390, 320]) {
@@ -61,8 +55,7 @@ try {
       }));
       assert.deepEqual(layout.clipped, [], `${width}px ${theme}: header controls remain reachable`);
       assert(layout.height < (width <= 390 ? 220 : 160), `${width}px ${theme}: one compact header region (${layout.height}px)`);
-      assert.equal(await input.isVisible(), true, "omnibar remains available on mobile");
-      assert.equal(await input.evaluate(el => getComputedStyle(el).color), theme === "dark" ? "rgb(242, 241, 237)" : "rgb(28, 28, 26)");
+      assert.equal(await telegramBtn.isVisible(), true, "telegram control remains available on mobile");
     }
   }
   assert.deepEqual(errors, []);

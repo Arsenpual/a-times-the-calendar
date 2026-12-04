@@ -8,16 +8,13 @@ import { useReminderActions } from "../hooks/use-reminder-actions.js";
 import { useReminderComposerPreview } from "../hooks/use-reminder-composer-preview.js";
 import { useReminderGroups } from "../hooks/use-reminder-groups.js";
 import { useReminderStore } from "../hooks/use-reminder-store.js";
-import { useReminderStats } from "../hooks/use-reminder-stats.js";
 import { useActivityContextMenu } from "../hooks/use-activity-context-menu.js";
-import { useReminderOmnibar } from "../hooks/use-reminder-omnibar.js";
 import { useReminderFilters } from "../hooks/use-reminder-filters.js";
 import { useEventAnchorSessions } from "../hooks/use-event-anchor-sessions.js";
 import ReminderSidebar from "./reminder-sidebar.jsx";
 import ReminderCard from "./reminder-card.jsx";
 import ReminderListPanel from "./reminder-list-panel.jsx";
 import ReminderTimelinePanel from "./reminder-timeline-panel.jsx";
-import ReminderStatsPanel from "./reminder-stats-panel.jsx";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
 import { PopupLayerItem } from "../../../shared/ui/popup-layer.jsx";
 import { useLanguage } from "../../../shared/i18n/i18n.jsx";
@@ -76,13 +73,12 @@ export default function ReminderDashboard({
     TelegramConnectionToast
   } = telegramIntegration;
   const { activityContextMenu, openActivityContextMenu, closeActivityContextMenu } = useActivityContextMenu();
-  const { reminderStats, recordStatsEvent, isStatsOpen, openStats, closeStats } = useReminderStats({ firebaseUser, reminders });
-  const { dueReminders, nowTick, scheduleNext, markCompleted } = useDueReminders({
+  const { dueReminders, dueNotifications, nowTick, scheduleNext, markCompleted } = useDueReminders({
     reminders,
+    groups,
     setReminders,
     updateReminders,
     firebaseUser,
-    recordStatsEvent,
     sendTelegramReminder,
     areTelegramNotificationsEnabled
   });
@@ -100,10 +96,6 @@ export default function ReminderDashboard({
   const remindersForTimeline = [...remindersForDisplay, ...eventAnchorSessions];
 
   const { draft, setDraft, editingId, setEditingId, isComposerOpen, setIsComposerOpen, composerCardRef } = useReminderComposerState(createBlankDraft);
-  const { omnibarEnabled, omnibarInput, setOmnibarInput, omnibarPreview, submitOmnibar } = useReminderOmnibar({
-    setDraft, setEditingId, setIsComposerOpen, createBlankDraft,
-    updateReminders, defaultLineColor: DEFAULT_LINE_COLOR
-  });
 
 
   const composerPreview = useReminderComposerPreview({
@@ -170,7 +162,6 @@ export default function ReminderDashboard({
     triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, toggleReminder
   } = useReminderActions({
     updateReminders,
-    recordStatsEvent,
     onWarning: (message) => window.alert(message)
   });
 
@@ -226,6 +217,7 @@ export default function ReminderDashboard({
     onCozyReminderBridgeChange({
       reminders,
       dueReminders: visibleDueRemindersRef.current,
+      dueNotifications,
       markCompleted: bridgeMarkCompleted,
       scheduleNext: bridgeScheduleNext,
       assignRoom: bridgeAssignRoom,
@@ -236,6 +228,7 @@ export default function ReminderDashboard({
   }, [
     reminders,
     visibleDueKey,
+    dueNotifications,
     onCozyReminderBridgeChange,
     bridgeMarkCompleted,
     bridgeScheduleNext,
@@ -290,6 +283,16 @@ export default function ReminderDashboard({
       onDelete={deleteReminder}
     />
   );
+  const topbarNode = (
+    <ReminderTopbar
+      headerTarget={headerTarget} inline={headerTarget === undefined} isVisible={isVisible}
+      t={t}
+      telegramConnection={telegramConnection} areTelegramAlertsEnabled={areTelegramAlertsEnabled}
+      handleTelegramAlertToggle={handleTelegramAlertToggle} unreadTelegramMessages={telegramChat.unreadCount}
+      openTelegramChat={telegramChat.openChat} isPushEnabled={isPushEnabled}
+    />
+  );
+
   return (
     <div
       className="reminder-app-container"
@@ -298,18 +301,9 @@ export default function ReminderDashboard({
       }}
     >
 
-      {/* Top Bar — Omnibar แบบ rule-based (Phase 6); สถิติยังรอ Phase 7 */}
-      <ReminderTopbar
-        headerTarget={headerTarget} isVisible={isVisible}
-        t={t} omnibarInput={omnibarInput} setOmnibarInput={setOmnibarInput}
-        submitOmnibar={submitOmnibar} omnibarEnabled={omnibarEnabled} omnibarPreview={omnibarPreview}
-        telegramConnection={telegramConnection} areTelegramAlertsEnabled={areTelegramAlertsEnabled}
-        handleTelegramAlertToggle={handleTelegramAlertToggle} unreadTelegramMessages={telegramChat.unreadCount}
-        openTelegramChat={telegramChat.openChat} isPushEnabled={isPushEnabled} openStats={openStats}
-      />
+      {headerTarget !== undefined && topbarNode}
 
       {TelegramConnectionToast && <TelegramConnectionToast telegramConnection={telegramConnection} onClose={dismissTelegramStatus} />}
-      <ReminderStatsPanel isOpen={isStatsOpen} onClose={() => closeStats()} stats={reminderStats} />
 
       {/* Backdrop ปิดเมนู "⋮" การ์ด / snooze dropdown เมื่อคลิกนอกเมนู —
           ใช้ตัวเดียวร่วมกันทั้งสองระบบเมนู (migration plan v2 เฟส 1.3/1.4)
@@ -389,6 +383,7 @@ export default function ReminderDashboard({
           }}
           renderReminder={renderReminder}
           describeActiveFilters={describeActiveFilters}
+          toolbarControls={headerTarget === undefined ? topbarNode : null}
         />
         <ReminderTimelinePanel
           t={t}

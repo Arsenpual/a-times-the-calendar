@@ -21,11 +21,11 @@ let reminders = [
   { id: "past", type: "once-at", enabled: false, atMs: 999999 },
   { id: "interval", type: "interval", enabled: false, completedAt: 1 }
 ];
-let actions, stats = [], warnings = [];
+let actions, warnings = [];
 function Fixture() {
   const [, rerender] = React.useState(0);
   const updateReminders = (update) => { reminders = typeof update === "function" ? update(reminders) : update; rerender((value) => value + 1); };
-  actions = useReminderActions({ updateReminders, recordStatsEvent: (...event) => stats.push(event), onWarning: (message) => warnings.push(message) });
+  actions = useReminderActions({ updateReminders, onWarning: (message) => warnings.push(message) });
   return null;
 }
 let view;
@@ -36,7 +36,6 @@ await act(async () => actions.advanceRoutine("routine"));
 const routine = reminders.find((item) => item.id === "routine");
 assert.equal(routine.enabled, false);
 assert.equal(routine.completionCount, 3);
-assert.equal(stats.at(-1)[0], "completed");
 await act(async () => actions.toggleStopwatch("watch"));
 assert.equal(reminders.find((item) => item.id === "watch").startedAt, 1_000_000);
 Date.now = () => 1_000_250;

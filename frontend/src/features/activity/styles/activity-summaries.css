@@ -818,13 +818,13 @@ html[data-theme="dark"] .lonth-nav-bar.lonth-view-header .week-spine-view-today-
 .activity-dashboard.has-summary-hero .activity-summary-hero.is-lonth .app-header .header-mode-nav .header-mode-nav-btn.is-active,
 .activity-dashboard.has-summary-hero .activity-summary-hero.is-cycle .app-header .header-mode-nav .header-mode-nav-btn.is-active { background: #f2c94c; color: #241b06; font-weight: 700; }
 
-/* 1. Day view — Green palette */
-.activity-dashboard.has-summary-hero .activity-summary-hero.is-day { grid-column: 1 / -1; border-radius: 0; background: #143522; border-color: #143522; color: #f2fbf5; }
-.activity-dashboard.has-summary-hero .activity-summary-hero.is-day .activity-summary-hero-header { padding-bottom: 0; border-bottom: 0; border-color: #2c6142; }
-.activity-dashboard.has-summary-hero .activity-summary-hero.is-day .activity-summary-hero-header .app-header { --bg: #143522; --bg-muted: #1d4d31; --text-primary: #f2fbf5; --text-secondary: #b8e0c7; --border: #3c7a55; --hover: #245e3c; --blue-dark: #bbf7d0; --blue-tint: #1f5c39; --header-control: #1d4d31; --header-selected: #16a34a; --today: #4ade80; color: #f2fbf5; }
-.activity-dashboard.has-summary-hero .activity-summary-hero.is-day .app-header .header-week-spine-view-switch { background: transparent; border: 0; padding: 0; }
-.activity-dashboard.has-summary-hero .activity-summary-hero.is-day .app-header .header-week-spine-view-switch button.is-active,
-.activity-dashboard.has-summary-hero .activity-summary-hero.is-day .app-header .header-mode-nav .header-mode-nav-btn.is-active { background: #16a34a; color: #fff; }
+/* 1. Day view — Green palette (shared with Reminder Mode hero header) */
+:is(.activity-dashboard.has-summary-hero, .app--reminder) .activity-summary-hero.is-day { grid-column: 1 / -1; border-radius: 0; background: #143522; border-color: #143522; color: #f2fbf5; }
+:is(.activity-dashboard.has-summary-hero, .app--reminder) .activity-summary-hero.is-day .activity-summary-hero-header { padding-bottom: 0; border-bottom: 0; border-color: #2c6142; }
+:is(.activity-dashboard.has-summary-hero, .app--reminder) .activity-summary-hero.is-day .activity-summary-hero-header .app-header { --bg: #143522; --bg-muted: #1d4d31; --text-primary: #f2fbf5; --text-secondary: #b8e0c7; --border: #3c7a55; --hover: #245e3c; --blue-dark: #bbf7d0; --blue-tint: #1f5c39; --header-control: #1d4d31; --header-selected: #16a34a; --today: #4ade80; color: #f2fbf5; }
+:is(.activity-dashboard.has-summary-hero, .app--reminder) .activity-summary-hero.is-day .app-header .header-week-spine-view-switch { background: transparent; border: 0; padding: 0; }
+:is(.activity-dashboard.has-summary-hero, .app--reminder) .activity-summary-hero.is-day .app-header .header-week-spine-view-switch button.is-active,
+:is(.activity-dashboard.has-summary-hero, .app--reminder) .activity-summary-hero.is-day .app-header .header-mode-nav .header-mode-nav-btn.is-active { background: #16a34a; color: #fff; }
 
 /* Fit Week view cleanly to full viewport height at all times — whether 0, 1,
    or all 7 days have Daily Planners open. */

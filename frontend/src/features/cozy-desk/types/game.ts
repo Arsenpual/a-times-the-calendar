@@ -234,9 +234,16 @@ export interface CozyReminderItem {
   eventAnchorNotificationPhase?: string | null;
 }
 
+export interface CozyReminderDueNotification {
+  id: string;
+  text: string;
+  createdAt: number;
+}
+
 export interface CozyReminderBridge {
   reminders: CozyReminderItem[];
   dueReminders: CozyReminderItem[];
+  dueNotifications?: CozyReminderDueNotification[];
   markCompleted: (reminderId: string) => void;
   scheduleNext: (reminderId: string, snoozeMinutes?: number) => void;
   assignRoom: (reminderId: string, roomId: RoomNotebookRoomId | null) => void;

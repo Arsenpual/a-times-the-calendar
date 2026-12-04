@@ -19,7 +19,7 @@ function Fixture() {
   const connection = { isConnected: true, statusMessage: message };
   return <>
     <style>{".dropdown-backdrop { position: fixed; right: 0; bottom: 0; width: 40px; height: 40px; }"}</style>
-    <ReminderTopbar t={key => key} omnibarInput={input} setOmnibarInput={setInput} submitOmnibar={() => record("submit", input)} omnibarEnabled omnibarPreview={{ matched: true, description: "preview" }} telegramConnection={connection} areTelegramAlertsEnabled handleTelegramAlertToggle={() => record("telegram")} isPushEnabled={false} openStats={() => record("stats")} />
+    <ReminderTopbar t={key => key} omnibarInput={input} setOmnibarInput={setInput} submitOmnibar={() => record("submit", input)} omnibarEnabled omnibarPreview={{ matched: true, description: "preview" }} telegramConnection={connection} areTelegramAlertsEnabled handleTelegramAlertToggle={() => record("telegram")} isPushEnabled={false} />
     <TelegramConnectionToast telegramConnection={connection} onClose={() => setMessage("")} />
     <ReminderAlerts t={(key, args) => args?.minutes ? String(args.minutes) : key} cardMenu={null} snoozeMenuForId={snooze} closeAllMenus={() => setSnooze(null)} dueReminders={[{ id: "r", title: "Meeting" }]} toggleSnoozeMenu={setSnooze} scheduleNext={(...args) => record("schedule", ...args)} closeSnoozeMenu={() => setSnooze(null)} markCompleted={id => record("complete", id)} />
     <button onClick={() => setRevision(1)}>Update handler</button>

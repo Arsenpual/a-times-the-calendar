@@ -848,17 +848,14 @@ router.post("/notify", async (req, res, next) => {
     const notificationKind = ["activity", "interval"].includes(req.body?.notificationKind)
       ? req.body.notificationKind
       : "reminder";
-    const notificationLabel = notificationKind === "activity"
-      ? "กิจกรรม"
-      : notificationKind === "interval"
-        ? "Reminder แบบช่วงเวลา"
-        : "reminder";
     deliveryClaim = await claimDelivery(req.userId, req.body?.notificationKey, notificationKind, title);
     if (deliveryClaim.status === "deduplicated") return res.json({ sent: false, deduplicated: true });
     if (deliveryClaim.status === "limited") {
       return res.json({ sent: false, rateLimited: true, limit: DAILY_NOTIFICATION_LIMIT, remaining: 0, dayKey: deliveryClaim.dayKey });
     }
-    const notificationText = `🔔 ถึงเวลาของ${notificationLabel}: ${title}`;
+    const notificationText = notificationKind === "activity"
+      ? `🔔 ถึงเวลาของกิจกรรม: ${title}`
+      : `reminder/${title}`;
     const sentMessage = await sendTelegram(data.chatId, notificationText);
     // Mirror successful deliveries into the web chat. This makes
     // MR.Zettascale the single readable notification history instead of

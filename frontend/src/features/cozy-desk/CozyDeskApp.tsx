@@ -367,6 +367,7 @@ export default function CozyDeskApp({
 
   useTelegramMinaNotifications({
     telegramMessages,
+    reminderNotifications: cozyReminderBridge?.dueNotifications ?? [],
     isVisible,
     setMessages,
     showToast,

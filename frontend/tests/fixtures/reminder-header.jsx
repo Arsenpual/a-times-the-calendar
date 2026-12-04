@@ -8,7 +8,7 @@ import "../../src/features/reminder/styles/reminder-material.css";
 import "../../src/features/reminder/styles/reminder-mode.css";
 import "../../src/index.css";
 
-window.headerFixture = { submits: [], alerts: 0, chats: 0, stats: 0, settings: 0, mounts: 0, ticks: 0 };
+window.headerFixture = { submits: [], alerts: 0, chats: 0, settings: 0, mounts: 0, ticks: 0 };
 const noop = () => {};
 
 function ReminderRuntime({ target, mode }) {
@@ -29,7 +29,7 @@ function ReminderRuntime({ target, mode }) {
       areTelegramAlertsEnabled={alerts}
       handleTelegramAlertToggle={() => { setAlerts(value => !value); window.headerFixture.alerts += 1; }}
       unreadTelegramMessages={3} openTelegramChat={() => { window.headerFixture.chats += 1; }}
-      isPushEnabled={false} openStats={() => { window.headerFixture.stats += 1; }} />
+      isPushEnabled={false} />
   </div>;
 }
 

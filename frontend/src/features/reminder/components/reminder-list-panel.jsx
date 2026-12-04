@@ -8,7 +8,7 @@ export default function ReminderListPanel({
   visibleEnabledReminders, visiblePausedReminders, visibleCompletedReminders,
   statusTab, statusTabs, onStatusTabChange, isComposerOpen, onToggleComposer,
   reminderTimeSort, onReminderTimeSortChange, reminderListFilter, onReminderListFilterChange,
-  composerProps, renderReminder, describeActiveFilters
+  composerProps, renderReminder, describeActiveFilters, toolbarControls = null
 }) {
   const emptyMessage = (status) => {
     const filters = describeActiveFilters();
@@ -34,7 +34,10 @@ export default function ReminderListPanel({
         </h2>
         <p className="toolbar-subtitle">{t("reminder.summary", { total: reminders.length, enabled: enabledReminders.length, paused: pausedReminders.length, completed: completedReminders.length })}</p>
       </div>
-      <button type="button" className={`add-reminder-btn ${isComposerOpen ? "is-open" : ""}`} onClick={onToggleComposer}><span className="add-reminder-btn-icon">+</span> {isComposerOpen ? t("reminder.closeForm") : t("reminder.addReminder")}</button>
+      <div className="main-panel-toolbar-actions">
+        {toolbarControls}
+        <button type="button" className={`add-reminder-btn ${isComposerOpen ? "is-open" : ""}`} onClick={onToggleComposer}><span className="add-reminder-btn-icon">+</span> {isComposerOpen ? t("reminder.closeForm") : t("reminder.addReminder")}</button>
+      </div>
     </div>
     <div className="tab-bar" role="tablist">
       {tabs.map(([value, className, label, count]) => <button key={value} type="button" role="tab" aria-selected={statusTab === value} className={`reminder-status-tab reminder-status-tab--${className} ${statusTab === value ? "is-active" : ""}`} onClick={() => onStatusTabChange(value)}>{label} <span className="reminder-status-tab-count">{count}</span></button>)}

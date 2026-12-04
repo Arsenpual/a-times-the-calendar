@@ -15,8 +15,6 @@ page.on("pageerror", (error) => errors.push(error.message));
 try {
 
   await page.goto(server.resolvedUrls.local[0] + "tests/fixtures/reminder-shell.html");
-  await page.locator(".topbar-omnibar").fill("test");
-  await page.locator(".topbar-omnibar").press("Enter");
   await page.locator(".topbar-telegram-btn").click();
   await page.getByRole("menuitem", { name: "ปิดการแจ้งเตือน" }).click();
   await page.locator(".telegram-connection-toast-close").click();

@@ -60,11 +60,10 @@ export default function AppHeader({
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
             </button>
             <BrandWordmark className="app-logo" textOnly />
-            {mode === "reminder" && <span className="header-feature-title">Reminder</span>}
             {mode === "cozy" && <span className="header-feature-title">Cozy Desk</span>}
           </div>
 
-          {mode === "activity" && onSelectMode && (
+          {(mode === "activity" || mode === "reminder") && onSelectMode && (
             <nav className="header-mode-nav" aria-label="สลับโหมดหลัก">
               <button
                 type="button"
@@ -123,7 +122,7 @@ export default function AppHeader({
             </div>
           )}
 
-          {mode === "reminder" && (
+          {mode === "reminder" && reminderHeaderRef && (
             <div className="app-header-reminder-slot" ref={reminderHeaderRef} role="group" aria-label="เครื่องมือ Reminder" />
           )}
           {mode === "ai" && (

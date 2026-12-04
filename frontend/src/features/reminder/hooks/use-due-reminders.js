@@ -18,20 +18,58 @@ function getIntervalTelegramSlot(reminder, nowMs) {
 }
 
 
+const REMINDER_TYPE_LABELS = {
+  [REMINDER_TYPE.INTERVAL]: "ทำซ้ำเป็นช่วง",
+  [REMINDER_TYPE.WEEKLY]: "รายสัปดาห์",
+  [REMINDER_TYPE.EVENT_ANCHORED]: "อิงเหตุการณ์",
+  [REMINDER_TYPE.ROUTINE]: "รูทีน",
+  [REMINDER_TYPE.ONCE_AT]: "ครั้งเดียว",
+  [REMINDER_TYPE.COUNTDOWN]: "นับถอยหลัง",
+  [REMINDER_TYPE.STOPWATCH]: "จับเวลา"
+};
+
+const COZY_ROOM_LABELS = {
+  bedroom: "ห้องนอน",
+  living: "ห้องนั่งเล่น",
+  office: "ห้องทำงาน",
+  kitchen: "ห้องครัว",
+  bathroom: "ห้องน้ำ",
+  entryway: "โถงทางเข้า",
+  garage: "โรงจอดรถ",
+  gym: "ห้องยิม"
+};
+
+function formatTelegramReminderTitle(reminder, groups = []) {
+  const typeLabel = reminder?.type ? REMINDER_TYPE_LABELS[reminder.type] || "" : "";
+  const groupName = reminder?.groupId
+    ? groups.find((group) => group.id === reminder.groupId)?.name?.trim() || ""
+    : "";
+  const roomLabel = reminder?.cozyRoom ? COZY_ROOM_LABELS[reminder.cozyRoom] || "" : "";
+  const phase = reminder?.eventAnchorNotificationPhase;
+  const phaseLabel = phase === "countdown" || phase === "stopwatch"
+    ? eventAnchorNotificationLabel(reminder)
+    : "";
+  const baseTitle = eventAnchorNotificationTitle(reminder);
+  const reminderTitle = phaseLabel ? `${phaseLabel} · ${baseTitle}` : baseTitle;
+  return [typeLabel, groupName, roomLabel, reminderTitle].filter(Boolean).join("/");
+}
+
 /** Owns the mounted Reminder view's clock, due state, delivery and due actions.
  * Scheduling rules remain in the shared reminder-due-logic module.
  */
 export function useDueReminders({
   reminders,
+  groups = [],
   setReminders,
   updateReminders,
   firebaseUser,
-  recordStatsEvent,
   sendTelegramReminder = async () => {},
   areTelegramNotificationsEnabled = () => false
 }) {
   const [dueReminders, setDueReminders] = useState([]);
+  const [dueNotifications, setDueNotifications] = useState([]);
   const [nowTick, setNowTick] = useState(() => Date.now());
+  const emittedDueNotificationKeysRef = useRef(new Set());
   const sentTelegramReminderKeysRef = useRef(new Set());
   const pendingTelegramRemindersRef = useRef(new Map());
   const sendingTelegramReminderKeysRef = useRef(new Set());
@@ -90,12 +128,22 @@ export function useDueReminders({
         // discarded the only chance to deliver an automatic buffer notification.
         // The queue remains in memory for this open client and retries safely;
         // the backend's notification key remains the final cross-device dedupe.
+        const newlyEmittedNotifications = [];
         due.forEach((reminder) => {
           const key = `${reminder.id}:${reminder.nextDueAt || reminder.atMs || reminder.startedAt || 0}`;
+          const formattedTitle = formatTelegramReminderTitle(reminder, groups);
+          if (!emittedDueNotificationKeysRef.current.has(key)) {
+            emittedDueNotificationKeysRef.current.add(key);
+            newlyEmittedNotifications.push({
+              id: `rem:${key}`,
+              text: `reminder/${formattedTitle}`,
+              createdAt: now
+            });
+          }
           if (!areTelegramNotificationsEnabled(firebaseUser?.uid) || sentTelegramReminderKeysRef.current.has(key)) return;
           const existing = pendingTelegramRemindersRef.current.get(key);
           pendingTelegramRemindersRef.current.set(key, {
-            title: `${eventAnchorNotificationLabel(reminder)} · ${eventAnchorNotificationTitle(reminder)}`,
+            title: formattedTitle,
             notificationKind: "reminder",
             nextRetryAt: existing?.nextRetryAt || 0,
             attempts: existing?.attempts || 0
@@ -164,14 +212,32 @@ export function useDueReminders({
             intervalTelegramSlotRef.current.set(reminder.id, slot);
             return;
           }
-          if (!areTelegramNotificationsEnabled(firebaseUser?.uid) || previousSlot.slotKey === slot.slotKey) return;
+          if (previousSlot.slotKey === slot.slotKey) return;
           intervalTelegramSlotRef.current.set(reminder.id, slot);
           if (!slot.active) return;
-          sendTelegramReminder(reminder.title, "interval", `interval:${reminder.id}:${slot.slotKey}`).catch(() => {
+          const intervalKey = `interval:${reminder.id}:${slot.slotKey}`;
+          const formattedTitle = formatTelegramReminderTitle(reminder, groups);
+          if (!emittedDueNotificationKeysRef.current.has(intervalKey)) {
+            emittedDueNotificationKeysRef.current.add(intervalKey);
+            newlyEmittedNotifications.push({
+              id: `rem:${intervalKey}`,
+              text: `reminder/${formattedTitle}`,
+              createdAt: now
+            });
+          }
+          if (!areTelegramNotificationsEnabled(firebaseUser?.uid)) return;
+          sendTelegramReminder(
+            formattedTitle,
+            "interval",
+            intervalKey
+          ).catch(() => {
             // Telegram is optional; an unavailable bot must not alter the
             // interval schedule or interrupt the timeline.
           });
         });
+        if (newlyEmittedNotifications.length > 0) {
+          setDueNotifications((prev) => [...prev, ...newlyEmittedNotifications].slice(-30));
+        }
         for (const reminderId of intervalTelegramSlotRef.current.keys()) {
           if (!activeIntervalIds.has(reminderId)) intervalTelegramSlotRef.current.delete(reminderId);
         }
@@ -222,7 +288,7 @@ export function useDueReminders({
         window.removeEventListener("online", syncImmediately);
       }
     };
-  }, [reminders, firebaseUser?.uid]);
+  }, [reminders, groups, firebaseUser?.uid]);
 
 
   /**
@@ -246,7 +312,6 @@ export function useDueReminders({
         if (r.id !== reminderId) return r;
         if (typeof snoozeMinutes === "number") {
           logReminderEvent("reminder_snoozed", { reminder_type: r.type, snooze_minutes: snoozeMinutes });
-          recordStatsEvent("snoozed", { title: r.title, reminderType: r.type, minutes: snoozeMinutes });
           return { ...r, enabled: true, nextDueAt: snoozedUntil, snoozedUntil };
         }
         if (hasEventAnchorSession(r)) return { ...r, ...advanceEventAnchorSchedule(r, Date.now()) };
@@ -279,16 +344,14 @@ export function useDueReminders({
         const eventAnchorStartedAt = r.eventAnchorStartedAt;
         if (isOneShotType(r.type)) {
           logReminderEvent("reminder_completed", { reminder_type: r.type });
-          recordStatsEvent("completed", { title: r.title, reminderType: r.type });
           return { ...r, eventAnchorStartedAt, completedAt: Date.now(), enabled: false, nextDueAt: Infinity, snoozedUntil: null };
         }
         logReminderEvent("reminder_completed", { reminder_type: r.type });
-        recordStatsEvent("completed", { title: r.title, reminderType: r.type });
         return { ...r, eventAnchorStartedAt, snoozedUntil: null, nextDueAt: computeNextDueAt(r, Date.now()) };
       })
     );
   };
 
 
-  return { dueReminders, nowTick, scheduleNext, markCompleted };
+  return { dueReminders, dueNotifications, nowTick, scheduleNext, markCompleted };
 }

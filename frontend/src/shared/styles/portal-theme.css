@@ -33,6 +33,22 @@ body { -webkit-font-smoothing: antialiased; }
 .reminder-wordmark { width: 144px; }
 .app-header-reminder-slot { flex: 1 1 260px; min-width: 0; }
 .app-header-reminder-slot .reminder-header-tools {
+  --g-blue: #1c1b18;
+  --g-blue-hover: #2e2c27;
+  --g-blue-light: #f3f1eb;
+  --g-surface: #ffffff;
+  --g-background: #fbfaf7;
+  --g-on-surface: #1c1b18;
+  --g-on-surface-variant: #706c64;
+  --g-outline: #dcd8cd;
+  --g-outline-variant: #ece9e1;
+  --g-surface-variant: #f1efe8;
+  --portal-action: #1c1b18;
+  --portal-on-action: #ffffff;
+  --portal-focus: #1c1b18;
+  width: 100%;
+}
+html[data-theme="dark"] .app-header-reminder-slot .reminder-header-tools {
   --g-blue: var(--brand-accent);
   --g-blue-light: var(--blue-tint);
   --g-surface: var(--portal-raised);
@@ -42,7 +58,32 @@ body { -webkit-font-smoothing: antialiased; }
   --g-outline: var(--border);
   --g-outline-variant: var(--border);
   --g-surface-variant: var(--hover);
-  width: 100%;
+  --portal-action: var(--brand-accent);
+  --portal-on-action: #171C19;
+  --portal-focus: #F08A60;
+}
+.app--reminder .activity-summary-hero.is-day .app-header-reminder-slot .reminder-header-tools {
+  --g-blue: #4ade80;
+  --g-blue-hover: #245e3c;
+  --g-blue-light: #1f5c39;
+  --g-surface: #1d4d31;
+  --g-background: #143522;
+  --g-on-surface: #f2fbf5;
+  --g-on-surface-variant: #b8e0c7;
+  --g-outline: #3c7a55;
+  --g-outline-variant: #2c6142;
+  --g-surface-variant: #245e3c;
+  --portal-action: #16a34a;
+  --portal-on-action: #ffffff;
+  --portal-focus: #4ade80;
+}
+.app--reminder .activity-summary-hero.is-day .app-header-reminder-slot .topbar-omnibar {
+  background: #1d4d31;
+  border-color: #3c7a55;
+  color: #f2fbf5;
+}
+.app--reminder .activity-summary-hero.is-day .app-header-reminder-slot .topbar-omnibar::placeholder {
+  color: #b8e0c7;
 }
 .app-header-reminder-slot .topbar-omnibar-wrap { display: block; min-width: 0; }
 .app-header-reminder-slot .topbar-omnibar {
@@ -184,8 +225,30 @@ body { -webkit-font-smoothing: antialiased; }
 .agenda-row.is-today { background: color-mix(in srgb, var(--brand-accent) 7%, var(--bg-muted)); box-shadow: inset 3px 0 var(--brand-accent); }
 .agenda-row.is-today:hover { background: color-mix(in srgb, var(--brand-accent) 11%, var(--bg-muted)); }
 
-/* Reminder's legacy palette aliases deliberately resolve to the same tokens. */
-html .reminder-app-container, html[data-theme="dark"] .reminder-app-container {
+/* Reminder Mode shares the warm stone/charcoal palette of Activity Mode's 1-day view. */
+html .reminder-app-container {
+  --g-blue: #1c1b18;
+  --g-blue-hover: #2e2c27;
+  --g-blue-light: #f3f1eb;
+  --g-blue-light-hover: #ece9e1;
+  --g-surface: #ffffff;
+  --g-background: #fbfaf7;
+  --g-on-surface: #1c1b18;
+  --g-on-surface-variant: #706c64;
+  --g-outline: #dcd8cd;
+  --g-outline-variant: #ece9e1;
+  --g-active-bg: #f5f3ed;
+  --g-active-border: #dcd8cd;
+  --portal-action: #1c1b18;
+  --portal-on-action: #ffffff;
+  --portal-focus: #1c1b18;
+  --md-ref-radius-card: var(--portal-radius);
+  --md-ref-radius-control: var(--portal-control-radius);
+  --md-ref-radius-pill: var(--portal-control-radius);
+  --md-ref-elevation-1: 0 1px 2px rgb(28 27 24 / 5%);
+  --md-ref-elevation-2: var(--portal-shadow);
+}
+html[data-theme="dark"] .reminder-app-container {
   --g-blue: var(--brand-accent);
   --g-blue-hover: var(--blue-dark);
   --g-blue-light: var(--blue-tint);
@@ -198,28 +261,32 @@ html .reminder-app-container, html[data-theme="dark"] .reminder-app-container {
   --g-outline-variant: var(--border);
   --g-active-bg: color-mix(in srgb, var(--brand-accent) 4%, var(--bg-muted));
   --g-active-border: color-mix(in srgb, var(--brand-accent) 20%, var(--border));
-  --md-ref-radius-card: var(--portal-radius);
-  --md-ref-radius-control: var(--portal-control-radius);
-  --md-ref-radius-pill: var(--portal-control-radius);
-  --md-ref-elevation-1: 0 1px 2px rgb(0 0 0 / 5%);
-  --md-ref-elevation-2: var(--portal-shadow);
+  --portal-action: var(--brand-accent);
+  --portal-on-action: #171C19;
+  --portal-focus: #F08A60;
 }
-.reminder-app-container .app-topbar { border-bottom: 1px solid var(--border); box-shadow: none; }
-.reminder-app-container .topbar-omnibar { border-radius: var(--portal-control-radius); background: var(--bg); }
-.reminder-app-container .nav-sidebar { box-shadow: none; border: 1px solid var(--border); border-radius: var(--portal-radius); }
-.reminder-app-container .nav-item { border-radius: 4px; }
-.reminder-app-container .nav-item.is-active { color: var(--blue-dark); background: var(--blue-tint); box-shadow: inset 3px 0 var(--brand-accent); }
-.reminder-app-container :is(.main-panel, .timeline-panel, .composer-card, .reminder-card) { border-radius: var(--portal-radius); border-color: var(--border); box-shadow: none; }
-.reminder-app-container :is(.main-panel-toolbar, .timeline-header, .tab-bar) { border-color: var(--border); }
+.reminder-app-container .app-topbar { border-bottom: 1px solid var(--g-outline-variant); box-shadow: none; }
+.reminder-app-container .topbar-omnibar { border-radius: var(--portal-control-radius); background: var(--g-background); }
+.reminder-app-container .nav-sidebar { background: var(--g-background); box-shadow: inset 0 0 0 1px var(--g-outline-variant); border: 0; border-radius: 0; }
+.reminder-app-container .nav-item { border-radius: 6px; }
+.reminder-app-container .nav-item:not(:disabled):hover { background: #f1efe8; color: #1c1b18; }
+html[data-theme="dark"] .reminder-app-container .nav-item:not(:disabled):hover { background: var(--hover); color: var(--text-primary); }
+.reminder-app-container .nav-item.is-active { color: var(--g-blue); background: var(--g-blue-light); box-shadow: inset 3px 0 var(--g-blue); }
+.reminder-app-container :is(.main-panel, .timeline-panel) { border-radius: 0; border: 0; box-shadow: inset 0 0 0 1px var(--g-outline-variant); background: var(--g-surface); }
+.reminder-app-container :is(.composer-card, .reminder-card) { border-radius: var(--portal-radius); border-color: var(--g-outline-variant); box-shadow: none; }
+.reminder-app-container :is(.main-panel-toolbar, .timeline-header, .tab-bar) { border-color: var(--g-outline-variant); background: var(--g-surface); }
 .reminder-app-container .main-panel-toolbar h2 { font-size: 19px; letter-spacing: -.025em; }
 .reminder-app-container :is(.add-reminder-btn, .btn-contained) { border-radius: var(--portal-control-radius); background: var(--portal-action); color: var(--portal-on-action); box-shadow: none; }
-.reminder-app-container :is(.add-reminder-btn, .btn-contained):hover { background: color-mix(in srgb, var(--portal-action) 88%, var(--text-primary)); box-shadow: none; transform: none; }
+.reminder-app-container :is(.add-reminder-btn, .btn-contained):hover { background: var(--g-blue-hover); box-shadow: none; transform: none; }
 .reminder-app-container :is(.tab-btn, .form-input, .form-select, .reminder-action-btn, .topbar-icon-btn) { border-radius: var(--portal-control-radius); }
-.reminder-app-container :is(.tab-btn, .reminder-status-tab).is-active { color: var(--blue-dark); }
+.reminder-app-container :is(.tab-btn, .reminder-status-tab).is-active { color: var(--g-blue); }
 .reminder-app-container .reminder-status-tab { min-height: 34px; padding: 7px 6px; font-size: 11px; }
 .reminder-app-container .reminder-type-icon { border-radius: 4px; }
 .reminder-app-container .reminder-card:hover,
-.reminder-app-container .reminder-card:focus-within { transform: none; box-shadow: inset 0 0 0 1px var(--border); }
+.reminder-app-container .reminder-card:focus-within { transform: none; background: var(--g-background); box-shadow: inset 0 0 0 1px var(--g-outline); }
+.reminder-app-container .event-chip { background: var(--g-blue-light); color: var(--g-blue); }
+.reminder-app-container .chip-dot { background: var(--g-blue); }
+.reminder-app-container .zoom-controls { background: var(--g-background); border-color: var(--g-outline-variant); }
 .reminder-app-container :is(.time-display, .tape-time, .timeline-time) { font-variant-numeric: tabular-nums; }
 .reminder-app-container :is(button, input, textarea, select):focus-visible { outline: 2px solid var(--portal-focus); outline-offset: 3px; }
 

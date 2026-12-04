@@ -3,7 +3,7 @@ import { REMINDER_TYPE, computeNextDueAt, initializeEventAnchorSchedule } from "
 import { logReminderEvent } from "../lib/reminder-telemetry.js";
 
 /** Runtime commands for a reminder card. UI components only invoke these actions. */
-export function useReminderActions({ updateReminders, recordStatsEvent, onWarning }) {
+export function useReminderActions({ updateReminders, onWarning }) {
   const triggerAnchorEvent = useCallback((reminderId) => {
     const now = Date.now();
     updateReminders((previous) => previous.map((reminder) => {
@@ -19,23 +19,21 @@ export function useReminderActions({ updateReminders, recordStatsEvent, onWarnin
       const nextIndex = (reminder.currentIndex || 0) + 1;
       if (nextIndex < reminder.steps.length) return { ...reminder, currentIndex: nextIndex };
       logReminderEvent("reminder_completed", { reminder_type: reminder.type });
-      recordStatsEvent("completed", { title: reminder.title, reminderType: reminder.type });
       return {
         ...reminder, currentIndex: 0, enabled: false, completedAt: Date.now(),
         completionCount: (Number.isInteger(reminder.completionCount) ? reminder.completionCount : 0) + 1
       };
     }));
-  }, [recordStatsEvent, updateReminders]);
+  }, [updateReminders]);
 
   const toggleStopwatch = useCallback((reminderId) => {
     updateReminders((previous) => previous.map((reminder) => {
       if (reminder.id !== reminderId || reminder.type !== REMINDER_TYPE.STOPWATCH) return reminder;
       if (!reminder.enabled) return { ...reminder, enabled: true, startedAt: Date.now() };
       const elapsed = reminder.startedAt ? Date.now() - reminder.startedAt : 0;
-      recordStatsEvent("stopwatch-session", { title: reminder.title, durationMs: elapsed });
       return { ...reminder, enabled: false, accumulatedMs: (reminder.accumulatedMs || 0) + elapsed, startedAt: null };
     }));
-  }, [recordStatsEvent, updateReminders]);
+  }, [updateReminders]);
 
   const resetStopwatch = useCallback((reminderId) => {
     updateReminders((previous) => previous.map((reminder) =>

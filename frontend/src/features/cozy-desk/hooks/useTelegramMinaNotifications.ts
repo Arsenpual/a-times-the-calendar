@@ -1,11 +1,16 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
-import type { ChatMessage, TelegramMirrorMessage } from '../types/game';
+import type {
+  ChatMessage,
+  CozyReminderDueNotification,
+  TelegramMirrorMessage,
+} from '../types/game';
 import { cozyStorageKey } from '../api/cozyApi';
 import { soundEngine } from '../lib/sound';
 
 const SEEN_TG_NOTIF_KEY = 'cozy_desk_seen_tg_notif_ids_v1';
-const MAX_SEEN_IDS = 120;
-const NOTIFICATION_TEXT_PATTERN = /^(?:🔔|⚡\s*ข่าวด่วน:|⚠️\s*แจ้งเตือน|🚨\s*แจ้งเตือน)/u;
+const MAX_SEEN_IDS = 160;
+const DUPLICATE_CONTENT_WINDOW_MS = 2 * 60 * 1000;
+const NOTIFICATION_TEXT_PATTERN = /^(?:🔔|reminder\/|⚡\s*ข่าวด่วน:|⚠️\s*แจ้งเตือน|🚨\s*แจ้งเตือน)/u;
 
 export function isTelegramSystemNotification(message: TelegramMirrorMessage): boolean {
   if (!message || typeof message.id !== 'string' || !message.id) return false;
@@ -37,6 +42,7 @@ function saveSeenNotificationIds(ids: Set<string>): void {
 
 interface UseTelegramMinaNotificationsParams {
   telegramMessages: TelegramMirrorMessage[];
+  reminderNotifications?: CozyReminderDueNotification[];
   isVisible: boolean;
   setMessages: Dispatch<SetStateAction<ChatMessage[]>>;
   showToast: (text: string, speaker?: 'player' | 'mina' | 'house') => void;
@@ -45,29 +51,73 @@ interface UseTelegramMinaNotificationsParams {
 
 export function useTelegramMinaNotifications({
   telegramMessages,
+  reminderNotifications = [],
   isVisible,
   setMessages,
   showToast,
   showMinaBubble,
 }: UseTelegramMinaNotificationsParams) {
   const seenIdsRef = useRef<Set<string> | null>(null);
-  const initializedRef = useRef(false);
+  const initializedTelegramRef = useRef(false);
 
-  useEffect(() => {
-    if (!Array.isArray(telegramMessages) || telegramMessages.length === 0) return;
-
+  const ensureSeenIds = (): Set<string> => {
     if (!seenIdsRef.current) {
       seenIdsRef.current = loadSeenNotificationIds();
     }
-    const seenIds = seenIdsRef.current;
+    return seenIdsRef.current;
+  };
+
+  const appendNotifications = (incoming: ChatMessage[], announceLive: boolean) => {
+    if (incoming.length === 0) return;
+
+    let addedMessages: ChatMessage[] = [];
+    setMessages((prev) => {
+      const existingIds = new Set(prev.map((m) => m.id));
+      const existingSystemMessages = prev.filter(
+        (m) => m.role === 'system' || m.source === 'telegram_notification' || m.source === 'system'
+      );
+
+      const fresh: ChatMessage[] = [];
+      for (const candidate of incoming) {
+        if (existingIds.has(candidate.id)) continue;
+        const isNearDuplicate = [...existingSystemMessages, ...fresh].some(
+          (existing) =>
+            existing.content.trim() === candidate.content.trim() &&
+            Math.abs(existing.createdAt - candidate.createdAt) <= DUPLICATE_CONTENT_WINDOW_MS
+        );
+        if (isNearDuplicate) continue;
+        existingIds.add(candidate.id);
+        fresh.push(candidate);
+      }
+
+      addedMessages = fresh;
+      if (fresh.length === 0) return prev;
+      return [...prev, ...fresh];
+    });
+
+    if (announceLive && isVisible && addedMessages.length > 0) {
+      const latest = addedMessages[addedMessages.length - 1];
+      const firstLine = latest.content.split('\n')[0]?.trim() || 'มีข้อความแจ้งเตือนใหม่';
+      const shortPreview = firstLine.length > 72 ? `${firstLine.slice(0, 72)}…` : firstLine;
+      soundEngine.playMessageReceived();
+      showMinaBubble('มีแจ้งเตือนใหม่เข้าในแชทแล้วครับ', 4200);
+      showToast(shortPreview, 'mina');
+    }
+  };
+
+  // 1) Mirror Telegram system notifications into Mina's chat
+  useEffect(() => {
+    if (!Array.isArray(telegramMessages) || telegramMessages.length === 0) return;
+
+    const seenIds = ensureSeenIds();
     const notifications = telegramMessages.filter(isTelegramSystemNotification);
     if (notifications.length === 0) {
-      initializedRef.current = true;
+      initializedTelegramRef.current = true;
       return;
     }
 
-    const isInitialBatch = !initializedRef.current;
-    initializedRef.current = true;
+    const isInitialBatch = !initializedTelegramRef.current;
+    initializedTelegramRef.current = true;
 
     const toAppend: ChatMessage[] = [];
     let seenChanged = false;
@@ -77,8 +127,6 @@ export function useTelegramMinaNotifications({
       seenIds.add(item.id);
       seenChanged = true;
 
-      // On the initial hydration batch, only surface unread notifications so old
-      // historical alerts do not flood Mina's chat. Live arrivals always appear.
       if (isInitialBatch && item.readAt) continue;
 
       toAppend.push({
@@ -87,32 +135,47 @@ export function useTelegramMinaNotifications({
         source: 'telegram_notification',
         content: String(item.text || '').trim(),
         mode: 'qa',
-        createdAt: typeof item.createdAt === 'number' && Number.isFinite(item.createdAt)
-          ? item.createdAt
-          : Date.now(),
+        createdAt:
+          typeof item.createdAt === 'number' && Number.isFinite(item.createdAt)
+            ? item.createdAt
+            : Date.now(),
       });
     }
 
-    if (seenChanged) {
-      saveSeenNotificationIds(seenIds);
-    }
-
-    if (toAppend.length === 0) return;
-
-    setMessages((prev) => {
-      const existingIds = new Set(prev.map((m) => m.id));
-      const fresh = toAppend.filter((m) => !existingIds.has(m.id));
-      if (fresh.length === 0) return prev;
-      return [...prev, ...fresh];
-    });
-
-    if (isVisible) {
-      const latest = toAppend[toAppend.length - 1];
-      const firstLine = latest.content.split('\n')[0]?.trim() || 'มีข้อความแจ้งเตือนจาก Telegram';
-      const shortPreview = firstLine.length > 72 ? `${firstLine.slice(0, 72)}…` : firstLine;
-      soundEngine.playMessageReceived();
-      showMinaBubble('มีแจ้งเตือนจาก Telegram เข้าในแชทแล้วครับ', 4200);
-      showToast(shortPreview, 'mina');
-    }
+    if (seenChanged) saveSeenNotificationIds(seenIds);
+    appendNotifications(toAppend, !isInitialBatch);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isVisible, setMessages, showMinaBubble, showToast, telegramMessages]);
+
+  // 2) Mirror ALL due Reminder notifications immediately (including reminders without a Cozy Desk room)
+  useEffect(() => {
+    if (!Array.isArray(reminderNotifications) || reminderNotifications.length === 0) return;
+
+    const seenIds = ensureSeenIds();
+    const toAppend: ChatMessage[] = [];
+    let seenChanged = false;
+
+    for (const item of reminderNotifications) {
+      if (!item?.id || !item.text?.trim()) continue;
+      if (seenIds.has(item.id)) continue;
+      seenIds.add(item.id);
+      seenChanged = true;
+
+      toAppend.push({
+        id: `tg-notif-${item.id}`,
+        role: 'system',
+        source: 'telegram_notification',
+        content: item.text.trim(),
+        mode: 'qa',
+        createdAt:
+          typeof item.createdAt === 'number' && Number.isFinite(item.createdAt)
+            ? item.createdAt
+            : Date.now(),
+      });
+    }
+
+    if (seenChanged) saveSeenNotificationIds(seenIds);
+    appendNotifications(toAppend, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isVisible, reminderNotifications, setMessages, showMinaBubble, showToast]);
 }

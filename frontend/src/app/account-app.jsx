@@ -59,7 +59,6 @@ const PRIVACY_POLICY_URL = `${import.meta.env.BASE_URL}privacy.html`;
 // Reset all feature state and effect subscriptions when the Firebase identity
 // changes. Mode switches keep this boundary mounted so reminder timers continue.
 export default function AccountApp({ auth }) {
-  const [reminderHeaderTarget, setReminderHeaderTarget] = useState(null);
   const [aiHeaderTarget, setAiHeaderTarget] = useState(null);
   const [cozyReminderBridge, setCozyReminderBridge] = useState(null);
   const firestoreQuota = useFirestoreQuotaStatus();
@@ -280,7 +279,6 @@ export default function AccountApp({ auth }) {
         navigationExpanded={navigationExpanded}
         onToggleNavigation={() => setNavigationExpanded((expanded) => !expanded)}
         firebaseUser={firebaseUser}
-        reminderHeaderRef={setReminderHeaderTarget}
         aiHeaderRef={setAiHeaderTarget}
         mode={mode}
         setMode={setMode}
@@ -322,7 +320,13 @@ export default function AccountApp({ auth }) {
 
   return (
     <div className={`app app--${mode}${isActivityReading ? " is-reading" : ""}`}>
-      {!headerInSummary && mode !== "cozy" && appHeader}
+      {!headerInSummary && mode !== "cozy" && (
+        mode === "reminder" ? (
+          <section className="activity-summary-hero is-day" aria-label="ส่วนหัว Reminder">
+            <div className="activity-summary-hero-header">{appHeader}</div>
+          </section>
+        ) : appHeader
+      )}
 
       {firebaseUser && <AnnouncementTicker message={announcement.message} config={announcement.config} />}
 
@@ -364,7 +368,7 @@ export default function AccountApp({ auth }) {
           unreadCount={telegramChat.unreadCount}
           onSyncGoogleCalendar={handleManualCalendarSync}
           googleCalendarSyncing={loading}
-          hideModeSwitch={mode === "activity"}
+          hideModeSwitch={mode === "activity" || mode === "reminder"}
         />}
       <main className="app-main" id="app-workspace-content">
         {firebaseUser && (
@@ -376,7 +380,6 @@ export default function AccountApp({ auth }) {
           // continue while this browser tab remains open.
           <div className="reminder-mode-runtime" hidden={mode !== "reminder"} aria-hidden={mode !== "reminder"}>
             <ReminderMode
-              headerTarget={reminderHeaderTarget}
               calendarAccessToken={calendarAccessToken}
               onReauthRequired={setCalendarAccessToken}
               archivedActivityIds={archivedActivityIds}
