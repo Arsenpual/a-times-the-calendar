@@ -71,7 +71,13 @@ export interface CozyDeskAppProps {
   categories?: ActivityModeCategory[];
   activityCategoryMap?: Record<string, string>;
   calendarAccessToken?: string | null;
+  telegramConnected?: boolean;
   telegramMessages?: TelegramMirrorMessage[];
+  telegramUnreadCount?: number;
+  telegramError?: string;
+  onSendTelegramMessage?: (text: string) => Promise<void>;
+  onClearTelegramMessages?: () => Promise<void>;
+  onMarkTelegramRead?: () => Promise<void>;
   cozyActivityAssistantBridge?: CozyActivityAssistantBridge | null;
   onSwitchToActivityMode?: () => void;
   cozyReminderBridge?: CozyReminderBridge | null;
@@ -88,7 +94,13 @@ export default function CozyDeskApp({
   categories,
   activityCategoryMap,
   calendarAccessToken = null,
+  telegramConnected = false,
   telegramMessages = [],
+  telegramUnreadCount = 0,
+  telegramError = '',
+  onSendTelegramMessage,
+  onClearTelegramMessages,
+  onMarkTelegramRead,
   cozyActivityAssistantBridge = null,
   onSwitchToActivityMode,
   cozyReminderBridge = null,
@@ -625,6 +637,13 @@ export default function CozyDeskApp({
               }}
               onOpenActivityDraftForm={cozyActivityAssistantBridge?.openActivityDraftForm}
               onConfirmActivityPlan={cozyActivityAssistantBridge?.confirmActivityPlan}
+              telegramConnected={telegramConnected}
+              telegramMessages={telegramMessages}
+              telegramUnreadCount={telegramUnreadCount}
+              telegramError={telegramError}
+              onSendTelegramMessage={onSendTelegramMessage}
+              onClearTelegramMessages={onClearTelegramMessages}
+              onMarkTelegramRead={onMarkTelegramRead}
               onOpenPinboard={() => {
                 soundEngine.playInteract();
                 setIsPinboardOpen(true);

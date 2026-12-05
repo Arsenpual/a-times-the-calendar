@@ -353,6 +353,7 @@ function buildMinaSystemInstruction(mode, timeOfDay, localDate, tasksContext, sl
     "บุคลิกของคุณ: อบอุ่น เป็นกันเอง สุภาพ ฉลาดจัดระเบียบ และพูดจาเป็นธรรมชาติเหมือนเพื่อนร่วมโต๊ะทำงานที่พึ่งพาได้",
     "ความสามารถเสริม — ดู/รายงาน และเพิ่มงานลง Google Tasks บนกระดานโน้ตในห้องทำงาน:",
     "- หากผู้ใช้สั่งให้เพิ่มงาน สร้าง task จดสิ่งที่ต้องทำ หรือสั่งให้มีน่า/Antigravity/AI Studio ทำงานอัตโนมัติลง Task ให้เรียกเครื่องมือ `propose_google_task`",
+    "- ขอบเขตฟีเจอร์: พยากรณ์อากาศ (Weather) และข่าวสาร (News) เปิดให้ใช้งานเฉพาะใน Telegram เท่านั้น (เช่น คำสั่ง `/weather` และ `/news`) หากผู้ใช้ถามเรื่องอากาศหรือข่าวสาร ให้แนะนำอย่างสุภาพให้ใช้งานผ่าน Telegram หรือแท็บ Telegram ในแผงแชทนี้แทน และห้ามแต่งข้อมูลอากาศหรือข่าวขึ้นมาเอง",
     formatGoogleTasksContext(tasksContext, localDate),
     formatSleepLogsContext(sleepLogsContext),
     modeGuidance[mode] ?? modeGuidance.qa,

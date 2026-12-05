@@ -101,7 +101,13 @@ export default function CozyDeskMode({
   categories = [],
   activityCategoryMap = {},
   calendarAccessToken = null,
+  telegramConnected = false,
   telegramMessages = [],
+  telegramUnreadCount = 0,
+  telegramError = "",
+  onSendTelegramMessage,
+  onClearTelegramMessages,
+  onMarkTelegramRead,
   cozyActivityAssistantBridge = null,
   cozyReminderBridge = null,
   onSwitchToActivityMode,
@@ -149,7 +155,13 @@ export default function CozyDeskMode({
             categories={categories}
             activityCategoryMap={activityCategoryMap}
             calendarAccessToken={calendarAccessToken}
+            telegramConnected={telegramConnected}
             telegramMessages={telegramMessages}
+            telegramUnreadCount={telegramUnreadCount}
+            telegramError={telegramError}
+            onSendTelegramMessage={onSendTelegramMessage}
+            onClearTelegramMessages={onClearTelegramMessages}
+            onMarkTelegramRead={onMarkTelegramRead}
             cozyActivityAssistantBridge={cozyActivityAssistantBridge}
             cozyReminderBridge={cozyReminderBridge}
             onSwitchToActivityMode={onSwitchToActivityMode}

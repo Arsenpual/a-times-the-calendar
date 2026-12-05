@@ -5,6 +5,7 @@ import {
   StructuredResponse,
 } from './WorkspaceSubcomponents';
 import { MinaActivityDraftCard } from './MinaActivityDraftCard';
+import { MinaTelegramChatTab } from './MinaTelegramChatTab';
 import { useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
@@ -27,6 +28,7 @@ import type {
   CozyActivityDraft,
   SavedDraft,
   TaskAssistantId,
+  TelegramMirrorMessage,
   WorkMode,
 } from '../types/game';
 import { ASSETS } from '../types/game';
@@ -65,6 +67,13 @@ interface WorkspacePanelProps {
   onSaveToDrive?: (payload: { content: string; title?: string; assistantName: string }) => void;
   onOpenActivityDraftForm?: (draft: CozyActivityDraft) => void;
   onConfirmActivityPlan?: (drafts: CozyActivityDraft[]) => Promise<unknown>;
+  telegramConnected?: boolean;
+  telegramMessages?: TelegramMirrorMessage[];
+  telegramUnreadCount?: number;
+  telegramError?: string;
+  onSendTelegramMessage?: (text: string) => Promise<void>;
+  onClearTelegramMessages?: () => Promise<void>;
+  onMarkTelegramRead?: () => Promise<void>;
   onOpenPinboard: () => void;
   onCloseWorkspace: () => void;
 }
@@ -124,10 +133,17 @@ export function WorkspacePanel({
   onSaveToDrive,
   onOpenActivityDraftForm,
   onConfirmActivityPlan,
+  telegramConnected = false,
+  telegramMessages = [],
+  telegramUnreadCount = 0,
+  telegramError = '',
+  onSendTelegramMessage,
+  onClearTelegramMessages,
+  onMarkTelegramRead,
   onOpenPinboard,
   onCloseWorkspace,
 }: WorkspacePanelProps) {
-  const [activeTab, setActiveTab] = useState<'chat' | 'drafts'>('chat');
+  const [activeTab, setActiveTab] = useState<'chat' | 'telegram' | 'drafts'>('chat');
   const [input, setInput] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
@@ -270,6 +286,22 @@ export function WorkspacePanel({
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab('telegram')}
+            className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors duration-150 ${
+              activeTab === 'telegram'
+                ? 'bg-[#FAF6F0] text-[#29221D] shadow-xs'
+                : 'text-[#6E6258] hover:text-[#29221D]'
+            }`}
+          >
+            <span>Telegram</span>
+            {telegramUnreadCount > 0 && (
+              <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D97736] px-1 text-[10px] font-bold tabular-nums text-white">
+                {telegramUnreadCount > 99 ? '99+' : telegramUnreadCount}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab('drafts')}
             className={`cursor-pointer whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold tabular-nums transition-colors duration-150 ${
               activeTab === 'drafts'
@@ -277,7 +309,7 @@ export function WorkspacePanel({
                 : 'text-[#6E6258] hover:text-[#29221D]'
             }`}
           >
-            คลังฉบับร่าง ({drafts.length})
+            ฉบับร่าง ({drafts.length})
           </button>
         </div>
 
@@ -608,6 +640,16 @@ export function WorkspacePanel({
             </p>
           </form>
         </>
+      ) : activeTab === 'telegram' ? (
+        <MinaTelegramChatTab
+          connected={telegramConnected}
+          messages={telegramMessages}
+          unreadCount={telegramUnreadCount}
+          error={telegramError}
+          onSendMessage={onSendTelegramMessage}
+          onClearMessages={onClearTelegramMessages}
+          onMarkRead={onMarkTelegramRead}
+        />
       ) : (
         /* Saved Drafts Vault Tab */
         <div className="cozy-scroll flex-1 space-y-3 overflow-y-auto p-5">

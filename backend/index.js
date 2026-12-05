@@ -20,7 +20,6 @@ const telegramRouter = require("./routes/telegram.js");
 const { telegramFetch } = require("./lib/telegram-fetch.js");
 const announcementRouter = require("./routes/announcement.js");
 const aiActivityDraftRouter = require("./routes/ai-activity-draft.js");
-const { createAiWeatherPlanRouter } = require("./routes/ai-weather-plan.js");
 const assistantPreferencesRouter = require("./routes/assistant-preferences.js");
 const { createDataLabExportRouter } = require("./routes/data-lab-export.js");
 const cozyDeskRouter = require("./routes/cozy-desk.js");
@@ -226,7 +225,8 @@ const aiLimiter = rateLimit({
     });
   }
 });
-app.use("/api/ai", requireAuth, aiLimiter, aiActivityDraftRouter, createAiWeatherPlanRouter());
+// Weather forecasting (/weather) and news (/news) are Telegram-only features.
+app.use("/api/ai", requireAuth, aiLimiter, aiActivityDraftRouter);
 // Telegram ไม่มี Firebase token; ยืนยันด้วย secret header ที่ setWebhook
 // กำหนดไว้แทน จึงต้องประกาศก่อน 404 handler.
 app.post("/api/telegram/webhook", telegramWebhookLimiter, telegramRouter.webhook);

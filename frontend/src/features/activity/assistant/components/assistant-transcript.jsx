@@ -7,7 +7,6 @@ const TOOL_RESULT_TITLES = {
   calendar: "ผลการอ่านปฏิทิน",
   scheduling: "ช่วงเวลาว่างที่ตรวจพบ",
   planning: "ผลการวางแผน",
-  weather: "อากาศกับกิจกรรม",
 };
 function replaceLocalDateTime(value, part, next) {
   if (typeof value !== "string" || !next) return value;
@@ -208,7 +207,7 @@ export default function AssistantTranscript({ presentation, guidedActivity, rail
       <p
         className={`activity-ai-message is-assistant is-thinking${pendingSource === "ai" ? " is-ai-turn" : ""}`}
       >
-        {pendingSource === "weather" ? "กำลังดึงข้อมูลอากาศและหาช่วงเวลา…" : pendingSource === "knowledge" ? "กำลังค้นหาคำตอบ…" : pendingSource === "ai"
+        {pendingSource === "knowledge" ? "กำลังค้นหาคำตอบ…" : pendingSource === "ai"
           ? "กำลังให้ AI ช่วยคิดรายละเอียด…"
           : "กำลังสร้างร่างกิจกรรม…"}
       </p>

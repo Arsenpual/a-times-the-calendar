@@ -3,9 +3,7 @@ import { toDateInputValue } from "../../../../shared/lib/date-utils.js";
 import { normalizeActivityId } from "../../../../shared/lib/id-utils.js";
 import { fetchActivities } from "../../../../shared/api/google-calendar.js";
 import { fetchDailySummary } from "../../api/summary.js";
-import { fetchWeatherPlan } from "../api/activity-assistant-api.js";
 import { collectPreferenceCorrections } from "../lib/preference-corrections.js";
-import { assertWeatherDraftCurrent } from "../lib/weather-slot-validation.js";
 
 /**
  * Owns the bridge between Activity Mode, Google Calendar saves, and the
@@ -101,11 +99,6 @@ export function useAssistantActivityActions({
   }, [setActivityAssistantOpen]);
 
   const saveActivityWithAssistantLearning = useCallback(async (payload) => {
-    await assertWeatherDraftCurrent({
-      validation: payload.weatherValidation,
-      activityBody: payload.activityBody,
-      fetchPlan: fetchWeatherPlan
-    });
     const saved = await handleSaveActivity(payload);
     const corrections = collectPreferenceCorrections(payload);
     // Preference learning is never allowed to make a Calendar save look as if

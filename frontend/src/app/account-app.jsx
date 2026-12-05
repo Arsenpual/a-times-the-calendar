@@ -446,7 +446,13 @@ export default function AccountApp({ auth }) {
             categories={categories}
             activityCategoryMap={displayedActivityCategoryMap}
             calendarAccessToken={calendarAccessToken}
+            telegramConnected={telegramIntegration.telegramConnection.isConnected}
             telegramMessages={telegramChat.messages}
+            telegramUnreadCount={telegramChat.unreadCount}
+            telegramError={telegramChat.error}
+            onSendTelegramMessage={telegramChat.sendChatMessage}
+            onClearTelegramMessages={telegramChat.clearChatMessages}
+            onMarkTelegramRead={telegramChat.markTelegramChatRead}
             cozyActivityAssistantBridge={cozyActivityAssistantBridge}
             cozyReminderBridge={cozyReminderBridge}
             onSwitchToActivityMode={() => setMode("activity")}
