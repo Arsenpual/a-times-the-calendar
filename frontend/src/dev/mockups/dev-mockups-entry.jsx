@@ -5,10 +5,19 @@ import "./activity-mode-mockup-support.css";
 const MOCKUP_LABELS = {
   "login-concept-2-cozy-desk-mockup": "Login · Concept 2 (Cozy Desk)",
   "login-concept-5-bento-mockup": "Login · Concept 5 (Bento Gateway)",
+  "activity-mode-activity-popup-mockup": "Activity · Popup Menu",
+  "activity-mode-add-activity-hybrid-mockup": "Activity · Add Activity (Hybrid)",
+  "cozy-desk-workspace-drawer-mockup": "Cozy Desk · Workspace Drawer",
+  "reminder-mode-add-reminder-mockup": "Reminder · Add Reminder",
 };
 
 const ACTIVITY_MODE_MOCKUPS = Object.entries(
-  import.meta.glob(["./**/activity-mode-*-mockup.jsx", "./**/login-*-mockup.jsx"])
+  import.meta.glob([
+    "./**/activity-mode-*-mockup.jsx",
+    "./**/login-*-mockup.jsx",
+    "./**/cozy-desk-*-mockup.jsx",
+    "./**/reminder-mode-*-mockup.jsx",
+  ])
 )
   .map(([path, loadModule]) => {
     const id = (path.split("/").pop() || "mockup.jsx").replace(/\.jsx$/, "");
@@ -78,6 +87,50 @@ export function useDevMockupShortcut() {
       if (event.code === "Digit5") {
         event.preventDefault();
         navigateInTab("login-concept-5-bento-mockup");
+        return;
+      }
+
+      if (event.code === "KeyP") {
+        event.preventDefault();
+        const currentMockup = new URLSearchParams(window.location.search).get("mockup");
+        if (isDevMockupRequest() && currentMockup === "activity-mode-activity-popup-mockup") {
+          navigateInTab(null);
+        } else {
+          navigateInTab("activity-mode-activity-popup-mockup");
+        }
+        return;
+      }
+
+      if (event.code === "KeyA") {
+        event.preventDefault();
+        const currentMockup = new URLSearchParams(window.location.search).get("mockup");
+        if (isDevMockupRequest() && currentMockup === "activity-mode-add-activity-hybrid-mockup") {
+          navigateInTab(null);
+        } else {
+          navigateInTab("activity-mode-add-activity-hybrid-mockup");
+        }
+        return;
+      }
+
+      if (event.code === "KeyC") {
+        event.preventDefault();
+        const currentMockup = new URLSearchParams(window.location.search).get("mockup");
+        if (isDevMockupRequest() && currentMockup === "cozy-desk-workspace-drawer-mockup") {
+          navigateInTab(null);
+        } else {
+          navigateInTab("cozy-desk-workspace-drawer-mockup");
+        }
+        return;
+      }
+
+      if (event.code === "KeyR") {
+        event.preventDefault();
+        const currentMockup = new URLSearchParams(window.location.search).get("mockup");
+        if (isDevMockupRequest() && currentMockup === "reminder-mode-add-reminder-mockup") {
+          navigateInTab(null);
+        } else {
+          navigateInTab("reminder-mode-add-reminder-mockup");
+        }
         return;
       }
 
