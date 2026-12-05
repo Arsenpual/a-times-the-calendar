@@ -79,5 +79,11 @@ export function getProductKnowledgeRootQuestions() {
 }
 
 export function getProductKnowledgeFollowUps(question) {
-  return PRODUCT_KNOWLEDGE_FOLLOW_UPS[String(question || "").trim().toLowerCase()] || [];
+  const normalized = String(question || "").trim().toLowerCase();
+  if (!normalized) return [];
+  return (
+    PRODUCT_KNOWLEDGE_FOLLOW_UPS[normalized] ||
+    PRODUCT_KNOWLEDGE_FOLLOW_UPS[`${normalized.replace(/\?+$/, "")}?`] ||
+    []
+  );
 }

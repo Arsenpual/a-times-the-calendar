@@ -1274,6 +1274,116 @@ test("Cozy Desk /sleep/extract falls back across models on 429 and avoids redund
   }
 });
 
+test("Cozy Desk Mina chat reuses MR.Zettascale keyword detection without calling Gemini or consuming quota, while preserving Mina domains", async () => {
+  let geminiCalls = 0;
+  let globalClaimCalls = 0;
+
+  const srv = await createTestServer({
+    env: {
+      GEMINI_API_KEY: "test-key",
+      GEMINI_CHAT_DEVELOPER_UIDS: "dev-user",
+    },
+    claimGlobalAiUsage: async () => {
+      globalClaimCalls += 1;
+      return { status: "claimed" };
+    },
+    generateContent: async () => {
+      geminiCalls += 1;
+      return {
+        candidates: [{ content: { parts: [{ text: "คำตอบจาก Gemini สำหรับมีน่า" }] } }],
+        usageMetadata: { totalTokenCount: 42 },
+      };
+    },
+  });
+
+  try {
+    const publicHeaders = {
+      "Content-Type": "application/json",
+      "x-test-user": "public-user",
+      "x-forwarded-host": "times-the-calendar.web.app",
+      "x-forwarded-for": "203.0.113.10",
+    };
+
+    // 1. Exact/reviewed keyword question works even for non-developer on public host with 0 Gemini calls
+    const dataLabRes = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/chat`, {
+      method: "POST",
+      headers: publicHeaders,
+      body: JSON.stringify({
+        messages: [{ role: "user", content: "Data Lab คืออะไร" }],
+        mode: "qa",
+      }),
+    });
+    assert.equal(dataLabRes.status, 200);
+    const dataLabSse = await dataLabRes.text();
+    assert.match(dataLabSse, /"type":"meta","source":"knowledge","matchedQuestion":"Data Lab คืออะไร\?"/);
+    assert.match(dataLabSse, /เครื่องมือ Python/);
+    assert.match(dataLabSse, /"type":"usage","tokensUsed":0/);
+    assert.match(dataLabSse, /"type":"done"/);
+    assert.equal(geminiCalls, 0);
+    assert.equal(globalClaimCalls, 0);
+
+    // 2. General keyword match ("buffer ของ reminder") also bypasses Gemini
+    const bufferRes = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user": "alice" },
+      body: JSON.stringify({
+        messages: [{ role: "user", content: "buffer ของ reminder ทำงานยังไง" }],
+        mode: "qa",
+      }),
+    });
+    assert.equal(bufferRes.status, 200);
+    const bufferSse = await bufferRes.text();
+    assert.match(bufferSse, /"type":"meta","source":"knowledge"/);
+    assert.match(bufferSse, /Countdown/);
+    assert.equal(geminiCalls, 0);
+
+    // 3. Sleep-log question containing "ข้อมูล" must NOT be hijacked by broad FAQ keyword
+    const sleepRes = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user": "alice" },
+      body: JSON.stringify({
+        messages: [{ role: "user", content: "ช่วยสรุปข้อมูลการนอนของฉันหน่อย" }],
+        mode: "qa",
+      }),
+    });
+    assert.equal(sleepRes.status, 200);
+    const sleepSse = await sleepRes.text();
+    assert.doesNotMatch(sleepSse, /"source":"knowledge"/);
+    assert.match(sleepSse, /คำตอบจาก Gemini สำหรับมีน่า/);
+    assert.equal(geminiCalls, 1);
+
+    // 4. Google Tasks question containing "ซิงก์" & "ข้อมูล" must NOT be hijacked by broad FAQ keyword
+    const tasksRes = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user": "alice" },
+      body: JSON.stringify({
+        messages: [{ role: "user", content: "ช่วยซิงก์ข้อมูล Google Tasks ให้หน่อย" }],
+        mode: "qa",
+      }),
+    });
+    assert.equal(tasksRes.status, 200);
+    const tasksSse = await tasksRes.text();
+    assert.doesNotMatch(tasksSse, /"source":"knowledge"/);
+    assert.match(tasksSse, /คำตอบจาก Gemini สำหรับมีน่า/);
+    assert.equal(geminiCalls, 2);
+
+    // 5. Non-keyword prompt from non-developer on public host still enforces Option A DEVELOPER_ONLY
+    const blockedRes = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/chat`, {
+      method: "POST",
+      headers: publicHeaders,
+      body: JSON.stringify({
+        messages: [{ role: "user", content: "ช่วยเขียนอีเมลลางานให้หน่อย" }],
+        mode: "qa",
+      }),
+    });
+    assert.equal(blockedRes.status, 403);
+    assert.equal((await blockedRes.json()).code, "DEVELOPER_ONLY");
+    assert.equal(geminiCalls, 2);
+  } finally {
+    await srv.close();
+  }
+});
+
 
 
 

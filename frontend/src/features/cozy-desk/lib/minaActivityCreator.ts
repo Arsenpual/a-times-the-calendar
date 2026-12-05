@@ -5,6 +5,7 @@ import type {
   CozyActivityAssistantBridge,
   CozyActivityDraft,
 } from '../types/game';
+import { getCozyKnowledgeFollowUps } from '../api/productKnowledgeApi';
 import { soundEngine } from './sound';
 
 function isValidActivityDraft(draft: CozyActivityDraft | null | undefined): draft is CozyActivityDraft {
@@ -66,15 +67,22 @@ export async function executeMinaActivityCreation({
         ? `เตรียมร่างกิจกรรม "${readyDraft.title}" ให้แล้วครับ ตรวจสอบและกดบันทึกในฟอร์มได้เลย`
         : 'รับทราบครับ บอกรายละเอียดวันเวลาเพิ่มเติมได้เลยนะครับ');
 
+    const isKnowledgeReply = result.source === 'knowledge';
+    const followUpQuestions = isKnowledgeReply ? getCozyKnowledgeFollowUps(text) : [];
+    const lastUserMsgId = [...history].reverse().find((m) => m.role === 'user')?.id;
+
     setMessages((prev) => [
-      ...prev,
+      ...(isKnowledgeReply && lastUserMsgId
+        ? prev.map((m) => (m.id === lastUserMsgId ? { ...m, source: 'knowledge' as const } : m))
+        : prev),
       {
         id: `assistant-activity-${Date.now()}`,
         role: 'assistant',
         content: replyText,
         mode: 'activity',
         createdAt: Date.now(),
-        source: result.source === 'deterministic' || result.source === 'knowledge' ? 'knowledge' : 'ai',
+        source: result.source === 'deterministic' || isKnowledgeReply ? 'knowledge' : 'ai',
+        ...(followUpQuestions.length ? { followUpQuestions } : {}),
         ...(readyDraft ? { activityDraft: readyDraft } : {}),
         ...(scheduleOptions.length > 0 ? { activityScheduleOptions: scheduleOptions } : {}),
         ...(planDrafts.length > 0 ? { activityPlanDrafts: planDrafts } : {}),

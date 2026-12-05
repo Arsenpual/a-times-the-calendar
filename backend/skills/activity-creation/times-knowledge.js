@@ -136,13 +136,18 @@ const TOPICS = [
   { keywords: ["times คืออะไร", "t.i.m.e.s คืออะไร", "t.i.m.e.s. คืออะไร", "แอปนี้", "โปรแกรมนี้"], answer: "T.i.M.E.S. ย่อมาจาก “Task Interactive & Management Efficiency Intelligent System” เป็นระบบจัดการและวางแผนเวลาที่ช่วยให้คุณจัดการ Task, Activity และเวลาในชีวิตประจำวันครับ ไม่ได้ทำหน้าที่เป็นเพียงปฏิทิน แต่เชื่อมโยงการวางแผนกิจกรรม การแจ้งเตือน และการจัดการเวลาเข้าด้วยกัน\n\nภายในมี Activity Mode สำหรับวางแผนกิจกรรมตามช่วงเวลา และ Reminder Mode สำหรับติดตามหรือแจ้งเตือนสิ่งที่ต้องทำ เชื่อมต่อ Google Calendar เพื่อจัดการกิจกรรม และเชื่อม Telegram เพื่อรับการแจ้งเตือนได้\n\nข้อมูลหลักแยกตามบัญชีผู้ใช้ใน Firestore จึงซิงก์การเพิ่ม แก้ไข และลบไปยังอุปกรณ์ที่ลงชื่อเข้าใช้บัญชีเดียวกันเมื่อออนไลน์ ส่วนประวัติแชต MR.Zettascale และร่างที่ยังไม่ยืนยันจะเก็บในเบราว์เซอร์ของเครื่องนั้นเพื่อไม่ใช้ cloud โดยไม่จำเป็น\n\nMR.Zettascale ช่วยทำความเข้าใจคำขอและเปลี่ยนให้เป็นแผนที่คุณตรวจสอบ แก้ไข และยืนยันก่อนนำไปใช้จริง เป้าหมายของ T.i.M.E.S. คือช่วยให้คุณไม่ได้เพียง “บันทึกว่าเวลาจะทำอะไร” แต่สามารถมองเห็น เข้าใจ และจัดการเวลาของตัวเองได้อย่างเป็นระบบ\n\nหากต้องการดูรายละเอียดต่อ เลือกหัวข้อ Activity Mode, Reminder Mode หรือการซิงก์ข้อมูลและ Google Calendar ได้เลยครับ" }
 ];
 
-function answerTimesQuestion(input) {
+function matchTimesQuestion(input) {
   const text = String(input || "").toLowerCase().trim();
+  if (!text) return null;
   const exact = TOPICS.find((topic) => topic.question?.toLowerCase().replace(/\?$/, "") === text.replace(/\?$/, ""));
-  if (exact) return exact.answer;
-  if (!text || /สร้าง|เพิ่ม|นัดหมาย|วางกิจกรรม|กำหนดเวลา/.test(text)) return null;
+  if (exact) return { answer: exact.answer, question: exact.question || null };
+  if (/สร้าง|เพิ่ม|นัดหมาย|วางกิจกรรม|กำหนดเวลา/.test(text)) return null;
   const topic = TOPICS.find(({ keywords }) => keywords.some((keyword) => text.includes(keyword)));
-  return topic?.answer || null;
+  return topic ? { answer: topic.answer, question: topic.question || null } : null;
 }
 
-module.exports = { TEXT, answerTimesQuestion, TOPICS };
+function answerTimesQuestion(input) {
+  return matchTimesQuestion(input)?.answer || null;
+}
+
+module.exports = { TEXT, answerTimesQuestion, matchTimesQuestion, TOPICS };

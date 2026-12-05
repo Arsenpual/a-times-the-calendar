@@ -19,6 +19,29 @@ export function getCozyKnowledgeFollowUps(question: string): string[] {
   return getProductKnowledgeFollowUps(question);
 }
 
+export function applyMinaKnowledgeMeta(
+  prev: ChatMessage[],
+  assistantMsgId: string,
+  userMsgId: string | undefined,
+  matchedQuestion: string | undefined,
+  fallbackText: string
+): ChatMessage[] {
+  const followUpQuestions = getCozyKnowledgeFollowUps(matchedQuestion || fallbackText);
+  return prev.map((m) => {
+    if (m.id === assistantMsgId) {
+      return {
+        ...m,
+        source: 'knowledge' as const,
+        ...(followUpQuestions.length ? { followUpQuestions } : {}),
+      };
+    }
+    if (userMsgId && m.id === userMsgId) {
+      return { ...m, source: 'knowledge' as const };
+    }
+    return m;
+  });
+}
+
 export async function fetchCozyProductKnowledge(
   text: string,
   signal?: AbortSignal

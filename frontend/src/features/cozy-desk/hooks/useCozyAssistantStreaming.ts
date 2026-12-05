@@ -5,7 +5,7 @@ import { buildMinaTaskNotes } from '../lib/minaTaskScheduler';
 import { soundEngine } from '../lib/sound';
 import { createTask, fetchAllTaskListsWithTasks, GoogleTasksApiError } from '../api/tasksApi';
 import { cozyApiFetch } from '../api/cozyApi';
-import { executeMinaGeneralQuestion } from '../api/productKnowledgeApi';
+import { applyMinaKnowledgeMeta, executeMinaGeneralQuestion } from '../api/productKnowledgeApi';
 import { executeMinaActivityCreation } from '../lib/minaActivityCreator';
 import { summarizeMinaTask } from '../lib/cozyDeskDefaults';
 
@@ -404,24 +404,20 @@ export function useCozyAssistantStreaming(ctx: any) {
             if (!dataLine) continue;
 
             const parsed = JSON.parse(dataLine.slice(6)) as {
-              type: 'chunk' | 'done' | 'error' | 'task_proposal' | 'usage';
+              type: 'chunk' | 'done' | 'error' | 'task_proposal' | 'usage' | 'meta';
               text?: string;
               error?: string;
-              task?: {
-                title: string;
-                notes?: string;
-                dueDate?: string;
-                assignToMina?: boolean;
-                assistantId?: TaskAssistantId;
-                scheduledTime?: string;
-              };
+              source?: 'ai' | 'knowledge';
+              matchedQuestion?: string;
+              task?: { title: string; notes?: string; dueDate?: string; assignToMina?: boolean; assistantId?: TaskAssistantId; scheduledTime?: string };
             };
 
-            if (parsed.type === 'error') {
-              throw new Error(parsed.error || 'เกิดข้อผิดพลาดระหว่างรับคำตอบจาก Gemini API');
-            }
-
-            if (parsed.type === 'usage') {
+            if (parsed.type === 'error') throw new Error(parsed.error || 'เกิดข้อผิดพลาดระหว่างรับคำตอบจาก Gemini API');
+            if (parsed.type === 'usage') continue;
+            if (parsed.type === 'meta' && parsed.source === 'knowledge') {
+              setMessages((prev) =>
+                applyMinaKnowledgeMeta(prev, assistantMsgId, latestUserMessage?.id, parsed.matchedQuestion, latestUserMessage?.content || '')
+              );
               continue;
             }
 

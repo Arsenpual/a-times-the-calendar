@@ -51,8 +51,25 @@ const {
   buildMinaSystemInstruction,
 } = require("../lib/cozy-desk-prompts.js");
 const { isValidFirestoreDocId } = require("../lib/validation.js");
+const { matchTimesQuestion } = require("../skills/activity-creation/times-knowledge.js");
 
 const MAX_SLEEP_IMAGE_BASE64_LENGTH = 5_500_000; // ~4 MB decoded image max
+const MINA_DOMAIN_OVERRIDE_PATTERN =
+  /google\s*tasks?|pinboard|กระดานโน้ต|งานค้าง|มอบหมาย|สั่งให้มีน่า|การนอน|นอนหลับ|sleep\s*log|sleep\s*score|huawei\s*health/i;
+
+function matchMinaProductKnowledge(text, matchKnowledgeFn) {
+  const cleanText = String(text || "").trim();
+  if (!cleanText || typeof matchKnowledgeFn !== "function") return null;
+  const matched = matchKnowledgeFn(cleanText);
+  if (!matched || !matched.answer) return null;
+  const isExactReviewedQuestion =
+    Boolean(matched.question) &&
+    matched.question.toLowerCase().replace(/\?$/, "") === cleanText.toLowerCase().replace(/\?$/, "");
+  if (!isExactReviewedQuestion && MINA_DOMAIN_OVERRIDE_PATTERN.test(cleanText)) {
+    return null;
+  }
+  return matched;
+}
 
 function shouldSkipFallbackRetry(err) {
   const classified = classifyGeminiError(err);
@@ -69,6 +86,7 @@ function createCozyDeskRouter({
   generateContentStream,
   sleepLogsCol = (...args) => require("../lib/firestore-db.js").cozySleepLogsCol(...args),
   claimGlobalAiUsage,
+  matchKnowledge = matchTimesQuestion,
   env = process.env,
   aiRateLimitMax = 25,
   aiRateLimitWindowMs = 15 * 60 * 1000,
@@ -1159,7 +1177,7 @@ function createCozyDeskRouter({
     }
   });
 
-  router.post("/assistant/chat", requireCozyAiAccess, cozyAiLimiter, async (req, res) => {
+  router.post("/assistant/chat", cozyAiLimiter, async (req, res, next) => {
     const body = req.body ?? {};
     const mode = body.mode === "brainstorm" || body.mode === "draft" ? body.mode : "qa";
     const timeOfDay = body.timeOfDay === "morning" || body.timeOfDay === "evening" ? body.timeOfDay : "afternoon";
@@ -1171,6 +1189,40 @@ function createCozyDeskRouter({
 
     if (sanitizedMessages.length === 0 || sanitizedMessages[sanitizedMessages.length - 1].role !== "user") {
       return res.status(400).json({ error: "กรุณาพิมพ์ข้อความก่อนส่งให้ผู้ช่วย AI ครับ" });
+    }
+
+    const latestPrompt = sanitizedMessages[sanitizedMessages.length - 1].parts[0].text;
+
+    // Shared MR.Zettascale keyword detection: answer T.i.M.E.S. product questions
+    // deterministically before enforcing Gemini access/quota or calling Gemini.
+    const knowledgeMatch = matchMinaProductKnowledge(latestPrompt, matchKnowledge);
+    if (knowledgeMatch) {
+      res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache, no-transform");
+      res.setHeader("Connection", "keep-alive");
+      res.flushHeaders?.();
+      res.write(
+        `data: ${JSON.stringify({
+          type: "meta",
+          source: "knowledge",
+          ...(knowledgeMatch.question ? { matchedQuestion: knowledgeMatch.question } : {}),
+        })}\n\n`
+      );
+      res.write(`data: ${JSON.stringify({ type: "chunk", text: knowledgeMatch.answer })}\n\n`);
+      res.write(`data: ${JSON.stringify({ type: "usage", tokensUsed: 0 })}\n\n`);
+      res.write(`data: ${JSON.stringify({ type: "done" })}\n\n`);
+      return res.end();
+    }
+
+    try {
+      const granted = await new Promise((resolve, reject) => {
+        Promise.resolve(
+          requireCozyAiAccess(req, res, (err) => (err ? reject(err) : resolve(true)))
+        ).then(() => resolve(false), reject);
+      });
+      if (!granted || res.headersSent) return;
+    } catch (err) {
+      return next(err);
     }
 
     const allowance = checkCharacterAllowance(req.userId, "mina", env);
@@ -1185,7 +1237,6 @@ function createCozyDeskRouter({
       });
     }
 
-    const latestPrompt = sanitizedMessages[sanitizedMessages.length - 1].parts[0].text;
     beginCharacterTask(req.userId, "mina", summarizeTaskLabel(latestPrompt, "ตอบคำถามช่วยงาน"));
 
     res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
