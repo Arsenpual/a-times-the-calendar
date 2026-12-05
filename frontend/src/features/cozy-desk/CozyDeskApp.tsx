@@ -75,6 +75,7 @@ export interface CozyDeskAppProps {
   telegramMessages?: TelegramMirrorMessage[];
   telegramUnreadCount?: number;
   telegramError?: string;
+  openTelegramTabNonce?: number;
   onSendTelegramMessage?: (text: string) => Promise<void>;
   onClearTelegramMessages?: () => Promise<void>;
   onMarkTelegramRead?: () => Promise<void>;
@@ -98,6 +99,7 @@ export default function CozyDeskApp({
   telegramMessages = [],
   telegramUnreadCount = 0,
   telegramError = '',
+  openTelegramTabNonce = 0,
   onSendTelegramMessage,
   onClearTelegramMessages,
   onMarkTelegramRead,
@@ -109,6 +111,7 @@ export default function CozyDeskApp({
   onToggleNavigation,
 }: CozyDeskAppProps) {
   const [gameState, setGameState] = useState<GameState>('TITLE_MENU');
+  const [canUseAiShortcuts, setCanUseAiShortcuts] = useState(false);
   const [zone, setZone] = useState<RoomZone>('living');
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('afternoon');
   const [muted, setMuted] = useState(false);
@@ -329,6 +332,8 @@ export default function CozyDeskApp({
     handleCancelChatTask,
     handleMinaMissionEvent,
     handleSendMessage,
+    handleSendActivityShortcut,
+    handleRunDailySummary,
     handleSendGeneralQuestion,
     handleRetryLast,
     handleClearChat,
@@ -398,6 +403,28 @@ export default function CozyDeskApp({
     }
   }, [isVisible, muted]);
 
+  useEffect(() => {
+    if (openTelegramTabNonce > 0) {
+      setGameState('WORKING');
+    }
+  }, [openTelegramTabNonce]);
+
+  useEffect(() => {
+    if (!isVisible || !cozyActivityAssistantBridge?.getAssistantStatus) return undefined;
+    let active = true;
+    cozyActivityAssistantBridge
+      .getAssistantStatus()
+      .then((res) => {
+        if (active) setCanUseAiShortcuts(Boolean(res?.aiChat?.enabled && res?.aiChat?.allowed));
+      })
+      .catch(() => {
+        if (active) setCanUseAiShortcuts(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isVisible, cozyActivityAssistantBridge]);
+
   if (gameState === 'TITLE_MENU') {
     return (
       <div className="cozy-desk-mode flex h-full w-full flex-col overflow-hidden bg-[#1C1917] text-[#F5EFE6]">
@@ -425,6 +452,9 @@ export default function CozyDeskApp({
         showHelp={showHelp}
         navigationExpanded={navigationExpanded}
         onToggleNavigation={onToggleNavigation}
+        onSwitchToActivityMode={onSwitchToActivityMode}
+        onSwitchToReminderMode={onSwitchToReminderMode}
+        telegramUnreadCount={telegramUnreadCount}
         hasLoggedTodaySleep={hasLoggedTodaySleep}
         todaySleepLabel={todaySleepSummary?.hudLabel ?? null}
         onOpenSleepQuest={() => {
@@ -624,6 +654,11 @@ export default function CozyDeskApp({
               onGoogleSignIn={() => void handleGoogleSignIn()}
               onChangeWorkMode={setWorkMode}
               onSendMessage={handleSendMessage}
+              onSendActivityShortcut={handleSendActivityShortcut}
+              onRunDailySummary={handleRunDailySummary}
+              onCreateActivity={cozyActivityAssistantBridge?.openNewActivityForm}
+              canUseAiShortcuts={canUseAiShortcuts}
+              onReauthCalendar={cozyActivityAssistantBridge?.reauthCalendar}
               onSendGeneralQuestion={handleSendGeneralQuestion}
               onRetryLast={handleRetryLast}
               onClearChat={handleClearChat}
@@ -641,6 +676,7 @@ export default function CozyDeskApp({
               telegramMessages={telegramMessages}
               telegramUnreadCount={telegramUnreadCount}
               telegramError={telegramError}
+              openTelegramTabNonce={openTelegramTabNonce}
               onSendTelegramMessage={onSendTelegramMessage}
               onClearTelegramMessages={onClearTelegramMessages}
               onMarkTelegramRead={onMarkTelegramRead}

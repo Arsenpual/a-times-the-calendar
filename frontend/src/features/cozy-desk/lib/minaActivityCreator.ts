@@ -16,6 +16,12 @@ function isValidActivityDraft(draft: CozyActivityDraft | null | undefined): draf
   return Number.isFinite(start.getTime()) && Number.isFinite(end.getTime()) && end > start;
 }
 
+function isCalendarReauthError(err: unknown): boolean {
+  const code = (err as { code?: string } | null)?.code;
+  const status = (err as { status?: number } | null)?.status;
+  return code === 'CALENDAR_REAUTH_REQUIRED' || status === 428;
+}
+
 export async function executeMinaActivityCreation({
   text,
   history,
@@ -103,9 +109,107 @@ export async function executeMinaActivityCreation({
       showMinaBubble('เรียบร้อยครับ ลองดูรายละเอียดในแชทได้เลย', 3500);
     }
   } catch (err) {
-    setApiError(
-      err instanceof Error ? err.message : 'ไม่สามารถร่างกิจกรรมได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง'
-    );
+    if (isCalendarReauthError(err)) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'การเชื่อมต่อ Google Calendar หมดอายุ กรุณาเชื่อมต่อใหม่ก่อนดูตารางครับ';
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `assistant-calendar-reauth-${Date.now()}`,
+          role: 'assistant',
+          content: msg,
+          mode: 'activity',
+          source: 'knowledge',
+          createdAt: Date.now(),
+          calendarReauthNeeded: true,
+        },
+      ]);
+      setAssistantMood('idle');
+    } else {
+      setApiError(
+        err instanceof Error ? err.message : 'ไม่สามารถร่างกิจกรรมได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง'
+      );
+      setAssistantMood('idle');
+    }
+  } finally {
+    setIsStreaming(false);
+  }
+}
+
+export async function executeMinaDailySummary({
+  bridge,
+  setMessages,
+  setIsStreaming,
+  setApiError,
+  setAssistantMood,
+  showMinaBubble,
+}: {
+  bridge: CozyActivityAssistantBridge;
+  setMessages: Dispatch<SetStateAction<ChatMessage[]>>;
+  setIsStreaming: Dispatch<SetStateAction<boolean>>;
+  setApiError: Dispatch<SetStateAction<string | null>>;
+  setAssistantMood: Dispatch<SetStateAction<AssistantMood>>;
+  showMinaBubble: (text: string, durationMs?: number) => void;
+}): Promise<void> {
+  if (!bridge.fetchDailySummaryChat) return;
+  const now = Date.now();
+  soundEngine.playMessageSent();
+  setMessages((prev) => [
+    ...prev,
+    {
+      id: `user-daily-summary-${now}`,
+      role: 'user',
+      content: 'สรุปวันนี้',
+      mode: 'activity',
+      source: 'knowledge',
+      createdAt: now,
+    },
+  ]);
+  setIsStreaming(true);
+  setApiError(null);
+  setAssistantMood('thinking');
+
+  try {
+    const summaryText = await bridge.fetchDailySummaryChat();
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `assistant-daily-summary-${Date.now()}`,
+        role: 'assistant',
+        content: summaryText,
+        mode: 'activity',
+        source: 'knowledge',
+        createdAt: Date.now(),
+      },
+    ]);
+    soundEngine.playMessageReceived();
+    setAssistantMood('speaking');
+    showMinaBubble('สรุปกิจกรรมวันนี้ให้แล้วครับ!', 4000);
+  } catch (err) {
+    if (isCalendarReauthError(err)) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'กรุณาเชื่อมต่อ Google Calendar ก่อนดูสรุปวันนี้ครับ';
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `assistant-daily-summary-reauth-${Date.now()}`,
+          role: 'assistant',
+          content: msg,
+          mode: 'activity',
+          source: 'knowledge',
+          createdAt: Date.now(),
+          calendarReauthNeeded: true,
+        },
+      ]);
+    } else {
+      setApiError(
+        err instanceof Error ? err.message : 'ดึงสรุปกิจกรรมวันนี้ไม่สำเร็จ กรุณาลองอีกครั้ง'
+      );
+    }
     setAssistantMood('idle');
   } finally {
     setIsStreaming(false);

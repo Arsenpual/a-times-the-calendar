@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
-  BookOpen,
   Calendar,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
+  Download,
   ExternalLink,
+  HardDriveUpload,
   Loader2,
   Pin,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
-import { COZY_GENERAL_ROOT_QUESTIONS } from '../api/productKnowledgeApi';
-import type { ChatTaskProposal, TaskAssistantId } from '../types/game';
+import type { ChatTaskProposal, SavedDraft, TaskAssistantId } from '../types/game';
 import { detectMinaMentionInTitle } from '../lib/minaTaskScheduler';
 
 interface ChatTaskProposalCardProps {
@@ -457,44 +460,118 @@ function renderInline(text: string) {
   });
 }
 
-export function MinaGeneralQuestionsCard({
-  disabled,
-  compact = false,
-  onSelectQuestion,
+export function WorkspaceDraftsTab({
+  drafts,
+  copiedId,
+  modeLabelFor,
+  onCopy,
+  onDownload,
+  onDelete,
+  onSaveToDrive,
 }: {
-  disabled: boolean;
-  compact?: boolean;
-  onSelectQuestion: (question: string) => void;
+  drafts: SavedDraft[];
+  copiedId: string | null;
+  modeLabelFor: (mode: SavedDraft['mode']) => string;
+  onCopy: (id: string, text: string) => void;
+  onDownload: (draft: SavedDraft) => void;
+  onDelete: (id: string) => void;
+  onSaveToDrive?: (payload: { content: string; title?: string; assistantName: string }) => void;
 }) {
   return (
-    <div
-      className={`rounded-xl border border-[#C9DDD4] bg-[#F1F7F4] ${
-        compact ? 'px-3.5 py-2.5' : 'p-3.5'
-      }`}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#23473C]">
-          <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#3B7A67]" />
-          <span>คำถามทั่วไป</span>
+    <div className="cozy-scroll flex-1 space-y-3 overflow-y-auto p-5">
+      {drafts.length === 0 ? (
+        <div className="rounded-xl border border-[#E2D9CC] bg-[#F4EDE3] p-6 text-center">
+          <p className="text-sm font-semibold text-[#29221D]">
+            ยังไม่มีเอกสารร่างที่บันทึกไว้
+          </p>
+          <p className="mt-1.5 text-xs leading-relaxed text-[#6E6258]">
+            เมื่อมีน่าช่วยคิดไอเดียหรือร่างเอกสารในแท็บแชท สามารถกดปุ่ม “เก็บเป็นฉบับร่าง” ใต้คำตอบเพื่อเก็บไว้ใช้งานต่อที่นี่ได้ครับ
+          </p>
         </div>
-        <span className="text-[11px] font-medium text-[#3C6457]">
-          ไม่ใช้ข้อมูลส่วนตัว · ไม่ใช้ AI quota
-        </span>
-      </div>
+      ) : (
+        drafts.map((draft) => {
+          const modeLabel = modeLabelFor(draft.mode);
+          const dateStr = new Date(draft.createdAt).toLocaleString('th-TH', {
+            day: 'numeric',
+            month: 'short',
+            hour: '2-digit',
+            minute: '2-digit',
+          });
+          return (
+            <article
+              key={draft.id}
+              className="rounded-xl border border-[#E2D9CC] bg-white p-4"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="truncate text-sm font-semibold text-[#29221D]">
+                    {draft.title}
+                  </h3>
+                  <p className="mt-0.5 text-xs tabular-nums text-[#7D7065]">
+                    {modeLabel} · {dateStr}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onDelete(draft.id)}
+                  aria-label="ลบฉบับร่าง"
+                  className="cursor-pointer rounded-md p-1.5 text-[#8A7D72] transition-colors hover:bg-[#FDF2EF] hover:text-[#B5472A]"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
 
-      <div className="mt-2.5 flex flex-wrap gap-1.5">
-        {COZY_GENERAL_ROOT_QUESTIONS.map((question) => (
-          <button
-            key={question}
-            type="button"
-            disabled={disabled}
-            onClick={() => onSelectQuestion(question)}
-            className="cursor-pointer rounded-lg border border-[#BBD4C9] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#1F3F37] transition-colors duration-150 hover:border-[#3B7A67] hover:bg-[#E7F3EE] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {question}
-          </button>
-        ))}
-      </div>
+              <div className="mt-3 max-h-48 overflow-y-auto border-t border-[#F0E8DC] pt-3 text-sm leading-relaxed text-[#3D342D]">
+                <StructuredResponse content={draft.content} />
+              </div>
+
+              <div className="mt-3 flex items-center gap-3 border-t border-[#F0E8DC] pt-2.5">
+                <button
+                  type="button"
+                  onClick={() => onCopy(draft.id, draft.content)}
+                  className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#5C5046] hover:text-[#29221D]"
+                >
+                  {copiedId === draft.id ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-[#4D7C6F]" />
+                      <span className="text-[#4D7C6F]">คัดลอกแล้ว</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      <span>คัดลอกเนื้อหา</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDownload(draft)}
+                  className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#5C5046] hover:text-[#D97736]"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>ดาวน์โหลด .md</span>
+                </button>
+                {onSaveToDrive && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onSaveToDrive({
+                        title: draft.title,
+                        content: draft.content,
+                        assistantName: 'มีน่า',
+                      })
+                    }
+                    className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#2563EB] hover:text-[#1D4ED8]"
+                  >
+                    <HardDriveUpload className="h-3.5 w-3.5" />
+                    <span>ลง Google Drive</span>
+                  </button>
+                )}
+              </div>
+            </article>
+          );
+        })
+      )}
     </div>
   );
 }

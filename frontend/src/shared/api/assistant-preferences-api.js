@@ -1,4 +1,4 @@
-import { apiRequest, handleResponse } from "../../../../shared/api/client.js";
+import { apiRequest, handleResponse } from "./client.js";
 
 export function getAssistantPreferences() {
   return handleResponse(apiRequest("/api/assistant-preferences", { cache: "no-store" }), "GET /api/assistant-preferences");

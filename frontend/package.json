@@ -10,7 +10,7 @@
     "test": "node scripts/run-tests.mjs",
     "test:browser": "node scripts/run-tests.mjs --browser",
     "test:all": "node scripts/run-tests.mjs --all",
-    "lint": "eslint src/features/activity/assistant src/features/settings/components src/features/settings/lib",
+    "lint": "eslint src/shared/api/activity-assistant-api.js src/shared/api/assistant-preferences-api.js src/shared/hooks/use-assistant-preferences.js src/shared/lib/activity-schedule-context.js src/shared/lib/daily-summary-chat.js src/shared/lib/preference-corrections.js src/shared/config/assistant-shortcuts.js src/app/hooks/use-cozy-activity-bridge.js src/features/settings/components src/features/settings/lib",
     "verify": "npm run lint && npm test && npm run build",
     "verify:full": "npm run test:all && npm run build"
   },

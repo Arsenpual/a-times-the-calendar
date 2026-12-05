@@ -1,8 +1,11 @@
 import {
   AlertCircle,
+  Bell,
+  Calendar,
   CheckCircle2,
   Droplets,
   HelpCircle,
+  Home,
   LampDesk,
   Menu,
   Moon,
@@ -22,6 +25,9 @@ interface TopHudProps {
   showHelp: boolean;
   navigationExpanded?: boolean;
   onToggleNavigation?: () => void;
+  onSwitchToActivityMode?: () => void;
+  onSwitchToReminderMode?: () => void;
+  telegramUnreadCount?: number;
   hasLoggedTodaySleep?: boolean;
   todaySleepLabel?: string | null;
   onOpenSleepQuest?: () => void;
@@ -50,6 +56,9 @@ export function TopHud({
   showHelp,
   navigationExpanded = false,
   onToggleNavigation,
+  onSwitchToActivityMode,
+  onSwitchToReminderMode,
+  telegramUnreadCount = 0,
   hasLoggedTodaySleep = false,
   todaySleepLabel = null,
   onOpenSleepQuest,
@@ -64,11 +73,12 @@ export function TopHud({
   onToggleWorkspace,
 }: TopHudProps) {
   const isWorking = gameState === 'WORKING';
+  const showModeSwitcher = Boolean(onSwitchToActivityMode || onSwitchToReminderMode);
 
   return (
-    <header className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-[#2F2823] bg-[#181512] px-4 sm:px-6">
+    <header className="relative z-20 flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-[#2F2823] bg-[#181512] px-4 py-2 sm:px-6 lg:flex-nowrap lg:py-0">
       {/* Left: App navigation toggle, brand & quiet unboxed zone indicator */}
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
         {onToggleNavigation && (
           <button
             type="button"
@@ -106,8 +116,54 @@ export function TopHud({
         </span>
       </div>
 
+      {/* Center: Main app mode switcher */}
+      {showModeSwitcher && (
+        <nav
+          aria-label="สลับโหมดหลัก"
+          className="order-3 mx-auto flex shrink-0 items-center justify-center gap-1 rounded-full border border-[#362E28] bg-[#211C18] p-1 lg:order-none"
+        >
+          {onSwitchToActivityMode && (
+            <button
+              type="button"
+              onClick={onSwitchToActivityMode}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-semibold text-[#C9BEB2] transition-colors duration-150 hover:bg-[#2E2721] hover:text-[#FAF6F0]"
+            >
+              <Calendar className="h-3.5 w-3.5 shrink-0" />
+              <span>Activity</span>
+            </button>
+          )}
+          {onSwitchToReminderMode && (
+            <button
+              type="button"
+              onClick={onSwitchToReminderMode}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-semibold text-[#C9BEB2] transition-colors duration-150 hover:bg-[#2E2721] hover:text-[#FAF6F0]"
+            >
+              <Bell className="h-3.5 w-3.5 shrink-0" />
+              <span>Reminder</span>
+            </button>
+          )}
+          <button
+            type="button"
+            aria-current="page"
+            aria-label={`Cozy Desk${telegramUnreadCount > 0 ? ` มี ${telegramUnreadCount} ข้อความที่ยังไม่อ่าน` : ''}`}
+            className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#D97736] px-3 text-xs font-semibold text-[#FAF6F0] shadow-xs"
+          >
+            <Home className="h-3.5 w-3.5 shrink-0" />
+            <span>Cozy Desk</span>
+            {telegramUnreadCount > 0 && (
+              <span
+                aria-hidden="true"
+                className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FAF6F0] px-1 text-[10px] font-bold tabular-nums text-[#B45309]"
+              >
+                {telegramUnreadCount > 99 ? '99+' : telegramUnreadCount}
+              </span>
+            )}
+          </button>
+        </nav>
+      )}
+
       {/* Right: Functional controls only */}
-      <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+      <div className="flex flex-1 shrink-0 items-center justify-end gap-2 sm:gap-2.5">
         {/* AI scheduled Task review cue (shown when AI assistants have written summaries awaiting manual user check-off) */}
         {minaReadyReviewCount > 0 && onOpenMinaReviewTasks && (
           <button

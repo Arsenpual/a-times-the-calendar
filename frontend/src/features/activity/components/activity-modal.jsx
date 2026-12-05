@@ -104,7 +104,6 @@ export default function ActivityModal({
   defaultEnd,
   defaultTitle = "",
   initialDraft = null,
-  assistantUpdate = null,
   initialWarning = "",
   missingFields = [],
   initialActivity,
@@ -120,7 +119,6 @@ export default function ActivityModal({
   onDeleteCategory,
   onSave,
   onDelete,
-  onOpenAssistant,
   onSwitchToReminderMode,
   onClose
 }) {
@@ -262,7 +260,6 @@ export default function ActivityModal({
 
   const [notesOpen, setNotesOpen] = useState(Boolean(initialActivity?.description || initialDraft?.notes));
   const [notes, setNotes] = useState(initialActivity?.description || initialDraft?.notes || "");
-  const [assistantHighlightField, setAssistantHighlightField] = useState("");
 
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState(initialWarning || null);
@@ -271,49 +268,6 @@ export default function ActivityModal({
   // This only becomes true after that editor has deliberately cleared both
   // date/time values, which turns it into a fresh time assignment.
   const [editingTimesCleared, setEditingTimesCleared] = useState(false);
-
-  // The guided chat and this full form stay open together. A reply selected
-  // in MR.Zettascale updates only the matching form values, then briefly
-  // highlights that field so the person can see the hand-off immediately.
-  useEffect(() => {
-    if (!assistantUpdate?.changedField || isEditing || !open) return undefined;
-    const { values = {}, changedField } = assistantUpdate;
-    const formDraft = values.formDraft;
-    if (changedField === "activityDraft" && formDraft) {
-      const nextStart = new Date(formDraft.startLocal);
-      const nextEnd = new Date(formDraft.endLocal);
-      if (formDraft.title) setTitle(formDraft.title);
-      if (!Number.isNaN(nextStart.getTime()) && !Number.isNaN(nextEnd.getTime())) {
-        setDate(toDateInputValue(nextStart));
-        setStartTime(toTimeInputValue(nextStart));
-        setEndDate(toDateInputValue(nextEnd));
-        setEndTime(toTimeInputValue(nextEnd));
-      }
-      setIsAllDay(Boolean(formDraft.allDay));
-      setCategoryId(categories.find((category) => category.name === formDraft.categoryName)?.id || "");
-      setTags(Array.isArray(formDraft.tags) ? formDraft.tags : []);
-      setNotes(formDraft.notes || "");
-      setNotesOpen(Boolean(formDraft.notes));
-    }
-    if (changedField === "title" && values.title) setTitle(values.title);
-    if (["date", "time", "durationMinutes"].includes(changedField)) {
-      const nextDate = values.date || date;
-      const nextTime = values.time || startTime || "09:00";
-      const nextStart = new Date(`${nextDate}T${nextTime}`);
-      if (!Number.isNaN(nextStart.getTime())) {
-        const currentDuration = Math.max(30, Math.round((combineDateAndTime(endDate, endTime).getTime() - combineDateAndTime(date, startTime).getTime()) / 60000) || 60);
-        const duration = Number(values.durationMinutes) || currentDuration;
-        const nextEnd = new Date(nextStart.getTime() + duration * 60 * 1000);
-        setDate(toDateInputValue(nextStart));
-        setStartTime(toTimeInputValue(nextStart));
-        setEndDate(toDateInputValue(nextEnd));
-        setEndTime(toTimeInputValue(nextEnd));
-      }
-    }
-    setAssistantHighlightField(changedField);
-    const clearHighlight = window.setTimeout(() => setAssistantHighlightField(""), 1_100);
-    return () => window.clearTimeout(clearHighlight);
-  }, [assistantUpdate?.revision, isEditing, open]);
   const updateDateTime = (kind, value) => {
     // Native datetime-local controls emit interim values while a person is
     // typing the year (for example "202-09-27T11:21").  Writing those back
@@ -620,7 +574,7 @@ export default function ActivityModal({
         {initialWarning && <div className="modal-initial-warning" role="alert"><strong>ต้องกรอกข้อมูลเพิ่มเติม</strong><span>{initialWarning}</span></div>}
 
         <form onSubmit={handleSubmit} className="modal-form">
-          <label className={`modal-field field-title${assistantHighlightField === "title" ? " is-assistant-highlight" : ""}`}>
+          <label className="modal-field field-title">
             <span className="field-label">ชื่อกิจกรรม</span>
             <input
               type="text"
@@ -638,7 +592,6 @@ export default function ActivityModal({
             endTime={endTime}
             startMissing={startMissing}
             endMissing={endMissing}
-            assistantHighlightField={assistantHighlightField}
             dateTimeValue={activityDateTimeValue}
             updateDateTime={updateDateTime}
           />

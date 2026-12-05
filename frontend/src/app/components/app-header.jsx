@@ -6,7 +6,6 @@ function ModeNavIcon({ name }) {
   const paths = {
     activity: <><rect x="4" y="5" width="16" height="16" rx="3" /><path d="M8 3v4m8-4v4M4 10h16m-12 4h3m2 3h3" /></>,
     reminder: <><path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9m4 12h4" /></>,
-    assistant: <><rect x="3" y="6" width="18" height="15" rx="5" /><path d="M12 3v3m-5 6h2m6 0h2m-9 5h8" /></>,
     cozy: <><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1z" /></>,
   };
   return (
@@ -21,7 +20,6 @@ export default function AppHeader({
   onToggleNavigation,
   firebaseUser,
   reminderHeaderRef,
-  aiHeaderRef,
   mode,
   goToday,
   navigateDay,
@@ -46,7 +44,6 @@ export default function AppHeader({
   handleLogout,
   hideViewSwitch = false,
   onSelectMode = null,
-  onOpenAssistant = null,
   unreadCount = 0,
 }) {
   const isLonthView = mode === "activity" && (weekSpineViewMode === "four-weeks" || weekSpineViewMode === "lonth");
@@ -54,7 +51,7 @@ export default function AppHeader({
   return (
     <>
 {firebaseUser && (
-        <header className={`app-header${mode === "reminder" ? " app-header--reminder" : ""}${mode === "ai" ? " app-header--ai" : ""}${mode === "cozy" ? " app-header--cozy" : ""}${isCompactCalendarHeader ? " app-header--lonth" : ""}`}>
+        <header className={`app-header${mode === "reminder" ? " app-header--reminder" : ""}${mode === "cozy" ? " app-header--cozy" : ""}${isCompactCalendarHeader ? " app-header--lonth" : ""}`}>
           <div className="app-header-left">
             <button id="app-navigation-toggle" className="btn-icon app-navigation-toggle" type="button" onClick={onToggleNavigation} aria-label={navigationExpanded ? "ซ่อนเมนูฟีเจอร์" : "เปิดเมนูฟีเจอร์"} aria-expanded={Boolean(navigationExpanded)} aria-controls="app-taskbar">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
@@ -83,32 +80,20 @@ export default function AppHeader({
                 <span className="header-mode-nav-icon"><ModeNavIcon name="reminder" /></span>
                 <span>Reminder</span>
               </button>
-              {onOpenAssistant && (
-                <button
-                  type="button"
-                  className={`header-mode-nav-btn${mode === "ai" ? " is-active" : ""}`}
-                  aria-pressed={mode === "ai"}
-                  aria-controls="ai-mode-workspace"
-                  aria-label={`เปิด AI Mode MR.Zettascale${unreadCount > 0 ? ` มี ${unreadCount} ข้อความที่ยังไม่อ่าน` : ""}`}
-                  onClick={onOpenAssistant}
-                >
-                  <span className="header-mode-nav-icon"><ModeNavIcon name="assistant" /></span>
-                  <span>AI Mode</span>
-                  {unreadCount > 0 && (
-                    <span className="header-mode-nav-unread" aria-hidden="true">
-                      {unreadCount > 99 ? "99+" : unreadCount}
-                    </span>
-                  )}
-                </button>
-              )}
               <button
                 type="button"
                 className={`header-mode-nav-btn${mode === "cozy" ? " is-active" : ""}`}
                 aria-current={mode === "cozy" ? "page" : undefined}
+                aria-label={`Cozy Desk${unreadCount > 0 ? ` มี ${unreadCount} ข้อความที่ยังไม่อ่าน` : ""}`}
                 onClick={() => onSelectMode("cozy")}
               >
                 <span className="header-mode-nav-icon"><ModeNavIcon name="cozy" /></span>
                 <span>Cozy Desk</span>
+                {unreadCount > 0 && (
+                  <span className="header-mode-nav-unread" aria-hidden="true">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
               </button>
             </nav>
           )}
@@ -124,9 +109,6 @@ export default function AppHeader({
 
           {mode === "reminder" && reminderHeaderRef && (
             <div className="app-header-reminder-slot" ref={reminderHeaderRef} role="group" aria-label="เครื่องมือ Reminder" />
-          )}
-          {mode === "ai" && (
-            <div className="app-header-ai-slot" ref={aiHeaderRef} role="group" aria-label="เครื่องมือ AI Mode" />
           )}
 
           <div className="app-header-right">

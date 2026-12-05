@@ -6,7 +6,7 @@ import { soundEngine } from '../lib/sound';
 import { createTask, fetchAllTaskListsWithTasks, GoogleTasksApiError } from '../api/tasksApi';
 import { cozyApiFetch } from '../api/cozyApi';
 import { applyMinaKnowledgeMeta, executeMinaGeneralQuestion } from '../api/productKnowledgeApi';
-import { executeMinaActivityCreation } from '../lib/minaActivityCreator';
+import { executeMinaActivityCreation, executeMinaDailySummary } from '../lib/minaActivityCreator';
 import { summarizeMinaTask } from '../lib/cozyDeskDefaults';
 
 export function useCozyAssistantStreaming(ctx: any) {
@@ -704,11 +704,22 @@ export function useCozyAssistantStreaming(ctx: any) {
     void streamAssistantResponse(nextHistory, workMode);
   };
 
+  const handleSendActivityShortcut = (text: string) => {
+    if (!cozyActivityAssistantBridge || isStreaming) return;
+    soundEngine.playMessageSent();
+    const userMsg: ChatMessage = { id: `user-${Date.now()}`, role: 'user', content: text, mode: 'activity', createdAt: Date.now() };
+    const nextHistory = [...messages, userMsg];
+    setMessages(nextHistory);
+    runActivityCreation(text, nextHistory);
+  };
+
+  const handleRunDailySummary = () => {
+    if (!cozyActivityAssistantBridge || isStreaming) return;
+    void executeMinaDailySummary({ bridge: cozyActivityAssistantBridge, setMessages, setIsStreaming, setApiError, setAssistantMood, showMinaBubble });
+  };
+
   const handleSendGeneralQuestion = (question: string) => {
-    void executeMinaGeneralQuestion({
-      question, workMode, isStreaming, abortControllerRef,
-      setMessages, setIsStreaming, setApiError, setAssistantMood, showMinaBubble,
-    });
+    void executeMinaGeneralQuestion({ question, workMode, isStreaming, abortControllerRef, setMessages, setIsStreaming, setApiError, setAssistantMood, showMinaBubble });
   };
 
   const handleRetryLast = () => {
@@ -719,14 +730,9 @@ export function useCozyAssistantStreaming(ctx: any) {
     const lastUserMsg = trimmedHistory[trimmedHistory.length - 1];
     setMessages(trimmedHistory);
     if (lastUserMsg?.source === 'knowledge') {
-      return void executeMinaGeneralQuestion({
-        question: lastUserMsg.content, workMode, isStreaming, skipUserMessage: true,
-        abortControllerRef, setMessages, setIsStreaming, setApiError, setAssistantMood, showMinaBubble,
-      });
+      return void executeMinaGeneralQuestion({ question: lastUserMsg.content, workMode, isStreaming, skipUserMessage: true, abortControllerRef, setMessages, setIsStreaming, setApiError, setAssistantMood, showMinaBubble });
     }
-    if (lastUserMsg?.mode === 'activity' && cozyActivityAssistantBridge) {
-      return runActivityCreation(lastUserMsg.content, trimmedHistory);
-    }
+    if (lastUserMsg?.mode === 'activity' && cozyActivityAssistantBridge) return runActivityCreation(lastUserMsg.content, trimmedHistory);
     void streamAssistantResponse(trimmedHistory, workMode);
   };
 
@@ -740,45 +746,20 @@ export function useCozyAssistantStreaming(ctx: any) {
   };
 
   const handleSaveDraft = (msg: ChatMessage) => {
-    const firstLine = msg.content
-      .split('\n')
-      .map((l) => l.replace(/^#+\s*/, '').replace(/[*`]/g, '').trim())
-      .find((l) => l.length > 0);
-    const title = firstLine ? firstLine.slice(0, 48) : 'เอกสารร่างจากมีน่า';
-
-    const newDraft: SavedDraft = {
-      id: `draft-${Date.now()}`,
-      title,
-      content: msg.content,
-      mode: msg.mode,
-      createdAt: Date.now(),
-    };
+    const firstLine = msg.content.split('\n').map((l) => l.replace(/^#+\s*/, '').replace(/[*`]/g, '').trim()).find((l) => l.length > 0);
+    const newDraft: SavedDraft = { id: `draft-${Date.now()}`, title: firstLine ? firstLine.slice(0, 48) : 'เอกสารร่างจากมีน่า', content: msg.content, mode: msg.mode, createdAt: Date.now() };
     setDrafts((prev) => [newDraft, ...prev]);
     soundEngine.playInteract();
     showToast('บันทึกคำตอบลงในคลังฉบับร่างเรียบร้อยครับ', 'mina');
   };
 
-  const handleDeleteDraft = (id: string) => {
-    setDrafts((prev) => prev.filter((d) => d.id !== id));
-  };
+  const handleDeleteDraft = (id: string) => { setDrafts((prev) => prev.filter((d) => d.id !== id)); };
 
   return {
-    syncGmailUnreadStatus,
-    handleMarkMailRead,
-    handleMarkAllMailRead,
-    effectiveMailboxUnreadCount,
-    syncGoogleTasksForMina,
-    handleToggleWorkspace,
-    handleToggleMute,
-    streamAssistantResponse,
-    handleConfirmChatTask,
-    handleCancelChatTask,
-    handleMinaMissionEvent,
-    handleSendMessage,
-    handleSendGeneralQuestion,
-    handleRetryLast,
-    handleClearChat,
-    handleSaveDraft,
-    handleDeleteDraft,
+    syncGmailUnreadStatus, handleMarkMailRead, handleMarkAllMailRead, effectiveMailboxUnreadCount,
+    syncGoogleTasksForMina, handleToggleWorkspace, handleToggleMute, streamAssistantResponse,
+    handleConfirmChatTask, handleCancelChatTask, handleMinaMissionEvent,
+    handleSendMessage, handleSendActivityShortcut, handleRunDailySummary, handleSendGeneralQuestion,
+    handleRetryLast, handleClearChat, handleSaveDraft, handleDeleteDraft,
   };
 }

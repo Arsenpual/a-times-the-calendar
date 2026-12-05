@@ -19,15 +19,15 @@ test("reviewed answers match their exact questions and reference existing implem
 });
 
 test("every reachable general question has a deterministic backend answer", async () => {
-  const tree = await import(pathToFileURL(resolve(__dirname, "../../frontend/src/features/activity/assistant/config/activity-assistant-conversation-tree.js")).href);
-  const pending = [...tree.getActivityAssistantRootQuestions()];
+  const tree = await import(pathToFileURL(resolve(__dirname, "../../frontend/src/shared/config/product-knowledge-questions.js")).href);
+  const pending = [...tree.getProductKnowledgeRootQuestions()];
   const visited = new Set();
   while (pending.length) {
     const question = pending.shift();
     if (visited.has(question)) continue;
     visited.add(question);
     assert.ok(answerTimesQuestion(question), question);
-    pending.push(...tree.getActivityAssistantKnowledgeFollowUps(question));
+    pending.push(...tree.getProductKnowledgeFollowUps(question));
   }
   for (const topic of TOPICS.filter((item) => item.question)) assert.ok(visited.has(topic.question), topic.question);
 });

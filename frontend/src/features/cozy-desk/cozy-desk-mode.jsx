@@ -105,6 +105,7 @@ export default function CozyDeskMode({
   telegramMessages = [],
   telegramUnreadCount = 0,
   telegramError = "",
+  openTelegramTabNonce = 0,
   onSendTelegramMessage,
   onClearTelegramMessages,
   onMarkTelegramRead,
@@ -159,6 +160,7 @@ export default function CozyDeskMode({
             telegramMessages={telegramMessages}
             telegramUnreadCount={telegramUnreadCount}
             telegramError={telegramError}
+            openTelegramTabNonce={openTelegramTabNonce}
             onSendTelegramMessage={onSendTelegramMessage}
             onClearTelegramMessages={onClearTelegramMessages}
             onMarkTelegramRead={onMarkTelegramRead}

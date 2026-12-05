@@ -2,16 +2,12 @@ import { useCallback, useState } from "react";
 
 /** App-level navigation and transient overlays; resets on page reload. */
 export function useAppNavigation() {
-  const [navigation, setNavigation] = useState({ mode: "activity", returnMode: "activity" });
-  const setMode = useCallback((value) => setNavigation((current) => {
-    const mode = typeof value === "function" ? value(current.mode) : value;
-    if (!["activity", "reminder", "ai", "cozy"].includes(mode)) return current;
-    return { mode, returnMode: mode === "ai" ? (current.mode === "ai" ? current.returnMode : current.mode) : mode };
+  const [mode, setModeState] = useState("activity");
+  const setMode = useCallback((value) => setModeState((current) => {
+    const next = typeof value === "function" ? value(current) : value;
+    if (!["activity", "reminder", "cozy"].includes(next)) return current;
+    return next;
   }), []);
-  const closeAiMode = useCallback(() => setNavigation(current => current.mode === "ai" ? { ...current, mode: current.returnMode } : current), []);
-  const toggleAiMode = useCallback(() => setNavigation(current => current.mode === "ai"
-    ? { ...current, mode: current.returnMode }
-    : { mode: "ai", returnMode: current.mode }), []);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  return { mode: navigation.mode, setMode, closeAiMode, toggleAiMode, settingsOpen, setSettingsOpen };
+  return { mode, setMode, settingsOpen, setSettingsOpen };
 }

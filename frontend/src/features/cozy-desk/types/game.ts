@@ -651,8 +651,12 @@ export interface CozyActivityAssistantBridge {
     text: string,
     history: Array<{ role: 'user' | 'assistant'; text: string }>
   ) => Promise<CozyActivityConversationResult>;
+  getAssistantStatus?: () => Promise<{ aiChat?: { enabled?: boolean; allowed?: boolean } }>;
+  fetchDailySummaryChat?: () => Promise<string>;
+  openNewActivityForm?: () => void;
   openActivityDraftForm: (draft: CozyActivityDraft) => void;
   confirmActivityPlan: (drafts: CozyActivityDraft[]) => Promise<unknown>;
+  reauthCalendar?: () => void;
 }
 
 export interface ChatMessage {
@@ -667,6 +671,7 @@ export interface ChatMessage {
   activityDraft?: CozyActivityDraft;
   activityScheduleOptions?: CozyActivityScheduleOption[];
   activityPlanDrafts?: CozyActivityDraft[];
+  calendarReauthNeeded?: boolean;
 }
 
 export interface SavedDraft {

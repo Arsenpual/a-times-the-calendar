@@ -46,7 +46,7 @@ function Fixture() {
       setSettingsOpen={() => { window.headerFixture.settings += 1; }} handleLogout={noop}
       goToday={noop} navigateDay={noop} navigateWeek={noop} weekSpineViewMode="week" setWeekSpineView={noop}
       activityHeaderTitle={{ date: "28 ตุลาคม 2026", period: "สัปดาห์ที่ 44" }} tagSearchTerms={[]} tagSearchDraft="" setTagSearchTerms={noop} setTagSearchDraft={noop} />
-    <AppTaskbar mode={mode} expanded={navigationExpanded} onClose={() => setNavigationExpanded(false)} onSelectMode={nextMode => { setMode(nextMode); setNavigationExpanded(false); }} onOpenAssistant={noop} />
+    <AppTaskbar mode={mode} expanded={navigationExpanded} onClose={() => setNavigationExpanded(false)} onSelectMode={nextMode => { setMode(nextMode); setNavigationExpanded(false); }} />
     <main className="app-main"><ReminderRuntime target={target} mode={mode} /></main>
   </div>;
 }

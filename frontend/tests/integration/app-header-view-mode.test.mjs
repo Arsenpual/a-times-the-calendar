@@ -51,7 +51,6 @@ const baseProps = {
   navigationExpanded: false,
   onToggleNavigation: () => {},
   reminderHeaderRef: () => {},
-  aiHeaderRef: () => {},
   mode: "activity",
   goToday: () => {},
   navigateDay: () => {},

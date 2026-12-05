@@ -1,6 +1,6 @@
-import { activityDate } from "../../../../shared/lib/date-utils.js";
-import { normalizeActivityId } from "../../../../shared/lib/id-utils.js";
-import { exceedsOverlapLimit } from "../../../../shared/lib/timeline-layout.js";
+import { activityDate } from "./date-utils.js";
+import { normalizeActivityId } from "./id-utils.js";
+import { exceedsOverlapLimit } from "./timeline-layout.js";
 
 function localDateTime(date) {
   const pad = (value) => String(value).padStart(2, "0");
@@ -19,10 +19,6 @@ export function buildAssistantScheduleContext(activities, lockedActivities, refe
     windowEndLocal: localDateTime(end),
     currentLocal: currentDate instanceof Date && Number.isFinite(currentDate.getTime()) ? localDateTime(currentDate) : "",
     activities: activities.filter((activity) => {
-      // The save handler counts all-day Calendar activities as their full
-      // midnight-to-midnight range for the three-overlap limit. Preserve
-      // them here as well, otherwise the assistant can falsely describe a
-      // timed slot as available and leave the final save to reject it.
       if (!activity.start || !activity.end) return false;
       const activityStart = activityDate(activity.start);
       const activityEnd = activityDate(activity.end);
@@ -50,20 +46,12 @@ function sameStartMinute(aStart, bStart) {
   return Math.floor(aStart.getTime() / 60_000) === Math.floor(bStart.getTime() / 60_000);
 }
 
-function formatLocalDateTime(date) {
-  return localDateTime(date);
-}
-
-/**
- * Last-mile guard before ActivityPopup opens. This deliberately calls the
- * exact shared overlap function used by the save handler, so a stale or
- * incomplete API schedule hint cannot let a fourth overlapping activity
- * or a same-start-time collision reach the form and fail only after Save.
- */
 export function assessAssistantDraftOverlap(draft, activities = [], lockedActivities = {}, currentDate = new Date()) {
   const start = new Date(draft?.startLocal || "");
   const end = new Date(draft?.endLocal || "");
-  if (draft?.allDay || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) return { status: "not-applicable", conflicts: [], alternatives: [] };
+  if (draft?.allDay || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
+    return { status: "not-applicable", conflicts: [], alternatives: [] };
+  }
   const existing = activities.map((activity) => ({
     activity,
     start: activityDate(activity.start),
@@ -91,8 +79,8 @@ export function assessAssistantDraftOverlap(draft, activities = [], lockedActivi
   const conflicts = conflictSource.map(({ activity }) => ({
     id: activity.id,
     title: activity.summary || "(ไม่มีชื่อกิจกรรม)",
-    startLocal: formatLocalDateTime(activityDate(activity.start)),
-    endLocal: formatLocalDateTime(activityDate(activity.end)),
+    startLocal: localDateTime(activityDate(activity.start)),
+    endLocal: localDateTime(activityDate(activity.end)),
     locked: Boolean(lockedActivities[normalizeActivityId(activity.id)])
   }));
   const duration = end.getTime() - start.getTime();
@@ -104,7 +92,7 @@ export function assessAssistantDraftOverlap(draft, activities = [], lockedActivi
       const proposedEnd = new Date(proposedStart.getTime() + duration);
       if (proposedStart < currentDate) continue;
       if (!exceedsCandidateLimit(proposedStart, proposedEnd) && sameStartEntries(proposedStart).length === 0) {
-        alternatives.push({ startLocal: formatLocalDateTime(proposedStart), endLocal: formatLocalDateTime(proposedEnd) });
+        alternatives.push({ startLocal: localDateTime(proposedStart), endLocal: localDateTime(proposedEnd) });
         if (alternatives.length === 3) break;
       }
     }

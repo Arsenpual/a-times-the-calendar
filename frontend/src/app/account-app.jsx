@@ -6,17 +6,13 @@ import ActivityModeWeekSpine from "../features/activity/components/activity-mode
 import ActivityPopup from "../features/activity/components/activity-popup.jsx";
 import TagSearchResults from "../features/activity/components/tag-search-results.jsx";
 import ActivityModal from "../features/activity/components/activity-modal.jsx";
-import ActivityAiAssistant from "../features/activity/assistant/components/activity-assistant-dialog.jsx";
 import ReminderMode from "../features/reminder/components/reminder-mode.jsx";
 import CozyDeskMode from "../features/cozy-desk/cozy-desk-mode.jsx";
 import AnnouncementTicker from "../features/announcements/components/announcement-ticker.jsx";
 import SettingsDrawer from "../features/settings/components/settings-drawer.jsx";
 import { useActivityWorkspace } from "../features/activity/hooks/use-activity-workspace.js";
-import { useAssistantActivityActions } from "../features/activity/assistant/hooks/use-assistant-activity-actions.js";
-import { useAssistantPreferences } from "../features/activity/assistant/hooks/use-assistant-preferences.js";
-import { continueActivityAssistant } from "../features/activity/assistant/api/activity-assistant-api.js";
-import { buildAssistantScheduleContext } from "../features/activity/assistant/lib/activity-schedule-context.js";
-import { toDateInputValue } from "../shared/lib/date-utils.js";
+import { useCozyActivityBridge } from "./hooks/use-cozy-activity-bridge.js";
+import { useAssistantPreferences } from "../shared/hooks/use-assistant-preferences.js";
 import { useAnnouncementMessage } from "../features/announcements/hooks/use-announcement-message.js";
 import { useActivityTelegramNotifications } from "../features/notifications/hooks/use-activity-telegram-notifications.js";
 import { usePushNotifications } from "../features/notifications/hooks/use-push-notifications.js";
@@ -62,7 +58,7 @@ const PRIVACY_POLICY_URL = `${import.meta.env.BASE_URL}privacy.html`;
 // Reset all feature state and effect subscriptions when the Firebase identity
 // changes. Mode switches keep this boundary mounted so reminder timers continue.
 export default function AccountApp({ auth }) {
-  const [aiHeaderTarget, setAiHeaderTarget] = useState(null);
+  const [cozyTelegramOpenNonce, setCozyTelegramOpenNonce] = useState(0);
   const [cozyReminderBridge, setCozyReminderBridge] = useState(null);
   const firestoreQuota = useFirestoreQuotaStatus();
   const handleTestFirestoreQuota = useCallback(() => {
@@ -99,11 +95,19 @@ export default function AccountApp({ auth }) {
   } = auth;
   const assistantPreferences = useAssistantPreferences(firebaseUser?.uid);
   const { isEnabled: isPushEnabled, unregisterOnLogout: unregisterPushOnLogout } = usePushNotifications({ firebaseUser });
-  const { mode, setMode, closeAiMode, toggleAiMode, settingsOpen, setSettingsOpen } = useAppNavigation();
+  const { mode, setMode, settingsOpen, setSettingsOpen } = useAppNavigation();
   const telegramIntegration = useTelegramConnection(firebaseUser);
   const telegramChat = useTelegramWebChat(firebaseUser, telegramIntegration.telegramConnection.isConnected, {
     active: mode === "cozy"
   });
+  const handleOpenTelegramChatInCozy = useCallback(() => {
+    setMode("cozy");
+    setCozyTelegramOpenNonce((n) => n + 1);
+  }, [setMode]);
+  const reminderTelegramChat = useMemo(() => ({
+    ...telegramChat,
+    openChat: handleOpenTelegramChatInCozy
+  }), [telegramChat, handleOpenTelegramChatInCozy]);
   const announcement = useAnnouncementMessage(firebaseUser);
   const [navigationExpanded, setNavigationExpanded] = useState(() => window.matchMedia("(min-width: 761px)").matches);
   const {
@@ -227,37 +231,23 @@ export default function AccountApp({ auth }) {
   }, [error, setError, setAuthError]);
 
   const {
-    activityAssistantOpen,
     assistantInsight,
     setAssistantInsight,
-    activityAssistantFormUpdate,
-    activityAssistantStartRequest,
-    activityAssistantDailySummaryRequest,
-    assistantDailySummary,
-    handleCloseActivityModal,
-    openAssistantDailySummary,
     saveActivityWithAssistantLearning,
-    saveAssistantRailEdit,
-    saveAssistantPlan,
-    handleCloseAssistant,
-    handleOpenActivityFormFromAssistant,
-    handleUpdateActivityFormFromAssistant,
-    handleOpenAssistantFromModal
-  } = useAssistantActivityActions({
-    mode,
-    setMode,
-    closeAiMode,
+    cozyActivityAssistantBridge
+  } = useCozyActivityBridge({
     calendarAccessToken,
     archivedActivityIds,
+    calendarActivities,
+    visibleActivities,
     categories,
-    activityCategoryMap,
     activityTagMap,
+    lockedActivities,
     assistantPreferences,
-    telegramChat,
     openAddActivity,
-    closeModal,
     handleSaveActivity,
-    handleSaveActivityPlan
+    handleSaveActivityPlan,
+    handleReauthCalendar
   });
 
   const handleLogout = async () => {
@@ -276,45 +266,12 @@ export default function AccountApp({ auth }) {
 
   useActivityTelegramNotifications({ firebaseUser, activities, archivedActivityIds });
 
-  const cozyActivityAssistantBridge = useMemo(() => ({
-    continueActivityConversation: (text, history) => {
-      const referenceDate = toDateInputValue(new Date());
-      const userTags = [...new Set(Object.values(activityTagMap || {}).flat().filter(Boolean))].slice(0, 60);
-      return continueActivityAssistant({
-        text,
-        history,
-        referenceDate,
-        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        categories: categories.map((category) => category.name),
-        userTags,
-        assistantPreferences: assistantPreferences.values,
-        scheduleContext: buildAssistantScheduleContext(
-          calendarActivities.length > 0 ? calendarActivities : visibleActivities,
-          lockedActivities,
-          referenceDate
-        )
-      });
-    },
-    openActivityDraftForm: handleOpenActivityFormFromAssistant,
-    confirmActivityPlan: saveAssistantPlan
-  }), [
-    activityTagMap,
-    assistantPreferences.values,
-    calendarActivities,
-    categories,
-    handleOpenActivityFormFromAssistant,
-    lockedActivities,
-    saveAssistantPlan,
-    visibleActivities
-  ]);
-
   const headerInSummary = mode === "activity" && !isSearchingTags;
   const appHeader = (
     <AppHeader
         navigationExpanded={navigationExpanded}
         onToggleNavigation={() => setNavigationExpanded((expanded) => !expanded)}
         firebaseUser={firebaseUser}
-        aiHeaderRef={setAiHeaderTarget}
         mode={mode}
         setMode={setMode}
         goToday={() => {
@@ -348,7 +305,6 @@ export default function AccountApp({ auth }) {
         handleLogout={handleLogout}
         hideViewSwitch={headerInSummary}
         onSelectMode={(nextMode) => { setMode(nextMode); setNavigationExpanded(false); }}
-        onOpenAssistant={() => { toggleAiMode(); setNavigationExpanded(false); }}
         unreadCount={telegramChat.unreadCount}
       />
   );
@@ -399,7 +355,6 @@ export default function AccountApp({ auth }) {
           expanded={navigationExpanded}
           onClose={() => setNavigationExpanded(false)}
           onSelectMode={(nextMode) => { setMode(nextMode); setNavigationExpanded(false); }}
-          onOpenAssistant={() => { toggleAiMode(); setNavigationExpanded(false); }}
           unreadCount={telegramChat.unreadCount}
           onSyncGoogleCalendar={handleManualCalendarSync}
           googleCalendarSyncing={loading}
@@ -429,7 +384,7 @@ export default function AccountApp({ auth }) {
               timelineColors={reminderTimelineColors}
               nowIndicatorResetSeconds={nowIndicatorResetSeconds}
               telegramIntegration={telegramIntegration}
-              telegramChat={telegramChat}
+              telegramChat={reminderTelegramChat}
               isPushEnabled={isPushEnabled}
               ActivityPopupComponent={ActivityPopup}
               onCozyReminderBridgeChange={setCozyReminderBridge}
@@ -450,6 +405,7 @@ export default function AccountApp({ auth }) {
             telegramMessages={telegramChat.messages}
             telegramUnreadCount={telegramChat.unreadCount}
             telegramError={telegramChat.error}
+            openTelegramTabNonce={cozyTelegramOpenNonce}
             onSendTelegramMessage={telegramChat.sendChatMessage}
             onClearTelegramMessages={telegramChat.clearChatMessages}
             onMarkTelegramRead={telegramChat.markTelegramChatRead}
@@ -501,7 +457,7 @@ export default function AccountApp({ auth }) {
             )}
 
             {firebaseUser && (
-              <div ref={activityDashboardRef} data-view={weekSpineViewMode} className={`dashboard activity-dashboard${(weekSpineViewMode === "day" || weekSpineViewMode === "week" || weekSpineViewMode === "four-weeks" || weekSpineViewMode === "month") && !isSearchingTags ? " has-summary-hero" : ""}${assistantDailySummary.open ? " is-assistant-daily-summary" : ""}`} onScroll={handleActivityDashboardScroll}>
+              <div ref={activityDashboardRef} data-view={weekSpineViewMode} className={`dashboard activity-dashboard${(weekSpineViewMode === "day" || weekSpineViewMode === "week" || weekSpineViewMode === "four-weeks" || weekSpineViewMode === "month") && !isSearchingTags ? " has-summary-hero" : ""}`} onScroll={handleActivityDashboardScroll}>
                 {isSearchingTags ? (
                   <TagSearchResults
                     activities={visibleActivities}
@@ -581,60 +537,16 @@ export default function AccountApp({ auth }) {
             )}
           </React.Fragment>
         )}
-      <ActivityAiAssistant
-        presentation="page"
-        headerTarget={aiHeaderTarget}
-        open={activityAssistantOpen}
-        activityFormOpen={modalOpen}
-        dailySummaryOpen={assistantDailySummary.open}
-        startActivityCreationRequest={activityAssistantStartRequest}
-        startDailySummaryRequest={activityAssistantDailySummaryRequest}
-        onClose={handleCloseAssistant}
-        categories={categories}
-        activities={activities}
-        activityTagMap={activityTagMap}
-        assistantPreferences={assistantPreferences.values}
-        telegramMessages={telegramChat.messages}
-        telegramUnreadCount={telegramChat.unreadCount}
-        telegramError={telegramChat.error}
-        onOpenTelegramChat={telegramChat.openChat}
-        onMarkTelegramRead={telegramChat.markTelegramChatRead}
-        onSendTelegramMessage={telegramChat.sendChatMessage}
-        onClearTelegramMessages={telegramChat.clearChatMessages}
-        lockedActivities={lockedActivities}
-        userId={firebaseUser?.uid}
-        onOpenActivityForm={handleOpenActivityFormFromAssistant}
-        onUpdateActivityForm={handleUpdateActivityFormFromAssistant}
-        onConfirmActivityPlan={saveAssistantPlan}
-        onUpdateActivityFromRail={saveAssistantRailEdit}
-        onDeleteActivityFromRail={handleDeleteActivity}
-        onEditActivity={openEditActivity}
-        onOpenDailySummary={openAssistantDailySummary}
-        onReauthCalendar={handleReauthCalendar}
-        assistantInsight={assistantInsight}
-      />
       </main>
       </div>
 
       <ActivityModal
-        // key เปลี่ยนตามกิจกรรมที่กำลังแก้ไข (หรือวันที่ที่กำลังจะสร้างใหม่)
-        // เพื่อบังคับให้ React unmount/remount ActivityModal ทุกครั้งที่เปิด
-        // กิจกรรมคนละตัว หรือกดปุ่ม "+ เพิ่มกิจกรรม" ของคนละวัน — ถ้าไม่มี key
-        // นี้ ActivityModal จะถูก mount แค่ครั้งเดียวตลอดอายุแอป (เพราะ render
-        // อยู่ตำแหน่งเดิมเสมอ แค่ return null ตอน closed) ทำให้ทุก
-        // useState(initialActivity?.xxx) ข้างในอ่านค่าเริ่มต้นแค่ครั้งแรกที่แอป
-        // โหลด แล้วค้างค่าไว้ตลอด — เปิดแก้ไขกิจกรรมไหนทีหลังก็เห็นฟอร์มว่าง
-        // เหมือนสร้างใหม่ทุกครั้ง, และกดเพิ่มกิจกรรมของวันไหนทีหลังก็เห็นวันที่
-        // ของครั้งแรกสุดที่เปิดฟอร์มค้างอยู่เสมอ (เดิม key ตอนสร้างใหม่เป็น
-        // ค่าคงที่ "new" เฉยๆ ไม่ผูกกับ modalDefaultDate เลย จึงไม่ remount
-        // เมื่อกดปุ่มเพิ่มกิจกรรมของวันอื่น)
         key={`activity-modal-${modalSessionId}`}
         open={modalOpen}
         defaultDate={modalDefaultDate}
         defaultEnd={modalDefaultEnd}
         defaultTitle={modalDefaultTitle}
         initialDraft={modalInitialDraft}
-        assistantUpdate={activityAssistantFormUpdate}
         initialWarning={modalInitialWarning}
         missingFields={modalMissingFields}
         initialActivity={modalEditingActivity}
@@ -650,9 +562,8 @@ export default function AccountApp({ auth }) {
         onDeleteCategory={handleDeleteCategory}
         onSave={saveActivityWithAssistantLearning}
         onDelete={handleDeleteActivity}
-        onOpenAssistant={handleOpenAssistantFromModal}
         onSwitchToReminderMode={() => setMode("reminder")}
-        onClose={handleCloseActivityModal}
+        onClose={closeModal}
       />
 
 

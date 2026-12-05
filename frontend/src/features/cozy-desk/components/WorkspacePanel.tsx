@@ -1,21 +1,21 @@
 import {
   ChatTaskProposalCard,
-  MinaGeneralQuestionsCard,
   MinaKnowledgeFollowUps,
   StructuredResponse,
+  WorkspaceDraftsTab,
 } from './WorkspaceSubcomponents';
 import { MinaActivityDraftCard } from './MinaActivityDraftCard';
+import { MinaShortcutsCard } from './MinaShortcutsCard';
 import { MinaTelegramChatTab } from './MinaTelegramChatTab';
 import { useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
-  BookOpen,
   BookmarkPlus,
   CalendarPlus,
   Check,
   Copy,
-  Download,
   HardDriveUpload,
+  LayoutGrid,
   MessageCircle,
   RotateCcw,
   Send,
@@ -47,6 +47,11 @@ interface WorkspacePanelProps {
   onGoogleSignIn: () => void;
   onChangeWorkMode: (mode: WorkMode) => void;
   onSendMessage: (text: string) => void;
+  onSendActivityShortcut?: (text: string) => void;
+  onRunDailySummary?: () => void;
+  onCreateActivity?: () => void;
+  canUseAiShortcuts?: boolean;
+  onReauthCalendar?: () => void;
   onSendGeneralQuestion: (question: string) => void;
   onRetryLast: () => void;
   onClearChat: () => void;
@@ -71,6 +76,7 @@ interface WorkspacePanelProps {
   telegramMessages?: TelegramMirrorMessage[];
   telegramUnreadCount?: number;
   telegramError?: string;
+  openTelegramTabNonce?: number;
   onSendTelegramMessage?: (text: string) => Promise<void>;
   onClearTelegramMessages?: () => Promise<void>;
   onMarkTelegramRead?: () => Promise<void>;
@@ -123,6 +129,11 @@ export function WorkspacePanel({
   onGoogleSignIn,
   onChangeWorkMode,
   onSendMessage,
+  onSendActivityShortcut,
+  onRunDailySummary,
+  onCreateActivity,
+  canUseAiShortcuts = false,
+  onReauthCalendar,
   onSendGeneralQuestion,
   onRetryLast,
   onClearChat,
@@ -137,6 +148,7 @@ export function WorkspacePanel({
   telegramMessages = [],
   telegramUnreadCount = 0,
   telegramError = '',
+  openTelegramTabNonce = 0,
   onSendTelegramMessage,
   onClearTelegramMessages,
   onMarkTelegramRead,
@@ -148,7 +160,7 @@ export function WorkspacePanel({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const [portraitFailed, setPortraitFailed] = useState(false);
-  const [showGeneralDrawer, setShowGeneralDrawer] = useState(false);
+  const [showShortcutsDrawer, setShowShortcutsDrawer] = useState(false);
 
   const listEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -158,6 +170,10 @@ export function WorkspacePanel({
   const hasConversationMessages = messages.some(
     (m) => m.role !== 'system' && m.source !== 'telegram_notification' && m.source !== 'system'
   );
+
+  useEffect(() => {
+    if (openTelegramTabNonce > 0) setActiveTab('telegram');
+  }, [openTelegramTabNonce]);
 
   useEffect(() => {
     if (activeTab === 'chat') {
@@ -318,22 +334,22 @@ export function WorkspacePanel({
             {hasConversationMessages && (
               <button
                 type="button"
-                onClick={() => setShowGeneralDrawer((prev) => !prev)}
+                onClick={() => setShowShortcutsDrawer((prev) => !prev)}
                 disabled={isStreaming}
                 className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors disabled:opacity-40 ${
-                  showGeneralDrawer
+                  showShortcutsDrawer
                     ? 'border-[#3B7A67] bg-[#E7F3EE] text-[#23473C]'
                     : 'border-[#C9DDD4] bg-[#F1F7F4] text-[#2B5A4C] hover:border-[#3B7A67]'
                 }`}
               >
-                <BookOpen className="h-3.5 w-3.5" />
-                <span>คำถามทั่วไป</span>
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span>คำสั่งลัด</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => {
-                setShowGeneralDrawer(false);
+                setShowShortcutsDrawer(false);
                 onClearChat();
               }}
               disabled={isStreaming}
@@ -390,15 +406,22 @@ export function WorkspacePanel({
                   </p>
                 </div>
 
-                <MinaGeneralQuestionsCard
+                <MinaShortcutsCard
                   disabled={isStreaming}
+                  canUseAiShortcuts={canUseAiShortcuts}
+                  onCreateActivity={onCreateActivity}
+                  onDailySummary={onRunDailySummary}
+                  onSelectActivityShortcut={(text) => {
+                    if (onSendActivityShortcut) onSendActivityShortcut(text);
+                    else onSendMessage(text);
+                  }}
                   onSelectQuestion={onSendGeneralQuestion}
                 />
 
-                {currentModeConfig.starters.length > 0 && (
+                {workMode === 'qa' && currentModeConfig.starters.length > 0 && (
                   <div className="space-y-2">
                     <p className="text-xs font-medium text-[#7A6D62]">
-                      ตัวอย่างคำสั่งสำหรับโหมดนี้
+                      ตัวอย่างคำสั่ง Google Tasks
                     </p>
                     {currentModeConfig.starters.map((promptText) => (
                       <button
@@ -488,6 +511,18 @@ export function WorkspacePanel({
                           onSelectQuestion={onSendGeneralQuestion}
                         />
                       )}
+
+                    {!isUser && msg.calendarReauthNeeded && onReauthCalendar && (
+                      <div className="mt-2">
+                        <button
+                          type="button"
+                          onClick={onReauthCalendar}
+                          className="cursor-pointer rounded-lg border border-[#D9A69D] bg-[#FFF8F5] px-3 py-1.5 text-xs font-semibold text-[#753C34] transition-colors hover:bg-[#FCECE7]"
+                        >
+                          เชื่อมต่อ Google Calendar ใหม่
+                        </button>
+                      </div>
+                    )}
 
                     {!isUser &&
                       (msg.activityDraft ||
@@ -596,14 +631,28 @@ export function WorkspacePanel({
             <div ref={listEndRef} />
           </div>
 
-          {/* Quick General Questions Drawer (when chat already has messages) */}
-          {hasConversationMessages && showGeneralDrawer && (
-            <div className="shrink-0 border-t border-[#D7E6DF] bg-[#F7FBF9] px-4 py-2.5">
-              <MinaGeneralQuestionsCard
+          {/* Quick Shortcuts Drawer (when chat already has messages) */}
+          {hasConversationMessages && showShortcutsDrawer && (
+            <div className="cozy-scroll max-h-60 shrink-0 overflow-y-auto border-t border-[#D7E6DF] bg-[#F7FBF9] px-4 py-2.5">
+              <MinaShortcutsCard
                 compact
                 disabled={isStreaming}
+                canUseAiShortcuts={canUseAiShortcuts}
+                onCreateActivity={onCreateActivity ? () => {
+                  setShowShortcutsDrawer(false);
+                  onCreateActivity();
+                } : undefined}
+                onDailySummary={onRunDailySummary ? () => {
+                  setShowShortcutsDrawer(false);
+                  onRunDailySummary();
+                } : undefined}
+                onSelectActivityShortcut={(text) => {
+                  setShowShortcutsDrawer(false);
+                  if (onSendActivityShortcut) onSendActivityShortcut(text);
+                  else onSendMessage(text);
+                }}
                 onSelectQuestion={(question) => {
-                  setShowGeneralDrawer(false);
+                  setShowShortcutsDrawer(false);
                   onSendGeneralQuestion(question);
                 }}
               />
@@ -651,103 +700,15 @@ export function WorkspacePanel({
           onMarkRead={onMarkTelegramRead}
         />
       ) : (
-        /* Saved Drafts Vault Tab */
-        <div className="cozy-scroll flex-1 space-y-3 overflow-y-auto p-5">
-          {drafts.length === 0 ? (
-            <div className="rounded-xl border border-[#E2D9CC] bg-[#F4EDE3] p-6 text-center">
-              <p className="text-sm font-semibold text-[#29221D]">
-                ยังไม่มีเอกสารร่างที่บันทึกไว้
-              </p>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#6E6258]">
-                เมื่อมีน่าช่วยคิดไอเดียหรือร่างเอกสารในแท็บแชท สามารถกดปุ่ม “เก็บเป็นฉบับร่าง” ใต้คำตอบเพื่อเก็บไว้ใช้งานต่อที่นี่ได้ครับ
-              </p>
-            </div>
-          ) : (
-            drafts.map((draft) => {
-              const modeLabel =
-                WORK_MODES.find((m) => m.id === draft.mode)?.label ?? 'เอกสารร่าง';
-              const dateStr = new Date(draft.createdAt).toLocaleString('th-TH', {
-                day: 'numeric',
-                month: 'short',
-                hour: '2-digit',
-                minute: '2-digit',
-              });
-              return (
-                <article
-                  key={draft.id}
-                  className="rounded-xl border border-[#E2D9CC] bg-white p-4"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="truncate text-sm font-semibold text-[#29221D]">
-                        {draft.title}
-                      </h3>
-                      <p className="mt-0.5 text-xs tabular-nums text-[#7D7065]">
-                        {modeLabel} · {dateStr}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteDraft(draft.id)}
-                      aria-label="ลบฉบับร่าง"
-                      className="cursor-pointer rounded-md p-1.5 text-[#8A7D72] transition-colors hover:bg-[#FDF2EF] hover:text-[#B5472A]"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-
-                  <div className="mt-3 max-h-48 overflow-y-auto border-t border-[#F0E8DC] pt-3 text-sm leading-relaxed text-[#3D342D]">
-                    <StructuredResponse content={draft.content} />
-                  </div>
-
-                  <div className="mt-3 flex items-center gap-3 border-t border-[#F0E8DC] pt-2.5">
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(draft.id, draft.content)}
-                      className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#5C5046] hover:text-[#29221D]"
-                    >
-                      {copiedId === draft.id ? (
-                        <>
-                          <Check className="h-3.5 w-3.5 text-[#4D7C6F]" />
-                          <span className="text-[#4D7C6F]">คัดลอกแล้ว</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3.5 w-3.5" />
-                          <span>คัดลอกเนื้อหา</span>
-                        </>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDownloadDraft(draft)}
-                      className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#5C5046] hover:text-[#D97736]"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      <span>ดาวน์โหลด .md</span>
-                    </button>
-                    {onSaveToDrive && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onSaveToDrive({
-                            title: draft.title,
-                            content: draft.content,
-                            assistantName: 'มีน่า',
-                          })
-                        }
-                        className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#2563EB] hover:text-[#1D4ED8]"
-                      >
-                        <HardDriveUpload className="h-3.5 w-3.5" />
-                        <span>ลง Google Drive</span>
-                      </button>
-                    )}
-                  </div>
-                </article>
-              );
-            })
-          )}
-        </div>
+        <WorkspaceDraftsTab
+          drafts={drafts}
+          copiedId={copiedId}
+          modeLabelFor={(mode) => WORK_MODES.find((m) => m.id === mode)?.label ?? 'เอกสารร่าง'}
+          onCopy={handleCopy}
+          onDownload={handleDownloadDraft}
+          onDelete={onDeleteDraft}
+          onSaveToDrive={onSaveToDrive}
+        />
       )}
     </aside>
   );
