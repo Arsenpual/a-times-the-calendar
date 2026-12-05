@@ -228,6 +228,45 @@
 .app-header .tag-search-clear { flex-shrink: 0; width: 24px; height: 24px; }
 .app-header .tag-search-input::placeholder { color: var(--text-secondary); opacity: 1; }
 
+.app-header .header-google-calendar-sync-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  border-radius: 999px;
+  background: var(--header-control);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
+}
+.app-header .header-google-calendar-sync-btn img {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  display: block;
+}
+.app-header .header-google-calendar-sync-btn:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: var(--border);
+}
+.app-header .header-google-calendar-sync-btn:focus-visible {
+  outline: 2px solid var(--today);
+  outline-offset: 2px;
+}
+.app-header .header-google-calendar-sync-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
 .app-header .app-header-reminder-slot { flex: 1 1 320px; }
 .app-header .lonth-nav-bar {
   margin-bottom: 0;

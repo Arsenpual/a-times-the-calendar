@@ -39,9 +39,11 @@ export default function AppTaskbar({ mode, expanded, onClose, onSelectMode, unre
         </button>
       </div>
     )}
-    <button type="button" className="taskbar-item google-calendar-sync-btn" onClick={onSyncGoogleCalendar} disabled={googleCalendarSyncing} aria-busy={googleCalendarSyncing} aria-label={googleCalendarSyncing ? "กำลังซิงค์ Google Calendar" : "ซิงค์ Google Calendar"} title="ดึงกิจกรรมสัปดาห์นี้">
-      <span className="taskbar-icon"><img src={`${import.meta.env.BASE_URL}logo/google-calendar.svg`} alt="" /></span>
-      <span>{googleCalendarSyncing ? "กำลังซิงค์" : "Sync"}</span>
-    </button>
+    {onSyncGoogleCalendar && (
+      <button type="button" className="taskbar-item google-calendar-sync-btn" onClick={onSyncGoogleCalendar} disabled={googleCalendarSyncing} aria-busy={googleCalendarSyncing} aria-label={googleCalendarSyncing ? "กำลังซิงค์ Google Calendar" : "ซิงค์ Google Calendar"} title="ดึงกิจกรรมสัปดาห์นี้">
+        <span className="taskbar-icon"><img src={`${import.meta.env.BASE_URL}logo/google-calendar.svg`} alt="" /></span>
+        <span>{googleCalendarSyncing ? "กำลังซิงค์" : "Sync"}</span>
+      </button>
+    )}
   </nav>;
 }

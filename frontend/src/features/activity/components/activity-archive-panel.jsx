@@ -26,7 +26,7 @@ const SORT_OPTIONS = [
   { key: "category", label: "หมวดหมู่" }
 ];
 
-function readInitialArchiveWidth(storageKey) {
+export function readInitialArchiveWidth(storageKey) {
   if (typeof window === "undefined" || !storageKey) return DEFAULT_ARCHIVE_WIDTH;
   try {
     const raw = Number(window.localStorage.getItem(storageKey));
@@ -69,9 +69,19 @@ export default function ActivityArchivePanel({
   summaryDrag = null,
   plannerArchiveHover = null,
   onClearSummaryDrag,
+  // Bidirectional Link Vault drag-and-drop with timeline event blocks
+  draggingVaultLinkId = null,
+  onVaultLinkDragStart = null,
+  onVaultLinkDragEnd = null,
+  incomingLinkDrag = null,
+  onReceiveEventLinkDrop = null,
   // Layout & panel controls
   minMainWidth = 360,
   expandOnReceive = false,
+  activeTab: controlledActiveTab = null,
+  onActiveTabChange = null,
+  sortMode: controlledSortMode = null,
+  onSortModeChange = null,
   onWidthChange,
   onResizingChange,
   onClose
@@ -82,8 +92,20 @@ export default function ActivityArchivePanel({
   const cardRectsRef = useRef(new Map());
   const dragDepthRef = useRef(0);
 
-  const [archiveSortMode, setArchiveSortMode] = useState("newest");
-  const [activeTab, setActiveTab] = useState("activities");
+  const [internalSortMode, setInternalSortMode] = useState("newest");
+  const [internalActiveTab, setInternalActiveTab] = useState("activities");
+  const archiveSortMode = controlledSortMode ?? internalSortMode;
+  const setArchiveSortMode = (next) => {
+    const resolved = typeof next === "function" ? next(archiveSortMode) : next;
+    if (onSortModeChange) onSortModeChange(resolved);
+    else setInternalSortMode(resolved);
+  };
+  const activeTab = controlledActiveTab ?? internalActiveTab;
+  const setActiveTab = (next) => {
+    const resolved = typeof next === "function" ? next(activeTab) : next;
+    if (onActiveTabChange) onActiveTabChange(resolved);
+    else setInternalActiveTab(resolved);
+  };
   const [linkComposerOpen, setLinkComposerOpen] = useState(false);
   const [archiveWidth, setArchiveWidth] = useState(() => readInitialArchiveWidth(widthStorageKey));
   const [isResizing, setIsResizing] = useState(false);
@@ -259,6 +281,12 @@ export default function ActivityArchivePanel({
     }
   }, [isReceiving, externalIncomingDrag, summaryDrag, plannerArchiveHover]);
 
+  useEffect(() => {
+    if (incomingLinkDrag && linkVault) {
+      setActiveTab("links");
+    }
+  }, [incomingLinkDrag, linkVault]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const effectiveTab = linkVault && activeTab === "links" ? "links" : "activities";
   const linkCount = linkVault?.items?.length || 0;
 
@@ -339,7 +367,17 @@ export default function ActivityArchivePanel({
     }
   };
 
+  const isIncomingEventLink = (event) => Boolean(
+    incomingLinkDrag ||
+    event?.dataTransfer?.types?.includes?.("application/x-times-event-link")
+  );
+
   const handlePanelDragEnter = (event) => {
+    if (isIncomingEventLink(event)) {
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+      return;
+    }
     if (!summaryDrag && !draggingArchiveId) return;
     event.preventDefault();
     dragDepthRef.current += 1;
@@ -355,6 +393,11 @@ export default function ActivityArchivePanel({
   };
 
   const handlePanelDragOver = (event) => {
+    if (isIncomingEventLink(event)) {
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+      return;
+    }
     if (!summaryDrag && !draggingArchiveId) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
@@ -379,6 +422,11 @@ export default function ActivityArchivePanel({
   };
 
   const handlePanelDrop = (event) => {
+    if (isIncomingEventLink(event)) {
+      event.preventDefault();
+      onReceiveEventLinkDrop?.(event);
+      return;
+    }
     if (draggingArchiveId) {
       event.preventDefault();
       const targetIndex = reorderTargetIndex >= 0 ? reorderTargetIndex : 0;
@@ -447,11 +495,13 @@ export default function ActivityArchivePanel({
     onDropSlotPointerChange?.(isPointerInDropSlot);
   }, [isPointerInDropSlot, onDropSlotPointerChange]);
 
+  const isReceivingLink = Boolean(incomingLinkDrag?.isOverVault);
+
   return (
     <aside
       ref={setPanelNode}
       id={panelId}
-      className={`activity-day-view-archive${panelClassName ? ` ${panelClassName}` : ""}${isReceiving ? " is-timeline-drop-target" : ""}`}
+      className={`activity-day-view-archive${panelClassName ? ` ${panelClassName}` : ""}${isReceiving || isReceivingLink ? " is-timeline-drop-target" : ""}`}
       aria-label="คลัง"
       onDragEnter={handlePanelDragEnter}
       onDragOver={handlePanelDragOver}
@@ -461,6 +511,11 @@ export default function ActivityArchivePanel({
       {externalIncomingDrag?.showReceiveHint && (
         <div className="activity-day-view-archive-receive-hint" role="status" aria-live="polite">
           ปล่อยเพื่อเก็บ “{externalIncomingDrag.title}” เข้าคลัง
+        </div>
+      )}
+      {isReceivingLink && incomingLinkDrag?.sheet?.title && (
+        <div className="activity-day-view-archive-receive-hint" role="status" aria-live="polite">
+          ปล่อยเพื่อเก็บลิ้งค์ “{incomingLinkDrag.sheet.title}” คืนคลัง
         </div>
       )}
 
@@ -537,6 +592,14 @@ export default function ActivityArchivePanel({
           linkVault={linkVault}
           composerOpen={linkComposerOpen}
           onToggleComposer={setLinkComposerOpen}
+          draggingLinkId={draggingVaultLinkId}
+          onLinkDragStart={onVaultLinkDragStart}
+          onLinkDragEnd={onVaultLinkDragEnd}
+          incomingLinkDrop={incomingLinkDrag ? {
+            url: incomingLinkDrag.sheet?.url,
+            title: incomingLinkDrag.sheet?.title,
+            isOverVault: Boolean(incomingLinkDrag.isOverVault)
+          } : null}
         />
       ) : (
         <>

@@ -19,7 +19,7 @@ import MonthNavBar from "./month-nav-bar.jsx";
 import WeekNameField from "./week-name-field.jsx";
 import ActivityDayView from "./activity-day-view.jsx";
 import ActivityViewModeSwitch from "./activity-view-mode-switch.jsx";
-import ActivityArchivePanel from "./activity-archive-panel.jsx";
+import ActivityArchivePanel, { readInitialArchiveWidth } from "./activity-archive-panel.jsx";
 import { useWeekSpineSelection } from "../hooks/use-week-spine-selection.js";
 import { useWeekSpineUiState } from "../hooks/use-week-spine-ui-state.js";
 
@@ -187,13 +187,88 @@ function WeekSpineContent({
   const timelineRef = useRef(null);
   const weekBodyRef = useRef(null);
   const [timelineFullscreen, setTimelineFullscreen] = useState(false);
-  const [isWeekArchiveOpen, setIsWeekArchiveOpen] = useState(false);
-  const [weekArchiveWidth, setWeekArchiveWidth] = useState(292);
+  const [isArchiveOpen, setIsArchiveOpen] = useState(true);
+  const [archiveWidth, setArchiveWidth] = useState(() => readInitialArchiveWidth("times-day-view-archive-width"));
+  const [archiveActiveTab, setArchiveActiveTab] = useState("activities");
+  const [archiveSortMode, setArchiveSortMode] = useState("newest");
   const [isResizingWeekArchive, setIsResizingWeekArchive] = useState(false);
+  const archivePanelState = useMemo(() => ({
+    isOpen: isArchiveOpen,
+    setIsOpen: setIsArchiveOpen,
+    width: archiveWidth,
+    setWidth: setArchiveWidth,
+    activeTab: archiveActiveTab,
+    setActiveTab: setArchiveActiveTab,
+    sortMode: archiveSortMode,
+    setSortMode: setArchiveSortMode
+  }), [isArchiveOpen, archiveWidth, archiveActiveTab, archiveSortMode]);
   const [weekArchiveDrag, setWeekArchiveDrag] = useState(null);
   const [plannerArchiveHover, setPlannerArchiveHover] = useState(null);
   const [autoOpenedPlannerDayKey, setAutoOpenedPlannerDayKey] = useState(null);
   const [archivePlannerPreview, setArchivePlannerPreview] = useState(null);
+  const [pendingQuickMove, setPendingQuickMove] = useState(null);
+
+  const handlePopupMoveToDay = async (segment, targetDateStr, opts = {}) => {
+    if (!segment || !targetDateStr) return false;
+    if (opts?.applyToAll && onQuickUpdateSeries && segment.source?.recurringEventId) {
+      return onQuickUpdateSeries(segment.source.recurringEventId, {
+        moveToDateStr: targetDateStr,
+        referenceStart: segment.start
+      });
+    }
+    const isAllDay = Boolean(segment.source?.start?.date && !segment.source?.start?.dateTime);
+    const moved = await onMoveActivityToDay?.(segment.calendarId, targetDateStr, [], {
+      allowAutoSlotOnConflict: !isAllDay
+    });
+    if (moved === false || !moved) return false;
+
+    const [year, month, dayNum] = String(targetDateStr).split("-").map(Number);
+    const targetDate = new Date(year, (month || 1) - 1, dayNum || 1);
+    if (!Number.isNaN(targetDate.getTime())) {
+      if (onSelectDayDate) onSelectDayDate(targetDate);
+      selectDay(targetDate);
+      if (!isAllDay) {
+        if (viewMode !== "day") onSelectViewMode?.("day");
+        const savedActivity = typeof moved === "object" ? moved.activity : null;
+        const resolvedId = savedActivity?.id || segment.calendarId;
+        const savedStart = savedActivity?.start ? activityDate(savedActivity.start) : null;
+        const savedEnd = savedActivity?.end ? activityDate(savedActivity.end) : null;
+        const origStart = segment.start instanceof Date ? segment.start : activityDate(segment.source?.start);
+        const origEnd = segment.end instanceof Date ? segment.end : activityDate(segment.source?.end);
+        const durationMs = savedStart && savedEnd && savedEnd > savedStart
+          ? savedEnd.getTime() - savedStart.getTime()
+          : origStart && origEnd && origEnd > origStart
+            ? origEnd.getTime() - origStart.getTime()
+            : 60 * 60000;
+        const durationMin = Math.max(5, Math.min(1440, Math.round(durationMs / 60000)));
+        const fallbackStart = new Date(
+          targetDate.getFullYear(),
+          targetDate.getMonth(),
+          targetDate.getDate(),
+          origStart?.getHours?.() ?? 9,
+          origStart?.getMinutes?.() ?? 0,
+          0,
+          0
+        );
+        const initialStart = savedStart && !Number.isNaN(savedStart.getTime()) ? savedStart : fallbackStart;
+        const initialEnd = savedEnd && !Number.isNaN(savedEnd.getTime())
+          ? savedEnd
+          : new Date(initialStart.getTime() + durationMin * 60000);
+        setPendingQuickMove({
+          calendarId: resolvedId,
+          normalizedId: normalizeActivityId(resolvedId),
+          targetDateStr,
+          title: savedActivity?.summary || segment.title || segment.source?.summary || "(ไม่มีชื่อ)",
+          color: segment.color?.border || "#16a34a",
+          durationMin,
+          initialStart,
+          initialEnd,
+          token: Date.now()
+        });
+      }
+    }
+    return moved;
+  };
 
   const resolveArchiveDurationMinutes = (item) => {
     const rawStart = item?.start ? new Date(item.start) : null;
@@ -513,6 +588,20 @@ function WeekSpineContent({
   const timelineSegments = timedSegments.filter((segment) => !archivedCalendarIds.has(segment.calendarId) || restoringCalendarIds.has(segment.calendarId));
   const visibleAllDayActivities = allDayActivities.filter((activity) => !archivedCalendarIds.has(activity.calendarId) || restoringCalendarIds.has(activity.calendarId));
   const summaryActivities = timelineActivities.filter((activity) => !archivedCalendarIds.has(activity.id) || restoringCalendarIds.has(activity.id));
+  const liveContextSegment = contextMenu?.segment
+    ? (
+        timelineSegments.find((seg) => seg.segmentId === contextMenu.segment.segmentId) ||
+        timelineSegments.find((seg) => seg.calendarId === contextMenu.segment.calendarId) ||
+        visibleAllDayActivities.find((item) => item.calendarId === contextMenu.segment.calendarId) ||
+        contextMenu.segment
+      )
+    : null;
+  const liveContextNormalizedId = liveContextSegment
+    ? normalizeActivityId(liveContextSegment.calendarId)
+    : null;
+  const liveContextLocked = liveContextNormalizedId
+    ? Boolean(lockedActivities?.[liveContextNormalizedId])
+    : Boolean(liveContextSegment?.isLocked);
   const visibleSelectedDay = weekDays.find((day) => day >= weekStart && day <= weekEnd && isSameDay(day, selectedDay))
     || weekDays.find((day) => day >= weekStart && day <= weekEnd)
     || weekDays[0];
@@ -765,58 +854,54 @@ function WeekSpineContent({
               }
             }}
             linkVault={linkVault}
+            archivePanelState={archivePanelState}
+            pendingQuickMove={pendingQuickMove}
+            onClearPendingQuickMove={() => setPendingQuickMove(null)}
           />
-          {contextMenu && <ActivityPopup
-            activity={contextMenu.segment.source}
-            start={contextMenu.segment.start}
-            end={contextMenu.segment.end}
+          {contextMenu && liveContextSegment && <ActivityPopup
+            activity={liveContextSegment.source}
+            start={liveContextSegment.start}
+            end={liveContextSegment.end}
             position={contextMenu.position}
-            locked={contextMenu.segment.isLocked}
+            locked={liveContextLocked}
             categories={categories}
-            categoryId={effectiveCategoryMap[normalizeActivityId(contextMenu.segment.calendarId)] || null}
-            tags={effectiveTagMap?.[normalizeActivityId(contextMenu.segment.calendarId)] || []}
-            displayColor={contextMenu.segment.color.border}
+            categoryId={effectiveCategoryMap[liveContextNormalizedId] || null}
+            tags={effectiveTagMap?.[liveContextNormalizedId] || []}
+            displayColor={liveContextSegment.color.border}
             onClose={() => setContextMenu(null)}
-            onAssignCategory={(categoryId) => onAssignCategory?.(normalizeActivityId(contextMenu.segment.calendarId), categoryId)}
-            onToggleLock={(locked) => onToggleLock?.(normalizeActivityId(contextMenu.segment.calendarId), locked)}
-            onEditActivity={() => { setContextMenu(null); onEditActivity?.(contextMenu.segment.source); }}
-            onEditSeries={() => onEditSeries?.(contextMenu.segment.source)}
+            onAssignCategory={(categoryId) => onAssignCategory?.(liveContextNormalizedId, categoryId)}
+            onToggleLock={(locked) => onToggleLock?.(liveContextNormalizedId, locked)}
+            onEditActivity={() => { setContextMenu(null); onEditActivity?.(liveContextSegment.source); }}
+            onEditSeries={() => onEditSeries?.(liveContextSegment.source)}
             onDelete={() => {
-              if (isStagedDuplicateId(contextMenu.segment.calendarId)) {
-                discardStagedDuplicate(contextMenu.segment.calendarId);
+              if (isStagedDuplicateId(liveContextSegment.calendarId)) {
+                discardStagedDuplicate(liveContextSegment.calendarId);
                 return;
               }
-              return onDeleteActivity?.(contextMenu.segment.calendarId);
+              return onDeleteActivity?.(liveContextSegment.calendarId);
             }}
-            onDeleteSeries={() => onDeleteSeries?.(contextMenu.segment.source.recurringEventId)}
-            onSelectSeriesDrag={() => addActivitySelection(contextMenu.segment.calendarId)}
-            onDuplicate={() => stageDuplicateActivity(contextMenu.segment.source)}
-            onMoveToDay={(date, opts) => (
-              opts?.applyToAll && onQuickUpdateSeries && contextMenu.segment.source?.recurringEventId
-                ? onQuickUpdateSeries(contextMenu.segment.source.recurringEventId, {
-                    moveToDateStr: date,
-                    referenceStart: contextMenu.segment.start
-                  })
-                : onMoveActivityToDay?.(contextMenu.segment.calendarId, date)
-            )}
-            onFetchSeriesCount={() => onFetchSeriesCount?.(contextMenu.segment.source.recurringEventId)}
-            onArchive={() => archiveActivity(contextMenu.segment)}
-            onQuickRename={onQuickRenameActivity && !isStagedDuplicateId(contextMenu.segment.calendarId)
+            onDeleteSeries={() => onDeleteSeries?.(liveContextSegment.source.recurringEventId)}
+            onSelectSeriesDrag={() => addActivitySelection(liveContextSegment.calendarId)}
+            onDuplicate={() => stageDuplicateActivity(liveContextSegment.source)}
+            onMoveToDay={(date, opts) => handlePopupMoveToDay(liveContextSegment, date, opts)}
+            onFetchSeriesCount={() => onFetchSeriesCount?.(liveContextSegment.source.recurringEventId)}
+            onArchive={() => archiveActivity(liveContextSegment)}
+            onQuickRename={onQuickRenameActivity && !isStagedDuplicateId(liveContextSegment.calendarId)
               ? (nextTitle, opts) => (
-                  opts?.applyToAll && onQuickUpdateSeries && contextMenu.segment.source?.recurringEventId
-                    ? onQuickUpdateSeries(contextMenu.segment.source.recurringEventId, { summary: nextTitle })
-                    : onQuickRenameActivity(contextMenu.segment.source, nextTitle)
+                  opts?.applyToAll && onQuickUpdateSeries && liveContextSegment.source?.recurringEventId
+                    ? onQuickUpdateSeries(liveContextSegment.source.recurringEventId, { summary: nextTitle })
+                    : onQuickRenameActivity(liveContextSegment.source, nextTitle)
                 )
               : null}
-            onQuickChangeTimes={onSaveTimes && !isStagedDuplicateId(contextMenu.segment.calendarId) && !contextMenu.segment.source?.start?.date
+            onQuickChangeTimes={onSaveTimes && !isStagedDuplicateId(liveContextSegment.calendarId) && !liveContextSegment.source?.start?.date
               ? (nextStart, nextEnd, opts) => (
-                  opts?.applyToAll && onQuickUpdateSeries && contextMenu.segment.source?.recurringEventId
-                    ? onQuickUpdateSeries(contextMenu.segment.source.recurringEventId, { nextStart, nextEnd })
-                    : onSaveTimes([{ id: contextMenu.segment.calendarId, start: nextStart, end: nextEnd }])
+                  opts?.applyToAll && onQuickUpdateSeries && liveContextSegment.source?.recurringEventId
+                    ? onQuickUpdateSeries(liveContextSegment.source.recurringEventId, { nextStart, nextEnd })
+                    : onSaveTimes([{ id: liveContextSegment.calendarId, start: nextStart, end: nextEnd }])
                 )
               : null}
-            onQuickUpdateTags={onSetActivityTags && !isStagedDuplicateId(contextMenu.segment.calendarId)
-              ? (nextTags) => onSetActivityTags(normalizeActivityId(contextMenu.segment.calendarId), nextTags)
+            onQuickUpdateTags={onSetActivityTags && !isStagedDuplicateId(liveContextSegment.calendarId)
+              ? (nextTags) => onSetActivityTags(liveContextNormalizedId, nextTags)
               : null}
           />}
         </section>
@@ -892,13 +977,14 @@ function WeekSpineContent({
           <div className="week-spine-view-actions">
             <button
               type="button"
-              className={`week-spine-view-archive-toggle${isWeekArchiveOpen ? " is-active" : ""}`}
-              onClick={() => setIsWeekArchiveOpen((current) => !current)}
-              aria-expanded={isWeekArchiveOpen}
+              className={`activity-day-view-archive-toggle${isArchiveOpen ? " is-active" : ""}`}
+              onClick={() => setIsArchiveOpen((current) => !current)}
+              aria-expanded={isArchiveOpen}
               aria-controls="week-spine-archive-panel"
+              title={isArchiveOpen ? "ซ่อนคลัง" : "เปิดคลังข้างตารางเวลา"}
             >
-              คลัง
-              <span>{activityArchive.length + linkVault.items.length}</span>
+              <span>คลัง</span>
+              <span className="activity-day-view-archive-badge">{activityArchive.length + linkVault.items.length}</span>
             </button>
             <button
               type="button"
@@ -937,8 +1023,8 @@ function WeekSpineContent({
         </header>
         <div
           ref={weekBodyRef}
-          className={`week-spine-body${isWeekArchiveOpen ? " has-archive-open" : ""}${isResizingWeekArchive ? " is-resizing-archive" : ""}`}
-          style={isWeekArchiveOpen ? { "--week-archive-width": `${weekArchiveWidth}px` } : undefined}
+          className={`week-spine-body${isArchiveOpen ? " has-archive-open" : ""}${isResizingWeekArchive ? " is-resizing-archive" : ""}`}
+          style={isArchiveOpen ? { "--week-archive-width": `${archiveWidth}px` } : undefined}
         >
         <div className="week-spine-days">
           {weekDays.map((day, index) => {
@@ -1124,11 +1210,11 @@ function WeekSpineContent({
             </div>;
           })}
         </div>
-        {isWeekArchiveOpen && (
+        {isArchiveOpen && (
           <ActivityArchivePanel
             panelId="week-spine-archive-panel"
             panelClassName="week-spine-archive-panel"
-            widthStorageKey="times-week-view-archive-width"
+            widthStorageKey="times-day-view-archive-width"
             bodyRef={weekBodyRef}
             archive={{
               items: activityArchive.filter((item) => !stagedWeekArchiveIds.has(item.archiveId)),
@@ -1160,7 +1246,7 @@ function WeekSpineContent({
             onClearSummaryDrag={() => setSummaryDrag(null)}
             draggingArchiveId={weekArchiveDrag?.archiveId || null}
             ghostPlacement="below-pointer"
-            ghostAccentFallback="#ea580c"
+            ghostAccentFallback="#1c1b18"
             onCardDragStart={(_event, item) => setWeekArchiveDrag(item)}
             onCardDragEnd={() => {
               setWeekArchiveDrag(null);
@@ -1172,67 +1258,64 @@ function WeekSpineContent({
               setArchivePlannerPreview(null);
             }}
             expandOnReceive
-            onWidthChange={setWeekArchiveWidth}
+            activeTab={archiveActiveTab}
+            onActiveTabChange={setArchiveActiveTab}
+            sortMode={archiveSortMode}
+            onSortModeChange={setArchiveSortMode}
+            onWidthChange={setArchiveWidth}
             onResizingChange={setIsResizingWeekArchive}
-            onClose={() => setIsWeekArchiveOpen(false)}
+            onClose={() => setIsArchiveOpen(false)}
           />
         )}
         </div>
       </div>
-      {contextMenu && <ActivityPopup
-        activity={contextMenu.segment.source}
-        start={contextMenu.segment.start}
-        end={contextMenu.segment.end}
+      {contextMenu && liveContextSegment && <ActivityPopup
+        activity={liveContextSegment.source}
+        start={liveContextSegment.start}
+        end={liveContextSegment.end}
         position={contextMenu.position}
-        locked={contextMenu.segment.isLocked}
+        locked={liveContextLocked}
         categories={categories}
-        categoryId={effectiveCategoryMap[normalizeActivityId(contextMenu.segment.calendarId)] || null}
-        tags={effectiveTagMap?.[normalizeActivityId(contextMenu.segment.calendarId)] || []}
-        displayColor={contextMenu.segment.color.border}
+        categoryId={effectiveCategoryMap[liveContextNormalizedId] || null}
+        tags={effectiveTagMap?.[liveContextNormalizedId] || []}
+        displayColor={liveContextSegment.color.border}
         onClose={() => setContextMenu(null)}
-        onAssignCategory={(categoryId) => onAssignCategory?.(normalizeActivityId(contextMenu.segment.calendarId), categoryId)}
-        onToggleLock={(locked) => onToggleLock?.(normalizeActivityId(contextMenu.segment.calendarId), locked)}
-        onEditActivity={() => { setContextMenu(null); onEditActivity?.(contextMenu.segment.source); }}
-        onEditSeries={() => onEditSeries?.(contextMenu.segment.source)}
+        onAssignCategory={(categoryId) => onAssignCategory?.(liveContextNormalizedId, categoryId)}
+        onToggleLock={(locked) => onToggleLock?.(liveContextNormalizedId, locked)}
+        onEditActivity={() => { setContextMenu(null); onEditActivity?.(liveContextSegment.source); }}
+        onEditSeries={() => onEditSeries?.(liveContextSegment.source)}
         // IMPORTANT: Google Calendar needs the raw occurrence id here.
         // normalizeActivityId() removes the recurrence suffix and turns this
         // into the master series id, which would delete every occurrence.
         onDelete={() => {
-          if (isStagedDuplicateId(contextMenu.segment.calendarId)) {
-            discardStagedDuplicate(contextMenu.segment.calendarId);
+          if (isStagedDuplicateId(liveContextSegment.calendarId)) {
+            discardStagedDuplicate(liveContextSegment.calendarId);
             return;
           }
-          return onDeleteActivity?.(contextMenu.segment.calendarId);
+          return onDeleteActivity?.(liveContextSegment.calendarId);
         }}
-        onDeleteSeries={() => onDeleteSeries?.(contextMenu.segment.source.recurringEventId)}
-        onSelectSeriesDrag={() => addActivitySelection(contextMenu.segment.calendarId)}
-        onDuplicate={() => stageDuplicateActivity(contextMenu.segment.source)}
-        onMoveToDay={(date, opts) => (
-          opts?.applyToAll && onQuickUpdateSeries && contextMenu.segment.source?.recurringEventId
-            ? onQuickUpdateSeries(contextMenu.segment.source.recurringEventId, {
-                moveToDateStr: date,
-                referenceStart: contextMenu.segment.start
-              })
-            : onMoveActivityToDay?.(contextMenu.segment.calendarId, date)
-        )}
-        onFetchSeriesCount={() => onFetchSeriesCount?.(contextMenu.segment.source.recurringEventId)}
-        onArchive={() => archiveActivity(contextMenu.segment)}
-        onQuickRename={onQuickRenameActivity && !isStagedDuplicateId(contextMenu.segment.calendarId)
+        onDeleteSeries={() => onDeleteSeries?.(liveContextSegment.source.recurringEventId)}
+        onSelectSeriesDrag={() => addActivitySelection(liveContextSegment.calendarId)}
+        onDuplicate={() => stageDuplicateActivity(liveContextSegment.source)}
+        onMoveToDay={(date, opts) => handlePopupMoveToDay(liveContextSegment, date, opts)}
+        onFetchSeriesCount={() => onFetchSeriesCount?.(liveContextSegment.source.recurringEventId)}
+        onArchive={() => archiveActivity(liveContextSegment)}
+        onQuickRename={onQuickRenameActivity && !isStagedDuplicateId(liveContextSegment.calendarId)
           ? (nextTitle, opts) => (
-              opts?.applyToAll && onQuickUpdateSeries && contextMenu.segment.source?.recurringEventId
-                ? onQuickUpdateSeries(contextMenu.segment.source.recurringEventId, { summary: nextTitle })
-                : onQuickRenameActivity(contextMenu.segment.source, nextTitle)
+              opts?.applyToAll && onQuickUpdateSeries && liveContextSegment.source?.recurringEventId
+                ? onQuickUpdateSeries(liveContextSegment.source.recurringEventId, { summary: nextTitle })
+                : onQuickRenameActivity(liveContextSegment.source, nextTitle)
             )
           : null}
-        onQuickChangeTimes={onSaveTimes && !isStagedDuplicateId(contextMenu.segment.calendarId) && !contextMenu.segment.source?.start?.date
+        onQuickChangeTimes={onSaveTimes && !isStagedDuplicateId(liveContextSegment.calendarId) && !liveContextSegment.source?.start?.date
           ? (nextStart, nextEnd, opts) => (
-              opts?.applyToAll && onQuickUpdateSeries && contextMenu.segment.source?.recurringEventId
-                ? onQuickUpdateSeries(contextMenu.segment.source.recurringEventId, { nextStart, nextEnd })
-                : onSaveTimes([{ id: contextMenu.segment.calendarId, start: nextStart, end: nextEnd }])
+              opts?.applyToAll && onQuickUpdateSeries && liveContextSegment.source?.recurringEventId
+                ? onQuickUpdateSeries(liveContextSegment.source.recurringEventId, { nextStart, nextEnd })
+                : onSaveTimes([{ id: liveContextSegment.calendarId, start: nextStart, end: nextEnd }])
             )
           : null}
-        onQuickUpdateTags={onSetActivityTags && !isStagedDuplicateId(contextMenu.segment.calendarId)
-          ? (nextTags) => onSetActivityTags(normalizeActivityId(contextMenu.segment.calendarId), nextTags)
+        onQuickUpdateTags={onSetActivityTags && !isStagedDuplicateId(liveContextSegment.calendarId)
+          ? (nextTags) => onSetActivityTags(liveContextNormalizedId, nextTags)
           : null}
       />}
         </section>

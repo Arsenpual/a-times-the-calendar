@@ -9,6 +9,7 @@ import {
   activitySaveCandidateEntries,
   buildActivityDuplicateBody,
   buildActivityMoveBody,
+  findAvailableMoveSlotOnDay,
   findNextAvailableDuplicateSlot,
   nextActivityCopySummary,
   overlapEntriesFromActivities
@@ -147,6 +148,26 @@ export function createActivityCalendarActions({
 
     let savedActivity;
     const shouldReplaceSeriesCleanly = Boolean(existingId && resetSeriesExceptions);
+    const shouldOptimisticallyPatch = Boolean(
+      existingId &&
+      !shouldReplaceSeriesCleanly &&
+      typeof setActivities === "function" &&
+      activities.some((item) => item.id === existingId)
+    );
+    const previousActivities = shouldOptimisticallyPatch ? activities : null;
+    if (shouldOptimisticallyPatch) {
+      setActivities((previous) => previous.map((item) => (
+        item.id === existingId
+          ? {
+              ...item,
+              ...(activityBody.summary !== undefined ? { summary: activityBody.summary } : {}),
+              ...(activityBody.description !== undefined ? { description: activityBody.description } : {}),
+              ...(activityBody.start ? { start: activityBody.start } : {}),
+              ...(activityBody.end ? { end: activityBody.end } : {})
+            }
+          : item
+      )));
+    }
     try {
       savedActivity = shouldReplaceSeriesCleanly
         ? await createActivity(calendarAccessToken, activityBody)
@@ -154,6 +175,7 @@ export function createActivityCalendarActions({
           ? await updateActivity(calendarAccessToken, existingId, activityBody)
           : await createActivity(calendarAccessToken, activityBody);
     } catch (error) {
+      if (previousActivities) setActivities(previousActivities);
       clearTokenIfExpired(error);
       throw error;
     }
@@ -273,14 +295,35 @@ export function createActivityCalendarActions({
     if (changes.length === 0) return true;
     const changesById = new Map(changes.map((change) => [change.id, change]));
     const existingEntries = overlapEntriesFromActivities(activities);
-    const candidateEntries = existingEntries.map((entry) => {
-      const change = changesById.get(entry.id);
-      return change ? { ...entry, start: change.start, end: change.end } : entry;
-    });
+    const existingIds = new Set(existingEntries.map((entry) => entry.id));
+    const candidateEntries = [
+      ...existingEntries.map((entry) => {
+        const change = changesById.get(entry.id);
+        return change ? { ...entry, start: change.start, end: change.end } : entry;
+      }),
+      ...changes
+        .filter((change) => !existingIds.has(change.id))
+        .map((change) => ({ id: change.id, start: change.start, end: change.end, isAllDay: false }))
+    ];
     const timeViolation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
     if (timeViolation) {
       setError(formatScheduleConstraintError(timeViolation, "บันทึกไม่ได้"));
       return false;
+    }
+    const optimisticChangesById = new Map();
+    for (const change of changes) {
+      const normalizedId = normalizeActivityId(change.id);
+      if (!lockedActivities[normalizedId] || allowLockedDrafts) {
+        optimisticChangesById.set(change.id, change);
+      }
+    }
+    const previousActivities =
+      optimisticChangesById.size > 0 && typeof setActivities === "function" ? activities : null;
+    if (previousActivities) {
+      setActivities((previous) => previous.map((item) => {
+        const change = optimisticChangesById.get(item.id);
+        return change ? applyTimeDraft(item, change) : item;
+      }));
     }
     const failures = [];
     let anySkippedLocked = false;
@@ -309,6 +352,7 @@ export function createActivityCalendarActions({
       }
     }
     if (tokenExpired) {
+      if (previousActivities) setActivities(previousActivities);
       setCalendarAccessToken(null);
       setError("สิทธิ์เข้าถึง Google Calendar หมดอายุระหว่างบันทึก — กรุณายืนยันตัวตนอีกครั้งแล้วลองอีกครั้ง");
       return false;
@@ -515,7 +559,12 @@ export function createActivityCalendarActions({
     refreshTagSearchIfActive();
   };
 
-  const handleMoveActivityToDay = async (activityId, dateStr, savedTimeChanges = []) => {
+  const handleMoveActivityToDay = async (
+    activityId,
+    dateStr,
+    savedTimeChanges = [],
+    { allowAutoSlotOnConflict = false } = {}
+  ) => {
     if (!calendarAccessToken) return false;
     const normalizedId = normalizeActivityId(activityId);
     if (lockedActivities[normalizedId]) {
@@ -525,31 +574,55 @@ export function createActivityCalendarActions({
     const activity = activities.find((item) => item.id === activityId)
       || activities.find((item) => normalizeActivityId(item.id) === normalizedId);
     if (!activity) return false;
-    const body = buildActivityMoveBody({ activity, dateStr, savedTimeChanges });
+    let body = buildActivityMoveBody({ activity, dateStr, savedTimeChanges });
     const existingEntries = overlapEntriesFromActivities(activities);
-    const candidateEntries = activitySaveCandidateEntries({
+    let candidateEntries = activitySaveCandidateEntries({
       activities,
       existingId: activity.id,
       activityBody: body
     });
-    const moveViolation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
+    let moveViolation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
+    if (moveViolation && allowAutoSlotOnConflict) {
+      const fallbackBody = findAvailableMoveSlotOnDay({
+        activities,
+        activity,
+        dateStr,
+        preferredBody: body
+      });
+      if (fallbackBody) {
+        body = fallbackBody;
+        candidateEntries = activitySaveCandidateEntries({
+          activities,
+          existingId: activity.id,
+          activityBody: body
+        });
+        moveViolation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
+      }
+    }
     if (moveViolation) {
       const message = formatScheduleConstraintError(moveViolation, "ย้ายกิจกรรมไม่ได้");
       setError(message);
       throw new Error(message);
     }
     const conflict = await checkConflict(activity.id);
+    let savedActivity;
     try {
-      const savedActivity = await updateActivity(calendarAccessToken, activity.id, body);
+      savedActivity = await updateActivity(calendarAccessToken, activity.id, body);
       syncActivityNotification(savedActivity).catch((error) => setError(`ย้ายกิจกรรมสำเร็จ แต่ตั้งการแจ้งเตือนไม่สำเร็จ: ${error.message}`));
     } catch (error) {
       clearTokenIfExpired(error);
       throw error;
     }
     if (conflict) setError("กิจกรรมนี้ถูกแก้ไขที่อื่นหลังจากโหลดข้อมูลล่าสุด — บันทึกทับข้อมูลนั้นแล้ว");
+    const resolvedActivity = savedActivity?.id ? savedActivity : { ...activity, ...body };
+    if (typeof setActivities === "function") {
+      setActivities((previous) => previous.map((item) => (
+        item.id === activity.id ? { ...item, ...resolvedActivity } : item
+      )));
+    }
     await loadActivities();
     refreshTagSearchIfActive();
-    return true;
+    return { ok: true, activity: resolvedActivity };
   };
 
   const handleQuickUpdateSeries = async (recurringEventId, {

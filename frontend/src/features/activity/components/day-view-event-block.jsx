@@ -16,12 +16,24 @@ export default function DayViewEventBlock({
   dragMode = null,
   isConflicting,
   isSaving,
+  isQuickMoveTarget = false,
   onOpen,
   onContextMenu,
   onStartDrag,
   onSaveDraft,
   onDiscardDraft,
-  onOpenSheetAttach
+  onOpenSheetAttach,
+  onRemoveSheet = null,
+  onStartSheetDragToVault = null,
+  onEndSheetDragToVault = null,
+  draggingSheetUrl = null,
+  isLinkDragActive = false,
+  isLinkDropHover = false,
+  linkDropStatus = null,
+  linkDropPreview = null,
+  onLinkDragOver = null,
+  onLinkDragLeave = null,
+  onLinkDrop = null
 }) {
   const [shimmerKey, setShimmerKey] = useState(0);
   const triggerLockShimmer = () => {
@@ -49,17 +61,42 @@ export default function DayViewEventBlock({
   const visibleSheets = sheets.slice(0, maxVisibleSheets);
   const extraSheetCount = Math.max(0, sheets.length - visibleSheets.length);
 
+  const canDropLink =
+    isLinkDragActive &&
+    !entry.isLocked &&
+    !entry.isStagedArchive &&
+    !entry.isStagedDuplicate &&
+    !entry.source?.isOnboardingSample;
+  const showInlineLinkPreview = Boolean(
+    isLinkDropHover &&
+    linkDropStatus === "ready" &&
+    linkDropPreview?.url
+  );
+  const previewLinkType = showInlineLinkPreview
+    ? (detectAttachmentLinkType(linkDropPreview.url) || "web")
+    : null;
+  const isLinkDropInvalid = Boolean(isLinkDropHover && linkDropStatus && linkDropStatus !== "ready");
+  const linkDropBadgeText = isLinkDropInvalid
+    ? linkDropStatus === "duplicate"
+      ? "แนบลิ้งค์นี้ไว้แล้ว"
+      : linkDropStatus === "full"
+        ? "แนบครบ 10 ลิ้งค์แล้ว"
+        : linkDropStatus === "locked"
+          ? "ปลดล็อกก่อนแนบ"
+          : "บันทึกกิจกรรมก่อน"
+    : null;
+
   return (
     <div
       role="button"
       tabIndex={0}
-      className={`activity-day-view-event${isCompact ? " is-compact" : ""}${entry.isLocked ? " is-locked" : ""}${isSelected ? " is-series-selected" : ""}${isDirty ? " is-dirty" : ""}${isDragging ? " is-dragging" : ""}${isDragOrigin ? " is-drag-origin" : ""}${isConflicting ? " is-conflicting" : ""}${canDrag ? " is-draggable" : ""}`}
+      className={`activity-day-view-event${isCompact ? " is-compact" : ""}${entry.isLocked ? " is-locked" : ""}${isSelected ? " is-series-selected" : ""}${isDirty ? " is-dirty" : ""}${isDragging ? " is-dragging" : ""}${isDragOrigin ? " is-drag-origin" : ""}${isConflicting ? " is-conflicting" : ""}${isQuickMoveTarget ? " is-quick-move-ready" : ""}${canDrag ? " is-draggable" : ""}${canDropLink ? " is-link-drop-ready" : ""}${isLinkDropHover ? " is-link-drop-hover" : ""}${isLinkDropInvalid ? " is-link-drop-invalid" : ""}`}
       style={{
         top: `${topPx}px`,
         height: `${heightPx}px`,
         left: `calc(${leftPct}% + 4px)`,
         width: `calc(${colWidth}% - 8px)`,
-        zIndex: isDragging ? 20 : isDirty ? 12 + placement.stackIndex : 2 + placement.stackIndex,
+        zIndex: isDragging || isLinkDropHover ? 20 : isDirty ? 12 + placement.stackIndex : 2 + placement.stackIndex,
         "--block-color": entry.color.border
       }}
       onPointerDown={(event) => {
@@ -77,8 +114,19 @@ export default function DayViewEventBlock({
         }
       }}
       onContextMenu={(event) => onContextMenu?.(event, entry)}
+      onDragOver={onLinkDragOver ? (event) => onLinkDragOver(event, entry) : undefined}
+      onDragLeave={onLinkDragLeave ? (event) => onLinkDragLeave(event, entry) : undefined}
+      onDrop={onLinkDrop ? (event) => onLinkDrop(event, entry) : undefined}
       title={`${entry.title} · ${formatTime(entry.start, language)}–${formatTime(entry.end, language)} (${durationLabel(entry.durationMin)})`}
     >
+      {linkDropBadgeText && (
+        <span
+          className={`activity-day-view-event-link-drop-badge${isLinkDropInvalid ? " is-invalid" : ""}`}
+          aria-live="polite"
+        >
+          {linkDropBadgeText}
+        </span>
+      )}
       {entry.isLocked && shimmerKey > 0 && (
         <span
           key={shimmerKey}
@@ -153,31 +201,86 @@ export default function DayViewEventBlock({
           {entry.title}
           {entry.continuesIntoNextDay ? " ↳" : ""}
         </strong>
-        {sheets.length > 0 && (
-          <span className="activity-day-view-event-sheets">
+        {(sheets.length > 0 || showInlineLinkPreview) && (
+          <span className={`activity-day-view-event-sheets${showInlineLinkPreview ? " is-receiving-link" : ""}`}>
             {visibleSheets.map((sheet) => {
               const linkType = detectAttachmentLinkType(sheet.url) || "web";
               const serviceLabel = attachmentLinkServiceLabel(sheet.url);
+              const canRemoveThis =
+                Boolean(onRemoveSheet) &&
+                !entry.isLocked &&
+                !sheet.readOnly &&
+                !entry.isStagedArchive &&
+                !entry.isStagedDuplicate &&
+                !entry.source?.isOnboardingSample;
+              const canDragChipToVault =
+                Boolean(onStartSheetDragToVault) &&
+                !entry.isStagedArchive &&
+                !entry.isStagedDuplicate &&
+                !entry.source?.isOnboardingSample &&
+                (!entry.isLocked || sheet.readOnly);
+              const isDraggingThisChip = draggingSheetUrl === sheet.url;
               const linkTooltip = sheet.title && sheet.title !== serviceLabel
-                ? `เปิด ${serviceLabel}: ${sheet.title}`
-                : `เปิด ${sheet.title || serviceLabel}`;
+                ? `เปิด ${serviceLabel}: ${sheet.title}${canDragChipToVault ? " (ลากคืนคลังได้)" : ""}`
+                : `เปิด ${sheet.title || serviceLabel}${canDragChipToVault ? " (ลากคืนคลังได้)" : ""}`;
               return (
-                <a
+                <span
                   key={sheet.url}
-                  href={sheet.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`activity-day-view-event-sheet-chip is-${linkType}`}
+                  className={`activity-day-view-event-sheet-chip is-${linkType}${canRemoveThis ? " has-remove" : ""}${canDragChipToVault ? " is-draggable" : ""}${isDraggingThisChip ? " is-dragging" : ""}`}
+                  draggable={canDragChipToVault}
                   onPointerDown={(event) => event.stopPropagation()}
                   onClick={(event) => event.stopPropagation()}
-                  aria-label={linkTooltip}
-                  title={linkTooltip}
+                  onDragStart={canDragChipToVault ? (event) => {
+                    if (event.target?.closest?.(".activity-day-view-event-sheet-remove")) {
+                      event.preventDefault();
+                      return;
+                    }
+                    onStartSheetDragToVault(event, entry, sheet);
+                  } : undefined}
+                  onDragEnd={canDragChipToVault ? () => onEndSheetDragToVault?.() : undefined}
                 >
-                  <AttachmentLinkIcon url={sheet.url} size={isCompact ? 11 : 12} />
-                  <span className="activity-day-view-event-sheet-title">{sheet.title}</span>
-                </a>
+                  <a
+                    href={sheet.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    draggable={false}
+                    className="activity-day-view-event-sheet-link"
+                    aria-label={linkTooltip}
+                    title={linkTooltip}
+                  >
+                    <AttachmentLinkIcon url={sheet.url} size={isCompact ? 11 : 12} />
+                    <span className="activity-day-view-event-sheet-title">{sheet.title}</span>
+                  </a>
+                  {canRemoveThis && (
+                    <button
+                      type="button"
+                      className="activity-day-view-event-sheet-remove"
+                      draggable={false}
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        onRemoveSheet(entry, sheet);
+                      }}
+                      aria-label={`ลบลิ้งค์ ${sheet.title}`}
+                      title={`ลบลิ้งค์ ${sheet.title}`}
+                    >
+                      ×
+                    </button>
+                  )}
+                </span>
               );
             })}
+            {showInlineLinkPreview && (
+              <span
+                key={`preview:${linkDropPreview.url}`}
+                className={`activity-day-view-event-sheet-chip is-${previewLinkType} is-drop-preview`}
+                aria-live="polite"
+              >
+                <AttachmentLinkIcon url={linkDropPreview.url} size={isCompact ? 11 : 12} />
+                <span className="activity-day-view-event-sheet-title">{linkDropPreview.title}</span>
+              </span>
+            )}
             {extraSheetCount > 0 && (
               <button
                 type="button"

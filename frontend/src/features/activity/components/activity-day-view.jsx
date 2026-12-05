@@ -11,10 +11,12 @@ import { durationLabel, minuteLabel } from "../lib/daily-planner-layout.js";
 import { isPointInTimelinePreviewBox } from "../lib/day-view-drag-preview.js";
 import { useDayViewScheduleDrag } from "../hooks/use-day-view-schedule-drag.js";
 import { isStagedArchiveId, useDayViewArchiveDrop } from "../hooks/use-day-view-archive-drop.js";
+import { useDayViewQuickMove } from "../hooks/use-day-view-quick-move.js";
+import { useDayViewLinkDrag } from "../hooks/use-day-view-link-drag.js";
 import { isStagedDuplicateId } from "../hooks/use-week-spine-time-changes.js";
 import { DAY_VIEW_ZOOM_SCALES, buildTimeSlots, getHourHeightForZoom } from "./day-view-zoom-bar.jsx";
 import DayViewEventBlock from "./day-view-event-block.jsx";
-import DayViewSheetPopover from "./day-view-sheet-popover.jsx";
+import DayViewSheetPopover, { AttachmentLinkIcon } from "./day-view-sheet-popover.jsx";
 import DayViewTabs, { fromDayTabKey, reorderDayTabKeys, toDayTabKey } from "./day-view-tabs.jsx";
 import ActivityArchivePanel, { DEFAULT_ARCHIVE_WIDTH } from "./activity-archive-panel.jsx";
 import ActivityViewModeSwitch from "./activity-view-mode-switch.jsx";
@@ -56,6 +58,9 @@ export default function ActivityDayView({
   onShowWarning,
   archive = null,
   linkVault = null,
+  archivePanelState = null,
+  pendingQuickMove = null,
+  onClearPendingQuickMove = null,
   savingStagedDuplicateIds = null,
   onSaveStagedDuplicate = null,
   onDiscardStagedDuplicate = null
@@ -96,8 +101,12 @@ export default function ActivityDayView({
       if (fallbackKey) onSelectDay?.(fromDayTabKey(fallbackKey));
     }
   };
-  const [isArchiveOpen, setIsArchiveOpen] = useState(true);
-  const [archiveWidth, setArchiveWidth] = useState(DEFAULT_ARCHIVE_WIDTH);
+  const [localArchiveOpen, setLocalArchiveOpen] = useState(true);
+  const [localArchiveWidth, setLocalArchiveWidth] = useState(DEFAULT_ARCHIVE_WIDTH);
+  const isArchiveOpen = archivePanelState ? archivePanelState.isOpen : localArchiveOpen;
+  const setIsArchiveOpen = archivePanelState ? archivePanelState.setIsOpen : setLocalArchiveOpen;
+  const archiveWidth = archivePanelState ? archivePanelState.width : localArchiveWidth;
+  const setArchiveWidth = archivePanelState ? archivePanelState.setWidth : setLocalArchiveWidth;
   const [isResizingArchive, setIsResizingArchive] = useState(false);
   const [sheetPopover, setSheetPopover] = useState(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -145,6 +154,20 @@ export default function ActivityDayView({
       const top = Math.max(0, ((minute - 60) / 60) * hourHeight);
       container.scrollTo({ top, behavior: "smooth" });
     }
+  });
+
+  const quickMove = useDayViewQuickMove({
+    pendingQuickMove,
+    activeTabKey,
+    dayStart,
+    hourHeight,
+    snapMinutes: activeZoom.minutes <= 15 ? 5 : 15,
+    dayTimedEntriesRef,
+    gridScrollRef,
+    canvasRef,
+    onSaveTimes,
+    onShowWarning,
+    onClearPendingQuickMove
   });
 
   const baseTimedEntries = useMemo(() => {
@@ -232,7 +255,19 @@ export default function ActivityDayView({
     onShowWarning
   });
 
-  const showArchivePanel = Boolean(archive && (isArchiveOpen || scheduleDrag.activeDrag?.isOverArchive));
+  const linkDrag = useDayViewLinkDrag({
+    linkVault,
+    dayTimedEntriesRef,
+    gridScrollRef,
+    archivePanelRef,
+    onSetActivitySheets,
+    onShowWarning,
+    onOpenArchivePanel: () => setIsArchiveOpen(true)
+  });
+
+  const showArchivePanel = Boolean(
+    archive && (isArchiveOpen || scheduleDrag.activeDrag?.isOverArchive || linkDrag.draggingEventLink)
+  );
 
   const dayTimedEntries = useMemo(() => {
     return baseTimedEntries
@@ -242,8 +277,14 @@ export default function ActivityDayView({
             ? scheduleDrag.activeDrag
             : null;
         const draft = scheduleDrag.draftTimes.get(entry.calendarId) || null;
-        const effectiveStart = resizingThis?.start || draft?.start || entry.start;
-        const effectiveEnd = resizingThis?.end || draft?.end || entry.end;
+        const optimisticQuick = quickMove.optimisticPlaced && (
+          quickMove.optimisticPlaced.calendarId === entry.calendarId ||
+          quickMove.optimisticPlaced.normalizedId === normalizeActivityId(entry.calendarId)
+        )
+          ? quickMove.optimisticPlaced
+          : null;
+        const effectiveStart = resizingThis?.start || optimisticQuick?.start || draft?.start || entry.start;
+        const effectiveEnd = resizingThis?.end || optimisticQuick?.end || draft?.end || entry.end;
         const startMin = resizingThis ? resizingThis.startMin : minutesInDay(effectiveStart, dayStart);
         const endMin = resizingThis ? resizingThis.endMin : Math.min(1440, Math.max(startMin + 5, minutesInDay(effectiveEnd, dayStart)));
         return {
@@ -256,9 +297,23 @@ export default function ActivityDayView({
         };
       })
       .sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin || a.title.localeCompare(b.title));
-  }, [baseTimedEntries, scheduleDrag.activeDrag, scheduleDrag.draftTimes, dayStart]);
+  }, [baseTimedEntries, scheduleDrag.activeDrag, scheduleDrag.draftTimes, quickMove.optimisticPlaced, dayStart]);
 
   const TIMELINE_DROP_PREVIEW_ID = "__timeline-drop-preview__";
+  const activeQuickMovePreview =
+    quickMove.isActive && quickMove.previewSlot && pendingQuickMove
+      ? {
+          start: quickMove.previewSlot.start,
+          end: quickMove.previewSlot.end,
+          startMinute: quickMove.previewSlot.startMinute,
+          endMinute: quickMove.previewSlot.endMinute,
+          title: pendingQuickMove.title,
+          color: pendingQuickMove.color || "#16a34a",
+          excludedEntryId: pendingQuickMove.calendarId,
+          excludedNormalizedId: pendingQuickMove.normalizedId,
+          isQuickMove: true
+        }
+      : null;
   const activeArchiveDropPreview = archiveDrop.isScheduleDropActive &&
     archiveDrop.dropPreview?.isLiveCanvas &&
     isSameDay(archiveDrop.dropPreview.targetDate, day)
@@ -280,13 +335,18 @@ export default function ActivityDayView({
           excludedEntryId: scheduleDrag.activeDrag.id
         }
       : null;
-  const activeTimelinePreview = activeTimelineMovePreview || activeArchiveDropPreview;
+  const activeTimelinePreview = activeQuickMovePreview || activeTimelineMovePreview || activeArchiveDropPreview;
   const overlapLayout = useMemo(() => layoutOverlaps(dayTimedEntries), [dayTimedEntries]);
   const previewBaseEntries = useMemo(() => {
     if (!activeTimelinePreview) return dayTimedEntries;
-    return activeTimelinePreview.excludedEntryId
-      ? dayTimedEntries.filter((entry) => entry.calendarId !== activeTimelinePreview.excludedEntryId)
-      : dayTimedEntries;
+    if (!activeTimelinePreview.excludedEntryId && !activeTimelinePreview.excludedNormalizedId) {
+      return dayTimedEntries;
+    }
+    return dayTimedEntries.filter((entry) => (
+      entry.calendarId !== activeTimelinePreview.excludedEntryId &&
+      (!activeTimelinePreview.excludedNormalizedId ||
+        normalizeActivityId(entry.calendarId) !== activeTimelinePreview.excludedNormalizedId)
+    ));
   }, [dayTimedEntries, activeTimelinePreview]);
   const isPreviewOverflowConflict = useMemo(() => {
     if (!activeTimelinePreview) return false;
@@ -394,7 +454,15 @@ export default function ActivityDayView({
 
   const handleOpenActivity = (event, entry) => {
     event?.stopPropagation?.();
-    if (scheduleDrag.justDraggedRef.current || entry.isStagedArchive || entry.isStagedDuplicate) return;
+    if (
+      scheduleDrag.justDraggedRef.current ||
+      quickMove.isActive ||
+      quickMove.justCommittedRef.current ||
+      entry.isStagedArchive ||
+      entry.isStagedDuplicate
+    ) {
+      return;
+    }
     if (isSelectionMode || event?.ctrlKey || event?.metaKey) {
       onToggleActivitySelection?.(entry.calendarId);
       return;
@@ -495,6 +563,7 @@ export default function ActivityDayView({
   };
 
   const handleSlotClick = (startMinute) => {
+    if (quickMove.isActive || quickMove.justCommittedRef.current) return;
     const slotDate = new Date(dayStart);
     slotDate.setHours(Math.floor(startMinute / 60), startMinute % 60, 0, 0);
     onAddActivity?.(slotDate, { preserveTime: true });
@@ -737,12 +806,34 @@ export default function ActivityDayView({
         </aside>
 
         <div
-          className={`activity-day-view-schedule${archiveDrop.isScheduleDropActive || activeTimelineMovePreview ? " is-archive-drop-target" : ""}`}
+          className={`activity-day-view-schedule${archiveDrop.isScheduleDropActive || activeTimelineMovePreview || quickMove.isActive ? " is-archive-drop-target" : ""}${quickMove.isActive ? " is-quick-move-active" : ""}`}
           onDragEnter={archiveDrop.handleScheduleDragEnter}
           onDragOver={archiveDrop.handleScheduleDragOver}
           onDragLeave={archiveDrop.handleScheduleDragLeave}
           onDrop={archiveDrop.handleScheduleDrop}
         >
+          {quickMove.isActive && pendingQuickMove && (
+            <div className="activity-day-view-quick-move-bar" role="status" aria-live="polite">
+              <span
+                className="activity-day-view-quick-move-dot"
+                style={{ backgroundColor: pendingQuickMove.color || "#16a34a" }}
+                aria-hidden="true"
+              />
+              <span className="activity-day-view-quick-move-text">
+                {quickMove.isSaving
+                  ? `กำลังบันทึกเวลาใหม่ของ “${pendingQuickMove.title}”…`
+                  : `ย้าย “${pendingQuickMove.title}” มาวันนี้แล้ว (บันทึกแล้ว) · เลื่อนเลือกเวลาแล้วคลิกวาง หรือลากบนตารางเพื่อบันทึกอัตโนมัติ`}
+              </span>
+              <button
+                type="button"
+                className="activity-day-view-quick-move-done"
+                disabled={quickMove.isSaving}
+                onClick={quickMove.cancelQuickMove}
+              >
+                คงเวลาเดิม
+              </button>
+            </div>
+          )}
           {archiveDrop.isScheduleDropActive && archiveDrop.dropPreview && !archiveDrop.dropPreview.isLiveCanvas && (
             <div className="activity-day-view-archive-drop-hint" role="status" aria-live="polite">
               <span>
@@ -784,7 +875,19 @@ export default function ActivityDayView({
                 ))}
               </div>
 
-              <div ref={canvasRef} className="activity-day-view-canvas" role="region" aria-label="ตารางเวลารายชั่วโมง 00:00 ถึง 24:00">
+              <div
+                ref={canvasRef}
+                className={`activity-day-view-canvas${quickMove.isActive ? " is-quick-move-canvas" : ""}`}
+                role="region"
+                aria-label="ตารางเวลารายชั่วโมง 00:00 ถึง 24:00"
+                onPointerMove={quickMove.isActive ? quickMove.handleCanvasPointerMove : undefined}
+                onPointerLeave={quickMove.isActive ? quickMove.handleCanvasPointerLeave : undefined}
+                onPointerDownCapture={quickMove.isActive ? quickMove.handleCanvasPointerDown : undefined}
+                onContextMenu={quickMove.isActive ? (event) => {
+                  event.preventDefault();
+                  quickMove.cancelQuickMove();
+                } : undefined}
+              >
                 {timeSlots.map((startMin) => (
                   <button
                     key={startMin}
@@ -811,7 +914,9 @@ export default function ActivityDayView({
                   const isMoveDraggingThis = Boolean(
                     scheduleDrag.activeDrag?.id === entry.calendarId && scheduleDrag.activeDrag?.mode === "move"
                   );
+                  const isQuickMoveTarget = quickMove.isActive && quickMove.matchesTargetEntry(entry);
                   if (isMoveDraggingThis && activeTimelineMovePreview) return null;
+                  if (isQuickMoveTarget && activeQuickMovePreview) return null;
                   const activeLayoutMap = isMoveDraggingThis ? overlapLayout : previewOverlapLayout;
                   const placement = activeLayoutMap[entry.id] || {
                     column: 0,
@@ -825,6 +930,12 @@ export default function ActivityDayView({
                   const isDirty = Boolean(entry.isStagedArchive || entry.isStagedDuplicate || scheduleDrag.draftTimes.has(entry.calendarId));
                   const isResizeDraggingThis = Boolean(
                     scheduleDrag.activeDrag?.id === entry.calendarId && scheduleDrag.activeDrag?.mode !== "move"
+                  );
+                  const isSavingThis = Boolean(
+                    scheduleDrag.savingIds.has(entry.calendarId) ||
+                    archiveDrop.savingStagedIds.has(entry.calendarId) ||
+                    savingStagedDuplicateIds?.has(entry.calendarId) ||
+                    (quickMove.isSaving && quickMove.matchesTargetEntry(entry))
                   );
                   return (
                     <DayViewEventBlock
@@ -842,13 +953,40 @@ export default function ActivityDayView({
                         (isResizeDraggingThis && scheduleDrag.activeDrag?.isConflicting) ||
                         (isDirty && conflictingCalendarIds.has(entry.calendarId))
                       )}
-                      isSaving={Boolean(scheduleDrag.savingIds.has(entry.calendarId) || archiveDrop.savingStagedIds.has(entry.calendarId) || savingStagedDuplicateIds?.has(entry.calendarId))}
+                      isSaving={isSavingThis}
+                      isQuickMoveTarget={isQuickMoveTarget}
                       onOpen={handleOpenActivity}
                       onContextMenu={(entry.isStagedArchive || entry.isStagedDuplicate) ? undefined : onOpenContextMenu}
                       onStartDrag={scheduleDrag.startDrag}
                       onSaveDraft={handleSaveEventDraft}
                       onDiscardDraft={handleDiscardEventDraft}
                       onOpenSheetAttach={onSetActivitySheets ? handleOpenSheetAttach : undefined}
+                      onRemoveSheet={onSetActivitySheets ? linkDrag.handleRemoveSheetFromEntry : undefined}
+                      onStartSheetDragToVault={linkVault && onSetActivitySheets ? linkDrag.handleEventSheetDragStart : undefined}
+                      onEndSheetDragToVault={linkDrag.handleEventSheetDragEnd}
+                      draggingSheetUrl={
+                        linkDrag.draggingEventLink?.calendarId === entry.calendarId
+                          ? linkDrag.draggingEventLink.sheet?.url || null
+                          : null
+                      }
+                      isLinkDragActive={Boolean(linkDrag.draggingVaultLink)}
+                      isLinkDropHover={linkDrag.hoveredEventId === entry.calendarId}
+                      linkDropStatus={
+                        linkDrag.hoveredEventId === entry.calendarId
+                          ? linkDrag.getEventLinkDropStatus(entry)
+                          : null
+                      }
+                      linkDropPreview={
+                        linkDrag.hoveredEventId === entry.calendarId && linkDrag.draggingVaultLink?.item
+                          ? {
+                              url: linkDrag.draggingVaultLink.item.url,
+                              title: linkDrag.draggingVaultLink.item.title
+                            }
+                          : null
+                      }
+                      onLinkDragOver={onSetActivitySheets ? linkDrag.handleEventLinkDragOver : undefined}
+                      onLinkDragLeave={onSetActivitySheets ? linkDrag.handleEventLinkDragLeave : undefined}
+                      onLinkDrop={onSetActivitySheets ? linkDrag.handleEventLinkDrop : undefined}
                     />
                   );
                 })}
@@ -891,9 +1029,18 @@ export default function ActivityDayView({
                   const isSameStartConflict = dayTimedEntries.some(
                     (entry) =>
                       entry.calendarId !== preview.excludedEntryId &&
+                      (!preview.excludedNormalizedId ||
+                        normalizeActivityId(entry.calendarId) !== preview.excludedNormalizedId) &&
                       Math.floor(entry.start.getTime() / 60000) === previewBucket
                   );
                   const isPreviewConflicting = isSameStartConflict || isOverflowConflict;
+                  const previewBadgeText = isSameStartConflict
+                    ? "⚠ เวลาเริ่มซ้ำ"
+                    : isOverflowConflict
+                      ? "⚠ ซ้อนเกิน 3"
+                      : preview.isQuickMove
+                        ? (quickMove.isPointerPressed ? "ปล่อยเพื่อวาง · บันทึกทันที" : "คลิกวาง · บันทึกทันที")
+                        : "รอบันทึก";
                   return (
                     <>
                       <div
@@ -916,7 +1063,7 @@ export default function ActivityDayView({
                         <span className="activity-day-view-event-time">
                           <span>{formatTime(preview.start, language)} – {formatTime(preview.end, language)}</span>
                           <span className="activity-day-view-archive-preview-badge">
-                            {isSameStartConflict ? "⚠ เวลาเริ่มซ้ำ" : isOverflowConflict ? "⚠ ซ้อนเกิน 3" : "รอบันทึก"}
+                            {previewBadgeText}
                           </span>
                         </span>
                         <span className="activity-day-view-event-body">
@@ -966,7 +1113,16 @@ export default function ActivityDayView({
               clientY: scheduleDrag.activeDrag.clientY,
               showReceiveHint: true
             } : null}
+            draggingVaultLinkId={linkDrag.draggingVaultLink?.item?.linkId || null}
+            onVaultLinkDragStart={onSetActivitySheets ? linkDrag.handleVaultLinkDragStart : null}
+            onVaultLinkDragEnd={linkDrag.handleVaultLinkDragEnd}
+            incomingLinkDrag={linkDrag.draggingEventLink}
+            onReceiveEventLinkDrop={linkDrag.handleVaultReceiveEventLinkDrop}
             expandOnReceive
+            activeTab={archivePanelState?.activeTab ?? null}
+            onActiveTabChange={archivePanelState?.setActiveTab ?? null}
+            sortMode={archivePanelState?.sortMode ?? null}
+            onSortModeChange={archivePanelState?.setSortMode ?? null}
             onWidthChange={setArchiveWidth}
             onResizingChange={setIsResizingArchive}
             onClose={() => setIsArchiveOpen(false)}
@@ -1006,6 +1162,42 @@ export default function ActivityDayView({
           </strong>
         </div>
       )}
+      {(linkDrag.draggingVaultLink || linkDrag.draggingEventLink) && (() => {
+        const isVaultToTimeline = Boolean(linkDrag.draggingVaultLink);
+        const ghostUrl = isVaultToTimeline
+          ? linkDrag.draggingVaultLink.item?.url
+          : linkDrag.draggingEventLink.sheet?.url;
+        const ghostTitle = isVaultToTimeline
+          ? linkDrag.draggingVaultLink.item?.title
+          : linkDrag.draggingEventLink.sheet?.title;
+        const ghostX = isVaultToTimeline ? linkDrag.draggingVaultLink.x : linkDrag.draggingEventLink.x;
+        const ghostY = isVaultToTimeline ? linkDrag.draggingVaultLink.y : linkDrag.draggingEventLink.y;
+        const hoveredEntry = isVaultToTimeline && linkDrag.hoveredEventId
+          ? dayTimedEntries.find((entry) => entry.calendarId === linkDrag.hoveredEventId) || null
+          : null;
+        const hoveredStatus = hoveredEntry ? linkDrag.getEventLinkDropStatus(hoveredEntry) : null;
+        const isGhostSnappedInPreview = Boolean(
+          (isVaultToTimeline && hoveredStatus === "ready") ||
+          (!isVaultToTimeline && linkDrag.draggingEventLink.isOverVault)
+        );
+        const ghostHint = isVaultToTimeline
+          ? (hoveredStatus === "ready" ? "ปล่อยเพื่อแนบลิ้งค์" : "ลากไปวางบนกิจกรรม")
+          : (linkDrag.draggingEventLink.isOverVault ? "ปล่อยเพื่อเก็บคืนคลัง" : "ลากไปวางในคลัง");
+        if (!ghostUrl || (!ghostX && !ghostY)) return null;
+        return (
+          <div
+            className={`activity-link-drag-ghost${isGhostSnappedInPreview ? " is-hidden-in-preview" : ""}`}
+            style={{ left: `${Math.round(ghostX)}px`, top: `${Math.round(ghostY)}px` }}
+            aria-hidden="true"
+          >
+            <AttachmentLinkIcon url={ghostUrl} size={15} />
+            <span className="activity-link-drag-ghost-text">
+              <strong>{ghostTitle}</strong>
+              <small>{ghostHint}</small>
+            </span>
+          </div>
+        );
+      })()}
     </div>
   );
 }

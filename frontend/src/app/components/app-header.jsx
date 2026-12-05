@@ -45,6 +45,8 @@ export default function AppHeader({
   hideViewSwitch = false,
   onSelectMode = null,
   unreadCount = 0,
+  onSyncGoogleCalendar = null,
+  googleCalendarSyncing = false,
 }) {
   const isLonthView = mode === "activity" && (weekSpineViewMode === "four-weeks" || weekSpineViewMode === "lonth");
   const isCompactCalendarHeader = isLonthView || (mode === "activity" && weekSpineViewMode === "month");
@@ -53,9 +55,11 @@ export default function AppHeader({
 {firebaseUser && (
         <header className={`app-header${mode === "reminder" ? " app-header--reminder" : ""}${mode === "cozy" ? " app-header--cozy" : ""}${isCompactCalendarHeader ? " app-header--lonth" : ""}`}>
           <div className="app-header-left">
-            <button id="app-navigation-toggle" className="btn-icon app-navigation-toggle" type="button" onClick={onToggleNavigation} aria-label={navigationExpanded ? "ซ่อนเมนูฟีเจอร์" : "เปิดเมนูฟีเจอร์"} aria-expanded={Boolean(navigationExpanded)} aria-controls="app-taskbar">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-            </button>
+            {onToggleNavigation && (
+              <button id="app-navigation-toggle" className="btn-icon app-navigation-toggle" type="button" onClick={onToggleNavigation} aria-label={navigationExpanded ? "ซ่อนเมนูฟีเจอร์" : "เปิดเมนูฟีเจอร์"} aria-expanded={Boolean(navigationExpanded)} aria-controls="app-taskbar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+              </button>
+            )}
             <BrandWordmark className="app-logo" textOnly />
             {mode === "cozy" && <span className="header-feature-title">Cozy Desk</span>}
           </div>
@@ -167,6 +171,20 @@ export default function AppHeader({
                     </button>
                   )}
                 </div>
+                {onSyncGoogleCalendar && (
+                  <button
+                    type="button"
+                    className="header-google-calendar-sync-btn"
+                    onClick={onSyncGoogleCalendar}
+                    disabled={googleCalendarSyncing}
+                    aria-busy={googleCalendarSyncing}
+                    aria-label={googleCalendarSyncing ? "กำลังซิงค์ Google Calendar" : "ซิงค์ Google Calendar"}
+                    title="ดึงกิจกรรมสัปดาห์นี้"
+                  >
+                    <img src={`${import.meta.env.BASE_URL}logo/google-calendar.svg`} alt="" />
+                    <span>{googleCalendarSyncing ? "กำลังซิงค์" : "Sync"}</span>
+                  </button>
+                )}
               </>
             ) : null}
             <div className="account-menu-wrap" ref={accountMenuRef}>

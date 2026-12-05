@@ -110,7 +110,7 @@ export default function AccountApp({ auth }) {
     openChat: handleOpenTelegramChatInCozy
   }), [telegramChat, handleOpenTelegramChatInCozy]);
   const announcement = useAnnouncementMessage(firebaseUser);
-  const [navigationExpanded, setNavigationExpanded] = useState(() => window.matchMedia("(min-width: 761px)").matches);
+  const [navigationExpanded, setNavigationExpanded] = useState(false);
   const {
     reminderTimelineColors, setReminderTimelineColors,
     nowIndicatorResetSeconds, setNowIndicatorResetSeconds,
@@ -273,7 +273,7 @@ export default function AccountApp({ auth }) {
   const appHeader = (
     <AppHeader
         navigationExpanded={navigationExpanded}
-        onToggleNavigation={() => setNavigationExpanded((expanded) => !expanded)}
+        onToggleNavigation={mode === "cozy" ? () => setNavigationExpanded((expanded) => !expanded) : null}
         firebaseUser={firebaseUser}
         mode={mode}
         setMode={setMode}
@@ -309,6 +309,8 @@ export default function AccountApp({ auth }) {
         hideViewSwitch={headerInSummary}
         onSelectMode={(nextMode) => { setMode(nextMode); setNavigationExpanded(false); }}
         unreadCount={telegramChat.unreadCount}
+        onSyncGoogleCalendar={handleManualCalendarSync}
+        googleCalendarSyncing={loading}
       />
   );
 
@@ -353,15 +355,12 @@ export default function AccountApp({ auth }) {
         </PopupLayerItem>
       )}
       <div className="app-workspace">
-        {firebaseUser && <AppTaskbar
+        {firebaseUser && mode === "cozy" && <AppTaskbar
           mode={mode}
           expanded={navigationExpanded}
           onClose={() => setNavigationExpanded(false)}
           onSelectMode={(nextMode) => { setMode(nextMode); setNavigationExpanded(false); }}
           unreadCount={telegramChat.unreadCount}
-          onSyncGoogleCalendar={handleManualCalendarSync}
-          googleCalendarSyncing={loading}
-          hideModeSwitch={mode === "activity" || mode === "reminder"}
         />}
       <main className="app-main" id="app-workspace-content">
         {firebaseUser && (

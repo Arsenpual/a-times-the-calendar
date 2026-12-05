@@ -39,7 +39,6 @@ export function createActivityMetadataActions({
       setError("กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนเปลี่ยนหมวดหมู่");
       return;
     }
-    const conflict = await checkConflict(activityId);
     setActivityCategoryMap((previous) => {
       const next = { ...previous };
       if (categoryId) next[activityId] = categoryId;
@@ -47,7 +46,10 @@ export function createActivityMetadataActions({
       return next;
     });
     try {
-      await assignActivityCategory(activityId, categoryId);
+      const [conflict] = await Promise.all([
+        checkConflict(activityId),
+        assignActivityCategory(activityId, categoryId)
+      ]);
       if (conflict) {
         setError("กิจกรรมนี้ถูกแก้ไขที่อื่นหลังจากโหลดข้อมูลล่าสุด — บันทึกทับข้อมูลนั้นแล้ว");
       }

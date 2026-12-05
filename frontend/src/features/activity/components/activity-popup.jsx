@@ -79,6 +79,7 @@ export default function ActivityPopup({
   const catMenuRef = useRef(null);
   const previouslyFocusedElement = useRef(typeof document === "undefined" ? null : document.activeElement);
   const busyActionRef = useRef(null);
+  const lockFeedbackTimerRef = useRef(null);
 
   const [resolvedPosition, setResolvedPosition] = useState(position);
   const [editField, setEditField] = useState(null); // null | "cat" | "title" | "time"
@@ -93,6 +94,7 @@ export default function ActivityPopup({
   const [lockFeedback, setLockFeedback] = useState(null);
 
   const [optimisticTitle, setOptimisticTitle] = useState(null);
+  const [optimisticTime, setOptimisticTime] = useState(null);
   const [draftTitle, setDraftTitle] = useState(activity.summary || "");
   const [draftStartTime, setDraftStartTime] = useState(() => toTimeInputValue(start));
   const [draftEndTime, setDraftEndTime] = useState(() => toTimeInputValue(end));
@@ -105,7 +107,13 @@ export default function ActivityPopup({
   const selectedCategory = categories.find((category) => category.id === categoryId) || null;
   const effectiveColor = selectedCategory?.color || displayColor || "#2f5bd8";
   const effectiveTitle = optimisticTitle ?? (activity.summary || "(ไม่มีชื่อ)");
+  const effectiveStart = optimisticTime?.start ?? start;
+  const effectiveEnd = optimisticTime?.end ?? end;
   const hasSafeGoogleLink = isSafeHttpsUrl(activity.htmlLink);
+
+  useEffect(() => () => {
+    window.clearTimeout(lockFeedbackTimerRef.current);
+  }, []);
 
   useEffect(() => {
     setOptimisticTitle(null);
@@ -113,6 +121,7 @@ export default function ActivityPopup({
   }, [activity.id, activity.summary]);
 
   useEffect(() => {
+    setOptimisticTime(null);
     setMoveDate(toDateInputValue(start));
     setDraftStartTime(toTimeInputValue(start));
     setDraftEndTime(toTimeInputValue(end));
@@ -271,8 +280,9 @@ export default function ActivityPopup({
 
   const handleAssignCategory = (nextCategoryId) => {
     setEditField(null);
-    return runQuickAction("category", async () => {
-      await onAssignCategory?.(nextCategoryId);
+    setActionError(null);
+    Promise.resolve(onAssignCategory?.(nextCategoryId)).catch((error) => {
+      setActionError(error?.message || "เปลี่ยนหมวดหมู่ไม่สำเร็จ กรุณาลองใหม่");
     });
   };
 
@@ -283,35 +293,42 @@ export default function ActivityPopup({
       setDraftTitle(activity.summary || "");
       return;
     }
+    setActionError(null);
     setOptimisticTitle(trimmed);
-    runQuickAction("rename", async () => {
-      try {
-        await onQuickRename(trimmed, { applyToAll });
-      } catch (err) {
-        setOptimisticTitle(null);
-        throw err;
-      }
+    Promise.resolve(onQuickRename(trimmed, { applyToAll })).catch((error) => {
+      setOptimisticTitle(null);
+      setDraftTitle(activity.summary || "");
+      setActionError(error?.message || "เปลี่ยนชื่อกิจกรรมไม่สำเร็จ กรุณาลองใหม่");
     });
   };
 
   const handleCommitTime = () => {
     setEditField(null);
     if (!onQuickChangeTimes || !draftStartTime || !draftEndTime) return;
-    if (draftStartTime === toTimeInputValue(start) && draftEndTime === toTimeInputValue(end)) return;
-    const baseDateStr = toDateInputValue(start);
+    if (draftStartTime === toTimeInputValue(effectiveStart) && draftEndTime === toTimeInputValue(effectiveEnd)) return;
+    const baseDateStr = toDateInputValue(effectiveStart);
     const nextStart = combineDateAndTime(baseDateStr, draftStartTime);
     let nextEnd = combineDateAndTime(baseDateStr, draftEndTime);
     if (nextEnd <= nextStart) {
       nextEnd = new Date(nextEnd.getTime() + 24 * 60 * 60000);
     }
-    runQuickAction("time", async () => {
-      const saved = await onQuickChangeTimes(nextStart, nextEnd, { applyToAll });
-      if (saved === false) {
+    setActionError(null);
+    setOptimisticTime({ start: nextStart, end: nextEnd });
+    Promise.resolve(onQuickChangeTimes(nextStart, nextEnd, { applyToAll }))
+      .then((saved) => {
+        if (saved === false) {
+          setOptimisticTime(null);
+          setDraftStartTime(toTimeInputValue(start));
+          setDraftEndTime(toTimeInputValue(end));
+          setActionError("ปรับเวลาไม่สำเร็จ กรุณาตรวจสอบช่วงเวลาที่ซ้อนกัน");
+        }
+      })
+      .catch((error) => {
+        setOptimisticTime(null);
         setDraftStartTime(toTimeInputValue(start));
         setDraftEndTime(toTimeInputValue(end));
-        throw new Error("ปรับเวลาไม่สำเร็จ กรุณาตรวจสอบช่วงเวลาที่ซ้อนกัน");
-      }
-    });
+        setActionError(error?.message || "ปรับเวลาไม่สำเร็จ กรุณาลองใหม่");
+      });
   };
 
   const handleAddTag = () => {
@@ -319,15 +336,17 @@ export default function ActivityPopup({
     setTagText("");
     if (!clean || !onQuickUpdateTags || isReadOnly) return;
     if (tags.includes(clean) || tags.length >= 20) return;
-    runQuickAction("tags", async () => {
-      await onQuickUpdateTags([...tags, clean]);
+    setActionError(null);
+    Promise.resolve(onQuickUpdateTags([...tags, clean])).catch((error) => {
+      setActionError(error?.message || "เพิ่มแท็กไม่สำเร็จ กรุณาลองใหม่");
     });
   };
 
   const handleRemoveTag = (tagToRemove) => {
     if (!onQuickUpdateTags || isReadOnly) return;
-    runQuickAction("tags", async () => {
-      await onQuickUpdateTags(tags.filter((t) => t !== tagToRemove));
+    setActionError(null);
+    Promise.resolve(onQuickUpdateTags(tags.filter((t) => t !== tagToRemove))).catch((error) => {
+      setActionError(error?.message || "ลบแท็กไม่สำเร็จ กรุณาลองใหม่");
     });
   };
 
@@ -353,14 +372,16 @@ export default function ActivityPopup({
     onClose?.();
   });
 
-  const handleToggleLock = () => runQuickAction("lock", async () => {
-    setLockFeedback(locked ? "🔓" : "🔒");
-    try {
-      await onToggleLock?.(!locked);
-    } finally {
-      window.setTimeout(() => setLockFeedback(null), 700);
-    }
-  });
+  const handleToggleLock = () => {
+    const nextLocked = !locked;
+    setActionError(null);
+    setLockFeedback(nextLocked ? "🔓" : "🔒");
+    window.clearTimeout(lockFeedbackTimerRef.current);
+    lockFeedbackTimerRef.current = window.setTimeout(() => setLockFeedback(null), 500);
+    Promise.resolve(onToggleLock?.(nextLocked)).catch((error) => {
+      setActionError(error?.message || "ดำเนินการไม่สำเร็จ กรุณาลองใหม่");
+    });
+  };
 
   const handleMoveToDate = (targetDateStr) => runQuickAction("move", async () => {
     if (!targetDateStr) throw new Error("กรุณาเลือกวันที่ต้องการย้าย");
@@ -399,8 +420,8 @@ export default function ActivityPopup({
     >
       <ActivityPopupHeader
         effectiveTitle={effectiveTitle}
-        start={start}
-        end={end}
+        start={effectiveStart}
+        end={effectiveEnd}
         isAllDay={isAllDay}
         effectiveColor={effectiveColor}
         locked={locked}
@@ -467,7 +488,7 @@ export default function ActivityPopup({
 
       {!restrictedToLock && (
         <ActivityPopupPrimaryTier
-          start={start}
+          start={effectiveStart}
           locked={locked}
           busy={busyAction !== null}
           applyToAll={applyToAll}

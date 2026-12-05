@@ -397,5 +397,37 @@ assert.equal(dupCreated[0].summary, "Deep Work (copy)");
 assert.equal(new Date(dupCreated[0].start.dateTime).getTime(), new Date("2027-10-05T10:30:00Z").getTime());
 assert.equal(new Date(dupCreated[0].end.dateTime).getTime(), new Date("2027-10-05T12:00:00Z").getTime());
 
+// Move-to-day with allowAutoSlotOnConflict auto-picks a conflict-free slot on the destination day and returns the saved activity.
+const autoMoveUpdates = [];
+const autoMoveActions = createActivityCalendarActions({
+  ...common,
+  activities: [
+    { id: "move-src", summary: "Review", start: { dateTime: "2027-09-02T09:00:00" }, end: { dateTime: "2027-09-02T10:00:00" } },
+    { id: "dest-blocker", summary: "Existing", start: { dateTime: "2027-09-03T09:00:00" }, end: { dateTime: "2027-09-03T10:00:00" } }
+  ],
+  updateActivity: async (_token, id, body) => {
+    autoMoveUpdates.push({ id, body });
+    return { id, summary: "Review", ...body };
+  },
+  syncActivityNotification: async () => {},
+  loadActivities: async () => {},
+  refreshTagSearchIfActive: () => {}
+});
+const autoMoveResult = await autoMoveActions.handleMoveActivityToDay("move-src", "2027-09-03", [], {
+  allowAutoSlotOnConflict: true
+});
+assert.equal(autoMoveResult?.ok, true);
+assert.equal(autoMoveResult?.activity?.id, "move-src");
+assert.equal(autoMoveUpdates.length, 1);
+const movedStart = new Date(autoMoveUpdates[0].body.start.dateTime);
+assert.equal(movedStart.getFullYear(), 2027);
+assert.equal(movedStart.getMonth(), 8);
+assert.equal(movedStart.getDate(), 3);
+assert.notEqual(
+  movedStart.getHours() * 60 + movedStart.getMinutes(),
+  9 * 60,
+  "auto-slot move must shift away from the conflicting start minute on destination day"
+);
+
 
 

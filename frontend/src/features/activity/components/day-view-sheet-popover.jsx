@@ -488,44 +488,32 @@ export default function DayViewSheetPopover({
     setErrorText("");
   };
 
-  const handleSaveRename = async (event) => {
+  const handleSaveRename = (event) => {
     event.preventDefault();
-    if (!canEdit || saving || !editingUrl) return;
+    if (!canEdit || !editingUrl) return;
     const nextTitle = editingTitle.trim() || defaultAttachmentLinkTitle(editingUrl);
     const nextSheets = editableSheets.map((item) => (
       item.url === editingUrl
         ? { url: item.url, title: nextTitle }
         : { url: item.url, title: item.title }
     ));
-    setSaving(true);
+    setEditingUrl(null);
+    setEditingTitle("");
     setErrorText("");
-    try {
-      const ok = await onSaveSheets(entry.calendarId, nextSheets);
-      if (ok !== false) {
-        setEditingUrl(null);
-        setEditingTitle("");
-      }
-    } finally {
-      setSaving(false);
-    }
+    Promise.resolve(onSaveSheets(entry.calendarId, nextSheets)).catch(() => {});
   };
 
-  const handleRemoveSheet = async (urlToRemove) => {
-    if (!canEdit || saving) return;
+  const handleRemoveSheet = (urlToRemove) => {
+    if (!canEdit) return;
     const nextSheets = editableSheets
       .filter((item) => item.url !== urlToRemove)
       .map(({ url, title }) => ({ url, title }));
-    setSaving(true);
-    setErrorText("");
-    try {
-      await onSaveSheets(entry.calendarId, nextSheets);
-      if (editingUrl === urlToRemove) {
-        setEditingUrl(null);
-        setEditingTitle("");
-      }
-    } finally {
-      setSaving(false);
+    if (editingUrl === urlToRemove) {
+      setEditingUrl(null);
+      setEditingTitle("");
     }
+    setErrorText("");
+    Promise.resolve(onSaveSheets(entry.calendarId, nextSheets)).catch(() => {});
   };
 
   return (

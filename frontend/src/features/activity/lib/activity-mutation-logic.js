@@ -131,3 +131,47 @@ export function buildActivityMoveBody({ activity, dateStr, savedTimeChanges = []
   const newEnd = new Date(newStart.getTime() + durationMs);
   return { start: { dateTime: newStart.toISOString() }, end: { dateTime: newEnd.toISOString() } };
 }
+
+export function findAvailableMoveSlotOnDay({
+  activities,
+  activity,
+  dateStr,
+  preferredBody,
+  limit = MAX_OVERLAP_STACKS
+}) {
+  if (!preferredBody || isAllDayShape(preferredBody) || isAllDayShape(activity)) return null;
+  const preferredStart = activityDate(preferredBody.start);
+  const preferredEnd = activityDate(preferredBody.end);
+  if (!(preferredStart instanceof Date) || !(preferredEnd instanceof Date)) return null;
+  const durationMs = preferredEnd.getTime() - preferredStart.getTime();
+  if (!(durationMs > 0)) return null;
+
+  const [year, month, day] = dateStr.split("-").map(Number);
+  const dayStartMs = new Date(year, month - 1, day, 0, 0, 0, 0).getTime();
+  const dayEndMs = new Date(year, month - 1, day, 23, 59, 0, 0).getTime();
+  const baseStartMs = preferredStart.getTime();
+  const stepMs = SNAP_MINUTES * 60000;
+  const maxSteps = Math.ceil((24 * 60) / SNAP_MINUTES);
+  const existingEntries = overlapEntriesFromActivities(activities);
+
+  for (let step = 1; step <= maxSteps; step += 1) {
+    for (const dir of [1, -1]) {
+      const startMs = baseStartMs + dir * step * stepMs;
+      const endMs = startMs + durationMs;
+      if (startMs < dayStartMs || endMs > dayEndMs + 60000) continue;
+      const candidateBody = {
+        start: { dateTime: new Date(startMs).toISOString() },
+        end: { dateTime: new Date(endMs).toISOString() }
+      };
+      const candidateEntries = activitySaveCandidateEntries({
+        activities,
+        existingId: activity.id,
+        activityBody: candidateBody
+      });
+      if (!detectScheduleConstraintViolation(existingEntries, candidateEntries, limit)) {
+        return candidateBody;
+      }
+    }
+  }
+  return null;
+}

@@ -36,7 +36,11 @@ function extractDisplayHost(rawUrl) {
 export default function LinkVaultSection({
   linkVault,
   composerOpen = false,
-  onToggleComposer
+  onToggleComposer,
+  draggingLinkId = null,
+  onLinkDragStart = null,
+  onLinkDragEnd = null,
+  incomingLinkDrop = null
 }) {
   const items = linkVault?.items || [];
   const urlInputRef = useRef(null);
@@ -345,7 +349,7 @@ export default function LinkVaultSection({
         </div>
       )}
 
-      {items.length === 0 ? (
+      {items.length === 0 && !incomingLinkDrop ? (
         !composerOpen && (
           <div className="activity-day-view-empty">
             <p>ยังไม่มีลิ้งค์ที่เก็บไว้</p>
@@ -354,7 +358,7 @@ export default function LinkVaultSection({
             </button>
           </div>
         )
-      ) : filteredItems.length === 0 ? (
+      ) : filteredItems.length === 0 && !incomingLinkDrop ? (
         <div className="activity-day-view-empty">
           <p>ไม่พบลิ้งค์ที่ตรงกับการค้นหา</p>
           <button
@@ -369,6 +373,31 @@ export default function LinkVaultSection({
         </div>
       ) : (
         <ol className="activity-link-vault-list">
+          {incomingLinkDrop && (() => {
+            const dropLinkType = detectAttachmentLinkType(incomingLinkDrop.url) || "web";
+            const dropServiceLabel = attachmentLinkServiceLabel(incomingLinkDrop.url);
+            const dropHost = extractDisplayHost(incomingLinkDrop.url);
+            return (
+              <li
+                key="__link-vault-drop-slot__"
+                className={`activity-link-vault-drop-slot is-${dropLinkType}${incomingLinkDrop.isOverVault ? " is-hovered" : ""}`}
+                aria-live="polite"
+              >
+                <span className="activity-link-vault-drop-slot-badge">
+                  {incomingLinkDrop.isOverVault ? "ปล่อยเพื่อวางที่ตำแหน่งนี้" : "ลากมาวางที่นี่เพื่อเก็บคืนคลัง"}
+                </span>
+                <div className="activity-link-vault-drop-slot-row">
+                  <AttachmentLinkIcon url={incomingLinkDrop.url} size={16} />
+                  <span className="activity-link-vault-link-body">
+                    <strong className="activity-link-vault-link-title">{incomingLinkDrop.title}</strong>
+                    <small className="activity-link-vault-link-meta">
+                      {dropServiceLabel !== dropHost && dropHost ? `${dropServiceLabel} · ${dropHost}` : (dropHost || dropServiceLabel)}
+                    </small>
+                  </span>
+                </div>
+              </li>
+            );
+          })()}
           {filteredItems.map((item) => {
             const linkType = detectAttachmentLinkType(item.url) || "web";
             const serviceLabel = attachmentLinkServiceLabel(item.url);
@@ -430,15 +459,29 @@ export default function LinkVaultSection({
               );
             }
 
+            const canDragLink = Boolean(onLinkDragStart);
             return (
-              <li key={item.linkId} className={`activity-link-vault-card is-${linkType}`}>
+              <li
+                key={item.linkId}
+                className={`activity-link-vault-card is-${linkType}${canDragLink ? " is-draggable" : ""}${draggingLinkId === item.linkId ? " is-dragging" : ""}`}
+                draggable={canDragLink}
+                onDragStart={canDragLink ? (event) => {
+                  if (event.target?.closest?.("button, input, textarea, form")) {
+                    event.preventDefault();
+                    return;
+                  }
+                  onLinkDragStart(event, item);
+                } : undefined}
+                onDragEnd={canDragLink ? () => onLinkDragEnd?.() : undefined}
+              >
                 <div className="activity-link-vault-card-row">
                   <a
                     href={item.url}
                     target="_blank"
                     rel="noopener noreferrer"
+                    draggable={false}
                     className="activity-link-vault-link"
-                    title={`${item.title}\n${item.url}`}
+                    title={canDragLink ? `${item.title}\n${item.url}\n(ลากไปวางบนกิจกรรมในตารางเวลาเพื่อแนบ)` : `${item.title}\n${item.url}`}
                   >
                     <AttachmentLinkIcon url={item.url} size={16} />
                     <span className="activity-link-vault-link-body">
