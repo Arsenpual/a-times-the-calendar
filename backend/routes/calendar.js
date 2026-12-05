@@ -13,7 +13,7 @@ const MAX_RRULE_INTERVAL = 52;
 const MAX_RRULE_SPAN_MS = 5 * 366 * 24 * 60 * 60 * 1000;
 const MAX_RRULE_ITERATIONS = 2000;
 const MAX_RECURRENCE_LINES = 20;
-const MAX_RECURRENCE_LINE_LENGTH = 512;
+const MAX_RECURRENCE_LINE_LENGTH = 640;
 const RRULE_WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 const RRULE_WEEKDAY_SET = new Set(RRULE_WEEKDAYS);
 const ALLOWED_RRULE_FREQS = new Set(["DAILY", "WEEKLY", "MONTHLY"]);
@@ -292,6 +292,49 @@ function occurrenceCountUntil(fields, startValue, limit) {
   return count;
 }
 
+function parseAndValidateStandaloneRdate(rdateLine, event) {
+  const colonIdx = rdateLine.indexOf(":");
+  if (colonIdx <= 0 || colonIdx === rdateLine.length - 1) {
+    throw badRequest("รูปแบบ RDATE ของกิจกรรมทำซ้ำไม่ถูกต้อง");
+  }
+  const header = rdateLine.slice(0, colonIdx).trim().toUpperCase();
+  const valuePart = rdateLine.slice(colonIdx + 1).trim().toUpperCase();
+  if (header !== "RDATE" && header !== "RDATE;VALUE=DATE-TIME" && header !== "RDATE;VALUE=DATE") {
+    throw badRequest("รูปแบบพารามิเตอร์ RDATE ไม่ถูกต้อง");
+  }
+  const isDateOnly = header === "RDATE;VALUE=DATE";
+  const tokens = valuePart.split(",").map((t) => t.trim()).filter(Boolean);
+  if (tokens.length === 0 || tokens.length > MAX_REPEAT_OCCURRENCES - 1) {
+    throw badRequest(`กิจกรรมทำซ้ำได้สูงสุด ${MAX_REPEAT_OCCURRENCES} ครั้งต่อชุด`);
+  }
+  const startValue = event?.start?.dateTime || event?.start?.date;
+  const rawStart = dateOnly(startValue);
+  if (!rawStart) {
+    throw badRequest("วันเริ่มต้นของกิจกรรมทำซ้ำไม่ถูกต้อง");
+  }
+  const seen = new Set();
+  for (const token of tokens) {
+    if (isDateOnly) {
+      if (!/^\d{8}$/.test(token)) {
+        throw badRequest("รูปแบบวันที่ใน RDATE ไม่ถูกต้อง");
+      }
+    } else if (!/^\d{8}T\d{6}Z$/.test(token)) {
+      throw badRequest("รูปแบบวันเวลาใน RDATE ไม่ถูกต้อง");
+    }
+    const parsedDate = parseUntilDateOnly(token);
+    if (!parsedDate || parsedDate < rawStart) {
+      throw badRequest("วันที่ใน RDATE ต้องไม่น้อยกว่าวันเริ่มต้น");
+    }
+    if (parsedDate.getTime() - rawStart.getTime() > MAX_RRULE_SPAN_MS) {
+      throw badRequest("ช่วงเวลาของกิจกรรมทำซ้ำต้องไม่เกิน 5 ปี");
+    }
+    seen.add(token);
+  }
+  if (seen.size + 1 > MAX_REPEAT_OCCURRENCES) {
+    throw badRequest(`กิจกรรมทำซ้ำได้สูงสุด ${MAX_REPEAT_OCCURRENCES} ครั้งต่อชุด`);
+  }
+}
+
 function assertRepeatOccurrenceLimit(event) {
   if (event?.recurrence === undefined || event?.recurrence === null) return;
   if (!Array.isArray(event.recurrence)) {
@@ -301,19 +344,32 @@ function assertRepeatOccurrenceLimit(event) {
     throw badRequest(`recurrence มีได้สูงสุด ${MAX_RECURRENCE_LINES} รายการ`);
   }
   const rruleLines = [];
+  const rdateLines = [];
   for (const rule of event.recurrence) {
     if (typeof rule !== "string" || rule.trim().length === 0 || rule.length > MAX_RECURRENCE_LINE_LENGTH || CONTROL_CHAR_RE.test(rule)) {
       throw badRequest("รูปแบบกฎการทำซ้ำไม่ถูกต้อง");
     }
     const trimmed = rule.trim();
-    if (/^rdate[:;]/i.test(trimmed) || /^exrule[:;]/i.test(trimmed)) {
-      throw badRequest("ไม่รองรับ RDATE หรือ EXRULE ในกิจกรรมทำซ้ำ");
+    if (/^exrule[:;]/i.test(trimmed)) {
+      throw badRequest("ไม่รองรับ EXRULE ในกิจกรรมทำซ้ำ");
     }
-    if (/^rrule:/i.test(trimmed)) {
+    if (/^rdate[:;]/i.test(trimmed)) {
+      rdateLines.push(trimmed);
+    } else if (/^rrule:/i.test(trimmed)) {
       rruleLines.push(trimmed);
     } else if (!/^exdate[:;]/i.test(trimmed)) {
-      throw badRequest("รองรับเฉพาะ RRULE และ EXDATE ใน recurrence");
+      throw badRequest("รองรับเฉพาะ RRULE, RDATE และ EXDATE ใน recurrence");
     }
+  }
+  if (rruleLines.length > 0 && rdateLines.length > 0) {
+    throw badRequest("ไม่รองรับการใช้ RDATE ร่วมกับ RRULE ในกิจกรรมทำซ้ำ");
+  }
+  if (rdateLines.length > 1) {
+    throw badRequest("กิจกรรมทำซ้ำระบุ RDATE ได้เพียง 1 รายการต่อชุด");
+  }
+  if (rdateLines.length === 1) {
+    parseAndValidateStandaloneRdate(rdateLines[0], event);
+    return;
   }
   if (rruleLines.length === 0) return;
   if (rruleLines.length > 1) {

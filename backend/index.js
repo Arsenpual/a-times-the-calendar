@@ -12,6 +12,7 @@ const summaryRouter = require("./routes/summary.js");
 const remindersRouter = require("./routes/reminders.js");
 const reminderGroupsRouter = require("./routes/reminder-groups.js");
 const activityArchiveRouter = require("./routes/activity-archive.js");
+const linkVaultRouter = require("./routes/link-vault.js");
 const fcmTokensRouter = require("./routes/fcm-tokens.js");
 const activityNotificationsRouter = require("./routes/activity-notifications.js");
 const calendarAuthRouter = require("./routes/calendar-auth.js");
@@ -196,6 +197,7 @@ app.use("/api/reminders", requireAuth, mutationLimiter, remindersRouter);
 // activity-categories.js ฝั่งปฏิทินเช่นกัน
 app.use("/api/reminder-groups", requireAuth, mutationLimiter, reminderGroupsRouter);
 app.use("/api/activity-archive", requireAuth, mutationLimiter, activityArchiveRouter);
+app.use("/api/link-vault", requireAuth, mutationLimiter, linkVaultRouter);
 app.use("/api/activity-notifications", requireAuth, mutationLimiter, activityNotificationsRouter);
 app.use("/api/fcm-tokens", requireAuth, mutationLimiter, fcmTokensRouter);
 app.use("/api/calendar-auth", requireAuth, mutationLimiter, calendarAuthRouter);

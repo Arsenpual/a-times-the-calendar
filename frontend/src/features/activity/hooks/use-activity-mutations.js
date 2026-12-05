@@ -14,7 +14,10 @@ import {
   assignActivityCategory as rawAssignActivityCategory,
   fetchActivityCategoryMap as rawFetchActivityCategoryMap
 } from "../api/categories.js";
-import { setActivityTags as rawSetActivityTags } from "../api/tags.js";
+import {
+  fetchActivityTagMap as rawFetchActivityTagMap,
+  setActivityTags as rawSetActivityTags
+} from "../api/tags.js";
 import {
   fetchActivitySheetMap as rawFetchActivitySheetMap,
   setActivitySheets as rawSetActivitySheets
@@ -70,6 +73,7 @@ export function useActivityMutations({
   const deleteCategory = guardTask(rawDeleteCategory);
   const assignActivityCategory = guardTask(rawAssignActivityCategory);
   const fetchActivityCategoryMap = guardTask(rawFetchActivityCategoryMap);
+  const fetchActivityTagMap = guardTask(rawFetchActivityTagMap);
   const setActivityTags = guardTask(rawSetActivityTags);
   const fetchActivitySheetMap = guardTask(rawFetchActivitySheetMap);
   const setActivitySheets = guardTask(rawSetActivitySheets);
@@ -140,6 +144,9 @@ export function useActivityMutations({
     setActivitySheetMap,
     setActivitySheets,
     fetchActivitySheetMap,
+    setActivityTagMap,
+    setActivityTags,
+    fetchActivityTagMap,
     createCategory,
     updateCategory,
     deleteCategory,

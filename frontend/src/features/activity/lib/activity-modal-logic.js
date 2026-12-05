@@ -65,7 +65,7 @@ function applyRecurrenceToBody({
     body.recurrence = resetSeriesExceptions
       ? [rrule]
       : mergeRecurrenceWithPreservedLines(rrule, initialRecurrence);
-  } else if (isEditing && initialRecurrence?.length) {
+  } else if (isEditing && initialRecurrence?.length && !resetSeriesExceptions) {
     body.recurrence = [];
   }
 }

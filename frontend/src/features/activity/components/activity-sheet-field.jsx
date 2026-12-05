@@ -4,29 +4,22 @@ import {
   requestDriveMetadataAccess,
   resolveGoogleSheetTitle
 } from "../api/sheets.js";
-import { MAX_ACTIVITY_SHEETS, normalizeGoogleSheetUrl } from "../lib/google-sheet-links.js";
-import { GoogleSheetIcon } from "./day-view-sheet-popover.jsx";
-
-function extractClipboardSheetTitle(clipboardData) {
-  const html = clipboardData?.getData?.("text/html") || "";
-  if (!html) return "";
-  try {
-    const doc = new DOMParser().parseFromString(html, "text/html");
-    const link = doc.querySelector('a[href*="docs.google.com/spreadsheets/"]');
-    const rawText = (link?.textContent || "").replace(/\s+/g, " ").trim();
-    if (!rawText || /^https?:\/\//i.test(rawText) || /^docs\.google\.com\//i.test(rawText)) {
-      return "";
-    }
-    const cleaned = rawText
-      .replace(/\s*[-–—|]\s*(Google Sheets|Google ชีต)\s*$/i, "")
-      .trim()
-      .slice(0, 120);
-    if (!cleaned || /^(google sheets|google ชีต)$/i.test(cleaned)) return "";
-    return cleaned;
-  } catch {
-    return "";
-  }
-}
+import {
+  MAX_ACTIVITY_SHEETS,
+  defaultAttachmentLinkTitle,
+  detectAttachmentLinkType,
+  normalizeGoogleSheetUrl,
+  supportsAutoTitleResolve
+} from "../lib/google-sheet-links.js";
+import {
+  AttachmentLinkIcon,
+  FacebookIcon,
+  GoogleSheetIcon,
+  LinkAttachIcon,
+  TikTokIcon,
+  YouTubeIcon,
+  extractClipboardAttachmentTitle
+} from "./day-view-sheet-popover.jsx";
 
 export default function ActivitySheetField({
   sheets,
@@ -48,6 +41,8 @@ export default function ActivitySheetField({
   const [editingUrl, setEditingUrl] = useState(null);
   const [editingTitle, setEditingTitle] = useState("");
 
+  const draftLinkType = detectAttachmentLinkType(sheetUrlDraft);
+
   useEffect(() => {
     if (editingUrl) {
       renameInputRef.current?.focus?.();
@@ -56,10 +51,11 @@ export default function ActivitySheetField({
   }, [editingUrl]);
 
   const triggerResolveTitle = async (normalizedUrl) => {
-    if (!normalizedUrl) {
+    if (!normalizedUrl || !supportsAutoTitleResolve(normalizedUrl)) {
       setResolveState("idle");
       return;
     }
+    const linkType = detectAttachmentLinkType(normalizedUrl);
     const cached = resolvedCacheRef.current.get(normalizedUrl);
     if (cached !== undefined) {
       if (cached) {
@@ -81,7 +77,7 @@ export default function ActivitySheetField({
         resolvedCacheRef.current.set(normalizedUrl, autoTitle);
         if (!titleEditedByUserRef.current) setSheetTitleDraft(autoTitle);
         setResolveState("resolved");
-      } else if (result?.needsDrivePermission) {
+      } else if (linkType === "sheet" && result?.needsDrivePermission) {
         setResolveState("needs-drive");
       } else {
         resolvedCacheRef.current.set(normalizedUrl, "");
@@ -89,13 +85,13 @@ export default function ActivitySheetField({
       }
     } catch {
       if (seq !== resolveSeqRef.current) return;
-      setResolveState("needs-drive");
+      setResolveState(linkType === "sheet" ? "needs-drive" : "unavailable");
     }
   };
 
   useEffect(() => {
     const normalizedUrl = normalizeGoogleSheetUrl(sheetUrlDraft);
-    if (!normalizedUrl) {
+    if (!normalizedUrl || !supportsAutoTitleResolve(normalizedUrl)) {
       resolveSeqRef.current += 1;
       setResolveState("idle");
       return undefined;
@@ -108,7 +104,7 @@ export default function ActivitySheetField({
 
   const handleGrantDrivePermission = async () => {
     const normalizedUrl = normalizeGoogleSheetUrl(sheetUrlDraft);
-    if (!normalizedUrl || authorizingDrive) return;
+    if (!normalizedUrl || detectAttachmentLinkType(normalizedUrl) !== "sheet" || authorizingDrive) return;
     setAuthorizingDrive(true);
     setSheetError("");
     try {
@@ -132,15 +128,15 @@ export default function ActivitySheetField({
     if (addingSheet) return;
     const normalizedUrl = normalizeGoogleSheetUrl(sheetUrlDraft);
     if (!normalizedUrl) {
-      setSheetError("กรุณาวางลิงก์ Google Sheet (https://docs.google.com/spreadsheets/...)");
+      setSheetError("กรุณาวางลิงก์เว็บไซต์ให้ถูกต้อง (เช่น https://...)");
       return;
     }
     if (sheets.some((item) => item.url === normalizedUrl)) {
-      setSheetError("แนบไฟล์ Google Sheet นี้ไว้แล้ว");
+      setSheetError("แนบลิ้งค์นี้ไว้แล้ว");
       return;
     }
     if (sheets.length >= MAX_ACTIVITY_SHEETS) {
-      setSheetError(`แนบได้สูงสุด ${MAX_ACTIVITY_SHEETS} ไฟล์ต่อกิจกรรม`);
+      setSheetError(`แนบได้สูงสุด ${MAX_ACTIVITY_SHEETS} ลิ้งค์ต่อกิจกรรม`);
       return;
     }
 
@@ -148,7 +144,7 @@ export default function ActivitySheetField({
     setSheetError("");
     try {
       let resolvedTitle = sheetTitleDraft.trim();
-      if (!resolvedTitle) {
+      if (!resolvedTitle && supportsAutoTitleResolve(normalizedUrl)) {
         const cached = resolvedCacheRef.current.get(normalizedUrl);
         if (cached !== undefined) {
           resolvedTitle = cached;
@@ -164,7 +160,7 @@ export default function ActivitySheetField({
       }
       setSheets((prev) => [
         ...prev,
-        { url: normalizedUrl, title: resolvedTitle || "Google Sheet" }
+        { url: normalizedUrl, title: resolvedTitle || defaultAttachmentLinkTitle(normalizedUrl) }
       ]);
       setSheetUrlDraft("");
       setSheetTitleDraft("");
@@ -184,7 +180,7 @@ export default function ActivitySheetField({
 
   const handleSaveRename = () => {
     if (!editingUrl) return;
-    const nextTitle = editingTitle.trim() || "Google Sheet";
+    const nextTitle = editingTitle.trim() || defaultAttachmentLinkTitle(editingUrl);
     setSheets((prev) => prev.map((item) => (
       item.url === editingUrl ? { ...item, title: nextTitle } : item
     )));
@@ -203,8 +199,14 @@ export default function ActivitySheetField({
   return (
     <div className="modal-field modal-sheet-field">
       <span className="field-label modal-sheet-label">
-        <GoogleSheetIcon size={14} />
-        <span>แนบไฟล์ Google Sheet</span>
+        <LinkAttachIcon size={14} />
+        <span>แนบลิ้งค์</span>
+        <span className="modal-sheet-support-icons" aria-label="รองรับทุกลิ้งค์ เช่น Google Sheet, YouTube, Facebook, TikTok">
+          <GoogleSheetIcon size={12} />
+          <YouTubeIcon size={13} />
+          <FacebookIcon size={12} />
+          <TikTokIcon size={12} />
+        </span>
         {sheets.length > 0 && <em className="modal-sheet-count">{sheets.length}</em>}
       </span>
 
@@ -212,8 +214,9 @@ export default function ActivitySheetField({
         <ul className="modal-sheet-list">
           {sheets.map((sheet) => {
             const isRenaming = editingUrl === sheet.url;
+            const linkType = detectAttachmentLinkType(sheet.url) || "sheet";
             return (
-              <li key={sheet.url} className="modal-sheet-item">
+              <li key={sheet.url} className={`modal-sheet-item is-${linkType}`}>
                 {isRenaming ? (
                   <div className="modal-sheet-rename-row">
                     <input
@@ -222,6 +225,7 @@ export default function ActivitySheetField({
                       className="modal-sheet-rename-input"
                       maxLength={120}
                       value={editingTitle}
+                      placeholder="ชื่อลิ้งค์"
                       onChange={(e) => setEditingTitle(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
@@ -266,7 +270,7 @@ export default function ActivitySheetField({
                       className="modal-sheet-link"
                       title={sheet.url}
                     >
-                      <GoogleSheetIcon size={13} />
+                      <AttachmentLinkIcon url={sheet.url} size={14} />
                       <span>{sheet.title}</span>
                     </a>
                     <div className="modal-sheet-item-actions">
@@ -278,7 +282,7 @@ export default function ActivitySheetField({
                           setEditingTitle(sheet.title || "");
                         }}
                         aria-label={`เปลี่ยนชื่อ ${sheet.title}`}
-                        title="เปลี่ยนชื่อไฟล์"
+                        title="เปลี่ยนชื่อลิ้งค์"
                       >
                         ✎
                       </button>
@@ -287,7 +291,7 @@ export default function ActivitySheetField({
                         className="modal-sheet-action-btn is-danger"
                         onClick={() => handleRemoveSheet(sheet.url)}
                         aria-label={`ลบ ${sheet.title}`}
-                        title="ลบไฟล์แนบ"
+                        title="ลบลิ้งค์แนบ"
                       >
                         ✕
                       </button>
@@ -305,18 +309,18 @@ export default function ActivitySheetField({
           <input
             type="url"
             className="modal-sheet-input"
-            placeholder="วางลิงก์ https://docs.google.com/spreadsheets/d/..."
+            placeholder="วางลิงก์ใดก็ได้ เช่น YouTube, Facebook, TikTok, Sheet..."
             value={sheetUrlDraft}
             onPaste={(event) => {
               const pastedText = event.clipboardData?.getData?.("text/plain") || "";
               const normalized = normalizeGoogleSheetUrl(pastedText);
               if (!normalized) return;
-              const clipTitle = extractClipboardSheetTitle(event.clipboardData);
+              const clipTitle = extractClipboardAttachmentTitle(event.clipboardData);
               if (clipTitle && !titleEditedByUserRef.current) {
                 resolvedCacheRef.current.set(normalized, clipTitle);
                 setSheetTitleDraft(clipTitle);
                 setResolveState("resolved");
-              } else {
+              } else if (supportsAutoTitleResolve(normalized)) {
                 triggerResolveTitle(normalized);
               }
             }}
@@ -345,7 +349,13 @@ export default function ActivitySheetField({
             <input
               type="text"
               className="modal-sheet-input"
-              placeholder={resolveState === "loading" ? "กำลังดึงชื่อไฟล์อัตโนมัติ…" : "ชื่อไฟล์ (ดึงอัตโนมัติหรือพิมพ์เปลี่ยนได้)"}
+              placeholder={
+                resolveState === "loading"
+                  ? "กำลังดึงชื่อลิ้งค์อัตโนมัติ…"
+                  : draftLinkType
+                    ? `ชื่อลิ้งค์ (เว้นว่างจะใช้ "${defaultAttachmentLinkTitle(sheetUrlDraft)}")`
+                    : "ชื่อลิ้งค์ (เช่น คลิปสอน, โพสต์อ้างอิง...)"
+              }
               maxLength={120}
               value={sheetTitleDraft}
               onChange={(event) => {
@@ -364,9 +374,15 @@ export default function ActivitySheetField({
             </button>
           </div>
           {resolveState === "loading" && (
-            <p className="modal-sheet-status">กำลังดึงชื่อไฟล์จาก Google Sheet…</p>
+            <p className="modal-sheet-status">
+              {draftLinkType === "youtube"
+                ? "กำลังดึงชื่อวิดีโอจาก YouTube…"
+                : draftLinkType === "tiktok"
+                  ? "กำลังดึงชื่อคลิปจาก TikTok…"
+                  : "กำลังดึงชื่อลิ้งค์อัตโนมัติ…"}
+            </p>
           )}
-          {resolveState === "needs-drive" && !sheetTitleDraft.trim() && (
+          {resolveState === "needs-drive" && draftLinkType === "sheet" && !sheetTitleDraft.trim() && (
             <div className="modal-sheet-drive-prompt">
               <span className="modal-sheet-status">ไฟล์นี้เป็นส่วนตัว — กดอนุญาตครั้งเดียวเพื่อดึงชื่อไฟล์อัตโนมัติ</span>
               <button

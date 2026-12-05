@@ -1,20 +1,51 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { toDateInputValue } from "../../../shared/lib/date-utils.js";
+import {
+  combineDateAndTime,
+  toDateInputValue,
+  toTimeInputValue
+} from "../../../shared/lib/date-utils.js";
 import { isSafeHttpsUrl } from "../../../shared/lib/safe-url.js";
 import {
-  previousActivityPopupMode,
-  shouldWarnBeforeSeriesAction
-} from "../lib/activity-popup-logic.js";
-import {
+  ActivityPopupDangerZone,
   ActivityPopupHeader,
-  ActivityPopupMenu,
-  ActivityPopupModePanels
+  ActivityPopupManagementTier,
+  ActivityPopupPrimaryTier,
+  ActivityPopupRecurringScope
 } from "./activity-popup-sections.jsx";
 
+function computeCategoryMenuPos(triggerEl) {
+  if (!triggerEl || typeof window === "undefined") return null;
+  const rect = triggerEl.getBoundingClientRect();
+  const viewportW = window.innerWidth || 1280;
+  const viewportH = window.innerHeight || 720;
+  const margin = 10;
+  const minWidth = Math.min(Math.max(196, Math.round(rect.width)), viewportW - margin * 2);
+  const left = Math.max(margin, Math.min(Math.round(rect.left), viewportW - minWidth - margin));
+  const spaceBelow = viewportH - (rect.bottom + 6) - margin;
+  const spaceAbove = rect.top - 6 - margin;
+  const openAbove = spaceBelow < 180 && spaceAbove > spaceBelow;
+  if (openAbove) {
+    return {
+      left,
+      bottom: Math.max(margin, Math.round(viewportH - rect.top + 6)),
+      minWidth,
+      maxHeight: Math.min(300, Math.max(140, Math.floor(spaceAbove)))
+    };
+  }
+  return {
+    left,
+    top: Math.max(margin, Math.round(rect.bottom + 6)),
+    minWidth,
+    maxHeight: Math.min(300, Math.max(140, Math.floor(spaceBelow)))
+  };
+}
+
 /**
- * Activity context popup orchestration. Presentation for each mode lives in
- * activity-popup-sections.jsx; this component owns transitions, async action
- * state and viewport-safe positioning.
+ * Activity context popup — styled after the Activity Popup card design:
+ * inline category/title/time/tags header, recurring scope switch, 4-icon
+ * frequent actions with inline 7-day week picker, management tier, and
+ * hold-to-delete danger zone. Connected directly to real Google Calendar
+ * and Firestore mutations.
  */
 export default function ActivityPopup({
   activity,
@@ -22,9 +53,9 @@ export default function ActivityPopup({
   end,
   position,
   locked,
-  categories,
+  categories = [],
   categoryId,
-  tags,
+  tags = [],
   displayColor,
   onClose,
   onAssignCategory,
@@ -38,23 +69,73 @@ export default function ActivityPopup({
   onMoveToDay,
   onFetchSeriesCount,
   onArchive,
+  onQuickRename = null,
+  onQuickChangeTimes = null,
+  onQuickUpdateTags = null,
   restrictedToLock = false
 }) {
   const popupRef = useRef(null);
+  const catBtnRef = useRef(null);
+  const catMenuRef = useRef(null);
   const previouslyFocusedElement = useRef(typeof document === "undefined" ? null : document.activeElement);
   const busyActionRef = useRef(null);
+
   const [resolvedPosition, setResolvedPosition] = useState(position);
-  const [mode, setMode] = useState("menu");
+  const [editField, setEditField] = useState(null); // null | "cat" | "title" | "time"
+  const [catMenuPos, setCatMenuPos] = useState(null);
+  const [scope, setScope] = useState("this"); // "this" | "all"
+  const [weekOpen, setWeekOpen] = useState(false);
+  const [moveDate, setMoveDate] = useState(() => toDateInputValue(start));
   const [busyAction, setBusyAction] = useState(null);
   const [actionError, setActionError] = useState(null);
-  const [moveDate, setMoveDate] = useState(() => toDateInputValue(start));
-  const [pendingAction, setPendingAction] = useState(null);
   const [seriesCount, setSeriesCount] = useState(null);
   const [seriesCountLoading, setSeriesCountLoading] = useState(false);
   const [lockFeedback, setLockFeedback] = useState(null);
 
+  const [optimisticTitle, setOptimisticTitle] = useState(null);
+  const [draftTitle, setDraftTitle] = useState(activity.summary || "");
+  const [draftStartTime, setDraftStartTime] = useState(() => toTimeInputValue(start));
+  const [draftEndTime, setDraftEndTime] = useState(() => toTimeInputValue(end));
+  const [tagText, setTagText] = useState("");
+
   const isRecurring = Boolean(activity.recurringEventId);
-  const selectedCategory = categories.find((category) => category.id === categoryId);
+  const isAllDay = Boolean(activity.start?.date && !activity.start?.dateTime);
+  const isReadOnly = Boolean(locked || restrictedToLock);
+  const applyToAll = isRecurring && !restrictedToLock && scope === "all";
+  const selectedCategory = categories.find((category) => category.id === categoryId) || null;
+  const effectiveColor = selectedCategory?.color || displayColor || "#2f5bd8";
+  const effectiveTitle = optimisticTitle ?? (activity.summary || "(ไม่มีชื่อ)");
+  const hasSafeGoogleLink = isSafeHttpsUrl(activity.htmlLink);
+
+  useEffect(() => {
+    setOptimisticTitle(null);
+    setDraftTitle(activity.summary || "");
+  }, [activity.id, activity.summary]);
+
+  useEffect(() => {
+    setMoveDate(toDateInputValue(start));
+    setDraftStartTime(toTimeInputValue(start));
+    setDraftEndTime(toTimeInputValue(end));
+  }, [start, end]);
+
+  // Fetch recurring series count lazily so the badge, delete button label,
+  // and high-count safety warning stay accurate for real Google Calendar series.
+  useEffect(() => {
+    if (!isRecurring || restrictedToLock || !onFetchSeriesCount) return undefined;
+    let active = true;
+    setSeriesCountLoading(true);
+    Promise.resolve(onFetchSeriesCount())
+      .then((count) => {
+        if (active && typeof count === "number") setSeriesCount(count);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setSeriesCountLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isRecurring, restrictedToLock, activity.recurringEventId, onFetchSeriesCount]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => popupRef.current?.focus({ preventScroll: true }));
@@ -104,20 +185,41 @@ export default function ActivityPopup({
       observer?.disconnect();
       window.removeEventListener("resize", resolvePosition);
     };
-  }, [position?.x, position?.y, mode, restrictedToLock, actionError]);
+  }, [position?.x, position?.y, weekOpen, editField, scope, restrictedToLock, actionError]);
+
+  useEffect(() => {
+    if (editField !== "cat") return undefined;
+    const syncPos = () => setCatMenuPos(computeCategoryMenuPos(catBtnRef.current));
+    const handleOutside = (event) => {
+      const target = event.target;
+      if (catBtnRef.current?.contains(target)) return;
+      if (catMenuRef.current?.contains(target)) return;
+      setEditField(null);
+    };
+    syncPos();
+    document.addEventListener("mousedown", handleOutside);
+    window.addEventListener("resize", syncPos);
+    window.addEventListener("scroll", syncPos, true);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      window.removeEventListener("resize", syncPos);
+      window.removeEventListener("scroll", syncPos, true);
+    };
+  }, [editField]);
 
   useEffect(() => {
     const handleKeyDown = (event) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        if (mode === "menu") onClose?.();
-        else setMode(previousActivityPopupMode(mode, isRecurring));
+        if (editField) setEditField(null);
+        else if (weekOpen) setWeekOpen(false);
+        else onClose?.();
         return;
       }
 
       if (!popupRef.current?.contains(event.target)) return;
       if (event.target instanceof Element && event.target.matches("input, select, textarea")) return;
-      const controls = [...popupRef.current.querySelectorAll("button:not(:disabled), input:not(:disabled), select:not(:disabled)")];
+      const controls = [...popupRef.current.querySelectorAll("[data-nav]:not(:disabled)")];
       if (controls.length === 0) return;
       const currentIndex = controls.indexOf(document.activeElement);
 
@@ -125,8 +227,11 @@ export default function ActivityPopup({
         event.preventDefault();
         let nextIndex = 0;
         if (event.key === "End") nextIndex = controls.length - 1;
-        else if (["ArrowUp", "ArrowLeft"].includes(event.key)) nextIndex = currentIndex <= 0 ? controls.length - 1 : currentIndex - 1;
-        else if (event.key !== "Home") nextIndex = currentIndex < 0 || currentIndex === controls.length - 1 ? 0 : currentIndex + 1;
+        else if (["ArrowUp", "ArrowLeft"].includes(event.key)) {
+          nextIndex = currentIndex <= 0 ? controls.length - 1 : currentIndex - 1;
+        } else if (event.key !== "Home") {
+          nextIndex = currentIndex < 0 || currentIndex === controls.length - 1 ? 0 : currentIndex + 1;
+        }
         controls[nextIndex]?.focus();
         return;
       }
@@ -145,7 +250,7 @@ export default function ActivityPopup({
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [mode, onClose, isRecurring]);
+  }, [editField, weekOpen, onClose]);
 
   const runQuickAction = async (key, action) => {
     if (busyActionRef.current) return false;
@@ -164,6 +269,80 @@ export default function ActivityPopup({
     }
   };
 
+  const handleAssignCategory = (nextCategoryId) => {
+    setEditField(null);
+    return runQuickAction("category", async () => {
+      await onAssignCategory?.(nextCategoryId);
+    });
+  };
+
+  const handleCommitTitle = () => {
+    const trimmed = draftTitle.trim();
+    setEditField(null);
+    if (!onQuickRename || !trimmed || trimmed === (activity.summary || "").trim()) {
+      setDraftTitle(activity.summary || "");
+      return;
+    }
+    setOptimisticTitle(trimmed);
+    runQuickAction("rename", async () => {
+      try {
+        await onQuickRename(trimmed, { applyToAll });
+      } catch (err) {
+        setOptimisticTitle(null);
+        throw err;
+      }
+    });
+  };
+
+  const handleCommitTime = () => {
+    setEditField(null);
+    if (!onQuickChangeTimes || !draftStartTime || !draftEndTime) return;
+    if (draftStartTime === toTimeInputValue(start) && draftEndTime === toTimeInputValue(end)) return;
+    const baseDateStr = toDateInputValue(start);
+    const nextStart = combineDateAndTime(baseDateStr, draftStartTime);
+    let nextEnd = combineDateAndTime(baseDateStr, draftEndTime);
+    if (nextEnd <= nextStart) {
+      nextEnd = new Date(nextEnd.getTime() + 24 * 60 * 60000);
+    }
+    runQuickAction("time", async () => {
+      const saved = await onQuickChangeTimes(nextStart, nextEnd, { applyToAll });
+      if (saved === false) {
+        setDraftStartTime(toTimeInputValue(start));
+        setDraftEndTime(toTimeInputValue(end));
+        throw new Error("ปรับเวลาไม่สำเร็จ กรุณาตรวจสอบช่วงเวลาที่ซ้อนกัน");
+      }
+    });
+  };
+
+  const handleAddTag = () => {
+    const clean = tagText.trim().replace(/^#+/, "");
+    setTagText("");
+    if (!clean || !onQuickUpdateTags || isReadOnly) return;
+    if (tags.includes(clean) || tags.length >= 20) return;
+    runQuickAction("tags", async () => {
+      await onQuickUpdateTags([...tags, clean]);
+    });
+  };
+
+  const handleRemoveTag = (tagToRemove) => {
+    if (!onQuickUpdateTags || isReadOnly) return;
+    runQuickAction("tags", async () => {
+      await onQuickUpdateTags(tags.filter((t) => t !== tagToRemove));
+    });
+  };
+
+  const handleEdit = () => {
+    if (applyToAll && onEditSeries) {
+      runQuickAction("edit-series", async () => {
+        const opened = await onEditSeries();
+        if (opened !== false) onClose?.();
+      });
+      return;
+    }
+    onClose?.();
+    onEditActivity?.();
+  };
+
   const handleDuplicate = () => runQuickAction("duplicate", async () => {
     await onDuplicate?.();
     onClose?.();
@@ -174,16 +353,6 @@ export default function ActivityPopup({
     onClose?.();
   });
 
-  const handleAssignCategory = (nextCategoryId) => runQuickAction("category", async () => {
-    await onAssignCategory?.(nextCategoryId);
-  });
-
-  const handleOpenInGoogle = () => {
-    if (isSafeHttpsUrl(activity.htmlLink)) {
-      window.open(activity.htmlLink, "_blank", "noopener,noreferrer");
-    }
-  };
-
   const handleToggleLock = () => runQuickAction("lock", async () => {
     setLockFeedback(locked ? "🔓" : "🔒");
     try {
@@ -193,9 +362,9 @@ export default function ActivityPopup({
     }
   });
 
-  const handleConfirmMove = () => runQuickAction("move", async () => {
-    if (!moveDate) throw new Error("กรุณาเลือกวันที่ต้องการย้าย");
-    const moved = await onMoveToDay?.(moveDate);
+  const handleMoveToDate = (targetDateStr) => runQuickAction("move", async () => {
+    if (!targetDateStr) throw new Error("กรุณาเลือกวันที่ต้องการย้าย");
+    const moved = await onMoveToDay?.(targetDateStr, { applyToAll });
     if (moved === false) throw new Error("ย้ายกิจกรรมไม่สำเร็จ กรุณาลองใหม่");
     onClose?.();
   });
@@ -203,62 +372,16 @@ export default function ActivityPopup({
   const handleMoveToNextDay = () => runQuickAction("move-next-day", async () => {
     const nextDay = new Date(start);
     nextDay.setDate(nextDay.getDate() + 1);
-    const moved = await onMoveToDay?.(toDateInputValue(nextDay));
+    const moved = await onMoveToDay?.(toDateInputValue(nextDay), { applyToAll });
     if (moved === false) throw new Error("ย้ายกิจกรรมไปวันถัดไปไม่สำเร็จ กรุณาลองใหม่");
     onClose?.();
   });
 
-  const handleConfirmDelete = () => runQuickAction("delete", async () => {
-    await onDelete?.();
+  const handleDeleteExecute = () => runQuickAction(applyToAll ? "delete-series" : "delete", async () => {
+    if (applyToAll && onDeleteSeries) await onDeleteSeries();
+    else await onDelete?.();
     onClose?.();
   });
-
-  const handleConfirmDeleteSeries = () => runQuickAction("delete-series", async () => {
-    await onDeleteSeries?.();
-    onClose?.();
-  });
-
-  const initiateRecurringAction = async (action) => {
-    setPendingAction(action);
-    setMode("recurring-action");
-    setSeriesCount(null);
-    setSeriesCountLoading(true);
-    try {
-      const count = await onFetchSeriesCount?.();
-      setSeriesCount(count ?? null);
-    } catch {
-      // Unknown count uses the conservative warning path.
-    } finally {
-      setSeriesCountLoading(false);
-    }
-  };
-
-  const handleActionThisOnly = () => {
-    if (pendingAction === "delete") setMode("confirm-delete");
-    else if (pendingAction === "edit") {
-      onClose?.();
-      onEditActivity?.();
-    }
-  };
-
-  const handleActionSeries = () => {
-    if (shouldWarnBeforeSeriesAction(seriesCount)) {
-      setMode("series-limit-warning");
-    } else if (pendingAction === "delete") {
-      setMode("confirm-delete-series");
-    } else if (pendingAction === "edit") {
-      onClose?.();
-      onEditSeries?.();
-    }
-  };
-
-  const handleOverrideLimitAndProceed = () => {
-    if (pendingAction === "delete") setMode("confirm-delete-series");
-    else if (pendingAction === "edit") {
-      onClose?.();
-      onEditSeries?.();
-    }
-  };
 
   return (
     <div
@@ -267,7 +390,7 @@ export default function ActivityPopup({
       style={{ top: resolvedPosition?.y ?? position?.y ?? 8, left: resolvedPosition?.x ?? position?.x ?? 8 }}
       role="dialog"
       aria-modal="false"
-      aria-label={`ตัวเลือกกิจกรรม ${activity.summary || "ไม่มีชื่อ"}`}
+      aria-label={`เมนูกิจกรรม ${effectiveTitle}`}
       aria-busy={busyAction !== null}
       tabIndex={-1}
       onPointerDown={(event) => event.stopPropagation()}
@@ -275,59 +398,110 @@ export default function ActivityPopup({
       onContextMenu={(event) => event.preventDefault()}
     >
       <ActivityPopupHeader
-        activity={activity}
+        effectiveTitle={effectiveTitle}
         start={start}
         end={end}
-        displayColor={displayColor}
+        isAllDay={isAllDay}
+        effectiveColor={effectiveColor}
         locked={locked}
+        isReadOnly={isReadOnly}
         isRecurring={isRecurring}
+        seriesCount={seriesCount}
         tags={tags}
+        busy={busyAction !== null}
+        editField={editField}
+        setEditField={setEditField}
+        catBtnRef={catBtnRef}
+        catMenuRef={catMenuRef}
+        catMenuPos={catMenuPos}
+        setCatMenuPos={setCatMenuPos}
+        computeCategoryMenuPos={computeCategoryMenuPos}
+        categories={categories}
+        categoryId={categoryId}
+        canEditCategory={!isReadOnly && Boolean(onAssignCategory)}
+        canEditTitle={!isReadOnly && Boolean(onQuickRename)}
+        canEditTime={!isReadOnly && !isAllDay && Boolean(onQuickChangeTimes)}
+        canEditTags={!isReadOnly && Boolean(onQuickUpdateTags)}
+        draftTitle={draftTitle}
+        setDraftTitle={setDraftTitle}
+        draftStartTime={draftStartTime}
+        setDraftStartTime={setDraftStartTime}
+        draftEndTime={draftEndTime}
+        setDraftEndTime={setDraftEndTime}
+        tagText={tagText}
+        setTagText={setTagText}
+        onAssignCategory={handleAssignCategory}
+        onCommitTitle={handleCommitTitle}
+        onCommitTime={handleCommitTime}
+        onAddTag={handleAddTag}
+        onRemoveTag={handleRemoveTag}
         onClose={onClose}
       />
 
-      <ActivityPopupModePanels
-        mode={mode}
-        pendingAction={pendingAction}
-        seriesCount={seriesCount}
-        seriesCountLoading={seriesCountLoading}
-        actionError={actionError}
-        busyAction={busyAction}
+      {isRecurring && !restrictedToLock && (
+        <ActivityPopupRecurringScope
+          scope={scope}
+          setScope={setScope}
+          seriesCount={seriesCount}
+          seriesCountLoading={seriesCountLoading}
+        />
+      )}
+
+      {locked && (
+        <div className="aap-note">
+          🔒 แก้ไข ย้าย และลบถูกปิดไว้จนกว่าจะปลดล็อก
+        </div>
+      )}
+
+      {busyAction && (
+        <div className="aap-status" role="status">
+          กำลังดำเนินการ กรุณารอสักครู่…
+        </div>
+      )}
+
+      {actionError && (
+        <div className="aap-error" role="alert">
+          {actionError}
+        </div>
+      )}
+
+      {!restrictedToLock && (
+        <ActivityPopupPrimaryTier
+          start={start}
+          locked={locked}
+          busy={busyAction !== null}
+          applyToAll={applyToAll}
+          weekOpen={weekOpen}
+          setWeekOpen={setWeekOpen}
+          moveDate={moveDate}
+          setMoveDate={setMoveDate}
+          onEdit={handleEdit}
+          onDuplicate={handleDuplicate}
+          onMoveToNextDay={handleMoveToNextDay}
+          onMoveToDate={handleMoveToDate}
+        />
+      )}
+
+      <ActivityPopupManagementTier
+        locked={locked}
+        restrictedToLock={restrictedToLock}
+        busy={busyAction !== null}
+        lockFeedback={lockFeedback}
         isRecurring={isRecurring}
-        moveDate={moveDate}
-        setMoveDate={setMoveDate}
-        setMode={setMode}
-        setPendingAction={setPendingAction}
-        handleActionThisOnly={handleActionThisOnly}
-        handleActionSeries={handleActionSeries}
-        handleOverrideLimitAndProceed={handleOverrideLimitAndProceed}
-        handleConfirmDelete={handleConfirmDelete}
-        handleConfirmDeleteSeries={handleConfirmDeleteSeries}
-        handleConfirmMove={handleConfirmMove}
+        hasSafeGoogleLink={hasSafeGoogleLink}
+        googleLink={activity.htmlLink}
+        onToggleLock={handleToggleLock}
+        onArchive={onArchive ? handleArchive : null}
+        onSelectSeriesDrag={onSelectSeriesDrag ? () => { onSelectSeriesDrag(); onClose?.(); } : null}
       />
 
-      {mode === "menu" && (
-        <ActivityPopupMenu
-          activity={activity}
+      {!restrictedToLock && (
+        <ActivityPopupDangerZone
           locked={locked}
-          isRecurring={isRecurring}
-          restrictedToLock={restrictedToLock}
-          busyAction={busyAction}
-          lockFeedback={lockFeedback}
-          actionError={actionError}
-          categories={categories}
-          categoryId={categoryId}
-          selectedCategory={selectedCategory}
-          onAssignCategory={handleAssignCategory}
-          onClose={onClose}
-          onEditActivity={onEditActivity}
-          onSelectSeriesDrag={onSelectSeriesDrag}
-          handleArchive={handleArchive}
-          handleDuplicate={handleDuplicate}
-          handleMoveToNextDay={handleMoveToNextDay}
-          handleOpenInGoogle={handleOpenInGoogle}
-          handleToggleLock={handleToggleLock}
-          initiateRecurringAction={initiateRecurringAction}
-          setMode={setMode}
+          busy={busyAction !== null}
+          applyToAll={applyToAll}
+          seriesCount={seriesCount}
+          onDelete={handleDeleteExecute}
         />
       )}
     </div>

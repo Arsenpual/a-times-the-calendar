@@ -16,7 +16,7 @@
 
 ## ขอบเขต production
 
-- `vite.config.js` ชี้ alias `@dev-mockups` มาที่ entry นี้เฉพาะ dev server
-- production build ใช้ inert stub ที่ `src/app/dev-mockups.production.jsx`
+- `vite.config.js` ชี้ alias `@dev-mockups` มาที่ entry นี้ในโหมด dev server (`vite`) และโหมด dev preview (`VITE_ENABLE_DEV_MOCKUPS=1` จาก `scripts/dev.mjs`)
+- production build ปกติ (`npm run build`) ใช้ inert stub ที่ `src/app/dev-mockups.production.jsx`
 - build guard จะทำให้ `npm run build` ล้มทันที หาก module ใดใต้ `src/dev/mockups/` หลุดเข้า production bundle
 - URL `?activity-mode-mockup=1` และคีย์ลัดจะไม่เปิดเครื่องมือ mockup บนเว็บ production

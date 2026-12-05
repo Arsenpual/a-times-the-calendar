@@ -90,9 +90,16 @@ test("GET/PUT /api/activities/sheets validates Google Sheets URLs, respects lock
     const badUrl = await fetch(`${baseUrl}/api/activities/evt-1/sheets`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sheets: [{ url: "https://evil.example.com/phish", title: "Bad" }] })
+      body: JSON.stringify({ sheets: [{ url: "http://169.254.169.254/latest/meta-data/", title: "Metadata" }] })
     });
     assert.equal(badUrl.status, 400);
+
+    const jsUrl = await fetch(`${baseUrl}/api/activities/evt-1/sheets`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sheets: [{ url: "javascript:alert(1)", title: "XSS" }] })
+    });
+    assert.equal(jsUrl.status, 400);
 
     const lockedRes = await fetch(`${baseUrl}/api/activities/locked-event/sheets`, {
       method: "PUT",
@@ -127,7 +134,7 @@ test("extractGoogleSheetTitleFromHtml extracts sheet name and ignores generic Go
   );
 });
 
-test("POST /api/activities/sheets/resolve-title resolves valid sheet URL and rejects non-sheet URL", async () => {
+test("POST /api/activities/sheets/resolve-title resolves valid URLs and rejects unsafe or internal URLs", async () => {
   const router = createActivityCategoriesRouter({
     categoriesCol: () => makeMemoryCollection(),
     activityCategoriesCol: () => makeMemoryCollection(),
@@ -171,8 +178,58 @@ test("POST /api/activities/sheets/resolve-title resolves valid sheet URL and rej
     const badRes = await fetch(`${baseUrl}/api/activities/sheets/resolve-title`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url: "https://example.com/not-a-sheet" })
+      body: JSON.stringify({ url: "http://127.0.0.1:8080/internal" })
     });
     assert.equal(badRes.status, 400);
+  });
+});
+
+test("GET/PUT /api/activities/sheets accepts YouTube, Facebook, TikTok, and general web links safely", async () => {
+  const sheetsCol = makeMemoryCollection();
+  const router = createActivityCategoriesRouter({
+    categoriesCol: () => makeMemoryCollection(),
+    activityCategoriesCol: () => makeMemoryCollection(),
+    activityTagsCol: () => makeMemoryCollection(),
+    activitySheetsCol: () => sheetsCol,
+    lockedActivitiesCol: () => makeMemoryCollection()
+  });
+
+  await withServer(router, async (baseUrl) => {
+    const putMulti = await fetch(`${baseUrl}/api/activities/evt-multi/sheets`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sheets: [
+          { url: "https://youtu.be/dQw4w9WgXcQ", title: "" },
+          { url: "https://www.facebook.com/groups/study/posts/1", title: "โพสต์สรุปบทเรียน" },
+          { url: "https://www.tiktok.com/@coach/video/7123456", title: "" },
+          { url: "https://www.canva.com/design/abc", title: "" }
+        ]
+      })
+    });
+    assert.equal(putMulti.status, 200);
+    assert.deepEqual(await putMulti.json(), {
+      activityId: "evt-multi",
+      sheets: [
+        { url: "https://youtu.be/dQw4w9WgXcQ", title: "YouTube" },
+        { url: "https://www.facebook.com/groups/study/posts/1", title: "โพสต์สรุปบทเรียน" },
+        { url: "https://www.tiktok.com/@coach/video/7123456", title: "TikTok" },
+        { url: "https://www.canva.com/design/abc", title: "canva.com" }
+      ]
+    });
+
+    // Non-allowlisted valid web URL does NOT trigger outbound fetch — cleanly returns unresolved
+    const resolveFb = await fetch(`${baseUrl}/api/activities/sheets/resolve-title`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: "https://www.facebook.com/groups/study/posts/1" })
+    });
+    assert.equal(resolveFb.status, 200);
+    assert.deepEqual(await resolveFb.json(), {
+      url: "https://www.facebook.com/groups/study/posts/1",
+      title: null,
+      resolved: false,
+      needsDrivePermission: false
+    });
   });
 });

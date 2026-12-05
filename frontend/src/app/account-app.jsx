@@ -26,6 +26,7 @@ import FirestoreQuotaBanner from "./components/firestore-quota-banner.jsx";
 import { PopupLayerItem } from "../shared/ui/popup-layer.jsx";
 import { setFirestoreQuotaStatus, useFirestoreQuotaStatus } from "../shared/api/firestore-quota-status.js";
 import { isReminderModeSuggestedError } from "../shared/lib/timeline-layout.js";
+import { normalizeActivityId } from "../shared/lib/id-utils.js";
 
 // Fallback only: after sign-in the app replaces this with the announcement
 // configured through the authorised Telegram command. It remains useful when
@@ -190,6 +191,7 @@ export default function AccountApp({ auth }) {
     handleToggleLock,
     handleAssignCategory,
     handleSetActivitySheets,
+    handleSetActivityTags,
     handleCreateCategory,
     handleUpdateCategoryColor,
     handleDeleteCategory,
@@ -201,6 +203,7 @@ export default function AccountApp({ auth }) {
     handleDeleteSeries,
     handleDuplicateActivity,
     handleMoveActivityToDay,
+    handleQuickUpdateSeries,
     calendarActivities,
     visibleActivities,
     displayedActivityCategoryMap,
@@ -481,6 +484,26 @@ export default function AccountApp({ auth }) {
                     activityTagMap={activityTagMap}
                     activitySheetMap={activitySheetMap}
                     onSetActivitySheets={handleSetActivitySheets}
+                    onSetActivityTags={handleSetActivityTags}
+                    onQuickRenameActivity={async (activity, nextTitle) => {
+                      const trimmed = String(nextTitle || "").trim();
+                      if (!activity?.id || !trimmed || trimmed === (activity.summary || "").trim()) return true;
+                      const normalizedId = normalizeActivityId(activity.id);
+                      const body = {
+                        summary: trimmed,
+                        start: activity.start,
+                        end: activity.end
+                      };
+                      if (activity.description) body.description = activity.description;
+                      await handleSaveActivity({
+                        activityBody: body,
+                        categoryId: activityCategoryMap[normalizedId] || null,
+                        tags: activityTagMap[normalizedId] || [],
+                        sheets: activitySheetMap[normalizedId] || [],
+                        existingId: activity.id
+                      });
+                      return true;
+                    }}
                     onAddActivity={openAddActivity}
                     onSelectDay={openDay}
                     onEditActivity={openEditActivity}
@@ -503,6 +526,7 @@ export default function AccountApp({ auth }) {
                     onDuplicateActivity={handleDuplicateActivity}
                     onMoveActivityToDay={handleMoveActivityToDay}
                     onEditSeries={handleEditSeries}
+                    onQuickUpdateSeries={handleQuickUpdateSeries}
                     onFetchSeriesCount={handleFetchSeriesCount}
                     onNavigateWeek={navigateWeek}
                     onNavigateDay={navigateDay}
@@ -562,6 +586,8 @@ export default function AccountApp({ auth }) {
         onDeleteCategory={handleDeleteCategory}
         onSave={saveActivityWithAssistantLearning}
         onDelete={handleDeleteActivity}
+        onEditSeries={handleEditSeries}
+        onDeleteSeries={handleDeleteSeries}
         onSwitchToReminderMode={() => setMode("reminder")}
         onClose={closeModal}
       />

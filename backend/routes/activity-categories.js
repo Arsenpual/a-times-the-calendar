@@ -26,13 +26,32 @@ const SHEET_TITLE_MAX_LENGTH = 120;
 const SHEET_TITLE_FETCH_TIMEOUT_MS = 4000;
 const SHEET_TITLE_MAX_BYTES = 65536;
 const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
+const SCHEME_PREFIX_RE = /^[a-z][a-z0-9+.-]*:/i;
+const BARE_DOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?:[/?#].*)?$/i;
 const GENERIC_SHEET_TITLES = new Set([
   "google sheets",
   "google ชีต",
   "google sheets: sign-in",
   "google drive",
   "sign in - google accounts",
-  "ลงชื่อเข้าใช้ - บัญชี google"
+  "ลงชื่อเข้าใช้ - บัญชี google",
+  "youtube",
+  "tiktok"
+]);
+
+const YOUTUBE_HOSTS = new Set([
+  "youtube.com",
+  "www.youtube.com",
+  "m.youtube.com",
+  "music.youtube.com",
+  "youtu.be",
+  "www.youtu.be"
+]);
+
+const TIKTOK_OEMBED_HOSTS = new Set([
+  "tiktok.com",
+  "www.tiktok.com",
+  "m.tiktok.com"
 ]);
 
 function decodeHtmlEntities(text) {
@@ -57,7 +76,7 @@ function cleanResolvedSheetTitle(rawTitle) {
   const decoded = decodeHtmlEntities(rawTitle)
     .replace(/\s+/g, " ")
     .trim()
-    .replace(/\s*[-–—|]\s*(Google Sheets|Google ชีต)\s*$/i, "")
+    .replace(/\s*[-–—|]\s*(Google Sheets|Google ชีต|YouTube)\s*$/i, "")
     .trim();
   if (!decoded || CONTROL_CHAR_RE.test(decoded)) return null;
   if (GENERIC_SHEET_TITLES.has(decoded.toLowerCase())) return null;
@@ -85,8 +104,9 @@ function extractGoogleSheetTitleFromHtml(html) {
   return null;
 }
 
-async function fetchSheetHtmlWithSafeRedirects(startUrl, maxHops = 3) {
-  let currentUrl = startUrl;
+async function fetchSheetHtmlWithSafeRedirects(startUrl, allowedValidator = normalizeStrictGoogleSheetUrl, maxHops = 3) {
+  let currentUrl = allowedValidator(startUrl);
+  if (!currentUrl) return null;
   for (let hop = 0; hop <= maxHops; hop++) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), SHEET_TITLE_FETCH_TIMEOUT_MS);
@@ -111,7 +131,7 @@ async function fetchSheetHtmlWithSafeRedirects(startUrl, maxHops = 3) {
         } catch {
           return null;
         }
-        const safeNext = normalizeGoogleSheetUrl(nextUrl);
+        const safeNext = allowedValidator(nextUrl);
         if (!safeNext) return null;
         currentUrl = safeNext;
         continue;
@@ -170,7 +190,67 @@ async function fetchDriveSpreadsheetName(spreadsheetId, accessToken) {
   }
 }
 
+async function resolveYouTubeTitle(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SHEET_TITLE_FETCH_TIMEOUT_MS);
+  try {
+    const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(url)}&format=json`;
+    const response = await fetch(oembedUrl, {
+      method: "GET",
+      signal: controller.signal,
+      headers: { Accept: "application/json" }
+    });
+    if (response.ok) {
+      const data = await response.json();
+      const cleaned = cleanResolvedSheetTitle(data?.title);
+      if (cleaned) return { title: cleaned, needsDrivePermission: false };
+    }
+  } catch {
+    // Fallback to safe HTML metadata below
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const html = await fetchSheetHtmlWithSafeRedirects(url, normalizeYouTubeUrl);
+  const htmlTitle = extractGoogleSheetTitleFromHtml(html);
+  return { title: htmlTitle || null, needsDrivePermission: false };
+}
+
+async function resolveTikTokTitle(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SHEET_TITLE_FETCH_TIMEOUT_MS);
+  try {
+    const oembedUrl = `https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`;
+    const response = await fetch(oembedUrl, {
+      method: "GET",
+      signal: controller.signal,
+      headers: { Accept: "application/json" }
+    });
+    if (response.ok) {
+      const data = await response.json();
+      const cleaned = cleanResolvedSheetTitle(data?.title);
+      if (cleaned) return { title: cleaned, needsDrivePermission: false };
+    }
+  } catch {
+    // Ignore transient network errors and let the user type their own title
+  } finally {
+    clearTimeout(timer);
+  }
+  return { title: null, needsDrivePermission: false };
+}
+
 async function defaultResolveGoogleSheetTitle(url, { userId, getFreshAccessToken = defaultGetFreshAccessToken } = {}) {
+  if (normalizeYouTubeUrl(url)) {
+    return resolveYouTubeTitle(url);
+  }
+  if (normalizeTikTokOEmbedUrl(url)) {
+    return resolveTikTokTitle(url);
+  }
+  if (!normalizeStrictGoogleSheetUrl(url)) {
+    // Do not perform outbound server fetches to arbitrary domains (SSRF defense)
+    return { title: null, needsDrivePermission: false };
+  }
+
   const spreadsheetId = extractSpreadsheetId(url);
   let needsDrivePermission = false;
 
@@ -191,14 +271,14 @@ async function defaultResolveGoogleSheetTitle(url, { userId, getFreshAccessToken
     needsDrivePermission = true;
   }
 
-  const html = await fetchSheetHtmlWithSafeRedirects(url);
+  const html = await fetchSheetHtmlWithSafeRedirects(url, normalizeStrictGoogleSheetUrl);
   const directTitle = extractGoogleSheetTitleFromHtml(html);
   if (directTitle) return { title: directTitle, needsDrivePermission: false };
 
   if (spreadsheetId) {
     const htmlViewUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/htmlview`;
     if (htmlViewUrl !== url) {
-      const htmlView = await fetchSheetHtmlWithSafeRedirects(htmlViewUrl);
+      const htmlView = await fetchSheetHtmlWithSafeRedirects(htmlViewUrl, normalizeStrictGoogleSheetUrl);
       const htmlViewTitle = extractGoogleSheetTitleFromHtml(htmlView);
       if (htmlViewTitle) return { title: htmlViewTitle, needsDrivePermission: false };
     }
@@ -207,25 +287,115 @@ async function defaultResolveGoogleSheetTitle(url, { userId, getFreshAccessToken
   return { title: null, needsDrivePermission };
 }
 
-function normalizeGoogleSheetUrl(rawUrl) {
+function isBlockedAttachmentHost(rawHostname) {
+  if (typeof rawHostname !== "string") return true;
+  const host = rawHostname.trim().toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (!host || host.length > 253) return true;
+  if (host.includes(":")) return true;
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host.endsWith(".lan") ||
+    host.endsWith(".home") ||
+    host.endsWith(".arpa")
+  ) {
+    return true;
+  }
+  const labels = host.split(".");
+  if (labels.length < 2) return true;
+  const tld = labels[labels.length - 1];
+  if (!/^(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$/.test(tld)) return true;
+  return labels.some((label) => !label || label.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label));
+}
+
+function parseSafeWebUrl(rawUrl) {
   if (typeof rawUrl !== "string") return null;
   const trimmed = rawUrl.trim();
-  if (!trimmed || trimmed.length > SHEET_URL_MAX_LENGTH || CONTROL_CHAR_RE.test(trimmed)) return null;
-  const withProtocol = /^https?:\/\//i.test(trimmed)
-    ? trimmed
-    : /^docs\.google\.com\/spreadsheets\//i.test(trimmed)
-      ? `https://${trimmed}`
-      : trimmed;
+  if (!trimmed || trimmed.length > SHEET_URL_MAX_LENGTH || CONTROL_CHAR_RE.test(trimmed) || /\s/.test(trimmed)) {
+    return null;
+  }
+  let candidate = trimmed;
+  if (!SCHEME_PREFIX_RE.test(trimmed)) {
+    if (!BARE_DOMAIN_RE.test(trimmed)) return null;
+    candidate = `https://${trimmed}`;
+  }
   let parsed;
   try {
-    parsed = new URL(withProtocol);
+    parsed = new URL(candidate);
   } catch {
     return null;
   }
-  if (parsed.protocol !== "https:") return null;
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+  if (parsed.username || parsed.password) return null;
+  if (isBlockedAttachmentHost(parsed.hostname)) return null;
+  return parsed;
+}
+
+function normalizeStrictGoogleSheetUrl(rawUrl) {
+  const parsed = parseSafeWebUrl(rawUrl);
+  if (!parsed || parsed.protocol !== "https:") return null;
   if (parsed.hostname.toLowerCase() !== "docs.google.com") return null;
   if (!parsed.pathname.startsWith("/spreadsheets/")) return null;
   return parsed.toString();
+}
+
+function normalizeYouTubeUrl(rawUrl) {
+  const parsed = parseSafeWebUrl(rawUrl);
+  if (!parsed || parsed.protocol !== "https:") return null;
+  const host = parsed.hostname.toLowerCase();
+  if (!YOUTUBE_HOSTS.has(host)) return null;
+  const pathname = parsed.pathname || "/";
+  if (host === "youtu.be" || host === "www.youtu.be") {
+    if (pathname.length <= 1) return null;
+  } else if (pathname === "/" && !parsed.searchParams.get("v")) {
+    return null;
+  }
+  return parsed.toString();
+}
+
+function normalizeTikTokOEmbedUrl(rawUrl) {
+  const parsed = parseSafeWebUrl(rawUrl);
+  if (!parsed || parsed.protocol !== "https:") return null;
+  const host = parsed.hostname.toLowerCase();
+  if (!TIKTOK_OEMBED_HOSTS.has(host)) return null;
+  if ((parsed.pathname || "/").length <= 1) return null;
+  return parsed.toString();
+}
+
+function normalizeAttachmentUrl(rawUrl) {
+  const parsed = parseSafeWebUrl(rawUrl);
+  return parsed ? parsed.toString() : null;
+}
+
+function normalizeGoogleSheetUrl(rawUrl) {
+  return normalizeAttachmentUrl(rawUrl);
+}
+
+function hostMatches(host, domain) {
+  return host === domain || host.endsWith(`.${domain}`);
+}
+
+function defaultAttachmentTitleForUrl(url) {
+  const parsed = parseSafeWebUrl(url);
+  if (!parsed) return "ลิ้งค์";
+  const host = parsed.hostname.toLowerCase();
+  const path = parsed.pathname || "/";
+  if (host === "docs.google.com" && path.startsWith("/spreadsheets/")) return "Google Sheet";
+  if (YOUTUBE_HOSTS.has(host)) return "YouTube";
+  if (hostMatches(host, "facebook.com") || hostMatches(host, "fb.com") || hostMatches(host, "fb.watch") || hostMatches(host, "messenger.com")) {
+    return "Facebook";
+  }
+  if (hostMatches(host, "tiktok.com")) return "TikTok";
+  if (hostMatches(host, "instagram.com") || hostMatches(host, "instagr.am")) return "Instagram";
+  if (hostMatches(host, "x.com") || hostMatches(host, "twitter.com")) return "X";
+  if (hostMatches(host, "line.me") || hostMatches(host, "lin.ee")) return "LINE";
+  if (host === "drive.google.com") return "Google Drive";
+  if (host === "docs.google.com" && path.startsWith("/document/")) return "Google Docs";
+  if (host === "docs.google.com" && path.startsWith("/presentation/")) return "Google Slides";
+  if (host === "docs.google.com" && path.startsWith("/forms/")) return "Google Forms";
+  return host.replace(/^www\./, "") || "ลิ้งค์";
 }
 
 function sanitizeSheets(rawSheets) {
@@ -234,11 +404,12 @@ function sanitizeSheets(rawSheets) {
   const seen = new Set();
   for (const item of rawSheets) {
     if (!isPlainObject(item)) return null;
-    const url = normalizeGoogleSheetUrl(item.url);
+    const url = normalizeAttachmentUrl(item.url);
     if (!url) return null;
     const rawTitle = item.title === undefined || item.title === null ? "" : item.title;
     if (typeof rawTitle !== "string" || CONTROL_CHAR_RE.test(rawTitle)) return null;
-    const title = rawTitle.trim().slice(0, SHEET_TITLE_MAX_LENGTH) || "Google Sheet";
+    const defaultTitle = defaultAttachmentTitleForUrl(url);
+    const title = rawTitle.trim().slice(0, SHEET_TITLE_MAX_LENGTH) || defaultTitle;
     if (seen.has(url)) continue;
     seen.add(url);
     cleaned.push({ url, title });
@@ -406,12 +577,12 @@ function createActivityCategoriesRouter({
     }
   });
 
-  // POST /api/activities/sheets/resolve-title — ดึงชื่อไฟล์ Google Sheet อัตโนมัติจาก URL
+  // POST /api/activities/sheets/resolve-title — ดึงชื่อลิ้งค์อัตโนมัติ (เฉพาะโดเมนที่รองรับ: Google Sheet, YouTube, TikTok)
   router.post("/sheets/resolve-title", async (req, res, next) => {
     try {
-      const normalizedUrl = normalizeGoogleSheetUrl(req.body?.url);
+      const normalizedUrl = normalizeAttachmentUrl(req.body?.url);
       if (!normalizedUrl) {
-        return res.status(400).json({ error: "ลิงก์ Google Sheet ไม่ถูกต้อง" });
+        return res.status(400).json({ error: "ลิงก์ไม่ถูกต้อง (กรุณาวาง URL เว็บไซต์ที่ขึ้นต้นด้วย https:// หรือ http://)" });
       }
       const result = await resolveGoogleSheetTitle(normalizedUrl, {
         userId: req.userId,
@@ -432,7 +603,7 @@ function createActivityCategoriesRouter({
     }
   });
 
-  // PUT /api/activities/:activityId/sheets — แทนที่รายการ Google Sheet ของกิจกรรมนี้ { sheets: Array<{ url, title? }> }
+  // PUT /api/activities/:activityId/sheets — แทนที่รายการลิ้งค์แนบของกิจกรรมนี้ { sheets: Array<{ url, title? }> }
   router.put("/:activityId/sheets", async (req, res, next) => {
     try {
       const id = normalizeId(req.params.activityId);
@@ -442,13 +613,13 @@ function createActivityCategoriesRouter({
       if (await isActivityLocked(req.userId, id, lockedActivitiesCol)) {
         return res.status(423).json({
           code: "ACTIVITY_LOCKED",
-          error: "กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนแก้ไขไฟล์แนบ Google Sheet"
+          error: "กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนแก้ไขลิ้งค์แนบ"
         });
       }
       const sheets = sanitizeSheets(req.body?.sheets);
       if (sheets === null) {
         return res.status(400).json({
-          error: `กรุณาระบุลิงก์ Google Sheet (https://docs.google.com/spreadsheets/...) ให้ถูกต้อง (สูงสุด ${SHEETS_MAX_COUNT} ไฟล์)`
+          error: `กรุณาระบุลิงก์เว็บไซต์ให้ถูกต้อง (สูงสุด ${SHEETS_MAX_COUNT} ลิ้งค์)`
         });
       }
 

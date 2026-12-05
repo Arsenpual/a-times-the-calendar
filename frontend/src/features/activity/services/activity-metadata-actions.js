@@ -11,6 +11,9 @@ export function createActivityMetadataActions({
   setActivitySheetMap,
   setActivitySheets,
   fetchActivitySheetMap,
+  setActivityTagMap,
+  setActivityTags,
+  fetchActivityTagMap,
   createCategory,
   updateCategory,
   deleteCategory,
@@ -56,7 +59,7 @@ export function createActivityMetadataActions({
 
   const handleSetActivitySheets = async (activityId, sheets) => {
     if (lockedActivities[activityId]) {
-      setError("กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนแก้ไขไฟล์แนบ Google Sheet");
+      setError("กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนแก้ไขลิ้งค์แนบ");
       return false;
     }
     const cleanSheets = Array.isArray(sheets) ? sheets : [];
@@ -78,7 +81,7 @@ export function createActivityMetadataActions({
       }
       return true;
     } catch (error) {
-      setError(`บันทึกไฟล์แนบ Google Sheet ไม่สำเร็จ: ${error.message}`);
+      setError(`บันทึกลิ้งค์แนบไม่สำเร็จ: ${error.message}`);
       fetchActivitySheetMap?.().then(setActivitySheetMap).catch(() => {});
       return false;
     }
@@ -108,10 +111,35 @@ export function createActivityMetadataActions({
     });
   };
 
+  const handleSetActivityTags = async (activityId, tags) => {
+    if (lockedActivities[activityId]) {
+      setError("กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนแก้ไขแท็ก");
+      return false;
+    }
+    const cleanTags = Array.isArray(tags)
+      ? [...new Set(tags.map((t) => String(t || "").trim()).filter(Boolean))].slice(0, 20)
+      : [];
+    setActivityTagMap?.((previous) => {
+      const next = { ...previous };
+      if (cleanTags.length > 0) next[activityId] = cleanTags;
+      else delete next[activityId];
+      return next;
+    });
+    try {
+      await setActivityTags?.(activityId, cleanTags);
+      return true;
+    } catch (error) {
+      setError(`บันทึกแท็กไม่สำเร็จ: ${error.message}`);
+      fetchActivityTagMap?.().then(setActivityTagMap).catch(() => {});
+      return false;
+    }
+  };
+
   return {
     handleToggleLock,
     handleAssignCategory,
     handleSetActivitySheets,
+    handleSetActivityTags,
     handleCreateCategory,
     handleUpdateCategoryColor,
     handleDeleteCategory

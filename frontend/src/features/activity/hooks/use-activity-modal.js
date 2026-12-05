@@ -127,15 +127,28 @@ export function useActivityModal({ calendarAccessToken, lockedActivities, setErr
    */
   const handleEditSeries = useCallback(
     async (activity) => {
-      if (!calendarAccessToken) return;
+      if (!calendarAccessToken) {
+        setError("กรุณาเชื่อม Google Calendar ก่อนแก้ไขกิจกรรมทั้งชุด");
+        return false;
+      }
+      const masterId =
+        activity?.recurringEventId ||
+        (Array.isArray(activity?.recurrence) && activity.recurrence.length > 0 ? activity.id : null);
+      if (!masterId) {
+        setError("ไม่พบรหัสชุดกิจกรรมทำซ้ำสำหรับแก้ไขทั้งชุด");
+        return false;
+      }
       const request = ++pendingRequest.current;
-      if (lockedActivities[normalizeActivityId(activity.id)]) {
+      if (
+        lockedActivities[normalizeActivityId(activity.id)] ||
+        lockedActivities[normalizeActivityId(masterId)]
+      ) {
         setError("กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนแก้ไข");
-        return;
+        return false;
       }
       try {
-        const masterEvent = await getActivity(calendarAccessToken, activity.recurringEventId);
-        if (!alive.current || request !== pendingRequest.current) return;
+        const masterEvent = await getActivity(calendarAccessToken, masterId);
+        if (!alive.current || request !== pendingRequest.current) return false;
         setModalSessionId((current) => current + 1);
         setModalDefaultDate(null);
         setModalDefaultEnd(null);
@@ -146,9 +159,11 @@ export function useActivityModal({ calendarAccessToken, lockedActivities, setErr
         setModalEditingActivity(masterEvent);
         setModalEditingAsSeries(true);
         setModalOpen(true);
+        return true;
       } catch (e) {
-        if (!alive.current || request !== pendingRequest.current) return;
+        if (!alive.current || request !== pendingRequest.current) return false;
         setError("โหลดข้อมูลชุดกิจกรรมไม่สำเร็จ: " + e.message);
+        throw e;
       }
     },
     [calendarAccessToken, lockedActivities, setError]

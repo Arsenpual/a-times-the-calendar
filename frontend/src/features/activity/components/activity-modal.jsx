@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { animate } from "animejs";
 import {
   toDateInputValue,
   toTimeInputValue,
@@ -11,13 +10,16 @@ import {
   defaultRepeatState,
   parseRRule,
   isRuleEditable,
+  describeRepeat,
+  resolveDailyOnOff,
+  RRULE_WEEKDAYS,
   MAX_REPEAT_OCCURRENCES,
+  MAX_DAILY_ON_OFF_DAYS,
   maxRepeatUntil
 } from "../lib/rrule-utils.js";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
 import {
   activityDatePlusDays,
-  activityDateTimeValue,
   buildActivityCalendarBody,
   computeActivityStartEnd,
   normalizeActivityRepeatState
@@ -32,40 +34,31 @@ import {
   overlapEntriesFromActivities
 } from "../lib/activity-mutation-logic.js";
 import {
-  ActivityCategoryField,
-  ActivityDateTimeFields,
-  ActivityModalActions,
-  ActivityModalHeader,
-  ActivityNotesField,
-  ActivityRepeatFields,
-  ActivityTagField
-} from "./activity-modal-sections.jsx";
+  extractDayBusyBlocks,
+  minutesToTime,
+  parseQuickActivityTitle,
+  timeToMinutes
+} from "../lib/quick-activity-parser.js";
 import ActivitySheetField from "./activity-sheet-field.jsx";
-import { MAX_ACTIVITY_SHEETS, normalizeGoogleSheetUrl } from "../lib/google-sheet-links.js";
+import ActivityModalTimeline from "./activity-modal-timeline.jsx";
+import {
+  MAX_ACTIVITY_SHEETS,
+  defaultAttachmentLinkTitle,
+  normalizeGoogleSheetUrl
+} from "../lib/google-sheet-links.js";
 
-// ปิดฟังก์ชัน "ทำซ้ำไม่มีวันสิ้นสุด" ไว้ก่อน + จำกัดจำนวนครั้งสูงสุดที่ทำซ้ำ
-// ได้ (ดู normalizeRepeatState ด้านล่าง และ defaultRepeatState/parseRRule ใน
-// rrule-utils.js ที่ปรับ default ให้สอดคล้องกัน)
 const MAX_REPEAT_COUNT = MAX_REPEAT_OCCURRENCES;
+const WEEKDAY_SHORT = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
 
-/**
- * บังคับ RepeatState ที่ได้จาก defaultRepeatState()/parseRRule() ให้ไม่ตกไป
- * อยู่ในสถานะที่ถูกปิดใช้งานแล้ว — สองกรณีที่ต้องกันไว้:
- *   1. end === "never" (ฟังก์ชัน "ไม่มีวันสิ้นสุด" ถูกปิดไว้ก่อน) → fallback
- *      เป็น "count" พร้อม count เริ่มต้นที่ปลอดภัย (ไม่เกิน MAX_REPEAT_COUNT)
- *   2. count > MAX_REPEAT_COUNT (เช่น กิจกรรมเก่าที่เคยตั้งไว้เกิน 28 ครั้ง
- *      ก่อนจะมีข้อจำกัดนี้) → clamp ลงมาไม่ให้เกิน
- * ทำที่นี่อีกชั้นเพื่อความปลอดภัย แม้ rrule-utils.js จะปรับ default ให้แล้ว
- * ก็ตาม เผื่อกรณี recurrence ของกิจกรรมจริงมี COUNT สูงกว่าที่ UI นี้อนุญาต
- */
-// เฉดสีให้เลือกตอนสร้างหมวดหมู่ชีวิตใหม่ เพราะสีของกิจกรรมทั้งหมดต้องมา
-// จากหมวดหมู่เท่านั้น ทุกค่าเป็น hex 6 หลักตรงตามที่ backend ตรวจสอบ
-// (ดู HEX_COLOR_RE ใน routes/categories.js)
 const CATEGORY_COLOR_SWATCHES = [
   "#1557B0", "#0B6B33", "#B71C1C", "#F29900", "#6A1B9A",
   "#D84315", "#0277BD", "#237B4B", "#C0392B", "#303F9F",
   "#00838F", "#AD1457", "#5D4037", "#424242", "#7CB342"
 ];
+
+const POP_FALLBACK_TOP = 112;
+const POP_EDGE_MARGIN = 12;
+const POP_MAX_WIDTH = 440;
 
 function getFullscreenPortalTarget() {
   if (typeof document === "undefined") return null;
@@ -74,29 +67,77 @@ function getFullscreenPortalTarget() {
   return target.isConnected ? target : null;
 }
 
+function computeAddButtonPopAnchor(portalTarget) {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return { top: POP_FALLBACK_TOP, right: 16 };
+  }
+  const viewportW = window.innerWidth || 1280;
+  const viewportH = window.innerHeight || 720;
+  const popWidth = Math.min(POP_MAX_WIDTH, viewportW - POP_EDGE_MARGIN * 2);
+  const scope = portalTarget && portalTarget.isConnected ? portalTarget : document;
+  const candidates = scope.querySelectorAll(".activity-day-view-add-btn, .week-spine-view-add-btn");
+  let anchorRect = null;
+  for (const el of candidates) {
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < viewportH) {
+      anchorRect = rect;
+      break;
+    }
+  }
+  if (!anchorRect) {
+    return { top: POP_FALLBACK_TOP, right: 16 };
+  }
+  const top = Math.max(
+    POP_EDGE_MARGIN,
+    Math.min(Math.round(anchorRect.bottom + 8), Math.max(POP_EDGE_MARGIN, viewportH - 220))
+  );
+  const desiredRight = Math.max(POP_EDGE_MARGIN, Math.round(viewportW - anchorRect.right));
+  const maxRight = Math.max(POP_EDGE_MARGIN, viewportW - popWidth - POP_EDGE_MARGIN);
+  const right = Math.min(desiredRight, maxRight);
+  return { top, right };
+}
+
+function computeCategoryMenuPosition(triggerEl) {
+  if (!triggerEl || typeof window === "undefined") return null;
+  const rect = triggerEl.getBoundingClientRect();
+  const viewportW = window.innerWidth || 1280;
+  const viewportH = window.innerHeight || 720;
+  const margin = 12;
+  const minWidth = Math.min(Math.max(256, Math.round(rect.width)), viewportW - margin * 2);
+  const left = Math.max(margin, Math.min(Math.round(rect.left), viewportW - minWidth - margin));
+  const spaceBelow = viewportH - (rect.bottom + 6) - margin;
+  const spaceAbove = rect.top - 6 - margin;
+  const openAbove = spaceBelow < 220 && spaceAbove > spaceBelow;
+  if (openAbove) {
+    return {
+      left,
+      bottom: Math.max(margin, Math.round(viewportH - rect.top + 6)),
+      minWidth,
+      maxHeight: Math.min(360, Math.max(160, Math.floor(spaceAbove)))
+    };
+  }
+  return {
+    left,
+    top: Math.max(margin, Math.round(rect.bottom + 6)),
+    minWidth,
+    maxHeight: Math.min(360, Math.max(160, Math.floor(spaceBelow)))
+  };
+}
+
+function daysBetweenDateStrings(startStr, endStr) {
+  if (!startStr || !endStr) return 0;
+  const start = new Date(`${startStr}T12:00:00`);
+  const end = new Date(`${endStr}T12:00:00`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return 0;
+  return Math.round((end.getTime() - start.getTime()) / 86400000);
+}
+
 /**
- * Modal for creating or editing a Google Calendar activity, with life-area
- * category assignment. Used for two-way sync (Phase 2): saving here writes
- * straight back to Google Calendar via the parent's onSave handler.
- *
- * Phase 3 additions:
- * - Recurring events via RRULE, built client-side and handed to Google
- *   Calendar as-is in the event's `recurrence` field — we never store or
- *   expand occurrences ourselves. Editing the repeat rule of an *existing*
- *   recurring event isn't supported yet (see isRuleEditable below); the
- *   repeat section is hidden in that case rather than risk silently
- *   corrupting a series we can't fully round-trip.
- * - Collapsible notes/description field (Google event `description`).
- *
- * Conflict handling: if the activity was changed elsewhere (directly in
- * Google Calendar, say) after this form was opened, the parent's onSave
- * still overwrites it — this form just passes along `knownUpdated` so the
- * parent can detect that case and show a warning after saving, rather than
- * blocking the save with a confirm dialog.
- *
- * @param {Date} defaultDate day/time to prefill when creating a brand-new activity
- * @param {Date|null} defaultEnd optional snapped end time for a newly created activity
- * @param {object|null} initialActivity existing Google Calendar activity when editing, null when creating
+ * Hybrid Add/Edit Activity Modal for Activity Mode:
+ * - Compact Quick Popover ("pop") with progressive disclosure chips (+ Tag, + ทำซ้ำ, + Sheet, + โน้ต)
+ *   and inline quick-entry parser (e.g. "ประชุมทีม 10-11 #งาน" + Enter).
+ * - Expandable Drawer ("full") with all fields on the left and an interactive 24-hour day timeline
+ *   on the right showing real existing activities on the selected date.
  */
 export default function ActivityModal({
   open,
@@ -119,122 +160,66 @@ export default function ActivityModal({
   onDeleteCategory,
   onSave,
   onDelete,
+  onEditSeries = null,
+  onDeleteSeries = null,
   onSwitchToReminderMode,
   onClose
 }) {
-  const isEditing = !!initialActivity;
-  const modalBoxRef = useRef(null);
+  const isEditing = Boolean(initialActivity);
 
-  // Anime.js modal example adapted to the existing React dialog. The 500ms
-  // entrance is deliberately scoped to the add-activity popup so editing
-  // interactions and the underlying timeline are not animated.
-  useEffect(() => {
-    if (!open || !modalBoxRef.current) return undefined;
-    const animation = animate(modalBoxRef.current, {
-      opacity: [0, 1],
-      translateY: [-18, 0],
-      scale: [0.98, 1],
-      duration: 500,
-      ease: "out(4)",
-    });
-    return () => animation?.pause?.();
-  }, [open]);
-
-  const initialStart = initialActivity ? activityDate(initialActivity.start) : initialDraft?.startLocal ? new Date(initialDraft.startLocal) : defaultDate || new Date();
+  const initialStart = initialActivity
+    ? activityDate(initialActivity.start)
+    : initialDraft?.startLocal
+      ? new Date(initialDraft.startLocal)
+      : defaultDate || new Date();
   const initialEnd = initialActivity
     ? activityDate(initialActivity.end)
-    : initialDraft?.endLocal ? new Date(initialDraft.endLocal) : defaultEnd || new Date((defaultDate || new Date()).getTime() + 60 * 60000);
+    : initialDraft?.endLocal
+      ? new Date(initialDraft.endLocal)
+      : defaultEnd || new Date((defaultDate || new Date()).getTime() + 60 * 60000);
+
+  const initDate = missingFields.includes("start") ? "" : toDateInputValue(initialStart);
+  const initEndDate = missingFields.includes("end") ? "" : toDateInputValue(initialEnd);
+  const initStartTime = missingFields.includes("start") ? "" : toTimeInputValue(initialStart);
+  const initEndTime = missingFields.includes("end") ? "" : toTimeInputValue(initialEnd);
 
   const [title, setTitle] = useState(initialActivity?.summary || initialDraft?.title || defaultTitle);
-  // When the modal was opened from an incomplete archive entry, leave the
-  // missing value genuinely blank (rather than silently filling "now") so
-  // the red required-field treatment points at the real missing data.
-  const [date, setDate] = useState(missingFields.includes("start") ? "" : toDateInputValue(initialStart));
-  const [endDate, setEndDate] = useState(missingFields.includes("end") ? "" : toDateInputValue(initialEnd));
-  const [startTime, setStartTime] = useState(missingFields.includes("start") ? "" : toTimeInputValue(initialStart));
-  const [endTime, setEndTime] = useState(missingFields.includes("end") ? "" : toTimeInputValue(initialEnd));
+  const [date, setDate] = useState(initDate);
+  const [endDate, setEndDate] = useState(
+    // Normalize simple overnight (next day with endTime <= startTime) to endDate === date
+    // so the single-date input + overnight indicator work consistently with computeActivityStartEnd.
+    initDate && initEndDate && initStartTime && initEndTime &&
+    daysBetweenDateStrings(initDate, initEndDate) === 1 && initEndTime <= initStartTime
+      ? initDate
+      : initEndDate
+  );
+  const [startTime, setStartTime] = useState(initStartTime);
+  const [endTime, setEndTime] = useState(initEndTime);
 
   const [categoryId, setCategoryId] = useState(
-    (initialActivity && activityCategoryMap[normalizeActivityId(initialActivity.id)]) || categories.find((category) => category.name === initialDraft?.categoryName)?.id || ""
+    (initialActivity && activityCategoryMap[normalizeActivityId(initialActivity.id)]) ||
+    categories.find((category) => category.name === initialDraft?.categoryName)?.id ||
+    ""
   );
 
-  // Tag แบบพิมพ์เอง (free text) — เก็บเป็น array ของ string, พิมพ์แล้วกด
-  // Enter/comma เพื่อเพิ่มเป็น chip ลบออกได้ทีละอัน ต่างจาก category ตรงที่
-  // ผูกได้หลายอันพร้อมกัน (many-to-many) และไม่ต้องสร้างไว้ก่อนใน list ใดๆ
-  const [tags, setTags] = useState(
-    (initialActivity && activityTagMap?.[normalizeActivityId(initialActivity.id)]) || initialDraft?.tags || []
-  );
+  const initialTags =
+    (initialActivity && activityTagMap?.[normalizeActivityId(initialActivity.id)]) ||
+    initialDraft?.tags ||
+    [];
+  const [tags, setTags] = useState(initialTags);
   const [tagDraft, setTagDraft] = useState("");
-  const [sheets, setSheets] = useState(() => (
+
+  const initialSheets =
     (initialActivity && Array.isArray(activitySheetMap?.[normalizeActivityId(initialActivity.id)]))
       ? activitySheetMap[normalizeActivityId(initialActivity.id)].map((item) => ({ url: item.url, title: item.title }))
-      : []
-  ));
+      : [];
+  const [sheets, setSheets] = useState(initialSheets);
   const [sheetUrlDraft, setSheetUrlDraft] = useState("");
   const [sheetTitleDraft, setSheetTitleDraft] = useState("");
+
   const TAG_MAX_LENGTH = 40;
   const TAGS_MAX_COUNT = 20;
 
-  const addTagFromDraft = () => {
-    const trimmed = tagDraft.trim();
-    setTagDraft("");
-    if (!trimmed || trimmed.length > TAG_MAX_LENGTH) return;
-    setTags((prev) => {
-      if (prev.length >= TAGS_MAX_COUNT) return prev;
-      const key = trimmed.toLowerCase();
-      if (prev.some((t) => t.toLowerCase() === key)) return prev; // กันซ้ำ
-      return [...prev, trimmed];
-    });
-  };
-
-  const removeTag = (tagToRemove) => {
-    setTags((prev) => prev.filter((t) => t !== tagToRemove));
-  };
-
-  const handleTagInputKeyDown = (e) => {
-    if (e.key === "Enter" || e.key === ",") {
-      e.preventDefault();
-      addTagFromDraft();
-    } else if (e.key === "Backspace" && tagDraft === "" && tags.length > 0) {
-      // Backspace บนช่องว่าง ลบ tag ล่าสุดทิ้ง — พฤติกรรมเดียวกับ chip-input ทั่วไป
-      setTags((prev) => prev.slice(0, -1));
-    }
-  };
-
-  // แบบฟอร์มสร้างหมวดหมู่ใหม่แบบ inline — เปิด/ปิดด้วย dropdown ตัวเลือก
-  // "+ สร้างหมวดหมู่ใหม่" ในช่อง "หมวดหมู่" ด้านล่าง แยก error/saving state
-  // ของตัวเองออกจากฟอร์มกิจกรรมหลัก เพื่อไม่ให้การพิมพ์ชื่อหมวดหมู่ผิดพลาด
-  // ไปบล็อกการบันทึกกิจกรรมทั้งฟอร์ม
-  const [creatingCategory, setCreatingCategory] = useState(false);
-  const [newCategoryName, setNewCategoryName] = useState("");
-  const [newCategoryColor, setNewCategoryColor] = useState(CATEGORY_COLOR_SWATCHES[0]);
-  const [categorySaving, setCategorySaving] = useState(false);
-  const [categoryError, setCategoryError] = useState(null);
-
-  // ช่องหมวดหมู่ใช้ custom dropdown (ไม่ใช่ native <select>) เพราะต้องใส่ปุ่ม
-  // ลบต่อท้ายแต่ละแถวได้ — <option> ของ native select ใส่ปุ่มไม่ได้
-  const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
-  const [deletingCategoryId, setDeletingCategoryId] = useState(null); // กำลังลบอันไหนอยู่ (disable ปุ่มระหว่างรอ)
-  const categoryFieldRef = useRef(null);
-
-  // ปิด dropdown เมื่อคลิกข้างนอกกล่อง — native <select> ปิดเองเมื่อคลิกที่
-  // อื่นอยู่แล้ว แต่ custom dropdown นี้ต้องจัดการเอง มิฉะนั้นจะค้างเปิดคาไว้
-  // เวลาผู้ใช้ไปกรอกช่องอื่นในฟอร์มต่อ
-  useEffect(() => {
-    if (!categoryDropdownOpen) return;
-    const handleClickOutside = (e) => {
-      if (categoryFieldRef.current && !categoryFieldRef.current.contains(e.target)) {
-        setCategoryDropdownOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [categoryDropdownOpen]);
-
-  // Repeat rule is only editable for brand-new activities, or existing ones
-  // whose recurrence we can fully represent in this simple UI (see
-  // isRuleEditable) — otherwise we hide the section entirely rather than
-  // show a form that can't round-trip the real rule.
   const isSingleOccurrenceEdit = Boolean(
     isEditing && !isSeries && initialActivity?.recurringEventId && initialActivity.id !== initialActivity.recurringEventId
   );
@@ -242,98 +227,103 @@ export default function ActivityModal({
   const rawInitialRepeat = isEditing
     ? parseRRule(initialActivity.recurrence, initialStart)
     : defaultRepeatState(initialStart);
-  // แจ้งเตือนถ้ากิจกรรมเก่าจริงๆ เป็น "ไม่มีวันสิ้นสุด" (ก่อนถูก
-  // normalizeRepeatState แปลงเงียบๆ เป็น "หลังจาก 12 ครั้ง") — ผู้ใช้ต้องรู้
-  // ว่าถ้ากด "แก้ไข" (แม้แค่เปลี่ยนชื่อ) recurrence ของกิจกรรมจริงจะถูก
-  // เปลี่ยนจาก "ไม่มีวันสิ้นสุด" เป็น "จบใน 12 ครั้ง" ไปด้วย ไม่ใช่แค่ UI
-  const wasUnlimitedRepeat = isEditing && (rawInitialRepeat.end === "never" || (rawInitialRepeat.end === "count" && rawInitialRepeat.count > MAX_REPEAT_COUNT));
+  const wasUnlimitedRepeat =
+    isEditing &&
+    (rawInitialRepeat.end === "never" || (rawInitialRepeat.end === "count" && rawInitialRepeat.count > MAX_REPEAT_COUNT));
   const [repeat, setRepeat] = useState(() => normalizeActivityRepeatState(rawInitialRepeat, MAX_REPEAT_COUNT));
   const [repeatDirty, setRepeatDirty] = useState(!isEditing);
+
+  const [notes, setNotes] = useState(initialActivity?.description || initialDraft?.notes || "");
+
+  // Hybrid presentation state:
+  // New activities open in compact Quick Popover ("pop"); editing or fixing incomplete drafts
+  // opens in the expanded Drawer ("full") with the interactive 24-hour timeline.
+  const [viewMode, setViewMode] = useState(() => (
+    isEditing || initialWarning || missingFields.length > 0 ? "full" : "pop"
+  ));
+
+  const [shown, setShown] = useState(() => ({
+    tag: initialTags.length > 0,
+    repeat: rawInitialRepeat.mode !== "none" || isSeries || isSingleOccurrenceEdit,
+    sheet: initialSheets.length > 0,
+    memo: Boolean(initialActivity?.description || initialDraft?.notes)
+  }));
+
+  const [creatingCategory, setCreatingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [newCategoryColor, setNewCategoryColor] = useState(CATEGORY_COLOR_SWATCHES[0]);
+  const [categorySaving, setCategorySaving] = useState(false);
+  const [categoryError, setCategoryError] = useState(null);
+  const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
+  const [categoryMenuPos, setCategoryMenuPos] = useState(null);
+  const [deletingCategoryId, setDeletingCategoryId] = useState(null);
+  const [confirmDeleteCategoryId, setConfirmDeleteCategoryId] = useState(null);
+  const categoryFieldRef = useRef(null);
+  const categoryMenuRef = useRef(null);
+
+  const [saving, setSaving] = useState(false);
+  const [switchingToSeries, setSwitchingToSeries] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [formError, setFormError] = useState(initialWarning || null);
+  const [remainingRequiredFields, setRemainingRequiredFields] = useState(missingFields);
+  const [editingTimesCleared, setEditingTimesCleared] = useState(false);
+  const [overnightWarningAcknowledged, setOvernightWarningAcknowledged] = useState(false);
+
   const updateRepeat = (updater) => {
     setRepeatDirty(true);
     setRepeat(updater);
   };
+
   const repeatMaximumUntil = useMemo(
     () => maxRepeatUntil(repeat, combineDateAndTime(date, startTime || "00:00")),
     [repeat, date, startTime]
   );
 
-  const [notesOpen, setNotesOpen] = useState(Boolean(initialActivity?.description || initialDraft?.notes));
-  const [notes, setNotes] = useState(initialActivity?.description || initialDraft?.notes || "");
-
-  const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState(initialWarning || null);
-  const [remainingRequiredFields, setRemainingRequiredFields] = useState(missingFields);
-  // Editing an existing event must never unexpectedly rewrite its end time.
-  // This only becomes true after that editor has deliberately cleared both
-  // date/time values, which turns it into a fresh time assignment.
-  const [editingTimesCleared, setEditingTimesCleared] = useState(false);
-  const updateDateTime = (kind, value) => {
-    // Native datetime-local controls emit interim values while a person is
-    // typing the year (for example "202-09-27T11:21").  Writing those back
-    // into React state turns them into the controlled `value` prop, which
-    // Chrome rejects and makes years such as 2027 impossible to enter.
-    // Keep the browser's temporary edit in its input; commit only a complete
-    // ISO local date-time (or an intentional empty value).
-    if (value && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return;
-    const [nextDate = "", nextTime = ""] = value.split("T");
-    const shouldAutoSetEnd = !isEditing || missingFields.length > 0 || editingTimesCleared;
-    if (kind === "start") {
-      setDate(nextDate);
-      setStartTime(nextTime);
-      if (value && shouldAutoSetEnd) {
-        const start = new Date(value);
-        if (!Number.isNaN(start.getTime())) {
-          const end = new Date(start.getTime() + 60 * 60 * 1000);
-          setEndDate(toDateInputValue(end));
-          setEndTime(toTimeInputValue(end));
-          setRemainingRequiredFields((current) => current.filter((field) => field !== "end"));
-          setEditingTimesCleared(false);
-        }
-      }
-    } else {
-      setEndDate(nextDate);
-      setEndTime(nextTime);
-    }
-    setRemainingRequiredFields((current) => current.filter((field) => field !== kind));
-    if (!value) {
-      const otherIsEmpty = kind === "start"
-        ? !endDate && !endTime
-        : !date && !startTime;
-      if (otherIsEmpty) setEditingTimesCleared(true);
-    }
-  };
-
-  const startMissing = remainingRequiredFields.includes("start");
-  const endMissing = remainingRequiredFields.includes("end");
-
-  // Tracks whether the person already saw and accepted the "long overnight
-  // duration" warning from validate() below — set true after the first
-  // submit that triggers it, so clicking "บันทึก" a second time (without
-  // changing date/time) goes through instead of looping on the same
-  // warning forever. Reset whenever date/start/end change, since a new
-  // time combination needs its own fresh confirmation.
-  const [overnightWarningAcknowledged, setOvernightWarningAcknowledged] = useState(false);
   useEffect(() => {
     setOvernightWarningAcknowledged(false);
   }, [date, endDate, startTime, endTime]);
 
-  // Escape ปิด modal ได้เหมือนคลิกนอกกรอบ (.modal-overlay's onClick={onClose}
-  // ด้านล่าง) — attach ที่ document เพราะโฟกัสอาจอยู่ตรงไหนก็ได้ในฟอร์ม
-  // (input, textarea, ปุ่ม) ไม่ใช่แค่ตอน modal เองมีโฟกัสตรงๆ ใส่ effect นี้
-  // ไว้ก่อน early return (`if (!open) return null` ด้านล่าง) เพราะ hook
-  // ต้องถูกเรียกทุก render เสมอ (Rules of Hooks) — ตัว effect เองเช็ค `open`
-  // ข้างในแทน ไม่ใช่การข้าม hook ทั้งก้อนแบบมีเงื่อนไข
   useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (e) => {
-      if (e.key === "Escape") onClose();
+    if (!categoryDropdownOpen) return undefined;
+    const syncMenuPos = () => {
+      setCategoryMenuPos(computeCategoryMenuPosition(categoryFieldRef.current));
+    };
+    const handleClickOutside = (event) => {
+      const target = event.target;
+      if (categoryFieldRef.current?.contains(target)) return;
+      if (categoryMenuRef.current?.contains(target)) return;
+      setCategoryDropdownOpen(false);
+      setConfirmDeleteCategoryId(null);
+    };
+    syncMenuPos();
+    document.addEventListener("mousedown", handleClickOutside);
+    window.addEventListener("resize", syncMenuPos);
+    window.addEventListener("scroll", syncMenuPos, true);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("resize", syncMenuPos);
+      window.removeEventListener("scroll", syncMenuPos, true);
+    };
+  }, [categoryDropdownOpen, viewMode]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        if (categoryDropdownOpen) {
+          setCategoryDropdownOpen(false);
+          setConfirmDeleteCategoryId(null);
+          return;
+        }
+        onClose();
+      }
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [open, onClose]);
+  }, [open, onClose, categoryDropdownOpen]);
 
   const [fullscreenTarget, setFullscreenTarget] = useState(getFullscreenPortalTarget);
+  const [popAnchor, setPopAnchor] = useState(() => computeAddButtonPopAnchor(getFullscreenPortalTarget()));
   useEffect(() => {
     if (typeof document === "undefined") return undefined;
     const syncFullscreenTarget = () => setFullscreenTarget(getFullscreenPortalTarget());
@@ -346,7 +336,122 @@ export default function ActivityModal({
     };
   }, []);
 
+  useEffect(() => {
+    if (!open || typeof window === "undefined") return undefined;
+    const syncAnchor = () => setPopAnchor(computeAddButtonPopAnchor(fullscreenTarget));
+    syncAnchor();
+    window.addEventListener("resize", syncAnchor);
+    return () => window.removeEventListener("resize", syncAnchor);
+  }, [open, fullscreenTarget]);
+
+  // Real existing busy blocks on the chosen date (zero dummy data)
+  const dayBusyBlocks = useMemo(
+    () => extractDayBusyBlocks({
+      activities,
+      archivedActivityIds,
+      excludeActivityId: initialActivity?.id || null,
+      dateStr: date
+    }),
+    [activities, archivedActivityIds, initialActivity?.id, date]
+  );
+
+  const quickParsed = useMemo(() => parseQuickActivityTitle(title), [title]);
+
+  const startMinutes = useMemo(() => timeToMinutes(startTime, 540), [startTime]);
+  const endMinutes = useMemo(() => timeToMinutes(endTime, 600), [endTime]);
+  const isMultiDay = Boolean(date && endDate && endDate > date);
+  const isOvernight = Boolean(
+    date && startTime && endTime && ((endDate === date && endTime <= startTime) || isMultiDay)
+  );
+
+  const liveClash = useMemo(() => {
+    if (!date || !startTime || !endTime || dayBusyBlocks.length === 0) return null;
+    const effEnd = isOvernight ? 1440 : endMinutes;
+    return dayBusyBlocks.find((block) => startMinutes < block.endMin && effEnd > block.startMin) || null;
+  }, [date, startTime, endTime, dayBusyBlocks, isOvernight, startMinutes, endMinutes]);
+
   if (!open) return null;
+
+  const isFull = viewMode === "full";
+  const showField = (key) => isFull || Boolean(shown[key]);
+  const openField = (key) => setShown((prev) => ({ ...prev, [key]: true }));
+  const closeField = (key) => setShown((prev) => ({ ...prev, [key]: false }));
+
+  const addTagValue = (rawValue) => {
+    const trimmed = String(rawValue || "").trim();
+    setTagDraft("");
+    if (!trimmed || trimmed.length > TAG_MAX_LENGTH) return;
+    setTags((prev) => {
+      if (prev.length >= TAGS_MAX_COUNT) return prev;
+      const key = trimmed.toLowerCase();
+      if (prev.some((t) => t.toLowerCase() === key)) return prev;
+      return [...prev, trimmed];
+    });
+  };
+
+  const removeTag = (tagToRemove) => {
+    setTags((prev) => prev.filter((t) => t !== tagToRemove));
+  };
+
+  const handleTagInputKeyDown = (event) => {
+    if (event.key === "Enter" || event.key === ",") {
+      event.preventDefault();
+      addTagValue(tagDraft);
+    } else if (event.key === "Backspace" && tagDraft === "" && tags.length > 0) {
+      setTags((prev) => prev.slice(0, -1));
+    }
+  };
+
+  const handleDateChange = (nextDate) => {
+    if (!nextDate) {
+      setDate("");
+      return;
+    }
+    const deltaDays = date && endDate ? daysBetweenDateStrings(date, endDate) : 0;
+    setDate(nextDate);
+    if (!endDate || deltaDays <= 0) {
+      setEndDate(nextDate);
+    } else {
+      setEndDate(activityDatePlusDays(nextDate, deltaDays));
+    }
+    setRemainingRequiredFields((prev) => prev.filter((f) => f !== "start"));
+  };
+
+  const handleStartTimeChange = (nextTime) => {
+    setStartTime(nextTime);
+    setRemainingRequiredFields((prev) => prev.filter((f) => f !== "start"));
+    if (!nextTime) {
+      if (!endTime) setEditingTimesCleared(true);
+      return;
+    }
+    const shouldAutoSetEnd = !isEditing || missingFields.length > 0 || editingTimesCleared;
+    if (shouldAutoSetEnd) {
+      const nextStartMin = timeToMinutes(nextTime, 540);
+      const nextEndMin = (nextStartMin + 60) % 1440;
+      setEndTime(minutesToTime(nextEndMin));
+      if (date) setEndDate(date);
+      setRemainingRequiredFields((prev) => prev.filter((f) => f !== "end"));
+      setEditingTimesCleared(false);
+    }
+  };
+
+  const handleEndTimeChange = (nextTime) => {
+    setEndTime(nextTime);
+    setRemainingRequiredFields((prev) => prev.filter((f) => f !== "end"));
+    if (nextTime && date && !endDate) {
+      setEndDate(date);
+    }
+    if (!nextTime && !startTime) {
+      setEditingTimesCleared(true);
+    }
+  };
+
+  const handleTimelineChange = (nextStartTime, nextEndTime) => {
+    setStartTime(nextStartTime);
+    setEndTime(nextEndTime);
+    if (date) setEndDate(date);
+    setRemainingRequiredFields((prev) => prev.filter((f) => f !== "start" && f !== "end"));
+  };
 
   const toggleWeekday = (code) => {
     updateRepeat((prev) => {
@@ -355,6 +460,37 @@ export default function ActivityModal({
       const byDay = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"].filter((d) => rawByDay.includes(d));
       return { ...prev, byDay };
     });
+  };
+
+  const selectRepeatPreset = (preset) => {
+    if (preset === "none") {
+      updateRepeat((prev) => ({ ...prev, mode: "none" }));
+      return;
+    }
+    updateRepeat((prev) => ({
+      ...prev,
+      mode: "custom",
+      freq: preset,
+      byDay:
+        preset === "WEEKLY" && (!prev.byDay || prev.byDay.length === 0)
+          ? [RRULE_WEEKDAYS[(date ? new Date(`${date}T12:00:00`) : new Date()).getDay()]]
+          : prev.byDay,
+      ...(preset === "DAILY" ? resolveDailyOnOff(prev) : {})
+    }));
+  };
+
+  const setDailyOnOff = (nextOnDays, nextOffDays) => {
+    const safeOn = Math.max(1, Math.min(MAX_DAILY_ON_OFF_DAYS, parseInt(nextOnDays, 10) || 1));
+    const parsedOff = parseInt(nextOffDays, 10);
+    const safeOff = Math.max(0, Math.min(MAX_DAILY_ON_OFF_DAYS, Number.isFinite(parsedOff) ? parsedOff : 0));
+    updateRepeat((prev) => ({
+      ...prev,
+      mode: "custom",
+      freq: "DAILY",
+      onDays: safeOn,
+      offDays: safeOff,
+      interval: safeOn === 1 ? 1 + safeOff : 1
+    }));
   };
 
   const handleCreateCategory = async () => {
@@ -367,7 +503,6 @@ export default function ActivityModal({
     setCategoryError(null);
     try {
       const created = await onCreateCategory(name, newCategoryColor);
-      // เลือกหมวดหมู่ที่เพิ่งสร้างให้ทันที ผู้ใช้ไม่ต้องกลับไปเลือกซ้ำใน dropdown
       setCategoryId(created.id);
       setCreatingCategory(false);
       setNewCategoryName("");
@@ -379,20 +514,28 @@ export default function ActivityModal({
     }
   };
 
-  // ลบหมวดหมู่ — กดปุ่ม ✕ ท้ายแถวใน dropdown โดยไม่ต้องเลือกหมวดหมู่นั้นก่อน
-  // (stopPropagation กันไม่ให้ click ทะลุไปเลือกแถวนั้นเป็นค่าปัจจุบัน)
-  const handleDeleteCategory = async (e, category) => {
-    e.stopPropagation();
+  const handleUpdateColor = async (catId, color) => {
+    if (!onUpdateCategoryColor) return;
+    setCategoryError(null);
+    try {
+      await onUpdateCategoryColor(catId, color);
+    } catch (err) {
+      setCategoryError(err?.message || "เปลี่ยนสีไม่สำเร็จ");
+    }
+  };
+
+  const handleDeleteCategoryClick = async (event, category) => {
+    event.stopPropagation();
     if (!onDeleteCategory) return;
-    if (!window.confirm(`ลบหมวดหมู่ "${category.name}" ใช่ไหม? กิจกรรมที่เคยผูกไว้จะกลายเป็น "ไม่ระบุหมวดหมู่"`)) {
+    if (confirmDeleteCategoryId !== category.id) {
+      setConfirmDeleteCategoryId(category.id);
       return;
     }
     setDeletingCategoryId(category.id);
+    setConfirmDeleteCategoryId(null);
     setCategoryError(null);
     try {
       await onDeleteCategory(category.id);
-      // ถ้ากำลังเลือกหมวดหมู่นี้อยู่พอดี ต้องเคลียร์ค่ากลับเป็น "ไม่ระบุ"
-      // ไม่งั้นฟอร์มจะยังอ้างถึง categoryId ที่ไม่มีอยู่แล้ว
       if (categoryId === category.id) {
         setCategoryId("");
       }
@@ -403,61 +546,64 @@ export default function ActivityModal({
     }
   };
 
-  /**
-   * คำนวณ start/end เป็น Date object จริง — แยกออกมาจาก buildActivityBody()
-   * เดิม (ซึ่งยังคงเรียกฟังก์ชันนี้อยู่) เพื่อให้ validate()'s overlap check
-   * ด้านล่างใช้ start/end ชุดเดียวกัน ไม่ต้องคำนวณซ้ำสองที่ (เสี่ยง logic
-   * เพี้ยนจากกันถ้าแก้ไขจุดเดียวแล้วลืมอีกจุด — โดยเฉพาะ edge case ข้าม
-   * เที่ยงคืนด้านล่างที่ละเอียดอ่อน)
-   */
-  const computeStartEnd = () => {
-    return computeActivityStartEnd({ date, startTime, endDate, endTime, repeat });
-  };
+  const submitActivity = async (overrides = {}) => {
+    const effectiveTitle = overrides.title !== undefined ? overrides.title : title;
+    const effectiveDate = overrides.date !== undefined ? overrides.date : date;
+    const effectiveEndDate = overrides.endDate !== undefined ? overrides.endDate : (endDate || effectiveDate);
+    const effectiveStartTime = overrides.startTime !== undefined ? overrides.startTime : startTime;
+    const effectiveEndTime = overrides.endTime !== undefined ? overrides.endTime : endTime;
+    const effectiveTags = overrides.tags !== undefined ? overrides.tags : tags;
 
-  const buildActivityBody = () => {
-    return buildActivityCalendarBody({
-      title,
+    if (!effectiveDate || !effectiveEndDate) {
+      setFormError("กรุณาระบุวันเริ่มและวันสิ้นสุด");
+      return;
+    }
+    if (!effectiveStartTime || !effectiveEndTime) {
+      setFormError("กรุณาระบุเวลาเริ่มและเวลาสิ้นสุด");
+      return;
+    }
+    if (effectiveEndDate < effectiveDate) {
+      setFormError("วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่ม");
+      return;
+    }
+    if (repeat.mode === "custom" && repeat.freq === "WEEKLY" && repeat.byDay.length === 0) {
+      setFormError("เลือกอย่างน้อย 1 วันสำหรับกิจกรรมที่ทำซ้ำทุกสัปดาห์");
+      return;
+    }
+    if (repeat.mode === "custom" && repeat.end === "until" && !repeat.until) {
+      setFormError("กรุณาระบุวันที่สิ้นสุดการทำซ้ำ");
+      return;
+    }
+
+    const { start: durationStart, end: durationEnd } = computeActivityStartEnd({
+      date: effectiveDate,
+      startTime: effectiveStartTime,
+      endDate: effectiveEndDate,
+      endTime: effectiveEndTime,
+      repeat
+    });
+
+    const shouldResetSeries = Boolean(isSeries && isEditing && recurrenceEditable);
+
+    const builtBody = buildActivityCalendarBody({
+      title: effectiveTitle,
       notes,
       isAllDay: false,
-      date,
-      endDate,
-      startTime,
-      endTime,
+      date: effectiveDate,
+      endDate: effectiveEndDate,
+      startTime: effectiveStartTime,
+      endTime: effectiveEndTime,
       recurrenceEditable,
       repeat,
       repeatDirty,
       isEditing,
-      resetSeriesExceptions: Boolean(isSeries && isEditing),
+      resetSeriesExceptions: shouldResetSeries,
       initialRecurrence: initialActivity?.recurrence
     });
-  };
 
-  const validate = () => {
-    if (!date || !endDate) return "กรุณาระบุวันเริ่มและวันสิ้นสุด";
-    if (endDate < date) return "วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่ม";
-    // endTime <= startTime (เทียบ string "HH:mm") ไม่ใช่ error เสมอไป —
-    // ตีความว่าเป็นกิจกรรมข้ามเที่ยงคืน (เช่น 23:00 - 00:30) แล้วเลื่อน
-    // end ไปวันถัดไปให้ตอน buildActivityBody() แทนที่จะบล็อกไม่ให้บันทึก
-    // (เดิมโค้ดนี้ปฏิเสธทุกกรณีที่ end "ดูเหมือน" มาก่อน start ทำให้ผู้ใช้
-    // สร้างกิจกรรมข้ามคืนไม่ได้เลย)
-    if (repeat.mode === "custom" && repeat.freq === "WEEKLY" && repeat.byDay.length === 0) {
-      return "เลือกอย่างน้อย 1 วันสำหรับกิจกรรมที่ทำซ้ำทุกสัปดาห์";
-    }
-    if (repeat.mode === "custom" && repeat.end === "until" && !repeat.until) {
-      return "กรุณาระบุวันที่สิ้นสุดการทำซ้ำ";
-    }
-
-    // เตือน (ไม่บล็อก) ถ้าการเลื่อน end ไปวันถัดไปแบบอัตโนมัติ (ดู
-    // computeStartEnd) ทำให้กิจกรรมยาวผิดปกติ (> 18 ชม.) — เคสนี้มักเกิด
-    // จากผู้ใช้เผลอตั้ง endTime พลาด (เช่น เท่ากับ startTime พอดี หรือ
-    // กลับ AM/PM สลับกัน) ไม่ใช่กิจกรรมข้ามคืนจริงๆ ที่ตั้งใจ เตือนไว้ก่อน
-    // บันทึกจริง ให้ผู้ใช้เช็คซ้ำแทนที่จะปล่อยให้สร้างกิจกรรม 20+ ชม. โดย
-    // ไม่รู้ตัว
-    const { start: durationStart, end: durationEnd } = computeStartEnd();
     const activeActivities = Array.isArray(activities)
       ? activities.filter((item) => !archivedActivityIds?.has?.(item.id))
       : [];
-    const builtBody = buildActivityBody();
     const candidateBody = {
       start: { dateTime: durationStart.toISOString() },
       end: { dateTime: durationEnd.toISOString() },
@@ -472,61 +618,51 @@ export default function ActivityModal({
       })
     );
     if (scheduleViolation) {
-      return formatScheduleConstraintError(scheduleViolation, "บันทึกไม่ได้");
+      setFormError(formatScheduleConstraintError(scheduleViolation, "บันทึกไม่ได้"));
+      return;
     }
 
     const durationHours = (durationEnd - durationStart) / 3600000;
     if (durationHours > 18 && !overnightWarningAcknowledged) {
-      return `กิจกรรมนี้ยาว ${durationHours.toFixed(1)} ชั่วโมง (ข้ามเที่ยงคืนไปจบวันถัดไป) — ถ้าตั้งใจแบบนี้ กดบันทึกอีกครั้งเพื่อยืนยัน`;
-    }
-
-    return null;
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const validationError = validate();
-    if (validationError) {
-      setFormError(validationError);
-      // The long-duration warning is a confirm-to-proceed prompt, not a
-      // hard block — arm the acknowledgment flag so the *next* submit
-      // (with the same date/time) passes validate() and actually saves.
-      // Any other validation error leaves this false, so it keeps
-      // blocking normally.
-      const { start: durationStart, end: durationEnd } = computeStartEnd();
-      const durationHours = (durationEnd - durationStart) / 3600000;
-      if (durationHours > 18) {
-        setOvernightWarningAcknowledged(true);
-      }
+      setFormError(
+        `กิจกรรมนี้ยาว ${durationHours.toFixed(1)} ชั่วโมง (ข้ามเที่ยงคืนไปจบวันถัดไป) — ถ้าตั้งใจแบบนี้ กดบันทึกอีกครั้งเพื่อยืนยัน`
+      );
+      setOvernightWarningAcknowledged(true);
       return;
     }
+
     setSaving(true);
     setFormError(null);
+
     const finalSheets = [...sheets];
     const pendingSheetUrl = normalizeGoogleSheetUrl(sheetUrlDraft);
-    if (pendingSheetUrl && finalSheets.length < MAX_ACTIVITY_SHEETS && !finalSheets.some((item) => item.url === pendingSheetUrl)) {
+    if (
+      pendingSheetUrl &&
+      finalSheets.length < MAX_ACTIVITY_SHEETS &&
+      !finalSheets.some((item) => item.url === pendingSheetUrl)
+    ) {
       finalSheets.push({
         url: pendingSheetUrl,
-        title: sheetTitleDraft.trim() || "Google Sheet"
+        title: sheetTitleDraft.trim() || defaultAttachmentLinkTitle(pendingSheetUrl)
       });
     }
+
     try {
       await onSave({
-        activityBody: buildActivityBody(),
+        activityBody: builtBody,
         categoryId: categoryId || null,
-        tags,
+        tags: effectiveTags,
         sheets: finalSheets,
         existingId: initialActivity?.id || null,
-        resetSeriesExceptions: Boolean(isSeries && isEditing),
-        // This metadata is not sent to Google Calendar. The app uses it only
-        // after a successful save to detect a deliberate correction to an
-        // MR.Zettascale proposal and offer a preference candidate later.
-        assistantProposal: initialDraft?.assistantOrigin === "mr-zettascale"
-          ? { title: initialDraft.title, startLocal: initialDraft.startLocal, endLocal: initialDraft.endLocal }
-          : null,
-        // Passed along so the caller can detect an edit-time conflict
-        // (someone else changed the activity after we opened this form)
-        // and warn about it — the save still goes through and overwrites.
+        resetSeriesExceptions: shouldResetSeries,
+        assistantProposal:
+          initialDraft?.assistantOrigin === "mr-zettascale"
+            ? {
+                title: initialDraft.title,
+                startLocal: initialDraft.startLocal,
+                endLocal: initialDraft.endLocal
+              }
+            : null,
         knownUpdated: initialActivity?.updated || null
       });
       onClose();
@@ -537,101 +673,495 @@ export default function ActivityModal({
     }
   };
 
-  const handleDelete = async () => {
+  const handleQuickEnter = () => {
+    const overrides = {};
+    if (quickParsed.tags.length > 0 || quickParsed.time) {
+      overrides.title = quickParsed.title || title;
+      setTitle(overrides.title);
+    }
+    if (quickParsed.tags.length > 0) {
+      const merged = [...tags];
+      for (const t of quickParsed.tags) {
+        if (merged.length >= TAGS_MAX_COUNT) break;
+        if (!merged.some((existing) => existing.toLowerCase() === t.toLowerCase())) {
+          merged.push(t);
+        }
+      }
+      overrides.tags = merged;
+      setTags(merged);
+    }
+    if (quickParsed.time) {
+      overrides.startTime = quickParsed.time.startTime;
+      overrides.endTime = quickParsed.time.endTime;
+      overrides.endDate = date;
+      setStartTime(quickParsed.time.startTime);
+      setEndTime(quickParsed.time.endTime);
+      if (date) setEndDate(date);
+    }
+    submitActivity(overrides);
+  };
+
+  const handleFormSubmit = (event) => {
+    event.preventDefault();
+    submitActivity();
+  };
+
+  const handleSwitchToSeriesEdit = async () => {
+    if (!onEditSeries || !initialActivity || switchingToSeries || saving) return;
+    setSwitchingToSeries(true);
+    setFormError(null);
+    try {
+      await onEditSeries(initialActivity);
+    } catch (err) {
+      setFormError(err?.message || "โหลดข้อมูลชุดกิจกรรมไม่สำเร็จ");
+    } finally {
+      setSwitchingToSeries(false);
+    }
+  };
+
+  const handleDeleteClick = async () => {
     if (!initialActivity) return;
-    const isRecurringOccurrence = Boolean(initialActivity.recurringEventId);
-    const confirmation = isRecurringOccurrence
-      ? `ลบเฉพาะครั้งนี้ของ “${initialActivity.summary || "(ไม่มีชื่อ)"}” ใช่ไหม? ครั้งอื่นในชุดทำซ้ำจะไม่ถูกลบ`
-      : `ลบกิจกรรม “${initialActivity.summary || "(ไม่มีชื่อ)"}” ใช่ไหม?`;
-    if (!window.confirm(confirmation)) return;
+    if (!confirmingDelete) {
+      setConfirmingDelete(true);
+      return;
+    }
     setSaving(true);
     setFormError(null);
     try {
-      await onDelete(initialActivity.id);
+      if (isSeries && onDeleteSeries) {
+        await onDeleteSeries(initialActivity.id);
+      } else {
+        await onDelete(initialActivity.id);
+      }
       onClose();
     } catch (err) {
       setFormError(err.message);
       setSaving(false);
+      setConfirmingDelete(false);
     }
   };
 
-  const selectedCategory = categories.find((c) => c.id === categoryId);
+  const selectedCategory = categories.find((c) => c.id === categoryId) || null;
+  const startMissing = remainingRequiredFields.includes("start");
+  const endMissing = remainingRequiredFields.includes("end");
+  const activeRepeatKey = repeat.mode === "none" ? "none" : repeat.freq;
 
-  const modalContent = (
-    <div
-      className="modal-overlay"
-      onPointerDown={(e) => e.stopPropagation()}
-      onClick={(e) => {
-        e.stopPropagation();
-        onClose();
-      }}
-    >
-      <div ref={modalBoxRef} className="modal-box" onClick={(e) => e.stopPropagation()}>
-        <ActivityModalHeader
-          isEditing={isEditing}
-          onClose={onClose}
+  const wrapField = (key, label, body) => (
+    <div className="aah-field">
+      <div className="aah-fieldhead">
+        <span>{label}</span>
+        {!isFull && (
+          <button type="button" onClick={() => closeField(key)} aria-label={`ซ่อน ${label}`}>
+            ✕
+          </button>
+        )}
+      </div>
+      {body}
+    </div>
+  );
+
+  const formBody = (
+    <form id="activity-hybrid-form" onSubmit={handleFormSubmit} className={`aah-form${isFull ? " aah-form--full" : ""}`}>
+      {initialWarning && (
+        <div className="aah-note aah-note--warn" role="alert">
+          <strong>ต้องกรอกข้อมูลเพิ่มเติม:</strong> {initialWarning}
+        </div>
+      )}
+
+      <input
+        className="aah-titlein"
+        type="text"
+        autoFocus
+        value={title}
+        placeholder="ชื่อกิจกรรม เช่น ประชุมทีม 10-11 #งาน"
+        onChange={(event) => setTitle(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            handleQuickEnter();
+          }
+        }}
+      />
+
+      {(quickParsed.tags.length > 0 || quickParsed.time) && (
+        <div className="aah-note">
+          ⚡ กด Enter เพื่อบันทึกทันที
+          {quickParsed.time ? ` · ${quickParsed.time.startTime}–${quickParsed.time.endTime}` : ""}
+          {quickParsed.tags.length ? ` · ${quickParsed.tags.map((t) => `#${t}`).join(" ")}` : ""}
+        </div>
+      )}
+
+      <div className="aah-row">
+        <input
+          className={`aah-in aah-date-in${startMissing ? " is-missing" : ""}`}
+          type="date"
+          aria-label="วันที่"
+          value={date}
+          onChange={(event) => handleDateChange(event.target.value)}
+          required
         />
-        {initialWarning && <div className="modal-initial-warning" role="alert"><strong>ต้องกรอกข้อมูลเพิ่มเติม</strong><span>{initialWarning}</span></div>}
+        <input
+          className={`aah-in aah-time-in${startMissing ? " is-missing" : ""}`}
+          type="time"
+          aria-label="เวลาเริ่ม"
+          value={startTime}
+          onChange={(event) => handleStartTimeChange(event.target.value)}
+          required
+        />
+        <span className="aah-dash">–</span>
+        <input
+          className={`aah-in aah-time-in${endMissing ? " is-missing" : ""}`}
+          type="time"
+          aria-label="เวลาสิ้นสุด"
+          value={endTime}
+          onChange={(event) => handleEndTimeChange(event.target.value)}
+          required
+        />
+        {isMultiDay && (
+          <input
+            className={`aah-in aah-date-in${endMissing ? " is-missing" : ""}`}
+            type="date"
+            aria-label="วันที่สิ้นสุด"
+            value={endDate}
+            min={date || undefined}
+            onChange={(event) => {
+              setEndDate(event.target.value);
+              setRemainingRequiredFields((prev) => prev.filter((f) => f !== "end"));
+            }}
+            required
+          />
+        )}
 
-        <form onSubmit={handleSubmit} className="modal-form">
-          <label className="modal-field field-title">
-            <span className="field-label">ชื่อกิจกรรม</span>
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="เช่น ประชุมทีม"
-              autoFocus
+        <div className="aah-cat" ref={categoryFieldRef}>
+          <button
+            type="button"
+            className="aah-in aah-catbtn"
+            onClick={() => {
+              setCategoryDropdownOpen((openState) => {
+                const nextOpen = !openState;
+                if (nextOpen) {
+                  setCategoryMenuPos(computeCategoryMenuPosition(categoryFieldRef.current));
+                }
+                return nextOpen;
+              });
+              setConfirmDeleteCategoryId(null);
+            }}
+            aria-haspopup="listbox"
+            aria-expanded={categoryDropdownOpen}
+            aria-label="หมวดหมู่"
+          >
+            <span
+              className="aah-dot"
+              style={{ background: selectedCategory?.color || "#9aa5b4" }}
             />
-          </label>
+            <span className="aah-catlabel">{selectedCategory ? selectedCategory.name : "ไม่ระบุ"}</span>
+            <span className="aah-caret">▾</span>
+          </button>
+        </div>
+      </div>
 
-          <ActivityDateTimeFields
-            date={date}
-            endDate={endDate}
-            startTime={startTime}
-            endTime={endTime}
-            startMissing={startMissing}
-            endMissing={endMissing}
-            dateTimeValue={activityDateTimeValue}
-            updateDateTime={updateDateTime}
+      {creatingCategory && (
+        <div className="aah-field aah-new-cat">
+          <div className="aah-fieldhead">
+            <span>สร้างหมวดหมู่ใหม่</span>
+            <button
+              type="button"
+              onClick={() => {
+                setCreatingCategory(false);
+                setCategoryError(null);
+              }}
+              aria-label="ปิดฟอร์มสร้างหมวดหมู่"
+            >
+              ✕
+            </button>
+          </div>
+          <input
+            type="text"
+            className="aah-in"
+            value={newCategoryName}
+            onChange={(event) => setNewCategoryName(event.target.value)}
+            placeholder="ชื่อหมวดหมู่ เช่น งานอดิเรก"
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                handleCreateCategory();
+              }
+            }}
+            autoFocus
           />
+          <div className="category-color-swatch-row">
+            {CATEGORY_COLOR_SWATCHES.map((hex) => (
+              <button
+                key={hex}
+                type="button"
+                className={`color-dot${newCategoryColor === hex ? " is-selected" : ""}`}
+                style={{ background: hex, color: hex }}
+                onClick={() => setNewCategoryColor(hex)}
+                title={hex}
+                aria-label={`เลือกสี ${hex}`}
+              />
+            ))}
+            <label className="category-custom-color" title="เลือกสีเอง">
+              <input
+                type="color"
+                value={newCategoryColor}
+                onChange={(event) => setNewCategoryColor(event.target.value)}
+              />
+            </label>
+          </div>
+          {categoryError && <div className="aah-note aah-note--error">{categoryError}</div>}
+          <div className="aah-new-cat-actions">
+            <button
+              type="button"
+              className="aah-ghost aah-btn-sm"
+              onClick={() => {
+                setCreatingCategory(false);
+                setCategoryError(null);
+              }}
+              disabled={categorySaving}
+            >
+              ยกเลิก
+            </button>
+            <button
+              type="button"
+              className="aah-primary aah-btn-sm"
+              onClick={handleCreateCategory}
+              disabled={categorySaving}
+            >
+              {categorySaving ? "กำลังสร้าง…" : "สร้างหมวดหมู่"}
+            </button>
+          </div>
+        </div>
+      )}
 
-          <ActivityCategoryField
-            categoryFieldRef={categoryFieldRef}
-            selectedCategory={selectedCategory}
-            categoryDropdownOpen={categoryDropdownOpen}
-            setCategoryDropdownOpen={setCategoryDropdownOpen}
-            categoryId={categoryId}
-            setCategoryId={setCategoryId}
-            categories={categories}
-            onCreateCategory={onCreateCategory}
-            onUpdateCategoryColor={onUpdateCategoryColor}
-            onDeleteCategory={onDeleteCategory}
-            deletingCategoryId={deletingCategoryId}
-            handleDeleteCategory={handleDeleteCategory}
-            creatingCategory={creatingCategory}
-            setCreatingCategory={setCreatingCategory}
-            newCategoryName={newCategoryName}
-            setNewCategoryName={setNewCategoryName}
-            categoryColorSwatches={CATEGORY_COLOR_SWATCHES}
-            newCategoryColor={newCategoryColor}
-            setNewCategoryColor={setNewCategoryColor}
-            categoryError={categoryError}
-            setCategoryError={setCategoryError}
-            categorySaving={categorySaving}
-            handleCreateCategory={handleCreateCategory}
+      {!creatingCategory && categoryError && (
+        <div className="aah-note aah-note--error" role="alert">{categoryError}</div>
+      )}
+
+      {isOvernight && (
+        <div className="aah-note">
+          🌙 {isMultiDay ? `จบวันที่ ${endDate} เวลา ${endTime}` : `จบวันถัดไป ${endTime}`}
+        </div>
+      )}
+
+      {liveClash && (
+        <div className="aah-note aah-note--warn">
+          ⚠ ซ้อนกับ &ldquo;{liveClash.title}&rdquo; {liveClash.actualStartTime}–{liveClash.actualEndTime}
+        </div>
+      )}
+
+      {showField("tag") && wrapField("tag", `Tag (${tags.length}/${TAGS_MAX_COUNT})`, (
+        <div className="aah-tags">
+          {tags.map((tag) => (
+            <span className="aah-tag" key={tag}>
+              #{tag}
+              <button type="button" onClick={() => removeTag(tag)} aria-label={`ลบ tag ${tag}`}>
+                ✕
+              </button>
+            </span>
+          ))}
+          <input
+            type="text"
+            className="aah-taginput"
+            placeholder={tags.length >= TAGS_MAX_COUNT ? "ครบจำนวน tag สูงสุดแล้ว" : "พิมพ์แล้วกด Enter หรือ ,"}
+            value={tagDraft}
+            disabled={tags.length >= TAGS_MAX_COUNT}
+            onChange={(event) => {
+              const val = event.target.value;
+              if (val.endsWith(",")) {
+                addTagValue(val.slice(0, -1));
+              } else {
+                setTagDraft(val);
+              }
+            }}
+            onKeyDown={handleTagInputKeyDown}
+            onBlur={() => {
+              if (tagDraft.trim()) addTagValue(tagDraft);
+            }}
           />
+        </div>
+      ))}
 
-          <ActivityTagField
-            tags={tags}
-            tagDraft={tagDraft}
-            setTagDraft={setTagDraft}
-            maxCount={TAGS_MAX_COUNT}
-            addTagFromDraft={addTagFromDraft}
-            removeTag={removeTag}
-            handleTagInputKeyDown={handleTagInputKeyDown}
-          />
+      {showField("repeat") && wrapField("repeat", "ทำซ้ำ", (
+        !recurrenceEditable ? (
+          <div className="aah-repeat-stack">
+            {isSingleOccurrenceEdit && onEditSeries && (
+              <div className="aah-scope-bar">
+                <span className="aah-scope-bar-text">กำลังแก้ไขเฉพาะครั้งนี้เท่านั้น</span>
+                <button
+                  type="button"
+                  className="aah-scope-switch-btn"
+                  disabled={switchingToSeries || saving}
+                  onClick={handleSwitchToSeriesEdit}
+                >
+                  {switchingToSeries ? "กำลังโหลดทั้งชุด…" : "🔁 เปลี่ยนเป็นแก้ไขทั้งชุด"}
+                </button>
+              </div>
+            )}
+            <p className="aah-subtle-note">
+              {isSingleOccurrenceEdit
+                ? "การแก้ไขเฉพาะครั้งนี้จะไม่เปลี่ยนรอบทำซ้ำของทั้งชุด หากต้องการแก้เวลา/วัน/ความถี่ของทุกครั้งให้กดปุ่ม \"เปลี่ยนเป็นแก้ไขทั้งชุด\" ด้านบน"
+                : "กิจกรรมนี้เป็นส่วนหนึ่งของชุดทำซ้ำที่ยังไม่รองรับการแก้ไขรูปแบบในแอปนี้ (แก้ไขได้โดยตรงใน Google Calendar)"}
+            </p>
+          </div>
+        ) : (
+          <div className="aah-repeat-stack">
+            {isSeries && isEditing && (
+              <p className="aah-subtle-note">
+                ℹ กำลังแก้ไขทั้งชุด — การบันทึกจะปรับทุกครั้งในชุดให้เป็นกฎเดียวกัน และล้างการแก้ไข/การลบรายครั้งก่อนหน้า
+              </p>
+            )}
+            {wasUnlimitedRepeat && (
+              <p className="aah-note aah-note--warn">
+                ℹ กิจกรรมนี้เดิมตั้งไว้แบบ &ldquo;ไม่มีวันสิ้นสุด&rdquo; หรือเกิน {MAX_REPEAT_COUNT} ครั้ง — หากปรับแก้การทำซ้ำจะจำกัดไม่เกิน {MAX_REPEAT_COUNT} ครั้ง
+              </p>
+            )}
 
+            <div className="aah-seg" role="group" aria-label="ความถี่การทำซ้ำ">
+              {[
+                ["none", "ไม่ซ้ำ"],
+                ["DAILY", "รายวัน"],
+                ["WEEKLY", "รายสัปดาห์"],
+                ["MONTHLY", "รายเดือน"]
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={activeRepeatKey === key ? "on" : ""}
+                  onClick={() => selectRepeatPreset(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {repeat.mode === "custom" && repeat.freq === "WEEKLY" && (
+              <div className="aah-wd" role="group" aria-label="เลือกวันในสัปดาห์">
+                {RRULE_WEEKDAYS.map((code, index) => (
+                  <button
+                    key={code}
+                    type="button"
+                    className={repeat.byDay.includes(code) ? "on" : ""}
+                    onClick={() => toggleWeekday(code)}
+                  >
+                    {WEEKDAY_SHORT[index]}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {repeat.mode === "custom" && (() => {
+              const dailyOnOff = repeat.freq === "DAILY" ? resolveDailyOnOff(repeat) : null;
+              return (
+                <>
+                  <div className="aah-row aah-repeat-row">
+                    {repeat.freq === "DAILY" ? (
+                      <>
+                        <span className="aah-repeat-label">ทำ</span>
+                        <input
+                          type="number"
+                          className="aah-in aah-num-in"
+                          min="1"
+                          max={MAX_DAILY_ON_OFF_DAYS}
+                          aria-label="จำนวนวันทำติดกัน"
+                          value={dailyOnOff.onDays}
+                          onChange={(event) => setDailyOnOff(event.target.value, dailyOnOff.offDays)}
+                        />
+                        <span className="aah-repeat-label">วัน เว้น</span>
+                        <input
+                          type="number"
+                          className="aah-in aah-num-in"
+                          min="0"
+                          max={MAX_DAILY_ON_OFF_DAYS}
+                          aria-label="จำนวนวันเว้นว่าง"
+                          value={dailyOnOff.offDays}
+                          onChange={(event) => setDailyOnOff(dailyOnOff.onDays, event.target.value)}
+                        />
+                        <span className="aah-repeat-label">วัน</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="aah-repeat-label">ทุก</span>
+                        <input
+                          type="number"
+                          className="aah-in aah-num-in"
+                          min="1"
+                          value={repeat.interval}
+                          onChange={(event) =>
+                            updateRepeat((prev) => ({
+                              ...prev,
+                              interval: Math.max(1, parseInt(event.target.value, 10) || 1)
+                            }))
+                          }
+                        />
+                        <span className="aah-repeat-label">
+                          {repeat.freq === "WEEKLY" ? "สัปดาห์" : "เดือน"}
+                        </span>
+                      </>
+                    )}
+
+                    <div className="aah-seg">
+                      <button
+                        type="button"
+                        className={repeat.end === "count" ? "on" : ""}
+                        onClick={() => updateRepeat((prev) => ({ ...prev, end: "count" }))}
+                      >
+                        จบหลัง
+                      </button>
+                      <button
+                        type="button"
+                        className={repeat.end === "until" ? "on" : ""}
+                        onClick={() => updateRepeat((prev) => ({ ...prev, end: "until" }))}
+                      >
+                        จบวันที่
+                      </button>
+                    </div>
+
+                    {repeat.end === "count" ? (
+                      <span className="aah-repeat-inline">
+                        <input
+                          className="aah-in aah-num-in"
+                          type="number"
+                          min="1"
+                          max={MAX_REPEAT_COUNT}
+                          value={repeat.count}
+                          onChange={(event) =>
+                            updateRepeat((prev) => ({
+                              ...prev,
+                              count: Math.min(MAX_REPEAT_COUNT, Math.max(1, parseInt(event.target.value, 10) || 1))
+                            }))
+                          }
+                        />
+                        <span>ครั้ง</span>
+                      </span>
+                    ) : (
+                      <input
+                        className="aah-in aah-date-in"
+                        type="date"
+                        value={repeat.until}
+                        max={repeatMaximumUntil}
+                        onChange={(event) =>
+                          updateRepeat((prev) => ({
+                            ...prev,
+                            until: event.target.value > repeatMaximumUntil ? repeatMaximumUntil : event.target.value
+                          }))
+                        }
+                      />
+                    )}
+                  </div>
+                  <p className="aah-repeat-summary">
+                    {describeRepeat(repeat, combineDateAndTime(date, startTime || "00:00"))}
+                    {" · "}สูงสุด {MAX_REPEAT_COUNT} ครั้ง
+                  </p>
+                </>
+              );
+            })()}
+          </div>
+        )
+      ))}
+
+      {showField("sheet") && wrapField("sheet", "แนบลิ้งค์", (
+        <div className="aah-sheet-wrap">
           <ActivitySheetField
             sheets={sheets}
             setSheets={setSheets}
@@ -640,54 +1170,326 @@ export default function ActivityModal({
             sheetTitleDraft={sheetTitleDraft}
             setSheetTitleDraft={setSheetTitleDraft}
           />
+        </div>
+      ))}
 
-          <ActivityRepeatFields
-            recurrenceEditable={recurrenceEditable}
-            isEditing={isEditing}
-            isSeries={isSeries}
-            isSingleOccurrenceEdit={isSingleOccurrenceEdit}
-            wasUnlimitedRepeat={wasUnlimitedRepeat}
-            repeat={repeat}
-            setRepeat={updateRepeat}
-            toggleWeekday={toggleWeekday}
-            maxRepeatCount={MAX_REPEAT_COUNT}
-            repeatMaximumUntil={repeatMaximumUntil}
-            date={date}
-            startTime={startTime}
-          />
+      {showField("memo") && wrapField("memo", "โน้ต", (
+        <textarea
+          className="aah-in aah-textarea"
+          rows={isFull ? 4 : 2}
+          placeholder="รายละเอียดเพิ่มเติม เช่น ลิงก์ประชุม, สิ่งที่ต้องเตรียม..."
+          value={notes}
+          onChange={(event) => setNotes(event.target.value)}
+        />
+      ))}
 
-          <ActivityNotesField notesOpen={notesOpen} setNotesOpen={setNotesOpen} notes={notes} setNotes={setNotes} />
+      {!isFull && (
+        <div className="aah-addrow">
+          {!shown.tag && (
+            <button type="button" className="aah-addchip" onClick={() => openField("tag")}>
+              + Tag
+            </button>
+          )}
+          {!shown.repeat && (
+            <button type="button" className="aah-addchip" onClick={() => openField("repeat")}>
+              + ทำซ้ำ
+            </button>
+          )}
+          {!shown.sheet && (
+            <button type="button" className="aah-addchip" onClick={() => openField("sheet")}>
+              + แนบลิ้งค์
+            </button>
+          )}
+          {!shown.memo && (
+            <button type="button" className="aah-addchip" onClick={() => openField("memo")}>
+              + โน้ต
+            </button>
+          )}
+        </div>
+      )}
 
-          {formError && (
-            <div className="modal-error" role="alert">
-              <p className="modal-error-text">{formError}</p>
-              {onSwitchToReminderMode && isReminderModeSuggestedError(formError) && (
+      {formError && (
+        <div className="aah-note aah-note--error" role="alert">
+          <p className="aah-error-text">{formError}</p>
+          {onSwitchToReminderMode && isReminderModeSuggestedError(formError) && (
+            <button
+              type="button"
+              className="modal-error-action"
+              onClick={() => {
+                if (typeof document !== "undefined" && document.fullscreenElement) {
+                  document.exitFullscreen?.().catch(() => {});
+                }
+                onClose();
+                onSwitchToReminderMode();
+              }}
+            >
+              ไปที่ Reminder Mode
+            </button>
+          )}
+        </div>
+      )}
+
+      {!isFull && (
+        <div className="aah-acts">
+          <div className="aah-acts-left">
+            <button type="button" className="aah-link" onClick={() => setViewMode("full")}>
+              ⤢ ขยาย + ไทม์ไลน์
+            </button>
+            {isEditing && (
+              <button
+                type="button"
+                className="aah-danger-link"
+                onClick={handleDeleteClick}
+                disabled={saving || switchingToSeries}
+              >
+                {confirmingDelete
+                  ? "ยืนยันลบ?"
+                  : isSeries
+                    ? "ลบทั้งชุด"
+                    : initialActivity?.recurringEventId
+                      ? "ลบครั้งนี้"
+                      : "ลบ"}
+              </button>
+            )}
+          </div>
+          <div className="aah-row">
+            <button type="button" className="aah-ghost" onClick={onClose} disabled={saving || switchingToSeries}>
+              ยกเลิก
+            </button>
+            <button type="submit" className="aah-primary" disabled={saving || switchingToSeries}>
+              {saving ? "กำลังบันทึก…" : isSeries && isEditing ? "บันทึกทั้งชุด" : "บันทึก"}
+            </button>
+          </div>
+        </div>
+      )}
+    </form>
+  );
+
+  const modalContent = (
+    <div
+      className={`aah-modal-root${isFull ? " is-full" : " is-pop"}`}
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      <div
+        className={`aah-veil${isFull ? " aah-veil--dim" : ""}`}
+        onClick={(event) => {
+          event.stopPropagation();
+          onClose();
+        }}
+      />
+
+      {!isFull ? (
+        <div
+          className="aah-pop"
+          style={{
+            "--aah-pop-top": `${popAnchor.top}px`,
+            "--aah-pop-right": `${popAnchor.right}px`
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={isEditing ? "แก้ไขกิจกรรม" : "เพิ่มกิจกรรม"}
+          onClick={(event) => event.stopPropagation()}
+        >
+          {formBody}
+        </div>
+      ) : (
+        <div
+          className="aah-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-label={isEditing ? "แก้ไขกิจกรรม" : "เพิ่มกิจกรรม"}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className="aah-dhead">
+            <div className="aah-dhead-title">
+              <h2>
+                {isSeries && isEditing
+                  ? "แก้ไขกิจกรรมทั้งชุด"
+                  : isEditing
+                    ? "แก้ไขกิจกรรม"
+                    : "เพิ่มกิจกรรม"}
+              </h2>
+              {isSeries && isEditing && (
+                <span className="aah-series-pill">🔁 ทั้งชุด</span>
+              )}
+              {isSingleOccurrenceEdit && onEditSeries && (
                 <button
                   type="button"
-                  className="modal-error-action"
-                  onClick={() => {
-                    if (typeof document !== "undefined" && document.fullscreenElement) {
-                      document.exitFullscreen?.().catch(() => {});
-                    }
-                    onClose();
-                    onSwitchToReminderMode();
-                  }}
+                  className="aah-scope-switch-btn aah-scope-switch-btn--head"
+                  disabled={switchingToSeries || saving}
+                  onClick={handleSwitchToSeriesEdit}
                 >
-                  ไปที่ Reminder Mode
+                  {switchingToSeries ? "กำลังโหลด…" : "🔁 แก้ไขทั้งชุด"}
                 </button>
               )}
             </div>
-          )}
+            <div className="aah-dhead-actions">
+              <button type="button" className="aah-link" onClick={() => setViewMode("pop")}>
+                ⤡ ย่อ
+              </button>
+              <button type="button" className="aah-close" onClick={onClose} aria-label="ปิด">
+                ✕
+              </button>
+            </div>
+          </div>
 
-          <ActivityModalActions
-            isEditing={isEditing}
-            isRecurringOccurrence={Boolean(initialActivity?.recurringEventId)}
-            saving={saving}
-            onDelete={handleDelete}
-            onClose={onClose}
-          />
-        </form>
-      </div>
+          <div className="aah-dbody">
+            <div className="aah-dleft">{formBody}</div>
+            <div className="aah-dright">
+              <h3>ลากบล็อกเพื่อกำหนดเวลา · ลากขอบล่างเพื่อยืด</h3>
+              <ActivityModalTimeline
+                title={quickParsed.title || title}
+                startMin={startMinutes}
+                endMin={endMinutes}
+                overnight={isOvernight}
+                color={selectedCategory?.color || "#2f5bd8"}
+                busyBlocks={dayBusyBlocks}
+                onChangeTimes={handleTimelineChange}
+              />
+            </div>
+          </div>
+
+          <div className="aah-dfoot">
+            {isEditing && (
+              <div className="aah-dfoot-left">
+                <button
+                  type="button"
+                  className="aah-danger-btn"
+                  onClick={handleDeleteClick}
+                  disabled={saving || switchingToSeries}
+                >
+                  {confirmingDelete
+                    ? isSeries
+                      ? "กดอีกครั้งเพื่อยืนยันลบทั้งชุด"
+                      : "กดอีกครั้งเพื่อยืนยันการลบ"
+                    : isSeries
+                      ? "ลบทั้งชุด"
+                      : initialActivity?.recurringEventId
+                        ? "ลบครั้งนี้"
+                        : "ลบกิจกรรม"}
+                </button>
+                {confirmingDelete && (
+                  <button
+                    type="button"
+                    className="aah-ghost aah-btn-sm"
+                    onClick={() => setConfirmingDelete(false)}
+                    disabled={saving || switchingToSeries}
+                  >
+                    ไม่ลบ
+                  </button>
+                )}
+              </div>
+            )}
+            <div className="aah-dfoot-right">
+              <button type="button" className="aah-ghost" onClick={onClose} disabled={saving || switchingToSeries}>
+                ยกเลิก
+              </button>
+              <button
+                type="submit"
+                form="activity-hybrid-form"
+                className="aah-primary"
+                disabled={saving || switchingToSeries}
+              >
+                {saving
+                  ? "กำลังบันทึก…"
+                  : isSeries && isEditing
+                    ? "บันทึกการแก้ไขทั้งชุด"
+                    : isEditing
+                      ? "บันทึกการแก้ไข"
+                      : "บันทึกลง Google Calendar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {categoryDropdownOpen && categoryMenuPos && (
+        <div
+          ref={categoryMenuRef}
+          className="aah-menu"
+          role="listbox"
+          aria-label="รายการหมวดหมู่"
+          style={{
+            left: `${categoryMenuPos.left}px`,
+            top: categoryMenuPos.top !== undefined ? `${categoryMenuPos.top}px` : "auto",
+            bottom: categoryMenuPos.bottom !== undefined ? `${categoryMenuPos.bottom}px` : "auto",
+            minWidth: `${categoryMenuPos.minWidth}px`,
+            maxHeight: `${categoryMenuPos.maxHeight}px`
+          }}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div
+            className={`aah-opt${categoryId === "" ? " is-active" : ""}`}
+            role="option"
+            aria-selected={categoryId === ""}
+            onClick={() => {
+              setCategoryId("");
+              setCategoryDropdownOpen(false);
+            }}
+          >
+            <span className="aah-dot" style={{ background: "#cbd5e1" }} />
+            <span className="aah-opt-name">ไม่ระบุ</span>
+          </div>
+
+          {categories.map((cat) => {
+            const isConfirming = confirmDeleteCategoryId === cat.id;
+            return (
+              <div
+                className={`aah-opt${categoryId === cat.id ? " is-active" : ""}`}
+                key={cat.id}
+                role="option"
+                aria-selected={categoryId === cat.id}
+                onClick={() => {
+                  setCategoryId(cat.id);
+                  setCategoryDropdownOpen(false);
+                  setConfirmDeleteCategoryId(null);
+                }}
+              >
+                {onUpdateCategoryColor ? (
+                  <input
+                    type="color"
+                    className="aah-color-input"
+                    value={cat.color}
+                    aria-label={`เปลี่ยนสีหมวดหมู่ ${cat.name}`}
+                    title="เปลี่ยนสีหมวดหมู่"
+                    onClick={(event) => event.stopPropagation()}
+                    onChange={(event) => handleUpdateColor(cat.id, event.target.value)}
+                  />
+                ) : (
+                  <span className="aah-dot" style={{ background: cat.color }} />
+                )}
+                <span className="aah-opt-name">{cat.name}</span>
+                {onDeleteCategory && (
+                  <button
+                    type="button"
+                    className={`aah-del${isConfirming ? " is-confirm" : ""}`}
+                    disabled={deletingCategoryId === cat.id}
+                    aria-label={isConfirming ? `ยืนยันลบหมวดหมู่ ${cat.name}` : `ลบหมวดหมู่ ${cat.name}`}
+                    title={isConfirming ? "กดอีกครั้งเพื่อยืนยันการลบ" : `ลบหมวดหมู่ "${cat.name}"`}
+                    onClick={(event) => handleDeleteCategoryClick(event, cat)}
+                  >
+                    {deletingCategoryId === cat.id ? "…" : isConfirming ? "ลบ?" : "🗑"}
+                  </button>
+                )}
+              </div>
+            );
+          })}
+
+          {onCreateCategory && (
+            <button
+              type="button"
+              className="aah-opt aah-opt-create"
+              onClick={() => {
+                setCreatingCategory(true);
+                setCategoryError(null);
+                setCategoryDropdownOpen(false);
+              }}
+            >
+              + สร้างหมวดหมู่ใหม่
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 

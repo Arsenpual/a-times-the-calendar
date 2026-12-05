@@ -55,6 +55,7 @@ export default function ActivityDayView({
   onOpenContextMenu,
   onShowWarning,
   archive = null,
+  linkVault = null,
   savingStagedDuplicateIds = null,
   onSaveStagedDuplicate = null,
   onDiscardStagedDuplicate = null
@@ -85,16 +86,15 @@ export default function ActivityDayView({
     onSelectDay?.(fromDayTabKey(key));
   };
   const handleCloseDayTab = (key) => {
-    setOpenTabKeys((current) => {
-      if (current.length <= 1) return current;
-      const idx = current.indexOf(key);
-      const next = current.filter((item) => item !== key);
-      if (key === activeTabKey) {
-        const fallbackKey = next[Math.min(idx, next.length - 1)] || next[0];
-        if (fallbackKey) onSelectDay?.(fromDayTabKey(fallbackKey));
-      }
-      return next;
-    });
+    if (openTabKeys.length <= 1) return;
+    const idx = openTabKeys.indexOf(key);
+    const next = openTabKeys.filter((item) => item !== key);
+    if (next.length === openTabKeys.length) return;
+    setOpenTabKeys(next);
+    if (key === activeTabKey) {
+      const fallbackKey = next[Math.min(idx, next.length - 1)] || next[0];
+      if (fallbackKey) onSelectDay?.(fromDayTabKey(fallbackKey));
+    }
   };
   const [isArchiveOpen, setIsArchiveOpen] = useState(true);
   const [archiveWidth, setArchiveWidth] = useState(DEFAULT_ARCHIVE_WIDTH);
@@ -619,10 +619,10 @@ export default function ActivityDayView({
               aria-expanded={isArchiveOpen}
               aria-controls="activity-day-view-archive-panel"
               onClick={() => setIsArchiveOpen((open) => !open)}
-              title={isArchiveOpen ? "ซ่อนคลังกิจกรรม" : "เปิดคลังกิจกรรมข้างตารางเวลา"}
+              title={isArchiveOpen ? "ซ่อนคลัง" : "เปิดคลังข้างตารางเวลา"}
             >
-              <span>คลังกิจกรรม</span>
-              <span className="activity-day-view-archive-badge">{archive.items.length}</span>
+              <span>คลัง</span>
+              <span className="activity-day-view-archive-badge">{archive.items.length + (linkVault?.items?.length || 0)}</span>
             </button>
           )}
           <button
@@ -944,6 +944,7 @@ export default function ActivityDayView({
             bodyRef={bodyRef}
             minMainWidth={typeof window !== "undefined" && window.innerWidth <= 1180 ? 484 : 516}
             archive={archive}
+            linkVault={linkVault}
             itemsOverride={visibleArchiveItems}
             categories={categories}
             language={language}

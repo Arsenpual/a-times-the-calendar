@@ -1,272 +1,646 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { isSameDay, toDateInputValue } from "../../../shared/lib/date-utils.js";
 import {
   ACTIVITY_SERIES_WARN_LIMIT,
   formatActivityDuration,
-  formatActivityTimeLabel
+  formatActivityTimeLabel,
+  shouldWarnBeforeSeriesAction
 } from "../lib/activity-popup-logic.js";
-import {
-  ACTIVITY_POPUP_ACTION_GROUPS,
-  createActivityPopupActions,
-  groupActivityPopupActions
-} from "../lib/activity-popup-actions.js";
 
-export function ActivityPopupHeader({ activity, start, end, displayColor, locked, isRecurring, tags, onClose }) {
+const THAI_WEEKDAYS = ["จ", "อ", "พ", "พฤ", "ศ", "ส", "อา"];
+const THAI_MONTHS_SHORT = [
+  "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
+  "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."
+];
+
+function getWeekDaysForDate(anchorDate) {
+  const base = new Date(anchorDate.getFullYear(), anchorDate.getMonth(), anchorDate.getDate());
+  const jsDay = base.getDay(); // 0=Sun..6=Sat
+  const mondayOffset = jsDay === 0 ? -6 : 1 - jsDay;
+  const monday = new Date(base);
+  monday.setDate(base.getDate() + mondayOffset);
+  return Array.from({ length: 7 }, (_, index) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + index);
+    return {
+      date: d,
+      dateStr: toDateInputValue(d),
+      weekdayLabel: THAI_WEEKDAYS[index],
+      dayNumber: d.getDate()
+    };
+  });
+}
+
+function formatThaiShortDate(date) {
+  const jsDay = date.getDay();
+  const wd = THAI_WEEKDAYS[jsDay === 0 ? 6 : jsDay - 1];
+  return `${wd}. ${date.getDate()} ${THAI_MONTHS_SHORT[date.getMonth()]}`;
+}
+
+export function ActivityPopupHeader({
+  effectiveTitle,
+  start,
+  end,
+  isAllDay,
+  effectiveColor,
+  locked,
+  isReadOnly,
+  isRecurring,
+  seriesCount,
+  tags,
+  busy,
+  editField,
+  setEditField,
+  catBtnRef,
+  catMenuRef,
+  catMenuPos,
+  setCatMenuPos,
+  computeCategoryMenuPos,
+  categories,
+  categoryId,
+  canEditCategory,
+  canEditTitle,
+  canEditTime,
+  canEditTags,
+  draftTitle,
+  setDraftTitle,
+  draftStartTime,
+  setDraftStartTime,
+  draftEndTime,
+  setDraftEndTime,
+  tagText,
+  setTagText,
+  onAssignCategory,
+  onCommitTitle,
+  onCommitTime,
+  onAddTag,
+  onRemoveTag,
+  onClose
+}) {
+  const isOvernight = !isAllDay && !isSameDay(start, end);
+
   return (
-    <div className="popup-header">
-      <span className="popup-color-dot" style={{ background: displayColor }} />
-      <div className="popup-header-text">
-        <p className="popup-title">{activity.summary || "(ไม่มีชื่อ)"}</p>
-        <p className="popup-subtitle">
-          {formatActivityTimeLabel(start)} – {formatActivityTimeLabel(end)} · {formatActivityDuration(start, end)}
-          {locked && <span className="popup-lock-chip">🔒 ล็อกอยู่</span>}
-          {isRecurring && <span className="popup-recurring-chip">🔁 ซ้ำ</span>}
-        </p>
-        {tags?.length > 0 && (
-          <span className="activity-tag-row">
-            {tags.map((tag) => <span key={tag} className="activity-tag-chip">#{tag}</span>)}
-          </span>
+    <div className="aap-head">
+      <div className="aap-toprow">
+        <div className="aap-badges">
+          {locked && <span className="aap-badge aap-badge--lock">🔒 ล็อกอยู่</span>}
+          {isRecurring && (
+            <span className="aap-badge">
+              🔁 ซ้ำ{seriesCount != null ? ` ${seriesCount} ครั้ง` : ""}
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          className="aap-close"
+          onClick={onClose}
+          aria-label="ปิด"
+          title="ปิด"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div className="aap-titlerow">
+        <button
+          ref={catBtnRef}
+          type="button"
+          className="aap-dotbtn"
+          data-nav=""
+          disabled={!canEditCategory || busy}
+          onClick={() => {
+            setEditField((current) => {
+              const next = current === "cat" ? null : "cat";
+              if (next === "cat") setCatMenuPos(computeCategoryMenuPos(catBtnRef.current));
+              return next;
+            });
+          }}
+          aria-label="เปลี่ยนหมวดหมู่"
+          aria-haspopup="listbox"
+          aria-expanded={editField === "cat"}
+          title={canEditCategory ? "เปลี่ยนหมวดหมู่" : "หมวดหมู่"}
+        >
+          <span className="aap-dot" style={{ background: effectiveColor }} />
+          {canEditCategory && <span className="aap-dotcaret" aria-hidden="true">▾</span>}
+        </button>
+
+        {editField === "cat" && catMenuPos && (
+          <div
+            ref={catMenuRef}
+            className="aap-menu"
+            role="listbox"
+            aria-label="เลือกหมวดหมู่"
+            style={{
+              left: `${catMenuPos.left}px`,
+              top: catMenuPos.top !== undefined ? `${catMenuPos.top}px` : "auto",
+              bottom: catMenuPos.bottom !== undefined ? `${catMenuPos.bottom}px` : "auto",
+              minWidth: `${catMenuPos.minWidth}px`,
+              maxHeight: `${catMenuPos.maxHeight}px`
+            }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              className={`aap-opt${!categoryId ? " is-active" : ""}`}
+              role="option"
+              aria-selected={!categoryId}
+              onClick={() => onAssignCategory(null)}
+            >
+              <span className="aap-dot" style={{ background: "#cbd5e1" }} />
+              <span className="aap-opt-name">ไม่ระบุ</span>
+              {!categoryId && <span className="aap-opt-check">✓</span>}
+            </button>
+            {categories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                className={`aap-opt${cat.id === categoryId ? " is-active" : ""}`}
+                role="option"
+                aria-selected={cat.id === categoryId}
+                onClick={() => onAssignCategory(cat.id)}
+              >
+                <span className="aap-dot" style={{ background: cat.color }} />
+                <span className="aap-opt-name">{cat.name}</span>
+                {cat.id === categoryId && <span className="aap-opt-check">✓</span>}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {editField === "title" && canEditTitle ? (
+          <input
+            className="aap-titlein"
+            type="text"
+            autoFocus
+            value={draftTitle}
+            onChange={(event) => setDraftTitle(event.target.value)}
+            onBlur={onCommitTitle}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                event.currentTarget.blur();
+              } else if (event.key === "Escape") {
+                event.stopPropagation();
+                setDraftTitle(effectiveTitle);
+                setEditField(null);
+              }
+            }}
+          />
+        ) : (
+          <button
+            type="button"
+            className="aap-title"
+            data-nav=""
+            disabled={!canEditTitle || busy}
+            onClick={() => {
+              if (!canEditTitle) return;
+              setDraftTitle(effectiveTitle === "(ไม่มีชื่อ)" ? "" : effectiveTitle);
+              setEditField("title");
+            }}
+            title={canEditTitle ? "คลิกเพื่อแก้ไขชื่อกิจกรรม" : effectiveTitle}
+          >
+            {effectiveTitle}
+          </button>
         )}
       </div>
-      <button type="button" className="popup-close" onClick={onClose} aria-label="ปิด">✕</button>
+
+      <div className="aap-time">
+        {editField === "time" && canEditTime ? (
+          <>
+            <input
+              className="aap-in"
+              type="time"
+              autoFocus
+              aria-label="เวลาเริ่ม"
+              value={draftStartTime}
+              onChange={(event) => setDraftStartTime(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  onCommitTime();
+                }
+              }}
+            />
+            <span>–</span>
+            <input
+              className="aap-in"
+              type="time"
+              aria-label="เวลาสิ้นสุด"
+              value={draftEndTime}
+              onChange={(event) => setDraftEndTime(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  onCommitTime();
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="aap-time-ok"
+              onClick={onCommitTime}
+              aria-label="บันทึกเวลา"
+              title="บันทึกเวลา"
+            >
+              ✓
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="aap-timebtn"
+              data-nav=""
+              disabled={!canEditTime || busy}
+              onClick={() => canEditTime && setEditField("time")}
+              title={canEditTime ? "คลิกเพื่อปรับเวลา" : undefined}
+            >
+              {formatThaiShortDate(start)} · {isAllDay
+                ? "ตลอดวัน"
+                : `${formatActivityTimeLabel(start)}–${formatActivityTimeLabel(end)}`}
+            </button>
+            {!isAllDay && (
+              <span className="aap-dur">
+                {formatActivityDuration(start, end)}
+                {isOvernight ? " · จบวันถัดไป" : ""}
+              </span>
+            )}
+          </>
+        )}
+      </div>
+
+      {(tags.length > 0 || canEditTags) && (
+        <div className="aap-tags">
+          {tags.map((tag) => (
+            <span className="aap-tag" key={tag}>
+              #{tag}
+              {canEditTags && !isReadOnly && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onRemoveTag(tag)}
+                  aria-label={`ลบแท็ก ${tag}`}
+                >
+                  ✕
+                </button>
+              )}
+            </span>
+          ))}
+          {canEditTags && !isReadOnly && tags.length < 20 && (
+            <input
+              className="aap-taginput"
+              type="text"
+              placeholder="+ แท็ก"
+              value={tagText}
+              disabled={busy}
+              onChange={(event) => setTagText(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  onAddTag();
+                }
+              }}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
-export function ActivityPopupModePanels({
-  mode,
-  pendingAction,
+export function ActivityPopupRecurringScope({
+  scope,
+  setScope,
   seriesCount,
-  seriesCountLoading,
-  actionError,
-  busyAction,
-  isRecurring,
-  moveDate,
-  setMoveDate,
-  setMode,
-  setPendingAction,
-  handleActionThisOnly,
-  handleActionSeries,
-  handleOverrideLimitAndProceed,
-  handleConfirmDelete,
-  handleConfirmDeleteSeries,
-  handleConfirmMove
+  seriesCountLoading
 }) {
-  if (mode === "recurring-action") {
-    return (
-      <div className="popup-recurring-choice">
-        <p className="popup-recurring-choice-title">
-          {pendingAction === "delete" ? "ลบกิจกรรมที่ทำซ้ำนี้" : "แก้ไขกิจกรรมที่ทำซ้ำนี้"}
-        </p>
-        <p className="popup-recurring-choice-sub">
-          {seriesCountLoading
-            ? "กำลังตรวจสอบชุดกิจกรรม..."
-            : seriesCount !== null
-              ? `ชุดนี้มีทั้งหมด ${seriesCount} ครั้ง`
-              : "ต้องการ" + (pendingAction === "delete" ? "ลบ" : "แก้ไข") + "แบบไหน?"}
-        </p>
-        {actionError && <p className="popup-action-error">{actionError}</p>}
-        <div className="popup-recurring-choice-btns">
-          <button type="button" className="popup-btn" onClick={handleActionThisOnly} disabled={seriesCountLoading}>แค่ครั้งนี้</button>
-          <button
-            type="button"
-            className={`popup-btn ${pendingAction === "delete" ? "danger" : "primary"}`}
-            onClick={handleActionSeries}
-            disabled={seriesCountLoading}
-          >
-            ทั้งชุด ({seriesCountLoading ? "..." : seriesCount ?? "?"} ครั้ง)
-          </button>
-        </div>
-        <button type="button" className="popup-btn-text" onClick={() => { setPendingAction(null); setMode("menu"); }}>ยกเลิก</button>
-      </div>
-    );
-  }
-
-  if (mode === "series-limit-warning") {
-    return (
-      <div className="popup-confirm-delete">
-        <p>
-          {seriesCount === null
-            ? <>⚠ ไม่สามารถตรวจสอบจำนวนครั้งของชุดนี้ได้ — อาจมีมากกว่า {ACTIVITY_SERIES_WARN_LIMIT} ครั้ง</>
-            : <>⚠ ชุดนี้มีถึง <b>{seriesCount} ครั้ง</b> (เกินขีดจำกัดแนะนำที่ {ACTIVITY_SERIES_WARN_LIMIT} ครั้ง)</>}
-          {" "}— การ{pendingAction === "delete" ? "ลบ" : "แก้ไข"}ทั้งชุดจะ
-          {pendingAction === "delete" ? "ลบกิจกรรมทั้งหมดออกจาก Google Calendar ทันทีและ" : "ใช้เวลานานและ"}
-          <b> กู้คืนไม่ได้</b>
-        </p>
-        {actionError && <p className="popup-action-error">{actionError}</p>}
-        <div className="popup-footer-row">
-          <button type="button" className="popup-btn" onClick={() => setMode("recurring-action")} disabled={busyAction != null}>กลับ</button>
-          <button type="button" className="popup-btn danger-solid" onClick={handleOverrideLimitAndProceed} disabled={busyAction != null}>ดำเนินการต่อ</button>
-        </div>
-      </div>
-    );
-  }
-
-  if (mode === "confirm-delete") {
-    return (
-      <div className="popup-confirm-delete">
-        <p>ลบกิจกรรม<b>ครั้งนี้</b>ใช่ไหม? การลบจะ sync กลับไปที่ Google Calendar ทันทีและ<b> กู้คืนไม่ได้</b></p>
-        {actionError && <p className="popup-action-error">{actionError}</p>}
-        <div className="popup-footer-row">
-          <button type="button" className="popup-btn" onClick={() => setMode(isRecurring ? "recurring-action" : "menu")} disabled={busyAction === "delete"}>ยกเลิก</button>
-          <button type="button" className="popup-btn danger-solid" onClick={handleConfirmDelete} disabled={busyAction === "delete"}>
-            {busyAction === "delete" ? "กำลังลบ..." : "ลบครั้งนี้"}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (mode === "confirm-delete-series") {
-    return (
-      <div className="popup-confirm-delete">
-        <p>ลบกิจกรรมที่ทำซ้ำนี้<b>ทั้งหมด {seriesCount != null ? `(${seriesCount} ครั้ง)` : ""}</b>{" "}ใช่ไหม? การลบจะ sync กลับไปที่ Google Calendar ทันทีและ<b> กู้คืนไม่ได้</b></p>
-        {actionError && <p className="popup-action-error">{actionError}</p>}
-        <div className="popup-footer-row">
-          <button type="button" className="popup-btn" onClick={() => setMode("recurring-action")} disabled={busyAction === "delete-series"}>ยกเลิก</button>
-          <button type="button" className="popup-btn danger-solid" onClick={handleConfirmDeleteSeries} disabled={busyAction === "delete-series"}>
-            {busyAction === "delete-series" ? "กำลังลบทั้งชุด..." : "ลบทั้งชุด"}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (mode === "move-day") {
-    return (
-      <div className="popup-move-day">
-        <label className="popup-field">
-          <span className="popup-field-label">ย้ายไปวันที่</span>
-          <input type="date" className="popup-select" value={moveDate} onChange={(event) => setMoveDate(event.target.value)} />
-        </label>
-        {actionError && <p className="popup-action-error">{actionError}</p>}
-        <div className="popup-footer-row">
-          <button type="button" className="popup-btn" onClick={() => setMode("menu")} disabled={busyAction === "move"}>ยกเลิก</button>
-          <button type="button" className="popup-btn primary" onClick={handleConfirmMove} disabled={busyAction === "move"}>
-            {busyAction === "move" ? "กำลังย้าย..." : "ยืนยันย้ายวัน"}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  return null;
-}
-
-export function ActivityPopupMenu({
-  activity,
-  locked,
-  isRecurring,
-  restrictedToLock,
-  busyAction,
-  lockFeedback,
-  actionError,
-  categories,
-  categoryId,
-  selectedCategory,
-  onAssignCategory,
-  onClose,
-  onEditActivity,
-  onSelectSeriesDrag,
-  handleArchive,
-  handleDuplicate,
-  handleMoveToNextDay,
-  handleOpenInGoogle,
-  handleToggleLock,
-  initiateRecurringAction,
-  setMode
-}) {
-  const [showMoreActions, setShowMoreActions] = useState(false);
-  const actions = useMemo(() => createActivityPopupActions({
-    activity,
-    locked,
-    isRecurring,
-    restrictedToLock,
-    busyAction,
-    lockFeedback,
-    handlers: {
-      edit: () => {
-        if (isRecurring) initiateRecurringAction("edit");
-        else { onClose?.(); onEditActivity?.(); }
-      },
-      moveDay: () => setMode("move-day"),
-      duplicate: handleDuplicate,
-      selectSeries: () => { onSelectSeriesDrag?.(); onClose?.(); },
-      moveNextDay: handleMoveToNextDay,
-      openGoogle: handleOpenInGoogle,
-      toggleLock: handleToggleLock,
-      archive: handleArchive,
-      delete: () => isRecurring ? initiateRecurringAction("delete") : setMode("confirm-delete")
-    }
-  }), [activity, locked, isRecurring, restrictedToLock, busyAction, lockFeedback, initiateRecurringAction, onClose, onEditActivity, onSelectSeriesDrag, setMode, handleDuplicate, handleMoveToNextDay, handleOpenInGoogle, handleToggleLock, handleArchive]);
-  const groupedActions = useMemo(() => groupActivityPopupActions(actions), [actions]);
-  const secondaryCount = groupedActions.manage.length + groupedActions.danger.length;
-
-  useEffect(() => {
-    if (restrictedToLock || locked) setShowMoreActions(false);
-  }, [restrictedToLock, locked]);
-
-  const renderAction = (action) => (
-    <button
-      key={action.id}
-      type="button"
-      className={`quick-btn${action.group === "danger" ? " danger" : ""}`}
-      onClick={action.execute}
-      disabled={action.disabled}
-      title={action.title}
-      data-action-id={action.id}
-    >
-      <span className={`quick-btn-icon${action.id.includes("lock") && lockFeedback ? " is-lock-feedback" : ""}`}>{action.icon}</span>
-      <span className="quick-btn-label">{action.label}</span>
-    </button>
-  );
-
   return (
-    <>
-      <div className="popup-action-group" aria-label={ACTIVITY_POPUP_ACTION_GROUPS.frequent.label}>
-        <span className="popup-action-group-label">{locked ? "คำสั่งที่ใช้ได้" : ACTIVITY_POPUP_ACTION_GROUPS.frequent.label}</span>
-        <div className="popup-quick-actions">{groupedActions.frequent.map(renderAction)}</div>
-      </div>
-
-      {busyAction && <p className="popup-action-progress" role="status">กำลังดำเนินการ กรุณารอสักครู่…</p>}
-      {actionError && <p className="popup-action-error popup-action-error-menu">{actionError}</p>}
-      {locked && <p className="popup-locked-note">🔒 กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนเพื่อใช้คำสั่งอื่น</p>}
-
-      {!restrictedToLock && secondaryCount > 0 && (
+    <div className="aap-scope">
+      <div className="aap-seg" role="group" aria-label="ขอบเขตการจัดการกิจกรรมซ้ำ">
         <button
           type="button"
-          className="popup-more-actions-toggle"
-          onClick={() => setShowMoreActions((current) => !current)}
-          aria-expanded={showMoreActions}
+          data-nav=""
+          className={scope === "this" ? "on" : ""}
+          onClick={() => setScope("this")}
         >
-          <span>เพิ่มเติม</span><small>{secondaryCount} คำสั่ง</small><b aria-hidden="true">{showMoreActions ? "⌃" : "⌄"}</b>
+          แค่ครั้งนี้
         </button>
+        <button
+          type="button"
+          data-nav=""
+          className={scope === "all" ? "on" : ""}
+          onClick={() => setScope("all")}
+        >
+          ทั้งชุด{seriesCountLoading ? "…" : seriesCount != null ? ` (${seriesCount})` : ""}
+        </button>
+      </div>
+    </div>
+  );
+}
 
-      )}
+export function ActivityPopupPrimaryTier({
+  start,
+  locked,
+  busy,
+  applyToAll = false,
+  weekOpen,
+  setWeekOpen,
+  moveDate,
+  setMoveDate,
+  onEdit,
+  onDuplicate,
+  onMoveToNextDay,
+  onMoveToDate
+}) {
+  const weekDays = useMemo(() => getWeekDaysForDate(start), [start]);
+  const currentDateStr = toDateInputValue(start);
 
-      {showMoreActions && (
-        <div className="popup-secondary-actions">
-          {groupedActions.manage.length > 0 && <section className="popup-action-group" aria-label={ACTIVITY_POPUP_ACTION_GROUPS.manage.label}>
-            <span className="popup-action-group-label">{ACTIVITY_POPUP_ACTION_GROUPS.manage.label}</span>
-            <div className="popup-quick-actions">{groupedActions.manage.map(renderAction)}</div>
-          </section>}
-          <div className="popup-body">
-            <label className="popup-field">
-              <span className="popup-field-label">หมวดหมู่</span>
-              <div className="popup-field-row">
-                {selectedCategory && <span className="popup-category-swatch" style={{ background: selectedCategory.color }} title={selectedCategory.name} />}
-                <select className="popup-select" value={categoryId || ""} onChange={(event) => onAssignCategory?.(event.target.value || null)} disabled={locked || busyAction !== null}>
-                  <option value="">ไม่ระบุ</option>
-                  {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-                </select>
-              </div>
-            </label>
+  return (
+    <div className="aap-tier">
+      <div className="aap-icons aap-icons--4">
+        <button
+          type="button"
+          className="aap-act"
+          data-nav=""
+          disabled={locked || busy}
+          onClick={onEdit}
+          title={locked ? "ปลดล็อกก่อนแก้ไข" : applyToAll ? "เปิดหน้าต่างแก้ไขกิจกรรมทั้งชุด" : "เปิดหน้าต่างแก้ไขเต็ม"}
+        >
+          <span className="aap-act-icon">✎</span>
+          <span>{applyToAll ? "แก้ไขทั้งชุด" : "แก้ไข"}</span>
+        </button>
+        <button
+          type="button"
+          className={`aap-act${weekOpen ? " aap-act--on" : ""}`}
+          data-nav=""
+          disabled={locked || busy}
+          onClick={() => setWeekOpen((open) => !open)}
+          aria-expanded={weekOpen}
+          title={locked ? "ปลดล็อกก่อนย้ายวัน" : applyToAll ? "เลื่อนวันของกิจกรรมทั้งชุด" : "เลือกวันปลายทาง"}
+        >
+          <span className="aap-act-icon">📅</span>
+          <span>{applyToAll ? "ย้ายทั้งชุด" : "ย้ายวัน"}</span>
+        </button>
+        <button
+          type="button"
+          className="aap-act"
+          data-nav=""
+          disabled={locked || busy}
+          onClick={onDuplicate}
+          title={locked ? "ปลดล็อกก่อนทำสำเนา" : "ทำสำเนากิจกรรมนี้"}
+        >
+          <span className="aap-act-icon">⧉</span>
+          <span>สำเนา</span>
+        </button>
+        <button
+          type="button"
+          className="aap-act"
+          data-nav=""
+          disabled={locked || busy}
+          onClick={onMoveToNextDay}
+          title={locked ? "ปลดล็อกก่อนย้ายวัน" : applyToAll ? "เลื่อนทั้งชุดไปข้างหน้า 1 วัน" : "เลื่อนไปวันพรุ่งนี้"}
+        >
+          <span className="aap-act-icon">→</span>
+          <span>{applyToAll ? "+1 วันชุด" : "พรุ่งนี้"}</span>
+        </button>
+      </div>
+
+      {weekOpen && !locked && (
+        <div className="aap-week-wrap">
+          <div className="aap-week" role="group" aria-label="เลือกวันในสัปดาห์นี้">
+            {weekDays.map((day) => {
+              const isCurrent = day.dateStr === currentDateStr;
+              return (
+                <button
+                  key={day.dateStr}
+                  type="button"
+                  data-nav=""
+                  disabled={busy || isCurrent}
+                  className={`aap-wk${isCurrent ? " cur" : ""}`}
+                  onClick={() => onMoveToDate(day.dateStr)}
+                  title={isCurrent ? "วันปัจจุบันของกิจกรรม" : `ย้ายไปวันที่ ${day.dateStr}`}
+                >
+                  <span>{day.weekdayLabel}</span>
+                  <i />
+                  <span>{day.dayNumber}</span>
+                </button>
+              );
+            })}
           </div>
-          {groupedActions.danger.length > 0 && <section className="popup-action-group popup-action-group--danger" aria-label={ACTIVITY_POPUP_ACTION_GROUPS.danger.label}>
-            <span className="popup-action-group-label">{ACTIVITY_POPUP_ACTION_GROUPS.danger.label}</span>
-            <div className="popup-quick-actions">{groupedActions.danger.map(renderAction)}</div>
-          </section>}
+          <div className="aap-week-custom">
+            <input
+              type="date"
+              className="aap-in aap-week-date"
+              aria-label="เลือกวันอื่น"
+              value={moveDate}
+              disabled={busy}
+              onChange={(event) => setMoveDate(event.target.value)}
+            />
+            <button
+              type="button"
+              className="aap-week-go"
+              disabled={busy || !moveDate || moveDate === currentDateStr}
+              onClick={() => onMoveToDate(moveDate)}
+            >
+              ย้าย
+            </button>
+          </div>
         </div>
       )}
-    </>
+    </div>
+  );
+}
+
+export function ActivityPopupManagementTier({
+  locked,
+  restrictedToLock,
+  busy,
+  lockFeedback,
+  isRecurring,
+  hasSafeGoogleLink,
+  googleLink,
+  onToggleLock,
+  onArchive,
+  onSelectSeriesDrag
+}) {
+  if (restrictedToLock) {
+    return (
+      <div className="aap-tier">
+        <div className="aap-icons aap-icons--1">
+          <button
+            type="button"
+            className={`aap-act${locked ? " aap-act--unlock" : ""}`}
+            data-nav=""
+            disabled={busy}
+            onClick={onToggleLock}
+          >
+            <span className={`aap-act-icon${lockFeedback ? " is-lock-feedback" : ""}`}>
+              {lockFeedback || (locked ? "🔓" : "🔒")}
+            </span>
+            <span>{locked ? "ปลดล็อก" : "ล็อก"}</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const showSelectSeries = isRecurring && Boolean(onSelectSeriesDrag);
+
+  return (
+    <div className="aap-tier">
+      <div className={`aap-icons ${showSelectSeries ? "aap-icons--4" : "aap-icons--3"}`}>
+        <button
+          type="button"
+          className={`aap-act${locked ? " aap-act--unlock" : ""}`}
+          data-nav=""
+          disabled={busy}
+          onClick={onToggleLock}
+          title={locked ? "ปลดล็อกกิจกรรม" : "ล็อกกิจกรรมเพื่อป้องกันการแก้ไข"}
+        >
+          <span className={`aap-act-icon${lockFeedback ? " is-lock-feedback" : ""}`}>
+            {lockFeedback || (locked ? "🔓" : "🔒")}
+          </span>
+          <span>{locked ? "ปลดล็อก" : "ล็อก"}</span>
+        </button>
+
+        <button
+          type="button"
+          className="aap-act"
+          data-nav=""
+          disabled={locked || busy || !onArchive}
+          onClick={onArchive || undefined}
+          title={locked ? "ปลดล็อกก่อนเก็บเข้าคลัง" : "เก็บสำเนาไว้ในคลังกิจกรรม"}
+        >
+          <span className="aap-act-icon">🗄</span>
+          <span>เก็บเข้าคลัง</span>
+        </button>
+
+        {hasSafeGoogleLink ? (
+          <a
+            href={googleLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="aap-act aap-act--link"
+            data-nav=""
+            title="เปิดกิจกรรมนี้ใน Google Calendar"
+          >
+            <span className="aap-act-icon">↗</span>
+            <span>เปิดใน GCal</span>
+          </a>
+        ) : (
+          <button
+            type="button"
+            className="aap-act"
+            data-nav=""
+            disabled
+            title="กิจกรรมนี้ไม่มีลิงก์ Google Calendar"
+          >
+            <span className="aap-act-icon">↗</span>
+            <span>เปิดใน GCal</span>
+          </button>
+        )}
+
+        {showSelectSeries && (
+          <button
+            type="button"
+            className="aap-act"
+            data-nav=""
+            disabled={busy}
+            onClick={onSelectSeriesDrag}
+            title="เปิดโหมดเลือกหลายรายการ"
+          >
+            <span className="aap-act-icon">✓</span>
+            <span>เลือกรายการ</span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function ActivityPopupDangerZone({
+  locked,
+  busy,
+  applyToAll,
+  seriesCount,
+  onDelete
+}) {
+  const [holding, setHolding] = useState(false);
+  const [armed, setArmed] = useState(false);
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    setArmed(false);
+    setHolding(false);
+    clearTimeout(timerRef.current);
+  }, [applyToAll, locked]);
+
+  useEffect(() => () => clearTimeout(timerRef.current), []);
+
+  const startHold = () => {
+    if (locked || busy) return;
+    setArmed(false);
+    setHolding(true);
+    clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      setHolding(false);
+      onDelete();
+    }, 700);
+  };
+
+  const cancelHold = () => {
+    clearTimeout(timerRef.current);
+    setHolding(false);
+  };
+
+  const handleKeyDown = (event) => {
+    if (locked || busy) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      if (armed) {
+        setArmed(false);
+        onDelete();
+      } else {
+        setArmed(true);
+      }
+    }
+  };
+
+  const showSeriesWarning = applyToAll && shouldWarnBeforeSeriesAction(seriesCount);
+
+  return (
+    <div className="aap-tier aap-tier--danger">
+      {showSeriesWarning && (
+        <div className="aap-note aap-note--inline">
+          ⚠ {seriesCount != null
+            ? `ชุดนี้มี ${seriesCount} ครั้ง การลบจะซิงก์ไปลบใน Google Calendar ทั้งหมด`
+            : `ชุดนี้อาจมีมากกว่า ${ACTIVITY_SERIES_WARN_LIMIT} ครั้ง การลบจะซิงก์ไปลบใน Google Calendar ทั้งหมด`}
+        </div>
+      )}
+      <button
+        type="button"
+        className={`aap-del${holding ? " hold" : ""}`}
+        data-nav=""
+        disabled={locked || busy}
+        onPointerDown={startHold}
+        onPointerUp={cancelHold}
+        onPointerLeave={cancelHold}
+        onPointerCancel={cancelHold}
+        onKeyDown={handleKeyDown}
+        onBlur={() => setArmed(false)}
+      >
+        <i className="aap-fill" aria-hidden="true" />
+        <span>
+          🗑 {armed
+            ? "กด Enter อีกครั้งเพื่อลบ"
+            : applyToAll
+              ? `ลบทั้งชุด${seriesCount != null ? ` ${seriesCount} ครั้ง` : ""}`
+              : "ลบกิจกรรม"}
+        </span>
+      </button>
+      {!locked && (
+        <div className="aap-tiny">กดค้างเพื่อลบ หรือกด Enter สองครั้ง</div>
+      )}
+    </div>
   );
 }

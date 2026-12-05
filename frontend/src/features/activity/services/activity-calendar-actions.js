@@ -1,4 +1,5 @@
 import { applyTimeDraft } from "../lib/planner-time-draft.js";
+import { activityDate, toDateInputValue } from "../../../shared/lib/date-utils.js";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
 import {
   detectScheduleConstraintViolation,
@@ -12,6 +13,14 @@ import {
   nextActivityCopySummary,
   overlapEntriesFromActivities
 } from "../lib/activity-mutation-logic.js";
+import {
+  buildRRule,
+  isRuleEditable,
+  MAX_REPEAT_OCCURRENCES,
+  parseRRule,
+  RRULE_WEEKDAYS
+} from "../lib/rrule-utils.js";
+import { activityDatePlusDays, normalizeActivityRepeatState } from "../lib/activity-modal-logic.js";
 
 export function createActivityCalendarActions({
   calendarAccessToken,
@@ -103,7 +112,7 @@ export function createActivityCalendarActions({
         try {
           await setActivitySheets(normalizedId, cleanSheets);
         } catch (error) {
-          setError(`บันทึกไฟล์แนบ Google Sheet ไม่สำเร็จ: ${error.message}`);
+          setError(`บันทึกลิ้งค์แนบไม่สำเร็จ: ${error.message}`);
         }
       }
     }
@@ -189,6 +198,14 @@ export function createActivityCalendarActions({
             return next;
           });
           await setActivityTags(oldNormalizedId, []).catch(() => {});
+        }
+        if (activitySheetMap?.[oldNormalizedId]?.length && typeof setActivitySheets === "function") {
+          setActivitySheetMap?.((previous) => {
+            const next = { ...previous };
+            delete next[oldNormalizedId];
+            return next;
+          });
+          await setActivitySheets(oldNormalizedId, []).catch(() => {});
         }
       }
     }
@@ -535,6 +552,136 @@ export function createActivityCalendarActions({
     return true;
   };
 
+  const handleQuickUpdateSeries = async (recurringEventId, {
+    summary = undefined,
+    nextStart = null,
+    nextEnd = null,
+    moveToDateStr = null,
+    referenceStart = null
+  } = {}) => {
+    if (!calendarAccessToken || !recurringEventId) return false;
+    const normalizedSeriesId = normalizeActivityId(recurringEventId);
+    if (lockedActivities[normalizedSeriesId]) {
+      throw new Error("กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนแก้ไข");
+    }
+
+    let master;
+    try {
+      master = await getActivity(calendarAccessToken, recurringEventId);
+    } catch (error) {
+      clearTokenIfExpired(error);
+      throw error;
+    }
+    if (!master?.id) {
+      throw new Error("ไม่พบชุดกิจกรรมหลักใน Google Calendar");
+    }
+
+    const timeZone = master.start?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const isMasterAllDay = isAllDayActivity(master);
+
+    // Fast path: rename only
+    if (summary !== undefined && !nextStart && !moveToDateStr) {
+      const trimmed = String(summary || "").trim();
+      if (!trimmed || trimmed === (master.summary || "").trim()) return true;
+      try {
+        await updateActivity(calendarAccessToken, master.id, { summary: trimmed });
+      } catch (error) {
+        clearTokenIfExpired(error);
+        throw error;
+      }
+      await loadActivities();
+      refreshTagSearchIfActive();
+      return true;
+    }
+
+    const masterStart = activityDate(master.start);
+    const masterEnd = activityDate(master.end);
+    if (!masterStart || !masterEnd || Number.isNaN(masterStart.getTime()) || Number.isNaN(masterEnd.getTime())) {
+      throw new Error("ข้อมูลวันเวลาของชุดกิจกรรมไม่ถูกต้อง");
+    }
+
+    let updatedStart = new Date(masterStart);
+    let updatedEnd = new Date(masterEnd);
+    let deltaDays = 0;
+
+    if (nextStart instanceof Date && nextEnd instanceof Date && !isMasterAllDay) {
+      const durationMs = Math.max(5 * 60000, nextEnd.getTime() - nextStart.getTime());
+      updatedStart = new Date(
+        masterStart.getFullYear(),
+        masterStart.getMonth(),
+        masterStart.getDate(),
+        nextStart.getHours(),
+        nextStart.getMinutes(),
+        0,
+        0
+      );
+      updatedEnd = new Date(updatedStart.getTime() + durationMs);
+    }
+
+    if (moveToDateStr && referenceStart instanceof Date) {
+      const refIso = toDateInputValue(referenceStart);
+      deltaDays = Math.round(
+        (new Date(`${moveToDateStr}T12:00:00`).getTime() - new Date(`${refIso}T12:00:00`).getTime()) / 86400000
+      );
+      if (deltaDays === 0) return true;
+      updatedStart = new Date(updatedStart);
+      updatedEnd = new Date(updatedEnd);
+      updatedStart.setDate(updatedStart.getDate() + deltaDays);
+      updatedEnd.setDate(updatedEnd.getDate() + deltaDays);
+    }
+
+    const canRewriteRule = Array.isArray(master.recurrence) && master.recurrence.length > 0 && isRuleEditable(master.recurrence);
+    let nextRecurrence = undefined;
+    if (canRewriteRule) {
+      let repeatState = normalizeActivityRepeatState(parseRRule(master.recurrence, masterStart), MAX_REPEAT_OCCURRENCES);
+      if (deltaDays !== 0) {
+        if (repeatState.freq === "WEEKLY" && Array.isArray(repeatState.byDay) && repeatState.byDay.length > 0) {
+          const shiftedByDay = repeatState.byDay
+            .map((code) => {
+              const idx = RRULE_WEEKDAYS.indexOf(code);
+              if (idx < 0) return null;
+              return RRULE_WEEKDAYS[(((idx + deltaDays) % 7) + 7) % 7];
+            })
+            .filter(Boolean);
+          repeatState = {
+            ...repeatState,
+            byDay: RRULE_WEEKDAYS.filter((code) => shiftedByDay.includes(code))
+          };
+        }
+        if (repeatState.end === "until" && repeatState.until) {
+          repeatState = {
+            ...repeatState,
+            until: activityDatePlusDays(repeatState.until, deltaDays)
+          };
+        }
+      }
+      const ruleLine = buildRRule(repeatState, updatedStart, { isAllDay: isMasterAllDay });
+      if (ruleLine) nextRecurrence = [ruleLine];
+    }
+
+    const body = {
+      summary: summary !== undefined ? (String(summary).trim() || "(ไม่มีชื่อ)") : (master.summary || "(ไม่มีชื่อ)"),
+      description: master.description ?? null,
+      start: isMasterAllDay
+        ? { date: toDateInputValue(updatedStart) }
+        : { dateTime: updatedStart.toISOString(), timeZone },
+      end: isMasterAllDay
+        ? { date: toDateInputValue(updatedEnd) }
+        : { dateTime: updatedEnd.toISOString(), timeZone },
+      ...(nextRecurrence ? { recurrence: nextRecurrence } : {})
+    };
+
+    await handleSaveActivity({
+      activityBody: body,
+      categoryId: activityCategoryMap[normalizedSeriesId] || null,
+      tags: activityTagMap[normalizedSeriesId] || [],
+      sheets: activitySheetMap?.[normalizedSeriesId] || [],
+      existingId: master.id,
+      resetSeriesExceptions: Boolean(canRewriteRule && nextRecurrence)
+    });
+    return true;
+  };
+
   return {
     handleSaveActivity,
     handleSaveActivityPlan,
@@ -543,6 +690,7 @@ export function createActivityCalendarActions({
     handleDeleteActivity,
     handleDeleteSeries,
     handleDuplicateActivity,
-    handleMoveActivityToDay
+    handleMoveActivityToDay,
+    handleQuickUpdateSeries
   };
 }

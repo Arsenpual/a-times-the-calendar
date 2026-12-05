@@ -19,7 +19,7 @@ const useSinglePortServer =
   Boolean(process.env.APP_URL) ||
   Boolean(process.env.K_SERVICE);
 
-function computePublicEnvHash() {
+function computePublicEnvHash(envSource = process.env) {
   const keys = [
     "VITE_FIREBASE_API_KEY",
     "FIREBASE_API_KEY",
@@ -38,9 +38,10 @@ function computePublicEnvHash() {
     "FIREBASE_WEB_CONFIG_JSON",
     "VITE_FIREBASE_CONFIG_JSON",
     "VITE_API_BASE_URL",
-    "VITE_BASE_PATH"
+    "VITE_BASE_PATH",
+    "VITE_ENABLE_DEV_MOCKUPS"
   ];
-  const payload = keys.map((k) => `${k}=${process.env[k] || ""}`).join("\n");
+  const payload = keys.map((k) => `${k}=${envSource[k] || ""}`).join("\n");
   return crypto.createHash("sha256").update(payload).digest("hex");
 }
 
@@ -70,7 +71,11 @@ function isFrontendDistFresh() {
 }
 
 function ensureFrontendBuilt() {
-  const currentHash = computePublicEnvHash();
+  const buildEnv = {
+    ...process.env,
+    VITE_ENABLE_DEV_MOCKUPS: process.env.VITE_ENABLE_DEV_MOCKUPS ?? "1"
+  };
+  const currentHash = computePublicEnvHash(buildEnv);
   const previousHash = existsSync(envHashFile) ? readFileSync(envHashFile, "utf8").trim() : "";
   if (existsSync(distIndexHtml) && previousHash === currentHash && isFrontendDistFresh()) {
     return;
@@ -81,7 +86,7 @@ function ensureFrontendBuilt() {
     cwd: rootDir,
     stdio: "inherit",
     shell: isWin,
-    env: { ...process.env }
+    env: buildEnv
   });
   if (result.status !== 0) {
     console.error(`[T.i.M.E.S.] Frontend build exited with code ${result.status}`);

@@ -1,13 +1,14 @@
 // Small helper for converting between the repeat UI's plain state and the
-// RRULE (iCal, RFC 5545) string Google Calendar's API expects in an event's
-// `recurrence` array. We only build/parse the small subset of RRULE our UI
-// exposes (FREQ, INTERVAL, BYDAY, COUNT, UNTIL) — Google is the source of
-// truth for actually expanding the series, we never store occurrences
-// ourselves.
+// RRULE / RDATE (iCal, RFC 5545) strings Google Calendar's API expects in an
+// event's `recurrence` array. Standard DAILY/WEEKLY/MONTHLY series emit an
+// RRULE; multi-day consecutive on/off daily rhythms (e.g. do 2 days, skip 2
+// days) emit a bounded standalone RDATE line so Google Calendar stores the
+// entire schedule as a single native recurring series.
 import { getYearWeekRange } from "../../../shared/lib/date-utils.js";
 
 const RRULE_WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 export const MAX_REPEAT_OCCURRENCES = 28;
+export const MAX_DAILY_ON_OFF_DAYS = 14;
 
 function toDateOnly(value) {
   const date = new Date(value);
@@ -20,6 +21,141 @@ function toDateInputValue(date) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+function clampInt(value, min, max, fallback) {
+  const parsed = parseInt(value, 10);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.max(min, Math.min(max, parsed));
+}
+
+/**
+ * Resolves `{ onDays, offDays }` for a DAILY repeat state.
+ * Falls back gracefully to legacy `{ interval }` when onDays/offDays are omitted.
+ */
+export function resolveDailyOnOff(state) {
+  if (state?.onDays !== undefined || state?.offDays !== undefined) {
+    return {
+      onDays: clampInt(state?.onDays, 1, MAX_DAILY_ON_OFF_DAYS, 1),
+      offDays: clampInt(state?.offDays, 0, MAX_DAILY_ON_OFF_DAYS, 0)
+    };
+  }
+  const interval = Math.max(1, Number(state?.interval) || 1);
+  return {
+    onDays: 1,
+    offDays: Math.min(MAX_DAILY_ON_OFF_DAYS, interval - 1)
+  };
+}
+
+function usesDailyRdate(state) {
+  if (state?.freq !== "DAILY") return false;
+  const { onDays, offDays } = resolveDailyOnOff(state);
+  return onDays > 1 && offDays > 0;
+}
+
+function formatUtcTimestamp(date) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return (
+    `${date.getUTCFullYear()}` +
+    `${pad(date.getUTCMonth() + 1)}` +
+    `${pad(date.getUTCDate())}T` +
+    `${pad(date.getUTCHours())}` +
+    `${pad(date.getUTCMinutes())}` +
+    `${pad(date.getUTCSeconds())}Z`
+  );
+}
+
+function formatCompactDate(date) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
+}
+
+function parseRDateTokenToLocalDate(token) {
+  const clean = String(token || "").trim().toUpperCase();
+  const utcMatch = clean.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/);
+  if (utcMatch) {
+    const [, y, m, d, hh, mm, ss] = utcMatch.map(Number);
+    return new Date(Date.UTC(y, m - 1, d, hh, mm, ss));
+  }
+  const localMatch = clean.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})$/);
+  if (localMatch) {
+    const [, y, m, d, hh, mm, ss] = localMatch.map(Number);
+    return new Date(y, m - 1, d, hh, mm, ss, 0);
+  }
+  const dateMatch = clean.match(/^(\d{4})(\d{2})(\d{2})$/);
+  if (dateMatch) {
+    const [, y, m, d] = dateMatch.map(Number);
+    return new Date(y, m - 1, d, 0, 0, 0, 0);
+  }
+  return null;
+}
+
+function inferOnOffFromDayOffsets(offsets) {
+  const uniqueSorted = [...new Set(offsets.filter((n) => Number.isInteger(n) && n >= 0))].sort((a, b) => a - b);
+  if (uniqueSorted.length <= 1 || uniqueSorted[0] !== 0) {
+    return { onDays: 1, offDays: 0 };
+  }
+  for (let onDays = 1; onDays <= MAX_DAILY_ON_OFF_DAYS; onDays += 1) {
+    for (let offDays = 1; offDays <= MAX_DAILY_ON_OFF_DAYS; offDays += 1) {
+      const period = onDays + offDays;
+      const generated = [];
+      for (let day = 0; generated.length < uniqueSorted.length && day < 2000; day += 1) {
+        if (day % period < onDays) generated.push(day);
+      }
+      if (
+        generated.length === uniqueSorted.length &&
+        generated.every((val, idx) => val === uniqueSorted[idx])
+      ) {
+        return { onDays, offDays };
+      }
+    }
+  }
+  return { onDays: 1, offDays: 0 };
+}
+
+function maxOnOffRepeatUntil(onDays, offDays, startDateOnly, limit = MAX_REPEAT_OCCURRENCES) {
+  const period = onDays + offDays;
+  let count = 0;
+  for (let dayOffset = 0; dayOffset < 2000; dayOffset += 1) {
+    if (dayOffset % period < onDays) {
+      count += 1;
+      if (count === limit) {
+        const end = new Date(startDateOnly);
+        end.setDate(end.getDate() + dayOffset);
+        return toDateInputValue(end);
+      }
+    }
+  }
+  return toDateInputValue(startDateOnly);
+}
+
+/**
+ * Computes active day offsets (e.g. 0, 1, 4, 5, ...) for DAILY onDays/offDays,
+ * respecting `count`, `until`, and `limit` (default MAX_REPEAT_OCCURRENCES).
+ */
+export function computeDailyOnOffOffsets(state, startDate, limit = MAX_REPEAT_OCCURRENCES) {
+  const { onDays, offDays } = resolveDailyOnOff(state);
+  const start = toDateOnly(startDate);
+  if (Number.isNaN(start.getTime())) return [0];
+
+  const period = onDays + offDays;
+  const maxCount = state?.end === "count" && Number(state?.count) > 0
+    ? Math.min(limit, Math.max(1, Number(state.count)))
+    : limit;
+  const permittedUntil = maxOnOffRepeatUntil(onDays, offDays, start, limit);
+  const untilDateStr = state?.end === "until" && state?.until
+    ? (state.until > permittedUntil ? permittedUntil : state.until)
+    : permittedUntil;
+
+  const offsets = [];
+  for (let dayOffset = 0; offsets.length < maxCount && dayOffset < 2000; dayOffset += 1) {
+    if (dayOffset % period >= onDays) continue;
+    const candidate = new Date(start);
+    candidate.setDate(candidate.getDate() + dayOffset);
+    if (toDateInputValue(candidate) > untilDateStr) break;
+    offsets.push(dayOffset);
+  }
+  return offsets.length > 0 ? offsets : [0];
 }
 
 /**
@@ -56,15 +192,7 @@ export function formatRRuleUntil(dateStr, { isAllDay = false } = {}) {
   if (isAllDay) return `${match[1]}${match[2]}${match[3]}`;
   const [, y, m, d] = match.map(Number);
   const localEndOfDay = new Date(y, m - 1, d, 23, 59, 59, 0);
-  const pad = (n) => String(n).padStart(2, "0");
-  return (
-    `${localEndOfDay.getUTCFullYear()}` +
-    `${pad(localEndOfDay.getUTCMonth() + 1)}` +
-    `${pad(localEndOfDay.getUTCDate())}T` +
-    `${pad(localEndOfDay.getUTCHours())}` +
-    `${pad(localEndOfDay.getUTCMinutes())}` +
-    `${pad(localEndOfDay.getUTCSeconds())}Z`
-  );
+  return formatUtcTimestamp(localEndOfDay);
 }
 
 function parseRRuleUntilToDateInput(rawUntil) {
@@ -92,10 +220,6 @@ function normalizeByDayList(byDay, fallbackDayCode = null) {
 /**
  * Aligns `startDate` to the first calendar date on or after `startDate` that
  * matches `state`'s repeat rule (specifically `WEEKLY` `byDay`).
- * Example: if the activity is created on Sunday (`startDate` = Sunday) while
- * the repeat details specify Mon–Fri (`byDay: ["MO","TU","WE","TH","FR"]`),
- * returns Monday at the same time-of-day so Sunday is never counted as an
- * occurrence.
  */
 export function alignStartToRepeatRule(state, startDate) {
   const start = new Date(startDate);
@@ -119,12 +243,17 @@ export function alignStartToRepeatRule(state, startDate) {
 export function maxRepeatUntil(state, startDate, limit = MAX_REPEAT_OCCURRENCES) {
   const alignedStart = alignStartToRepeatRule(state, startDate);
   const start = toDateOnly(alignedStart);
-  const interval = Math.max(1, Number(state?.interval) || 1);
   if (state?.freq === "DAILY") {
+    const { onDays, offDays } = resolveDailyOnOff(state);
+    if (onDays > 1 && offDays > 0) {
+      return maxOnOffRepeatUntil(onDays, offDays, start, limit);
+    }
+    const effectiveInterval = offDays === 0 ? 1 : 1 + offDays;
     const end = new Date(start);
-    end.setDate(end.getDate() + (limit - 1) * interval);
+    end.setDate(end.getDate() + (limit - 1) * effectiveInterval);
     return toDateInputValue(end);
   }
+  const interval = Math.max(1, Number(state?.interval) || 1);
   if (state?.freq === "MONTHLY") {
     const end = addMonthsClamped(start, (limit - 1) * interval);
     return toDateInputValue(end);
@@ -146,7 +275,6 @@ export function maxRepeatUntil(state, startDate, limit = MAX_REPEAT_OCCURRENCES)
   return toDateInputValue(start);
 }
 
-const THAI_WEEKDAY_SHORT = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
 const THAI_WEEKDAY_FULL = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
 
 /**
@@ -154,6 +282,8 @@ const THAI_WEEKDAY_FULL = ["อาทิตย์", "จันทร์", "อ�
  * @property {"none"|"custom"} mode
  * @property {"DAILY"|"WEEKLY"|"MONTHLY"} freq
  * @property {number} interval e.g. every 2 weeks
+ * @property {number} onDays consecutive active days for DAILY (default 1)
+ * @property {number} offDays rest days between active runs for DAILY (default 0)
  * @property {string[]} byDay RRULE weekday codes, e.g. ["MO","WE"] (WEEKLY only)
  * @property {"never"|"count"|"until"} end
  * @property {number} count used when end === "count"
@@ -166,6 +296,8 @@ export function defaultRepeatState(startDate) {
     mode: "none",
     freq: "WEEKLY",
     interval: 1,
+    onDays: 1,
+    offDays: 0,
     byDay: [RRULE_WEEKDAYS[startDate.getDay()]],
     end: "count",
     count: 12,
@@ -173,15 +305,40 @@ export function defaultRepeatState(startDate) {
   };
 }
 
-/** Builds a single RRULE string from a RepeatState, strictly capped at MAX_REPEAT_OCCURRENCES (28). */
+/**
+ * Builds a single RRULE or standalone RDATE string from a RepeatState,
+ * strictly capped at MAX_REPEAT_OCCURRENCES (28).
+ */
 export function buildRRule(state, startDate = new Date(), options = {}) {
   if (!state || state.mode !== "custom") return null;
   const { isAllDay = false } = options;
   const alignedStart = alignStartToRepeatRule(state, startDate);
 
+  if (usesDailyRdate(state)) {
+    const offsets = computeDailyOnOffOffsets(state, alignedStart, MAX_REPEAT_OCCURRENCES);
+    if (offsets.length <= 1) {
+      return "RRULE:FREQ=DAILY;COUNT=1";
+    }
+    const extraDates = offsets.slice(1).map((dayOffset) => {
+      const occ = new Date(alignedStart);
+      occ.setDate(occ.getDate() + dayOffset);
+      return isAllDay ? formatCompactDate(occ) : formatUtcTimestamp(occ);
+    });
+    return isAllDay
+      ? `RDATE;VALUE=DATE:${extraDates.join(",")}`
+      : `RDATE;VALUE=DATE-TIME:${extraDates.join(",")}`;
+  }
+
   const parts = [`FREQ=${state.freq}`];
-  if (state.interval && state.interval > 1) {
-    parts.push(`INTERVAL=${state.interval}`);
+  const effectiveInterval = state.freq === "DAILY"
+    ? (() => {
+        const { offDays } = resolveDailyOnOff(state);
+        return offDays === 0 ? 1 : 1 + offDays;
+      })()
+    : Math.max(1, Number(state.interval) || 1);
+
+  if (effectiveInterval > 1) {
+    parts.push(`INTERVAL=${effectiveInterval}`);
   }
   if (state.freq === "WEEKLY") {
     const byDay = normalizeByDayList(state.byDay);
@@ -203,74 +360,137 @@ export function buildRRule(state, startDate = new Date(), options = {}) {
 }
 
 /**
- * Parses the first RRULE found in a Google Calendar event's `recurrence`
- * array back into a RepeatState, for prefilling the form when editing.
+ * Parses the first RRULE or standalone RDATE found in a Google Calendar
+ * event's `recurrence` array back into a RepeatState, for prefilling edits.
  */
 export function parseRRule(recurrence, startDate) {
   const base = defaultRepeatState(startDate);
   if (!Array.isArray(recurrence) || recurrence.length === 0) return base;
 
-  const ruleLine = recurrence.find((line) => typeof line === "string" && line.startsWith("RRULE:"));
-  if (!ruleLine) return base;
+  const ruleLine = recurrence.find((line) => typeof line === "string" && /^RRULE:/i.test(line.trim()));
+  if (ruleLine) {
+    const fields = Object.fromEntries(
+      ruleLine
+        .trim()
+        .slice("RRULE:".length)
+        .split(";")
+        .map((pair) => pair.trim())
+        .filter(Boolean)
+        .map((pair) => {
+          const eqIdx = pair.indexOf("=");
+          if (eqIdx <= 0) return [pair.toUpperCase(), ""];
+          return [pair.slice(0, eqIdx).trim().toUpperCase(), pair.slice(eqIdx + 1).trim().toUpperCase()];
+        })
+    );
 
-  const fields = Object.fromEntries(
-    ruleLine
-      .slice("RRULE:".length)
-      .split(";")
-      .map((pair) => pair.split("="))
-  );
-
-  const state = { ...base, mode: "custom" };
-  if (fields.FREQ) state.freq = fields.FREQ;
-  if (fields.INTERVAL) state.interval = parseInt(fields.INTERVAL, 10) || 1;
-  if (fields.BYDAY) state.byDay = fields.BYDAY.split(",");
-  if (fields.COUNT) {
-    state.end = "count";
-    state.count = parseInt(fields.COUNT, 10) || 1;
-  } else if (fields.UNTIL) {
-    state.end = "until";
-    state.until = parseRRuleUntilToDateInput(fields.UNTIL);
-  } else {
-    state.end = "never";
+    const state = { ...base, mode: "custom" };
+    if (fields.FREQ) state.freq = fields.FREQ;
+    if (fields.INTERVAL) state.interval = parseInt(fields.INTERVAL, 10) || 1;
+    if (state.freq === "DAILY") {
+      state.onDays = 1;
+      state.offDays = Math.min(MAX_DAILY_ON_OFF_DAYS, Math.max(0, state.interval - 1));
+    }
+    if (fields.BYDAY) state.byDay = fields.BYDAY.split(",").map((d) => d.trim()).filter(Boolean);
+    if (fields.COUNT) {
+      state.end = "count";
+      state.count = parseInt(fields.COUNT, 10) || 1;
+    } else if (fields.UNTIL) {
+      state.end = "until";
+      state.until = parseRRuleUntilToDateInput(fields.UNTIL);
+    } else {
+      state.end = "never";
+    }
+    return state;
   }
-  return state;
+
+  const rdateLine = recurrence.find((line) => typeof line === "string" && /^RDATE[:;]/i.test(line));
+  if (rdateLine) {
+    const colonIdx = rdateLine.indexOf(":");
+    const rawValues = colonIdx >= 0 ? rdateLine.slice(colonIdx + 1) : "";
+    const baseDay = toDateOnly(startDate);
+    const offsets = [0];
+    for (const token of rawValues.split(",").map((t) => t.trim()).filter(Boolean)) {
+      const parsed = parseRDateTokenToLocalDate(token);
+      if (!parsed || Number.isNaN(parsed.getTime())) continue;
+      const dayDiff = Math.round((toDateOnly(parsed).getTime() - baseDay.getTime()) / 86400000);
+      if (dayDiff >= 0) offsets.push(dayDiff);
+    }
+    const uniqueOffsets = [...new Set(offsets)].sort((a, b) => a - b);
+    const inferred = inferOnOffFromDayOffsets(uniqueOffsets);
+    return {
+      ...base,
+      mode: "custom",
+      freq: "DAILY",
+      interval: inferred.onDays === 1 ? 1 + inferred.offDays : 1,
+      onDays: inferred.onDays,
+      offDays: inferred.offDays,
+      end: "count",
+      count: Math.min(MAX_REPEAT_OCCURRENCES, Math.max(1, uniqueOffsets.length))
+    };
+  }
+
+  return base;
 }
 
 /**
- * True if we can safely round-trip this event's RRULE through our simple UI.
- * Companion EXDATE / RDATE lines are allowed and preserved on save.
+ * True if we can safely round-trip this event's recurrence through our UI.
+ * Supports either 1 RRULE (+ optional EXDATE/RDATE) or 1 standalone RDATE.
  */
 export function isRuleEditable(recurrence) {
   if (!Array.isArray(recurrence) || recurrence.length === 0) return true;
   const rruleLines = [];
+  const rdateLines = [];
   for (const line of recurrence) {
     if (typeof line !== "string") return false;
-    if (line.startsWith("RRULE:")) {
-      rruleLines.push(line);
-    } else if (!line.startsWith("EXDATE") && !line.startsWith("RDATE")) {
+    const trimmed = line.trim();
+    if (/^RRULE:/i.test(trimmed)) {
+      rruleLines.push(trimmed);
+    } else if (/^RDATE[:;]/i.test(trimmed)) {
+      rdateLines.push(trimmed);
+    } else if (!/^EXDATE[:;]/i.test(trimmed)) {
       return false;
     }
   }
   if (rruleLines.length > 1) return false;
-  if (rruleLines.length === 0) return true;
-  const supportedKeys = ["FREQ", "INTERVAL", "BYDAY", "COUNT", "UNTIL"];
-  const keys = rruleLines[0]
+  if (rruleLines.length === 0) {
+    return rdateLines.length <= 1;
+  }
+  const supportedKeys = ["FREQ", "INTERVAL", "BYDAY", "COUNT", "UNTIL", "WKST"];
+  const supportedFreqs = ["DAILY", "WEEKLY", "MONTHLY"];
+  const pairs = rruleLines[0]
     .slice("RRULE:".length)
     .split(";")
-    .map((pair) => pair.split("=")[0]);
-  return keys.every((k) => supportedKeys.includes(k));
+    .map((pair) => pair.trim())
+    .filter(Boolean);
+  let freq = "";
+  for (const pair of pairs) {
+    const eqIdx = pair.indexOf("=");
+    if (eqIdx <= 0) return false;
+    const key = pair.slice(0, eqIdx).trim().toUpperCase();
+    const val = pair.slice(eqIdx + 1).trim().toUpperCase();
+    if (!supportedKeys.includes(key)) return false;
+    if (key === "FREQ") freq = val;
+  }
+  return supportedFreqs.includes(freq);
 }
 
 /**
- * Merges a newly built RRULE (or null when repeat is turned off) with any
- * existing non-RRULE lines (such as EXDATE / RDATE) from `initialRecurrence`.
+ * Merges a newly built RRULE or standalone RDATE (or null when repeat is off)
+ * with preserved EXDATE lines from `initialRecurrence`. Never emits both RRULE
+ * and RDATE together.
  */
-export function mergeRecurrenceWithPreservedLines(rrule, initialRecurrence) {
+export function mergeRecurrenceWithPreservedLines(ruleLine, initialRecurrence) {
+  if (!ruleLine) return [];
+  const isRdate = /^RDATE[:;]/i.test(ruleLine);
   const preserved = Array.isArray(initialRecurrence)
-    ? initialRecurrence.filter((line) => typeof line === "string" && !line.startsWith("RRULE:"))
+    ? initialRecurrence.filter((line) => (
+      typeof line === "string" &&
+      !line.startsWith("RRULE:") &&
+      !/^RDATE[:;]/i.test(line) &&
+      (!isRdate || !/^EXDATE[:;]/i.test(line))
+    ))
     : [];
-  if (!rrule) return [];
-  return [rrule, ...preserved];
+  return [ruleLine, ...preserved];
 }
 
 /**
@@ -281,6 +501,30 @@ export function expandRepeatOccurrences(repeatOrRecurrence, start, end, limit = 
   if (!(start instanceof Date) || !(end instanceof Date) || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
     return [];
   }
+
+  if (Array.isArray(repeatOrRecurrence)) {
+    const hasRrule = repeatOrRecurrence.some((line) => typeof line === "string" && line.startsWith("RRULE:"));
+    const rdateLine = !hasRrule
+      ? repeatOrRecurrence.find((line) => typeof line === "string" && /^RDATE[:;]/i.test(line))
+      : null;
+    if (rdateLine) {
+      const durationMs = Math.max(0, end.getTime() - start.getTime());
+      const occurrences = [{ start, end }];
+      const colonIdx = rdateLine.indexOf(":");
+      const rawValues = colonIdx >= 0 ? rdateLine.slice(colonIdx + 1) : "";
+      const seenKeys = new Set([start.getTime()]);
+      for (const token of rawValues.split(",").map((t) => t.trim()).filter(Boolean)) {
+        if (occurrences.length >= limit) break;
+        const parsed = parseRDateTokenToLocalDate(token);
+        if (!parsed || Number.isNaN(parsed.getTime())) continue;
+        if (seenKeys.has(parsed.getTime())) continue;
+        seenKeys.add(parsed.getTime());
+        occurrences.push({ start: parsed, end: new Date(parsed.getTime() + durationMs) });
+      }
+      return occurrences.sort((a, b) => a.start.getTime() - b.start.getTime());
+    }
+  }
+
   const state = Array.isArray(repeatOrRecurrence)
     ? parseRRule(repeatOrRecurrence, start)
     : repeatOrRecurrence;
@@ -292,6 +536,36 @@ export function expandRepeatOccurrences(repeatOrRecurrence, start, end, limit = 
   const durationMs = Math.max(0, end.getTime() - start.getTime());
   const alignedStart = alignStartToRepeatRule(state, start);
   const alignedEnd = new Date(alignedStart.getTime() + durationMs);
+
+  if (state.freq === "DAILY") {
+    if (usesDailyRdate(state)) {
+      const offsets = computeDailyOnOffOffsets(state, alignedStart, limit);
+      return offsets.map((dayOffset) => {
+        const occStart = new Date(alignedStart);
+        occStart.setDate(occStart.getDate() + dayOffset);
+        return { start: occStart, end: new Date(occStart.getTime() + durationMs) };
+      });
+    }
+    const { offDays } = resolveDailyOnOff(state);
+    const effectiveInterval = offDays === 0 ? 1 : 1 + offDays;
+    const maxCount = state.end === "count" && Number(state.count) > 0
+      ? Math.min(limit, Number(state.count))
+      : limit;
+    const permittedUntil = maxRepeatUntil(state, alignedStart, limit);
+    const untilDateStr = state.end === "until" && state.until
+      ? (state.until > permittedUntil ? permittedUntil : state.until)
+      : permittedUntil;
+
+    const occurrences = [];
+    for (let i = 0; i < maxCount; i += 1) {
+      const occStart = new Date(alignedStart);
+      occStart.setDate(occStart.getDate() + i * effectiveInterval);
+      if (toDateInputValue(occStart) > untilDateStr) break;
+      occurrences.push({ start: occStart, end: new Date(occStart.getTime() + durationMs) });
+    }
+    return occurrences.length > 0 ? occurrences : [{ start: alignedStart, end: alignedEnd }];
+  }
+
   const interval = Math.max(1, Number(state.interval) || 1);
   const maxCount = state.end === "count" && Number(state.count) > 0
     ? Math.min(limit, Number(state.count))
@@ -302,16 +576,6 @@ export function expandRepeatOccurrences(repeatOrRecurrence, start, end, limit = 
     : permittedUntil;
 
   const occurrences = [];
-  if (state.freq === "DAILY") {
-    for (let i = 0; i < maxCount; i += 1) {
-      const occStart = new Date(alignedStart);
-      occStart.setDate(occStart.getDate() + i * interval);
-      if (toDateInputValue(occStart) > untilDateStr) break;
-      occurrences.push({ start: occStart, end: new Date(occStart.getTime() + durationMs) });
-    }
-    return occurrences.length > 0 ? occurrences : [{ start: alignedStart, end: alignedEnd }];
-  }
-
   if (state.freq === "MONTHLY") {
     for (let i = 0; i < maxCount; i += 1) {
       const occStart = addMonthsClamped(alignedStart, i * interval);
@@ -359,21 +623,31 @@ export function describeRepeat(state, startDate) {
 
   const effectiveStart = alignStartToRepeatRule(state, startDate);
   const startLabel = formatThaiDate(toIsoDate(effectiveStart));
-  const orderedByDay = normalizeByDayList(state.byDay);
   let whenPart;
-  if (state.freq === "WEEKLY" && orderedByDay.length > 0) {
-    const dayNames = orderedByDay
-      .map((code) => THAI_WEEKDAY_FULL[RRULE_WEEKDAYS.indexOf(code)])
-      .filter(Boolean);
-    const dayList = dayNames.length > 1
-      ? `${dayNames.slice(0, -1).join(", ")}และ${dayNames[dayNames.length - 1]}`
-      : dayNames[0] || "";
-    whenPart = state.interval > 1
-      ? `ทุก ${state.interval} สัปดาห์ ในวัน${dayList}`
-      : `ทุกวัน${dayList}`;
+
+  if (state.freq === "DAILY") {
+    const { onDays, offDays } = resolveDailyOnOff(state);
+    if (offDays === 0) {
+      whenPart = "ทุกวัน";
+    } else {
+      whenPart = `ทำ ${onDays} วัน เว้น ${offDays} วัน`;
+    }
   } else {
-    const unit = FREQ_LABEL_TH[state.freq] || state.freq;
-    whenPart = state.interval > 1 ? `ทุก ${state.interval} ${unit}` : `ทุก${unit}`;
+    const orderedByDay = normalizeByDayList(state.byDay);
+    if (state.freq === "WEEKLY" && orderedByDay.length > 0) {
+      const dayNames = orderedByDay
+        .map((code) => THAI_WEEKDAY_FULL[RRULE_WEEKDAYS.indexOf(code)])
+        .filter(Boolean);
+      const dayList = dayNames.length > 1
+        ? `${dayNames.slice(0, -1).join(", ")}และ${dayNames[dayNames.length - 1]}`
+        : dayNames[0] || "";
+      whenPart = state.interval > 1
+        ? `ทุก ${state.interval} สัปดาห์ ในวัน${dayList}`
+        : `ทุกวัน${dayList}`;
+    } else {
+      const unit = FREQ_LABEL_TH[state.freq] || state.freq;
+      whenPart = state.interval > 1 ? `ทุก ${state.interval} ${unit}` : `ทุก${unit}`;
+    }
   }
 
   let endPart = "";

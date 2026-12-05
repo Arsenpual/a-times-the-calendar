@@ -630,9 +630,16 @@
 .category-palette-heading button { margin-left: auto; border: 0; background: transparent; color: var(--text-primary); cursor: pointer; font-size: 18px; }
 .category-palette > small { display: block; margin-top: 6px; color: var(--text-secondary); font-size: 11px; }
 
-/* ── Google Sheet attachment field inside ActivityModal ── */
+/* ── Link attachment field (Google Sheet & YouTube) inside ActivityModal ── */
 .modal-sheet-field { display: flex; flex-direction: column; gap: 6px; }
 .modal-sheet-label { display: inline-flex; align-items: center; gap: 6px; }
+.modal-sheet-support-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 2px;
+  opacity: 0.9;
+}
 .modal-sheet-count {
   display: inline-grid;
   place-items: center;
@@ -660,9 +667,30 @@
   justify-content: space-between;
   gap: 6px;
   padding: 5px 8px;
-  border: 1px solid color-mix(in srgb, #0f9d58 28%, transparent);
+  border: 1px solid color-mix(in srgb, #475569 24%, transparent);
   border-radius: 8px;
+  background: #f8fafc;
+}
+.modal-sheet-item.is-sheet {
+  border-color: color-mix(in srgb, #0f9d58 28%, transparent);
   background: #f4fbf7;
+}
+.modal-sheet-item.is-youtube {
+  border-color: color-mix(in srgb, #ff0000 24%, transparent);
+  background: #fff5f5;
+}
+.modal-sheet-item.is-facebook,
+.modal-sheet-item.is-google-doc {
+  border-color: color-mix(in srgb, #1877f2 24%, transparent);
+  background: #f2f7ff;
+}
+.modal-sheet-item.is-instagram {
+  border-color: color-mix(in srgb, #e1306c 24%, transparent);
+  background: #fff4f8;
+}
+.modal-sheet-item.is-line {
+  border-color: color-mix(in srgb, #06c755 26%, transparent);
+  background: #f2fcf6;
 }
 .modal-sheet-link {
   display: inline-flex;
@@ -670,10 +698,26 @@
   gap: 6px;
   min-width: 0;
   flex: 1 1 auto;
-  color: #0b7a43;
+  color: #1e293b;
   font-size: 12.5px;
   font-weight: 600;
   text-decoration: none;
+}
+.modal-sheet-item.is-sheet .modal-sheet-link {
+  color: #0b7a43;
+}
+.modal-sheet-item.is-youtube .modal-sheet-link {
+  color: #b71c1c;
+}
+.modal-sheet-item.is-facebook .modal-sheet-link,
+.modal-sheet-item.is-google-doc .modal-sheet-link {
+  color: #1557b0;
+}
+.modal-sheet-item.is-instagram .modal-sheet-link {
+  color: #ad1457;
+}
+.modal-sheet-item.is-line .modal-sheet-link {
+  color: #04863a;
 }
 .modal-sheet-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .modal-sheet-link:hover { text-decoration: underline; }

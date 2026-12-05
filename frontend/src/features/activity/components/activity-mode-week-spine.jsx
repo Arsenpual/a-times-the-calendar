@@ -24,6 +24,7 @@ import { useWeekSpineSelection } from "../hooks/use-week-spine-selection.js";
 import { useWeekSpineUiState } from "../hooks/use-week-spine-ui-state.js";
 
 import { useActivityArchive } from "../hooks/use-activity-archive.js";
+import { useLinkVault } from "../hooks/use-link-vault.js";
 import {
   detectScheduleConstraintViolation,
   formatScheduleConstraintError,
@@ -75,6 +76,8 @@ function WeekSpineContent({
   activityTagMap,
   activitySheetMap = {},
   onSetActivitySheets = null,
+  onSetActivityTags = null,
+  onQuickRenameActivity = null,
   lockedActivities,
   onAddActivity,
   onEditActivity,
@@ -88,6 +91,7 @@ function WeekSpineContent({
   onDuplicateActivity,
   onMoveActivityToDay,
   onEditSeries,
+  onQuickUpdateSeries = null,
   onFetchSeriesCount,
   onNavigateWeek,
   onNavigateDay,
@@ -171,6 +175,7 @@ function WeekSpineContent({
     onRestoreArchivedActivity, onFocusArchiveTimeline, onOpenArchiveDraft,
     showInteractionWarning
   });
+  const linkVault = useLinkVault({ userId });
   const weekDays = useMemo(() => {
     const [calendarWeekStart] = getWeekRange(weekStart);
     return Array.from({ length: 7 }, (_, offset) => {
@@ -759,6 +764,7 @@ function WeekSpineContent({
                 onEditArchivedActivity?.(item.calendarId);
               }
             }}
+            linkVault={linkVault}
           />
           {contextMenu && <ActivityPopup
             activity={contextMenu.segment.source}
@@ -774,7 +780,7 @@ function WeekSpineContent({
             onAssignCategory={(categoryId) => onAssignCategory?.(normalizeActivityId(contextMenu.segment.calendarId), categoryId)}
             onToggleLock={(locked) => onToggleLock?.(normalizeActivityId(contextMenu.segment.calendarId), locked)}
             onEditActivity={() => { setContextMenu(null); onEditActivity?.(contextMenu.segment.source); }}
-            onEditSeries={() => { setContextMenu(null); onEditSeries?.(contextMenu.segment.source); }}
+            onEditSeries={() => onEditSeries?.(contextMenu.segment.source)}
             onDelete={() => {
               if (isStagedDuplicateId(contextMenu.segment.calendarId)) {
                 discardStagedDuplicate(contextMenu.segment.calendarId);
@@ -785,9 +791,33 @@ function WeekSpineContent({
             onDeleteSeries={() => onDeleteSeries?.(contextMenu.segment.source.recurringEventId)}
             onSelectSeriesDrag={() => addActivitySelection(contextMenu.segment.calendarId)}
             onDuplicate={() => stageDuplicateActivity(contextMenu.segment.source)}
-            onMoveToDay={(date) => onMoveActivityToDay?.(contextMenu.segment.calendarId, date)}
+            onMoveToDay={(date, opts) => (
+              opts?.applyToAll && onQuickUpdateSeries && contextMenu.segment.source?.recurringEventId
+                ? onQuickUpdateSeries(contextMenu.segment.source.recurringEventId, {
+                    moveToDateStr: date,
+                    referenceStart: contextMenu.segment.start
+                  })
+                : onMoveActivityToDay?.(contextMenu.segment.calendarId, date)
+            )}
             onFetchSeriesCount={() => onFetchSeriesCount?.(contextMenu.segment.source.recurringEventId)}
             onArchive={() => archiveActivity(contextMenu.segment)}
+            onQuickRename={onQuickRenameActivity && !isStagedDuplicateId(contextMenu.segment.calendarId)
+              ? (nextTitle, opts) => (
+                  opts?.applyToAll && onQuickUpdateSeries && contextMenu.segment.source?.recurringEventId
+                    ? onQuickUpdateSeries(contextMenu.segment.source.recurringEventId, { summary: nextTitle })
+                    : onQuickRenameActivity(contextMenu.segment.source, nextTitle)
+                )
+              : null}
+            onQuickChangeTimes={onSaveTimes && !isStagedDuplicateId(contextMenu.segment.calendarId) && !contextMenu.segment.source?.start?.date
+              ? (nextStart, nextEnd, opts) => (
+                  opts?.applyToAll && onQuickUpdateSeries && contextMenu.segment.source?.recurringEventId
+                    ? onQuickUpdateSeries(contextMenu.segment.source.recurringEventId, { nextStart, nextEnd })
+                    : onSaveTimes([{ id: contextMenu.segment.calendarId, start: nextStart, end: nextEnd }])
+                )
+              : null}
+            onQuickUpdateTags={onSetActivityTags && !isStagedDuplicateId(contextMenu.segment.calendarId)
+              ? (nextTags) => onSetActivityTags(normalizeActivityId(contextMenu.segment.calendarId), nextTags)
+              : null}
           />}
         </section>
         </> : <>
@@ -867,8 +897,8 @@ function WeekSpineContent({
               aria-expanded={isWeekArchiveOpen}
               aria-controls="week-spine-archive-panel"
             >
-              คลังกิจกรรม
-              <span>{activityArchive.length}</span>
+              คลัง
+              <span>{activityArchive.length + linkVault.items.length}</span>
             </button>
             <button
               type="button"
@@ -1122,6 +1152,7 @@ function WeekSpineContent({
                 onEditArchivedActivity?.(item.calendarId);
               }
             }}
+            linkVault={linkVault}
             categories={categories}
             language={language}
             summaryDrag={summaryDrag}
@@ -1162,7 +1193,7 @@ function WeekSpineContent({
         onAssignCategory={(categoryId) => onAssignCategory?.(normalizeActivityId(contextMenu.segment.calendarId), categoryId)}
         onToggleLock={(locked) => onToggleLock?.(normalizeActivityId(contextMenu.segment.calendarId), locked)}
         onEditActivity={() => { setContextMenu(null); onEditActivity?.(contextMenu.segment.source); }}
-        onEditSeries={() => { setContextMenu(null); onEditSeries?.(contextMenu.segment.source); }}
+        onEditSeries={() => onEditSeries?.(contextMenu.segment.source)}
         // IMPORTANT: Google Calendar needs the raw occurrence id here.
         // normalizeActivityId() removes the recurrence suffix and turns this
         // into the master series id, which would delete every occurrence.
@@ -1174,11 +1205,35 @@ function WeekSpineContent({
           return onDeleteActivity?.(contextMenu.segment.calendarId);
         }}
         onDeleteSeries={() => onDeleteSeries?.(contextMenu.segment.source.recurringEventId)}
-              onSelectSeriesDrag={() => addActivitySelection(contextMenu.segment.calendarId)}
+        onSelectSeriesDrag={() => addActivitySelection(contextMenu.segment.calendarId)}
         onDuplicate={() => stageDuplicateActivity(contextMenu.segment.source)}
-        onMoveToDay={(date) => onMoveActivityToDay?.(contextMenu.segment.calendarId, date)}
+        onMoveToDay={(date, opts) => (
+          opts?.applyToAll && onQuickUpdateSeries && contextMenu.segment.source?.recurringEventId
+            ? onQuickUpdateSeries(contextMenu.segment.source.recurringEventId, {
+                moveToDateStr: date,
+                referenceStart: contextMenu.segment.start
+              })
+            : onMoveActivityToDay?.(contextMenu.segment.calendarId, date)
+        )}
         onFetchSeriesCount={() => onFetchSeriesCount?.(contextMenu.segment.source.recurringEventId)}
         onArchive={() => archiveActivity(contextMenu.segment)}
+        onQuickRename={onQuickRenameActivity && !isStagedDuplicateId(contextMenu.segment.calendarId)
+          ? (nextTitle, opts) => (
+              opts?.applyToAll && onQuickUpdateSeries && contextMenu.segment.source?.recurringEventId
+                ? onQuickUpdateSeries(contextMenu.segment.source.recurringEventId, { summary: nextTitle })
+                : onQuickRenameActivity(contextMenu.segment.source, nextTitle)
+            )
+          : null}
+        onQuickChangeTimes={onSaveTimes && !isStagedDuplicateId(contextMenu.segment.calendarId) && !contextMenu.segment.source?.start?.date
+          ? (nextStart, nextEnd, opts) => (
+              opts?.applyToAll && onQuickUpdateSeries && contextMenu.segment.source?.recurringEventId
+                ? onQuickUpdateSeries(contextMenu.segment.source.recurringEventId, { nextStart, nextEnd })
+                : onSaveTimes([{ id: contextMenu.segment.calendarId, start: nextStart, end: nextEnd }])
+            )
+          : null}
+        onQuickUpdateTags={onSetActivityTags && !isStagedDuplicateId(contextMenu.segment.calendarId)
+          ? (nextTags) => onSetActivityTags(normalizeActivityId(contextMenu.segment.calendarId), nextTags)
+          : null}
       />}
         </section>
       </>}

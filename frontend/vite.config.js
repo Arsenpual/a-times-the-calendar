@@ -110,17 +110,20 @@ export default defineConfig(({ command, mode }) => {
     }
   }
 
+  const includeDevMockups =
+    command === "serve" || mergedEnv.VITE_ENABLE_DEV_MOCKUPS === "1";
+
   return {
     base: mergedEnv.VITE_BASE_PATH || "/",
     plugins: [
       react(),
       adaptCspForEnvironment(command, mergedEnv.VITE_API_BASE_URL || ""),
-      ...(command === "build" ? [rejectDevMockupsInProduction()] : []),
+      ...(command === "build" && !includeDevMockups ? [rejectDevMockupsInProduction()] : []),
     ],
     resolve: {
       alias: {
         "@dev-mockups": fileURLToPath(new URL(
-          command === "serve" ? "./src/dev/mockups/dev-mockups-entry.jsx" : "./src/app/dev-mockups.production.jsx",
+          includeDevMockups ? "./src/dev/mockups/dev-mockups-entry.jsx" : "./src/app/dev-mockups.production.jsx",
           import.meta.url,
         )),
       },

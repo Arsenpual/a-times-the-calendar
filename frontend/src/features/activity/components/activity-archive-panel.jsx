@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import { formatTime } from "../../../shared/lib/date-utils.js";
 import { intersectRects, isPointInRect } from "../lib/day-view-drag-preview.js";
 import ArchiveCardFields from "./archive-card-fields.jsx";
+import LinkVaultSection from "./link-vault-section.jsx";
 
 export const DEFAULT_ARCHIVE_WIDTH = 292;
 export const MIN_ARCHIVE_WIDTH = 240;
@@ -49,6 +50,7 @@ export default function ActivityArchivePanel({
   widthStorageKey = "times-day-view-archive-width",
   bodyRef = null,
   archive,
+  linkVault = null,
   itemsOverride = null,
   categories = [],
   language = "th",
@@ -81,6 +83,8 @@ export default function ActivityArchivePanel({
   const dragDepthRef = useRef(0);
 
   const [archiveSortMode, setArchiveSortMode] = useState("newest");
+  const [activeTab, setActiveTab] = useState("activities");
+  const [linkComposerOpen, setLinkComposerOpen] = useState(false);
   const [archiveWidth, setArchiveWidth] = useState(() => readInitialArchiveWidth(widthStorageKey));
   const [isResizing, setIsResizing] = useState(false);
   const [dropInsertIndex, setDropInsertIndex] = useState(-1);
@@ -248,6 +252,15 @@ export default function ActivityArchivePanel({
       : dropInsertIndex;
 
   const isReceiving = Boolean(incomingSlot && activeSlotIndex >= 0);
+
+  useEffect(() => {
+    if (isReceiving || externalIncomingDrag || summaryDrag || plannerArchiveHover) {
+      setActiveTab("activities");
+    }
+  }, [isReceiving, externalIncomingDrag, summaryDrag, plannerArchiveHover]);
+
+  const effectiveTab = linkVault && activeTab === "links" ? "links" : "activities";
+  const linkCount = linkVault?.items?.length || 0;
 
   const listForRender = isReorderingInternal
     ? sortedItems.filter((item) => item.archiveId !== draggingArchiveId)
@@ -420,28 +433,26 @@ export default function ActivityArchivePanel({
 
   useLayoutEffect(() => {
     if (!isReceiving || !dropSlotRef.current || !Number.isFinite(activePointerX) || !Number.isFinite(activePointerY)) {
-      setIsPointerInDropSlot((prev) => {
-        if (prev) onDropSlotPointerChange?.(false);
-        return false;
-      });
+      setIsPointerInDropSlot((prev) => (prev ? false : prev));
       return;
     }
     const slotRect = dropSlotRef.current.getBoundingClientRect();
     const containerRect = dropSlotRef.current.parentElement?.getBoundingClientRect?.() || null;
     const visibleSlotRect = containerRect ? intersectRects(slotRect, containerRect) : slotRect;
     const inside = isPointInRect(activePointerX, activePointerY, visibleSlotRect);
-    setIsPointerInDropSlot((prev) => {
-      if (prev !== inside) onDropSlotPointerChange?.(inside);
-      return inside;
-    });
-  }, [isReceiving, activeSlotIndex, activePointerX, activePointerY, onDropSlotPointerChange]);
+    setIsPointerInDropSlot((prev) => (prev === inside ? prev : inside));
+  }, [isReceiving, activeSlotIndex, activePointerX, activePointerY]);
+
+  useEffect(() => {
+    onDropSlotPointerChange?.(isPointerInDropSlot);
+  }, [isPointerInDropSlot, onDropSlotPointerChange]);
 
   return (
     <aside
       ref={setPanelNode}
       id={panelId}
       className={`activity-day-view-archive${panelClassName ? ` ${panelClassName}` : ""}${isReceiving ? " is-timeline-drop-target" : ""}`}
-      aria-label="คลังกิจกรรม"
+      aria-label="คลัง"
       onDragEnter={handlePanelDragEnter}
       onDragOver={handlePanelDragOver}
       onDragLeave={handlePanelDragLeave}
@@ -457,7 +468,7 @@ export default function ActivityArchivePanel({
         className={`activity-day-view-archive-resizer${isResizing ? " is-resizing" : ""}`}
         role="separator"
         aria-orientation="vertical"
-        aria-label="ลากเพื่อปรับขนาดคลังกิจกรรม"
+        aria-label="ลากเพื่อปรับขนาดคลัง"
         aria-valuemin={MIN_ARCHIVE_WIDTH}
         aria-valuemax={MAX_ARCHIVE_WIDTH}
         aria-valuenow={archiveWidth}
@@ -469,15 +480,43 @@ export default function ActivityArchivePanel({
       />
 
       <div className="activity-day-view-archive-head">
-        <div className="activity-day-view-archive-head-title">
-          <h3>คลังกิจกรรม</h3>
-          <span>{sortedItems.length}</span>
-        </div>
+        {linkVault ? (
+          <div className="activity-vault-switch" role="tablist" aria-label="สลับคลังกิจกรรมและคลังลิ้งค์">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={effectiveTab === "activities"}
+              className={`activity-vault-switch-tab${effectiveTab === "activities" ? " is-active" : ""}`}
+              onClick={() => setActiveTab("activities")}
+            >
+              <span>กิจกรรม</span>
+              <em>{sortedItems.length}</em>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={effectiveTab === "links"}
+              className={`activity-vault-switch-tab${effectiveTab === "links" ? " is-active" : ""}`}
+              onClick={() => setActiveTab("links")}
+            >
+              <span>ลิ้งค์</span>
+              <em>{linkCount}</em>
+            </button>
+          </div>
+        ) : (
+          <div className="activity-day-view-archive-head-title">
+            <h3>คลัง</h3>
+            <span>{sortedItems.length}</span>
+          </div>
+        )}
         <div className="activity-day-view-archive-head-actions">
           <button
             type="button"
             className="activity-day-view-archive-add"
-            onClick={archive?.onAddDraft}
+            onClick={effectiveTab === "links"
+              ? () => setLinkComposerOpen((open) => !open)
+              : archive?.onAddDraft}
+            aria-expanded={effectiveTab === "links" ? linkComposerOpen : undefined}
           >
             + เพิ่ม
           </button>
@@ -485,37 +524,45 @@ export default function ActivityArchivePanel({
             type="button"
             className="activity-day-view-archive-close"
             onClick={onClose}
-            aria-label="ปิดคลังกิจกรรม"
-            title="ปิดคลังกิจกรรม"
+            aria-label="ปิดคลัง"
+            title="ปิดคลัง"
           >
             ×
           </button>
         </div>
       </div>
 
-      <div className="activity-day-view-archive-toolbar" role="group" aria-label="จัดระเบียบคลังกิจกรรม">
-        {SORT_OPTIONS.map((option) => (
-          <button
-            key={option.key}
-            type="button"
-            className={`activity-day-view-archive-sort-btn${archiveSortMode === option.key ? " is-active" : ""}`}
-            aria-pressed={archiveSortMode === option.key}
-            onClick={() => setArchiveSortMode(option.key)}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-
-      {sortedItems.length === 0 && !isReceiving ? (
-        <div className="activity-day-view-empty">
-          <p>ยังไม่มีกิจกรรมที่เก็บไว้</p>
-          <button type="button" onClick={archive?.onAddDraft}>
-            + เพิ่มกิจกรรมลงคลัง
-          </button>
-        </div>
+      {effectiveTab === "links" ? (
+        <LinkVaultSection
+          linkVault={linkVault}
+          composerOpen={linkComposerOpen}
+          onToggleComposer={setLinkComposerOpen}
+        />
       ) : (
-        <ol className="activity-day-view-archive-list">
+        <>
+          <div className="activity-day-view-archive-toolbar" role="group" aria-label="จัดระเบียบคลังกิจกรรม">
+            {SORT_OPTIONS.map((option) => (
+              <button
+                key={option.key}
+                type="button"
+                className={`activity-day-view-archive-sort-btn${archiveSortMode === option.key ? " is-active" : ""}`}
+                aria-pressed={archiveSortMode === option.key}
+                onClick={() => setArchiveSortMode(option.key)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+
+          {sortedItems.length === 0 && !isReceiving ? (
+            <div className="activity-day-view-empty">
+              <p>ยังไม่มีกิจกรรมที่เก็บไว้</p>
+              <button type="button" onClick={archive?.onAddDraft}>
+                + เพิ่มกิจกรรมลงคลัง
+              </button>
+            </div>
+          ) : (
+            <ol className="activity-day-view-archive-list">
           {displayNodes.map((node) => {
             if (node.type === "drop-slot") {
               const hasTime = incomingSlot?.start && incomingSlot?.end && !incomingSlot?.isAllDay &&
@@ -663,7 +710,9 @@ export default function ActivityArchivePanel({
               </li>
             );
           })}
-        </ol>
+            </ol>
+          )}
+        </>
       )}
 
       {activeGhostCursor && (() => {

@@ -504,6 +504,10 @@ function activityArchiveCol(userId) {
   return activityModeDoc(userId).collection("activityArchive");
 }
 
+function activityLinkVaultCol(userId) {
+  return activityModeDoc(userId).collection("linkVault");
+}
+
 // Mirror ขนาดเล็กของกิจกรรมที่ผู้ใช้สร้าง/แก้ผ่านแอป เก็บเฉพาะข้อมูลที่
 // Cloud Run ต้องใช้ส่งแจ้งเตือนตอนเริ่มกิจกรรม ไม่ใช่สำเนา Google Calendar.
 function activityNotificationsCol(userId) {
@@ -779,6 +783,7 @@ module.exports = {
   reminderGroupsCol,
   fcmTokensCol,
   activityArchiveCol,
+  activityLinkVaultCol,
   activityNotificationsCol,
   migrateUserFeatureStorage,
   repairLegacyActivityCategoryMappings,

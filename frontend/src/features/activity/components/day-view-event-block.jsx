@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { formatTime } from "../../../shared/lib/date-utils.js";
 import { durationLabel } from "../lib/daily-planner-layout.js";
-import { GoogleSheetIcon } from "./day-view-sheet-popover.jsx";
+import { attachmentLinkServiceLabel, detectAttachmentLinkType } from "../lib/google-sheet-links.js";
+import { AttachmentLinkIcon, LinkAttachIcon } from "./day-view-sheet-popover.jsx";
 
 export default function DayViewEventBlock({
   entry,
@@ -44,7 +45,8 @@ export default function DayViewEventBlock({
     !entry.isStagedDuplicate &&
     !entry.source?.isOnboardingSample &&
     (!entry.isLocked || sheets.length > 0);
-  const visibleSheets = isCompact ? sheets.slice(0, 1) : sheets.slice(0, 2);
+  const maxVisibleSheets = isCompact ? 1 : (heightPx >= 96 ? 3 : 2);
+  const visibleSheets = sheets.slice(0, maxVisibleSheets);
   const extraSheetCount = Math.max(0, sheets.length - visibleSheets.length);
 
   return (
@@ -135,10 +137,10 @@ export default function DayViewEventBlock({
               event.stopPropagation();
               onOpenSheetAttach?.(event, entry);
             }}
-            aria-label={sheets.length > 0 ? `จัดการไฟล์ Google Sheet (${sheets.length})` : "แนบไฟล์ Google Sheet"}
-            title={sheets.length > 0 ? `จัดการไฟล์ Google Sheet (${sheets.length})` : "แนบไฟล์ Google Sheet"}
+            aria-label={sheets.length > 0 ? `จัดการลิ้งค์แนบ (${sheets.length})` : "แนบลิ้งค์"}
+            title={sheets.length > 0 ? `จัดการลิ้งค์แนบ (${sheets.length})` : "แนบลิ้งค์"}
           >
-            <GoogleSheetIcon size={12} />
+            <LinkAttachIcon size={11} />
             {sheets.length > 0 && <span>{sheets.length}</span>}
           </button>
         ) : null}
@@ -153,21 +155,29 @@ export default function DayViewEventBlock({
         </strong>
         {sheets.length > 0 && (
           <span className="activity-day-view-event-sheets">
-            {visibleSheets.map((sheet) => (
-              <a
-                key={sheet.url}
-                href={sheet.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="activity-day-view-event-sheet-chip"
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={(event) => event.stopPropagation()}
-                title={`เปิด Google Sheet: ${sheet.title}`}
-              >
-                <GoogleSheetIcon size={11} />
-                <span>{sheet.title}</span>
-              </a>
-            ))}
+            {visibleSheets.map((sheet) => {
+              const linkType = detectAttachmentLinkType(sheet.url) || "web";
+              const serviceLabel = attachmentLinkServiceLabel(sheet.url);
+              const linkTooltip = sheet.title && sheet.title !== serviceLabel
+                ? `เปิด ${serviceLabel}: ${sheet.title}`
+                : `เปิด ${sheet.title || serviceLabel}`;
+              return (
+                <a
+                  key={sheet.url}
+                  href={sheet.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`activity-day-view-event-sheet-chip is-${linkType}`}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={(event) => event.stopPropagation()}
+                  aria-label={linkTooltip}
+                  title={linkTooltip}
+                >
+                  <AttachmentLinkIcon url={sheet.url} size={isCompact ? 11 : 12} />
+                  <span className="activity-day-view-event-sheet-title">{sheet.title}</span>
+                </a>
+              );
+            })}
             {extraSheetCount > 0 && (
               <button
                 type="button"
@@ -177,7 +187,8 @@ export default function DayViewEventBlock({
                   event.stopPropagation();
                   onOpenSheetAttach?.(event, entry);
                 }}
-                title={`ดูไฟล์ Google Sheet อีก ${extraSheetCount} ไฟล์`}
+                aria-label={`ดูลิ้งค์แนบอีก ${extraSheetCount} ลิ้งค์`}
+                title={`ดูลิ้งค์แนบอีก ${extraSheetCount} ลิ้งค์`}
               >
                 +{extraSheetCount}
               </button>
