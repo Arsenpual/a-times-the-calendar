@@ -496,6 +496,7 @@ export async function extractSleepRecordFromImage(
     model?: string;
     error?: string;
     detail?: string;
+    retryAfterSeconds?: number;
   };
 
   if (res.ok && data.skippedDuplicate && typeof data.duplicateDate === 'string') {
@@ -510,7 +511,13 @@ export async function extractSleepRecordFromImage(
   if (!res.ok || !data.record) {
     const baseMsg =
       data.error || `ไม่สามารถแปลงข้อมูลการนอนจากรูปภาพได้ (HTTP ${res.status})`;
-    throw new Error(data.detail ? `${baseMsg} [${data.detail}]` : baseMsg);
+    const retrySec = Number(data.retryAfterSeconds || res.headers.get('retry-after'));
+    const hasRetryHint = Number.isFinite(retrySec) && retrySec > 0 && !baseMsg.includes('วินาที');
+    const msgWithRetry =
+      res.status === 429 && hasRetryHint
+        ? `${baseMsg} (ลองใหม่ได้ในอีก ~${Math.ceil(retrySec)} วินาที)`
+        : baseMsg;
+    throw new Error(data.detail ? `${msgWithRetry} [${data.detail}]` : msgWithRetry);
   }
 
   return {

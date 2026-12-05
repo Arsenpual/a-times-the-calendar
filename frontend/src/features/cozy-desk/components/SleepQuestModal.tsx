@@ -309,9 +309,11 @@ export function SleepQuestModal({
     } catch (err) {
       if (extractSeqRef.current !== reqSeq) return;
       if (err instanceof DOMException && err.name === 'AbortError') return;
-      setExtractError(
-        err instanceof Error ? err.message : 'ไม่สามารถสแกนและสกัดข้อมูลจากภาพได้ กรุณาลองใหม่'
-      );
+      const errMsg =
+        err instanceof Error ? err.message : 'ไม่สามารถสแกนและสกัดข้อมูลจากภาพได้ กรุณาลองใหม่';
+      setExtractError(errMsg);
+      setStatusTone('warning');
+      setStatusMessage(errMsg);
     } finally {
       if (extractSeqRef.current === reqSeq) {
         extractAbortRef.current = null;
@@ -667,6 +669,21 @@ export function SleepQuestModal({
                   }}
                 />
 
+                {extractError && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#7F1D1D] bg-[#2B1717] px-4 py-3 text-xs text-[#FCA5A5]">
+                    <span className="min-w-0 flex-1 leading-relaxed">{extractError}</span>
+                    {previewUrl && !isExtracting && (
+                      <button
+                        type="button"
+                        onClick={() => void runExtraction(null)}
+                        className="shrink-0 cursor-pointer rounded-md border border-[#991B1B] bg-[#7F1D1D] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#991B1B]"
+                      >
+                        ลองสแกนใหม่
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 <SleepUploadPreviewCard
                   previewUrl={previewUrl}
                   isDraggingFile={isDraggingFile}
@@ -710,12 +727,6 @@ export function SleepQuestModal({
                   isExtracting={isExtracting}
                   handleSelectDriveItem={handleSelectDriveItem}
                 />
-
-                {extractError && (
-                  <div className="rounded-xl border border-[#7F1D1D] bg-[#2B1717] px-4 py-3 text-xs text-[#FCA5A5]">
-                    {extractError}
-                  </div>
-                )}
               </div>
 
               <SleepDraftEditorColumn

@@ -110,21 +110,31 @@ function endCharacterTask(userId, id) {
   }
 }
 
-function recordCharacterError(userId, id, code, reason) {
+function recordCharacterError(userId, id, code, reason, options = {}) {
   const { characterRuntime } = getUserState(userId);
   const c = characterRuntime[id];
-  if (!c) return;
+  if (!c) return null;
   c.lastErrorCode = code || "ERROR";
   c.lastErrorReason = reason;
-  const durationMs =
-    code === "API_KEY_INVALID" || code === "PERMISSION_DENIED"
-      ? 30 * 60 * 1000
-      : code === "RESOURCE_EXHAUSTED"
-        ? 5 * 60 * 1000
-        : code === "SERVICE_UNAVAILABLE" || code === "TIMEOUT"
-          ? 3 * 1000
-          : 90 * 1000;
+  let durationMs;
+  if (code === "API_KEY_INVALID" || code === "PERMISSION_DENIED") {
+    durationMs = 30 * 60 * 1000;
+  } else if (code === "RESOURCE_EXHAUSTED") {
+    const retrySec = Number(options?.retryAfterSeconds);
+    if (Number.isFinite(retrySec) && retrySec > 0) {
+      durationMs = Math.min(5 * 60 * 1000, Math.max(5 * 1000, Math.ceil(retrySec) * 1000));
+    } else if (options?.quotaWindow === "day") {
+      durationMs = 5 * 60 * 1000;
+    } else {
+      durationMs = 45 * 1000;
+    }
+  } else if (code === "SERVICE_UNAVAILABLE" || code === "TIMEOUT") {
+    durationMs = 3 * 1000;
+  } else {
+    durationMs = 90 * 1000;
+  }
   c.lastErrorUntil = Date.now() + durationMs;
+  return Math.max(1, Math.ceil(durationMs / 1000));
 }
 
 function recordTokenUsage(userId, tokens) {

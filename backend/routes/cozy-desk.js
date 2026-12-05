@@ -26,6 +26,7 @@ const {
   enabledGlobally,
   isDeveloperUser,
   claimGeminiChatUsage,
+  releaseGeminiChatUsage,
 } = require("../lib/gemini-chat.js");
 const {
   toFiniteNumberOrNull,
@@ -166,6 +167,7 @@ function createCozyDeskRouter({
             ...(claim?.retryAfterSeconds ? { retryAfterSeconds: claim.retryAfterSeconds } : {}),
           });
         }
+        req.cozyAiClaim = claim;
       } catch (err) {
         return next(err);
       }
@@ -427,6 +429,7 @@ function createCozyDeskRouter({
 
     try {
       const primaryModel = normalizeGeminiModel(env.GEMINI_MODEL || PRIMARY_MODEL);
+      let dateCheckRateLimited = false;
 
       // Step 1: Fast lightweight date pre-scan when we already have known dates
       // so screenshots for an already-scanned date skip full heavy extraction.
@@ -491,8 +494,15 @@ function createCozyDeskRouter({
             });
           }
         } catch (dateErr) {
-          if (shouldSkipFallbackRetry(dateErr)) {
+          const dateClassified = classifyGeminiError(dateErr);
+          if (
+            dateClassified.code === "API_KEY_INVALID" ||
+            dateClassified.code === "PERMISSION_DENIED"
+          ) {
             throw dateErr;
+          }
+          if (dateClassified.code === "RESOURCE_EXHAUSTED") {
+            dateCheckRateLimited = true;
           }
           console.warn(
             "[cozy-desk] /sleep/extract date pre-scan failed, proceeding to full extraction:",
@@ -534,15 +544,20 @@ function createCozyDeskRouter({
         }
         ({ parsed, rawText } = parseGeminiJsonPayload(payload));
       } catch (primaryErr) {
-        if (shouldSkipFallbackRetry(primaryErr)) {
+        const primaryClassified = classifyGeminiError(primaryErr);
+        const fallbackModel =
+          primaryModel === FALLBACK_MODEL ? DEFAULT_MODEL : FALLBACK_MODEL;
+        const canFallbackOnQuota =
+          primaryClassified.code === "RESOURCE_EXHAUSTED" &&
+          fallbackModel !== primaryModel &&
+          !(dateCheckRateLimited && fallbackModel === FALLBACK_MODEL);
+        if (!canFallbackOnQuota && shouldSkipFallbackRetry(primaryErr)) {
           throw primaryErr;
         }
         console.warn(
           "[cozy-desk] /sleep/extract primary attempt failed, retrying with fallback model:",
           primaryErr?.message || primaryErr
         );
-        const fallbackModel =
-          primaryModel === FALLBACK_MODEL ? DEFAULT_MODEL : FALLBACK_MODEL;
         usedModel = fallbackModel;
         const fallbackPrompt = [
           extractPrompt,
@@ -662,10 +677,36 @@ function createCozyDeskRouter({
       res.json({ ok: true, record, model: usedModel });
     } catch (err) {
       console.error("[cozy-desk] /sleep/extract failed:", err);
+      if (req.cozyAiClaim?.refs && typeof releaseGeminiChatUsage === "function") {
+        releaseGeminiChatUsage(req.cozyAiClaim).catch(() => {});
+      }
       const classified = classifyGeminiError(err);
-      recordCharacterError(req.userId, "mina", classified.code, classified.message);
+      const cooldownSeconds = recordCharacterError(
+        req.userId,
+        "mina",
+        classified.code,
+        classified.message,
+        {
+          retryAfterSeconds: err?.retryAfterSeconds,
+          quotaWindow: err?.quotaWindow,
+        }
+      );
+      const retryAfterSeconds =
+        classified.status === 429
+          ? (typeof err?.retryAfterSeconds === "number" && err.retryAfterSeconds > 0
+              ? err.retryAfterSeconds
+              : cooldownSeconds)
+          : undefined;
+      if (retryAfterSeconds) {
+        res.set("Retry-After", String(retryAfterSeconds));
+      }
       const detail = err instanceof Error ? err.message.slice(0, 220) : undefined;
-      res.status(classified.status).json({ error: classified.message, code: classified.code, detail });
+      res.status(classified.status).json({
+        error: classified.message,
+        code: classified.code,
+        detail,
+        ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
+      });
     } finally {
       endCharacterTask(req.userId, "mina");
     }

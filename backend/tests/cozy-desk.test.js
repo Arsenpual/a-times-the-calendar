@@ -1122,6 +1122,158 @@ test("cozy-desk: blocks Antigravity/AI Studio on public hosts and enforces Optio
   }
 });
 
+test("Cozy Desk /sleep/extract falls back across models on 429 and avoids redundant retry when both models are rate-limited", async () => {
+  // 1. Date pre-scan (fallback model) hits 429 -> proceeds to primary model and succeeds
+  const modelsOrder1 = [];
+  const srvPreScan429 = await createTestServer({
+    generateContent: async (_body, opts) => {
+      const model = opts?.model || opts?.env?.GEMINI_MODEL;
+      modelsOrder1.push(model);
+      if (model === "gemini-3.1-flash-lite") {
+        const err = new Error("RESOURCE_EXHAUSTED: quota exceeded");
+        err.status = 429;
+        throw err;
+      }
+      return {
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    isSleepScreenshot: true,
+                    detectedLanguage: "th",
+                    confidence: "high",
+                    scannableSections: ["คะแนนการนอน"],
+                    skippedSections: [],
+                    date: "2026-11-28",
+                    dateLabel: "ส. 28 พ.ย.",
+                    sourceApp: "Huawei Health",
+                    sleepScore: 87,
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+        usageMetadata: { totalTokenCount: 150 },
+      };
+    },
+  });
+
+  try {
+    const res = await fetch(`${srvPreScan429.baseUrl}/api/cozy-desk/sleep/extract`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user": "prescan-429-user" },
+      body: JSON.stringify({
+        imageBase64: Buffer.alloc(120, 0xaa).toString("base64"),
+        mimeType: "image/jpeg",
+        defaultDate: "2026-11-28",
+        existingDates: ["2026-11-27"],
+      }),
+    });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.ok, true);
+    assert.equal(data.record.sleepScore, 87);
+    assert.deepEqual(modelsOrder1, ["gemini-3.1-flash-lite", "gemini-4-hydrogen"]);
+  } finally {
+    await srvPreScan429.close();
+  }
+
+  // 2. Primary model hits 429 -> falls back to gemini-3.1-flash-lite and succeeds
+  const modelsOrder2 = [];
+  const srvPrimary429 = await createTestServer({
+    generateContent: async (_body, opts) => {
+      const model = opts?.model || opts?.env?.GEMINI_MODEL;
+      modelsOrder2.push(model);
+      if (model === "gemini-4-hydrogen") {
+        const err = new Error("RESOURCE_EXHAUSTED: primary rpm limit");
+        err.status = 429;
+        throw err;
+      }
+      return {
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    isSleepScreenshot: true,
+                    detectedLanguage: "th",
+                    confidence: "high",
+                    scannableSections: ["คะแนนการนอน"],
+                    skippedSections: [],
+                    date: "2026-11-29",
+                    dateLabel: "อา. 29 พ.ย.",
+                    sourceApp: "Huawei Health",
+                    sleepScore: 91,
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+        usageMetadata: { totalTokenCount: 140 },
+      };
+    },
+  });
+
+  try {
+    const res = await fetch(`${srvPrimary429.baseUrl}/api/cozy-desk/sleep/extract`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user": "primary-429-user" },
+      body: JSON.stringify({
+        imageBase64: Buffer.alloc(120, 0xbb).toString("base64"),
+        mimeType: "image/jpeg",
+        defaultDate: "2026-11-29",
+      }),
+    });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.ok, true);
+    assert.equal(data.record.sleepScore, 91);
+    assert.deepEqual(modelsOrder2, ["gemini-4-hydrogen", "gemini-3.1-flash-lite"]);
+  } finally {
+    await srvPrimary429.close();
+  }
+
+  // 3. Both models hit 429 when date pre-scan already rate-limited -> does NOT retry fallback twice, returns Retry-After
+  const modelsOrder3 = [];
+  const srvBoth429 = await createTestServer({
+    generateContent: async (_body, opts) => {
+      const model = opts?.model || opts?.env?.GEMINI_MODEL;
+      modelsOrder3.push(model);
+      const err = new Error("RESOURCE_EXHAUSTED: retry in 18s");
+      err.status = 429;
+      err.retryAfterSeconds = 18;
+      err.quotaWindow = "minute";
+      throw err;
+    },
+  });
+
+  try {
+    const res = await fetch(`${srvBoth429.baseUrl}/api/cozy-desk/sleep/extract`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user": "both-429-user" },
+      body: JSON.stringify({
+        imageBase64: Buffer.alloc(120, 0xcc).toString("base64"),
+        mimeType: "image/jpeg",
+        defaultDate: "2026-11-30",
+        existingDates: ["2026-11-27"],
+      }),
+    });
+    assert.equal(res.status, 429);
+    const data = await res.json();
+    assert.equal(data.code, "RESOURCE_EXHAUSTED");
+    assert.equal(data.retryAfterSeconds, 18);
+    assert.equal(res.headers.get("retry-after"), "18");
+    assert.deepEqual(modelsOrder3, ["gemini-3.1-flash-lite", "gemini-4-hydrogen"]);
+  } finally {
+    await srvBoth429.close();
+  }
+});
+
 
 
 

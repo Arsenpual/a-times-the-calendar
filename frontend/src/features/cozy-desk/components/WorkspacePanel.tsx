@@ -14,9 +14,7 @@ import {
   Check,
   Copy,
   Download,
-  FileText,
   HardDriveUpload,
-  Lightbulb,
   MessageCircle,
   RotateCcw,
   Send,
@@ -99,20 +97,6 @@ const WORK_MODES: Array<{
       'หาเวลาว่าง 1 ชั่วโมงพรุ่งนี้สำหรับออกกำลังกาย',
       'ช่วยวางแผนอ่านหนังสือ 2 ชั่วโมง และทำสรุป 1 ชั่วโมง วันพรุ่งนี้',
     ],
-  },
-  {
-    id: 'brainstorm',
-    label: 'คิดไอเดีย',
-    icon: Lightbulb,
-    placeholder: 'บอกโจทย์หรือหัวข้อที่อยากให้มีน่าช่วยระดมสมอง...',
-    starters: [],
-  },
-  {
-    id: 'draft',
-    label: 'ร่างเอกสาร',
-    icon: FileText,
-    placeholder: 'ระบุประเภทเอกสาร เช่น อีเมล โครงร่างงาน หรือสรุปประชุม...',
-    starters: [],
   },
 ];
 
@@ -334,7 +318,7 @@ export function WorkspacePanel({
         <>
           {/* Work Mode Selector */}
           <div className="shrink-0 border-b border-[#E8DFD3] bg-[#FAF6F0] px-5 py-3">
-            <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-[#EFE7DC] p-1 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-[#EFE7DC] p-1">
               {WORK_MODES.map((mode) => {
                 const Icon = mode.icon;
                 const active = workMode === mode.id;
