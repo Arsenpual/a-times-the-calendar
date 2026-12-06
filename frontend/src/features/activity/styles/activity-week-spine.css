@@ -459,15 +459,15 @@ html[data-theme="dark"] .lonth-nav-bar {
 }
 .week-nav-today-pill:hover {
   opacity: 1;
-  background: color-mix(in srgb, #ea580c 12%, transparent);
-  color: #c2410c;
+  background: color-mix(in srgb, #16a34a 12%, transparent);
+  color: #15803d;
 }
 .week-nav-today-pill.is-today {
   opacity: 1;
-  background: color-mix(in srgb, #ea580c 14%, transparent);
-  border-color: color-mix(in srgb, #ea580c 30%, transparent);
+  background: color-mix(in srgb, #16a34a 14%, transparent);
+  border-color: color-mix(in srgb, #16a34a 30%, transparent);
   box-shadow: none;
-  color: #c2410c;
+  color: #15803d;
 }
 .week-nav-badge { margin: 0; font-size: 13px; }
 .week-nav-badge .app-title-date { display: inline-flex; align-items: center; }

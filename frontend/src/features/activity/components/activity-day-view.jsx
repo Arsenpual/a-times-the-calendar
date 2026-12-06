@@ -849,7 +849,7 @@ export default function ActivityDayView({
             activeKey={activeTabKey}
             todayKey={todayTabKey}
             language={language}
-            showZoomIndicator={showZoomIndicator}
+            showZoomIndicator={false}
             zoomLabel={activeZoom.label}
             onSelectTab={handleSelectDayTab}
             onCloseTab={handleCloseDayTab}
@@ -857,6 +857,17 @@ export default function ActivityDayView({
             onReorderTabs={(src, dst, pos) => setOpenTabKeys((cur) => reorderDayTabKeys(cur, src, dst, pos))}
             onSortTabs={() => setOpenTabKeys((cur) => [...cur].sort())}
           />
+
+          {showZoomIndicator && (
+            <div
+              key={activeZoom.multiplier}
+              className="activity-day-view-zoom-overlay"
+              role="status"
+              aria-live="polite"
+            >
+              {activeZoom.multiplier}
+            </div>
+          )}
 
           <div ref={gridScrollRef} className="activity-day-view-grid-scroll">
             <div

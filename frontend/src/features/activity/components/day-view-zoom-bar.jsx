@@ -1,10 +1,10 @@
 import React from "react";
 
 export const DAY_VIEW_ZOOM_SCALES = [
-  { minutes: 60, label: "1 ชม.", slotHeight: 56 },
-  { minutes: 30, label: "30 น.", slotHeight: 48 },
-  { minutes: 15, label: "15 น.", slotHeight: 44 },
-  { minutes: 5, label: "5 น.", slotHeight: 36 },
+  { minutes: 60, label: "1 ชม.", multiplier: "×1", slotHeight: 56 },
+  { minutes: 30, label: "30 น.", multiplier: "×2", slotHeight: 48 },
+  { minutes: 15, label: "15 น.", multiplier: "×4", slotHeight: 44 },
+  { minutes: 5, label: "5 น.", multiplier: "×12", slotHeight: 36 },
 ];
 
 export function getHourHeightForZoom(zoomIndex) {

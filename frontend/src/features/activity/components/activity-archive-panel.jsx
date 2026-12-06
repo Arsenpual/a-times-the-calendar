@@ -6,6 +6,7 @@ import LinkVaultSection from "./link-vault-section.jsx";
 
 export const DEFAULT_ARCHIVE_WIDTH = 292;
 export const MIN_ARCHIVE_WIDTH = 240;
+export const ARCHIVE_COLLAPSE_THRESHOLD = 140;
 export const MAX_ARCHIVE_WIDTH = 720;
 export const ARCHIVE_CARD_WIDTH = 216;
 export const ARCHIVE_CARD_HEIGHT = 192;
@@ -109,6 +110,7 @@ export default function ActivityArchivePanel({
   const [linkComposerOpen, setLinkComposerOpen] = useState(false);
   const [archiveWidth, setArchiveWidth] = useState(() => readInitialArchiveWidth(widthStorageKey));
   const [isResizing, setIsResizing] = useState(false);
+  const [isClosingByDrag, setIsClosingByDrag] = useState(false);
   const [dropInsertIndex, setDropInsertIndex] = useState(-1);
   const [reorderTargetIndex, setReorderTargetIndex] = useState(-1);
   const [internalDragCursor, setInternalDragCursor] = useState(null);
@@ -200,6 +202,9 @@ export default function ActivityArchivePanel({
 
   useEffect(() => {
     onResizingChange?.(isResizing);
+    return () => {
+      onResizingChange?.(false);
+    };
   }, [isResizing, onResizingChange]);
 
   const computeInsertIndex = (clientX, clientY) => {
@@ -338,16 +343,28 @@ export default function ActivityArchivePanel({
     event.preventDefault();
     const startX = event.clientX;
     const startWidth = archiveWidth;
+    let shouldCloseOnRelease = false;
     setIsResizing(true);
+    setIsClosingByDrag(false);
 
     const handleMove = (moveEvent) => {
-      setArchiveWidth(clampWidth(startWidth + (startX - moveEvent.clientX)));
+      const rawWidth = startWidth + (startX - moveEvent.clientX);
+      shouldCloseOnRelease = Boolean(onClose) && rawWidth < ARCHIVE_COLLAPSE_THRESHOLD;
+      setIsClosingByDrag(shouldCloseOnRelease);
+      if (!shouldCloseOnRelease) {
+        setArchiveWidth(clampWidth(rawWidth));
+      }
     };
     const handleEnd = () => {
       setIsResizing(false);
+      setIsClosingByDrag(false);
+      onResizingChange?.(false);
       window.removeEventListener("pointermove", handleMove);
       window.removeEventListener("pointerup", handleEnd);
       window.removeEventListener("pointercancel", handleEnd);
+      if (shouldCloseOnRelease) {
+        onClose?.();
+      }
     };
     window.addEventListener("pointermove", handleMove);
     window.addEventListener("pointerup", handleEnd);
@@ -501,7 +518,7 @@ export default function ActivityArchivePanel({
     <aside
       ref={setPanelNode}
       id={panelId}
-      className={`activity-day-view-archive${panelClassName ? ` ${panelClassName}` : ""}${isReceiving || isReceivingLink ? " is-timeline-drop-target" : ""}`}
+      className={`activity-day-view-archive${panelClassName ? ` ${panelClassName}` : ""}${isReceiving || isReceivingLink ? " is-timeline-drop-target" : ""}${isClosingByDrag ? " is-closing-by-drag" : ""}`}
       aria-label="คลัง"
       onDragEnter={handlePanelDragEnter}
       onDragOver={handlePanelDragOver}
@@ -528,7 +545,7 @@ export default function ActivityArchivePanel({
         aria-valuemax={MAX_ARCHIVE_WIDTH}
         aria-valuenow={archiveWidth}
         tabIndex={0}
-        title="ลากเพื่อย่อ/ขยายความกว้าง (ดับเบิลคลิกเพื่อรีเซ็ต)"
+        title="ลากเพื่อย่อ/ขยาย หรือลากไปทางขวาสุดเพื่อปิดคลัง (ดับเบิลคลิกเพื่อรีเซ็ต)"
         onPointerDown={handleResizeStart}
         onDoubleClick={() => setArchiveWidth(clampWidth(DEFAULT_ARCHIVE_WIDTH))}
         onKeyDown={handleResizeKeyDown}

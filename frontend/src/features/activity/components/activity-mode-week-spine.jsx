@@ -18,6 +18,8 @@ import LonthNavBar from "./lonth-nav-bar.jsx";
 import MonthNavBar from "./month-nav-bar.jsx";
 import WeekNameField from "./week-name-field.jsx";
 import ActivityDayView from "./activity-day-view.jsx";
+import WeekViewTabs, { reorderWeekTabKeys, toWeekTabKey } from "./week-view-tabs.jsx";
+import { fromDayTabKey, toDayTabKey } from "./day-view-tabs.jsx";
 import ActivityViewModeSwitch from "./activity-view-mode-switch.jsx";
 import ActivityArchivePanel, { readInitialArchiveWidth } from "./activity-archive-panel.jsx";
 import { useWeekSpineSelection } from "../hooks/use-week-spine-selection.js";
@@ -192,6 +194,41 @@ function WeekSpineContent({
   const [archiveActiveTab, setArchiveActiveTab] = useState("activities");
   const [archiveSortMode, setArchiveSortMode] = useState("newest");
   const [isResizingWeekArchive, setIsResizingWeekArchive] = useState(false);
+  const [weekHeadingWidth, setWeekHeadingWidth] = useState(104);
+  const lastOpenHeadingWidthRef = useRef(104);
+  const [isResizingWeekHeading, setIsResizingWeekHeading] = useState(false);
+  const isWeekHeadingCollapsed = weekHeadingWidth === 0;
+  const persistWeekHeadingWidth = (nextWidth) => {
+    setWeekHeadingWidth(nextWidth);
+    if (nextWidth > 0) lastOpenHeadingWidthRef.current = nextWidth;
+  };
+  const handleStartResizeWeekHeading = (event) => {
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = weekHeadingWidth;
+    let moved = false;
+    let latestWidth = startWidth;
+    setIsResizingWeekHeading(true);
+    const onPointerMove = (moveEvent) => {
+      const delta = moveEvent.clientX - startX;
+      if (Math.abs(delta) > 3) moved = true;
+      const raw = startWidth + delta;
+      latestWidth = raw < 48 ? 0 : Math.min(104, Math.max(64, Math.round(raw)));
+      setWeekHeadingWidth(latestWidth);
+    };
+    const onPointerUp = () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      setIsResizingWeekHeading(false);
+      if (!moved) {
+        persistWeekHeadingWidth(startWidth === 0 ? (lastOpenHeadingWidthRef.current || 104) : 0);
+      } else {
+        persistWeekHeadingWidth(latestWidth);
+      }
+    };
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+  };
   const archivePanelState = useMemo(() => ({
     isOpen: isArchiveOpen,
     setIsOpen: setIsArchiveOpen,
@@ -296,7 +333,7 @@ function WeekSpineContent({
         : now.getHours() * 60 + now.getMinutes();
       startMinute = Math.max(0, Math.min(1440 - durationMin, baseMin));
     }
-    const categoryColor = categories.find((category) => category.id === item.categoryId)?.color || item.color || "#ea580c";
+    const categoryColor = categories.find((category) => category.id === item.categoryId)?.color || item.color || "#16a34a";
     return {
       dayKey,
       startMinute,
@@ -614,6 +651,40 @@ function WeekSpineContent({
 
   const weekNumber = weekOfYear(weekStart);
   const isCurrentWeek = today >= visibleWeekStart && today <= visibleWeekEnd;
+  const currentWeekTabKey = toWeekTabKey(today);
+  const activeWeekTabKey = toWeekTabKey(weekStart);
+  const [openWeekTabKeys, setOpenWeekTabKeys] = useState(() => (
+    activeWeekTabKey === currentWeekTabKey ? [currentWeekTabKey] : [currentWeekTabKey, activeWeekTabKey]
+  ));
+  useEffect(() => {
+    setOpenWeekTabKeys((current) => (
+      current.includes(activeWeekTabKey) ? current : [...current, activeWeekTabKey]
+    ));
+  }, [activeWeekTabKey]);
+  const navigateToWeekTabKey = (key) => {
+    const targetDate = fromDayTabKey(key);
+    if (onOpenOverviewWeekView) {
+      onOpenOverviewWeekView(targetDate);
+    } else if (onSelectDayDate) {
+      onSelectDayDate(targetDate);
+    }
+    selectDay(targetDate);
+  };
+  const handleAddWeekTab = (key) => {
+    setOpenWeekTabKeys((current) => (current.includes(key) ? current : [...current, key]));
+    navigateToWeekTabKey(key);
+  };
+  const handleCloseWeekTab = (key) => {
+    if (openWeekTabKeys.length <= 1) return;
+    const idx = openWeekTabKeys.indexOf(key);
+    const next = openWeekTabKeys.filter((item) => item !== key);
+    if (next.length === openWeekTabKeys.length) return;
+    setOpenWeekTabKeys(next);
+    if (key === activeWeekTabKey) {
+      const fallbackKey = next[Math.min(idx, next.length - 1)] || next[0];
+      if (fallbackKey) navigateToWeekTabKey(fallbackKey);
+    }
+  };
   const activeMonthDate = monthAnchorDate || anchorDate;
   const isCurrentMonth = activeMonthDate.getFullYear() === today.getFullYear()
     && activeMonthDate.getMonth() === today.getMonth();
@@ -1026,6 +1097,34 @@ function WeekSpineContent({
           className={`week-spine-body${isArchiveOpen ? " has-archive-open" : ""}${isResizingWeekArchive ? " is-resizing-archive" : ""}`}
           style={isArchiveOpen ? { "--week-archive-width": `${archiveWidth}px` } : undefined}
         >
+        <div
+          className={`week-spine-main${isWeekHeadingCollapsed ? " is-heading-collapsed" : ""}${isResizingWeekHeading ? " is-resizing-heading" : ""}`}
+          style={{ "--week-heading-width": `${weekHeadingWidth}px` }}
+        >
+        <WeekViewTabs
+          tabKeys={openWeekTabKeys}
+          activeKey={activeWeekTabKey}
+          currentWeekKey={currentWeekTabKey}
+          todayKey={toDayTabKey(today)}
+          language={language}
+          onSelectTab={navigateToWeekTabKey}
+          onCloseTab={handleCloseWeekTab}
+          onAddTab={handleAddWeekTab}
+          onReorderTabs={(src, dst, pos) => setOpenWeekTabKeys((cur) => reorderWeekTabKeys(cur, src, dst, pos))}
+          onSortTabs={() => setOpenWeekTabKeys((cur) => [...cur].sort())}
+        />
+        <div className="week-spine-days-wrap">
+        <button
+          type="button"
+          className={`week-spine-heading-resizer${isWeekHeadingCollapsed ? " is-collapsed" : ""}`}
+          onPointerDown={handleStartResizeWeekHeading}
+          aria-label={isWeekHeadingCollapsed ? "ขยายหัวคอลัมน์วัน" : "ลากเพื่อปรับขนาดหรือคลิกเพื่อซ่อนหัวคอลัมน์วัน"}
+          title={isWeekHeadingCollapsed ? "คลิกหรือลากขวาเพื่อแสดงหัวคอลัมน์วัน" : "ลากซ้ายเพื่อปิดหัวคอลัมน์ หรือคลิกเพื่อซ่อน/แสดง"}
+        >
+          <span className="week-spine-heading-resizer-grip" aria-hidden="true">
+            {isWeekHeadingCollapsed ? "›" : "‹"}
+          </span>
+        </button>
         <div className="week-spine-days">
           {weekDays.map((day, index) => {
             const isOutsideVisibleYear = day < weekStart || day > weekEnd;
@@ -1209,6 +1308,8 @@ function WeekSpineContent({
               )}
             </div>;
           })}
+        </div>
+        </div>
         </div>
         {isArchiveOpen && (
           <ActivityArchivePanel
