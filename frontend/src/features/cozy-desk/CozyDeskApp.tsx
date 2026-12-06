@@ -637,56 +637,54 @@ export default function CozyDeskApp({
           />
         </main>
 
-        {/* Right: Home Office Gemini Workspace Drawer */}
+        {/* Floating 3-level Home Office AI Workspace Drawer (czd__panel) */}
         {isWorking && (
-          <div className="h-[58vh] w-full shrink-0 lg:h-full lg:w-[440px] xl:w-[480px]">
-            <WorkspacePanel
-              messages={messages}
-              drafts={drafts}
-              workMode={workMode}
-              assistantMood={assistantMood}
-              isStreaming={isStreaming}
-              error={apiError}
-              googleUser={googleUser}
-              accessToken={youtubeToken}
-              isSigningInGoogle={isSigningInGoogle}
-              googleAuthError={googleAuthError}
-              onGoogleSignIn={() => void handleGoogleSignIn()}
-              onChangeWorkMode={setWorkMode}
-              onSendMessage={handleSendMessage}
-              onSendActivityShortcut={handleSendActivityShortcut}
-              onRunDailySummary={handleRunDailySummary}
-              onCreateActivity={cozyActivityAssistantBridge?.openNewActivityForm}
-              canUseAiShortcuts={canUseAiShortcuts}
-              onReauthCalendar={cozyActivityAssistantBridge?.reauthCalendar}
-              onSendGeneralQuestion={handleSendGeneralQuestion}
-              onRetryLast={handleRetryLast}
-              onClearChat={handleClearChat}
-              onSaveDraft={handleSaveDraft}
-              onDeleteDraft={handleDeleteDraft}
-              onConfirmChatTask={handleConfirmChatTask}
-              onCancelChatTask={handleCancelChatTask}
-              onSaveToDrive={(payload) => {
-                soundEngine.playInteract();
-                setSaveToDriveRequest(payload);
-              }}
-              onOpenActivityDraftForm={cozyActivityAssistantBridge?.openActivityDraftForm}
-              onConfirmActivityPlan={cozyActivityAssistantBridge?.confirmActivityPlan}
-              telegramConnected={telegramConnected}
-              telegramMessages={telegramMessages}
-              telegramUnreadCount={telegramUnreadCount}
-              telegramError={telegramError}
-              openTelegramTabNonce={openTelegramTabNonce}
-              onSendTelegramMessage={onSendTelegramMessage}
-              onClearTelegramMessages={onClearTelegramMessages}
-              onMarkTelegramRead={onMarkTelegramRead}
-              onOpenPinboard={() => {
-                soundEngine.playInteract();
-                setIsPinboardOpen(true);
-              }}
-              onCloseWorkspace={handleToggleWorkspace}
-            />
-          </div>
+          <WorkspacePanel
+            messages={messages}
+            drafts={drafts}
+            workMode={workMode}
+            assistantMood={assistantMood}
+            isStreaming={isStreaming}
+            error={apiError}
+            googleUser={googleUser}
+            accessToken={youtubeToken}
+            isSigningInGoogle={isSigningInGoogle}
+            googleAuthError={googleAuthError}
+            onGoogleSignIn={() => void handleGoogleSignIn()}
+            onChangeWorkMode={setWorkMode}
+            onSendMessage={handleSendMessage}
+            onSendActivityShortcut={handleSendActivityShortcut}
+            onRunDailySummary={handleRunDailySummary}
+            onCreateActivity={cozyActivityAssistantBridge?.openNewActivityForm}
+            canUseAiShortcuts={canUseAiShortcuts}
+            onReauthCalendar={cozyActivityAssistantBridge?.reauthCalendar}
+            onSendGeneralQuestion={handleSendGeneralQuestion}
+            onRetryLast={handleRetryLast}
+            onClearChat={handleClearChat}
+            onSaveDraft={handleSaveDraft}
+            onDeleteDraft={handleDeleteDraft}
+            onConfirmChatTask={handleConfirmChatTask}
+            onCancelChatTask={handleCancelChatTask}
+            onSaveToDrive={(payload) => {
+              soundEngine.playInteract();
+              setSaveToDriveRequest(payload);
+            }}
+            onOpenActivityDraftForm={cozyActivityAssistantBridge?.openActivityDraftForm}
+            onConfirmActivityPlan={cozyActivityAssistantBridge?.confirmActivityPlan}
+            telegramConnected={telegramConnected}
+            telegramMessages={telegramMessages}
+            telegramUnreadCount={telegramUnreadCount}
+            telegramError={telegramError}
+            openTelegramTabNonce={openTelegramTabNonce}
+            onSendTelegramMessage={onSendTelegramMessage}
+            onClearTelegramMessages={onClearTelegramMessages}
+            onMarkTelegramRead={onMarkTelegramRead}
+            onOpenPinboard={() => {
+              soundEngine.playInteract();
+              setIsPinboardOpen(true);
+            }}
+            onCloseWorkspace={handleToggleWorkspace}
+          />
         )}
       </div>
       <CozyModalsLayer

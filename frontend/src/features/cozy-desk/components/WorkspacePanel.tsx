@@ -1,27 +1,23 @@
-import {
-  ChatTaskProposalCard,
-  MinaKnowledgeFollowUps,
-  StructuredResponse,
-  WorkspaceDraftsTab,
-} from './WorkspaceSubcomponents';
-import { MinaActivityDraftCard } from './MinaActivityDraftCard';
-import { MinaShortcutsCard } from './MinaShortcutsCard';
-import { MinaTelegramChatTab } from './MinaTelegramChatTab';
 import { useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
+  BookOpen,
   BookmarkPlus,
-  CalendarPlus,
   Check,
+  ChevronDown,
   Copy,
+  FileText,
   HardDriveUpload,
-  LayoutGrid,
-  MessageCircle,
+  Maximize2,
+  Minimize2,
+  MoreHorizontal,
+  Pin,
   RotateCcw,
   Send,
   Trash2,
   X,
 } from 'lucide-react';
+import '../styles/mina-drawer.css';
 import type {
   AssistantMood,
   ChatMessage,
@@ -32,6 +28,18 @@ import type {
   WorkMode,
 } from '../types/game';
 import { ASSETS } from '../types/game';
+import { MinaActivityDraftCard } from './MinaActivityDraftCard';
+import {
+  MinaDrawerLayers,
+  type DrawerConfirmKind,
+  type DrawerLayerKind,
+} from './MinaDrawerLayers';
+import { MinaShortcutsCard } from './MinaShortcutsCard';
+import {
+  ChatTaskProposalCard,
+  MinaKnowledgeFollowUps,
+  StructuredResponse,
+} from './WorkspaceSubcomponents';
 
 interface WorkspacePanelProps {
   messages: ChatMessage[];
@@ -47,7 +55,7 @@ interface WorkspacePanelProps {
   onGoogleSignIn: () => void;
   onChangeWorkMode: (mode: WorkMode) => void;
   onSendMessage: (text: string) => void;
-  onSendActivityShortcut?: (text: string) => void;
+  onSendActivityShortcut?: (text: string, commandTone?: string) => void;
   onRunDailySummary?: () => void;
   onCreateActivity?: () => void;
   canUseAiShortcuts?: boolean;
@@ -84,36 +92,28 @@ interface WorkspacePanelProps {
   onCloseWorkspace: () => void;
 }
 
-const WORK_MODES: Array<{
-  id: WorkMode;
-  label: string;
-  icon: typeof MessageCircle;
-  placeholder: string;
-  starters: string[];
-}> = [
-  {
-    id: 'qa',
-    label: 'ถาม-ตอบ',
-    icon: MessageCircle,
-    placeholder: 'ถามเรื่องงาน เช็ค/สรุป Google Tasks หรือสั่งเพิ่มงานใหม่...',
-    starters: [
-      'ช่วยสรุปรายการงานทั้งหมดใน Google Tasks ของฉันตอนนี้หน่อย',
-      'ช่วยเพิ่มงานลง Google Tasks: ส่งรายงานประจำสัปดาห์ พรุ่งนี้',
-      'ช่วยจัดลำดับความสำคัญงานค้างใน Google Tasks ให้หน่อย',
-    ],
-  },
-  {
-    id: 'activity',
-    label: 'สร้างกิจกรรม',
-    icon: CalendarPlus,
-    placeholder: 'บอกกิจกรรม วันเวลา หรือให้มีน่าช่วยหาเวลาว่างลงปฏิทิน...',
-    starters: [
-      'พรุ่งนี้ 09:00 ประชุมวางแผนงาน 1 ชั่วโมง',
-      'หาเวลาว่าง 1 ชั่วโมงพรุ่งนี้สำหรับออกกำลังกาย',
-      'ช่วยวางแผนอ่านหนังสือ 2 ชั่วโมง และทำสรุป 1 ชั่วโมง วันพรุ่งนี้',
-    ],
-  },
-];
+const SLASH_COMMANDS = [
+  { id: 'qa', cmd: '/งาน', label: 'โหมดถาม-ตอบ (Google Tasks)' },
+  { id: 'activity', cmd: '/กิจกรรม', label: 'โหมดสร้างกิจกรรม (Calendar)' },
+  { id: 'general', cmd: '/คำสั่งลัด', label: 'เปิดคำสั่งลัด & คำถามทั่วไป' },
+  { id: 'tg', cmd: '/telegram', label: 'เปิดแชท Telegram 2 ทาง' },
+  { id: 'drafts', cmd: '/ดราฟต์', label: 'เปิดดราฟต์ที่บันทึกไว้' },
+  { id: 'pin', cmd: '/ปักหมุด', label: 'เปิดกระดานปักหมุด' },
+  { id: 'clear', cmd: '/ล้าง', label: 'ล้างประวัติแชท' },
+] as const;
+
+const MODE_STARTERS: Record<'qa' | 'activity', string[]> = {
+  qa: [
+    'สรุปงานค้างใน Google Tasks ตอนนี้',
+    'เพิ่มงานลง Google Tasks: ส่งรายงานประจำสัปดาห์ พรุ่งนี้',
+    'ช่วยจัดลำดับความสำคัญงานค้างให้หน่อย',
+  ],
+  activity: [
+    'พรุ่งนี้ 09:00 ประชุมวางแผนงาน 1 ชั่วโมง',
+    'หาเวลาว่าง 1 ชั่วโมงพรุ่งนี้สำหรับออกกำลังกาย',
+    'ช่วยวางแผนอ่านหนังสือ 2 ชั่วโมง และทำสรุป 1 ชั่วโมง วันพรุ่งนี้',
+  ],
+};
 
 export function WorkspacePanel({
   messages,
@@ -133,7 +133,6 @@ export function WorkspacePanel({
   onRunDailySummary,
   onCreateActivity,
   canUseAiShortcuts = false,
-  onReauthCalendar,
   onSendGeneralQuestion,
   onRetryLast,
   onClearChat,
@@ -155,78 +154,155 @@ export function WorkspacePanel({
   onOpenPinboard,
   onCloseWorkspace,
 }: WorkspacePanelProps) {
-  const [activeTab, setActiveTab] = useState<'chat' | 'telegram' | 'drafts'>('chat');
+  const [level, setLevel] = useState<1 | 2 | 3>(2);
+  const [layer, setLayer] = useState<DrawerLayerKind>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [confirm, setConfirm] = useState<DrawerConfirmKind>(null);
   const [input, setInput] = useState('');
+  const [palIdx, setPalIdx] = useState(0);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const [portraitFailed, setPortraitFailed] = useState(false);
-  const [showShortcutsDrawer, setShowShortcutsDrawer] = useState(false);
+  const [peek, setPeek] = useState<string | null>(null);
 
-  const listEndRef = useRef<HTMLDivElement | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const chatRef = useRef<HTMLDivElement | null>(null);
+  const dragYRef = useRef<number | null>(null);
+  const peekTimerRef = useRef<number | null>(null);
+  const prevMsgCountRef = useRef(messages.length);
+  const levelRef = useRef(level);
+  levelRef.current = level;
 
-  const currentModeConfig =
-    WORK_MODES.find((m) => m.id === workMode) ?? WORK_MODES[0];
+  const activeModeKey: 'qa' | 'activity' = workMode === 'activity' ? 'activity' : 'qa';
   const hasConversationMessages = messages.some(
     (m) => m.role !== 'system' && m.source !== 'telegram_notification' && m.source !== 'system'
   );
 
   useEffect(() => {
-    if (openTelegramTabNonce > 0) setActiveTab('telegram');
+    if (chatRef.current && level > 1) chatRef.current.scrollTop = chatRef.current.scrollHeight;
+  }, [messages, isStreaming, level]);
+
+  useEffect(() => {
+    if (messages.length > prevMsgCountRef.current) {
+      const latest = messages[messages.length - 1];
+      if (levelRef.current === 1 && latest && latest.role !== 'user' && latest.content.trim()) {
+        const preview = latest.content.replace(/[#*`>\n]+/g, ' ').trim().slice(0, 72);
+        setPeek(`${latest.source === 'telegram_notification' ? 'Telegram: ' : 'มีน่า: '}${preview}`);
+        if (peekTimerRef.current) window.clearTimeout(peekTimerRef.current);
+        peekTimerRef.current = window.setTimeout(() => setPeek(null), 5000);
+      }
+    }
+    prevMsgCountRef.current = messages.length;
+  }, [messages]);
+
+  useEffect(() => {
+    if (openTelegramTabNonce > 0) {
+      setLevel((l) => (l === 1 ? 2 : l));
+      setLayer('tg');
+      setMenuOpen(false);
+      setPeek(null);
+    }
   }, [openTelegramTabNonce]);
 
-  useEffect(() => {
-    if (activeTab === 'chat') {
-      listEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [messages, isStreaming, activeTab]);
+  useEffect(() => () => { if (peekTimerRef.current) window.clearTimeout(peekTimerRef.current); }, []);
 
-  useEffect(() => {
-    if (activeTab === 'chat') {
-      textareaRef.current?.focus();
-    }
-  }, [activeTab]);
+  const stepUp = () => setLevel((l) => (l < 3 ? ((l + 1) as 1 | 2 | 3) : 3));
+  const stepDown = () => {
+    setLevel((l) => (l > 1 ? ((l - 1) as 1 | 2 | 3) : 1));
+    setLayer(null);
+    setMenuOpen(false);
+  };
+  const handleDragStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    dragYRef.current = e.clientY;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const handleDragEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragYRef.current === null) return;
+    const dy = e.clientY - dragYRef.current;
+    dragYRef.current = null;
+    if (dy < -30) stepUp();
+    else if (dy > 30) stepDown();
+    else if (level < 3) stepUp();
+    else stepDown();
+  };
+  const openLayer = (next: DrawerLayerKind) => {
+    if (level === 1) setLevel(2);
+    setLayer((curr) => (curr === next ? null : next));
+    setMenuOpen(false);
+    setPeek(null);
+  };
 
-  const handleSubmit = (e?: React.FormEvent) => {
-    e?.preventDefault();
-    const trimmed = input.trim();
+  const runSlashCommand = (id: (typeof SLASH_COMMANDS)[number]['id']) => {
+    if (id === 'qa' || id === 'activity') {
+      onChangeWorkMode(id);
+      if (level === 1) setLevel(2);
+      setLayer(null);
+    } else if (id === 'tg' || id === 'drafts' || id === 'general') {
+      openLayer(id);
+    } else if (id === 'pin') {
+      onOpenPinboard();
+    } else if (id === 'clear') {
+      if (level === 1) setLevel(2);
+      setConfirm('chat');
+    }
+  };
+
+  const palOpen = input.startsWith('/') && !input.includes(' ');
+  const palItems = palOpen
+    ? SLASH_COMMANDS.filter((p) => p.cmd.toLowerCase().includes(input.toLowerCase()))
+    : [];
+
+  const submitPrompt = (rawText?: string) => {
+    const trimmed = (rawText ?? input).trim();
     if (!trimmed || isStreaming) return;
+    if (trimmed.startsWith('/')) {
+      const cmdMatch = SLASH_COMMANDS.find((p) => p.cmd === trimmed.split(' ')[0]);
+      if (cmdMatch) {
+        setInput('');
+        runSlashCommand(cmdMatch.id);
+        return;
+      }
+    }
     setInput('');
+    if (level === 1) setLevel(2);
+    setLayer(null);
     onSendMessage(trimmed);
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSubmit();
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (palOpen && palItems.length > 0) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); setPalIdx((i) => (i + 1) % palItems.length); return; }
+      if (e.key === 'ArrowUp') { e.preventDefault(); setPalIdx((i) => (i - 1 + palItems.length) % palItems.length); return; }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        setInput('');
+        runSlashCommand(palItems[Math.min(palIdx, palItems.length - 1)].id);
+        return;
+      }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setInput(''); return; }
     }
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); submitPrompt(); }
+  };
+
+  const handlePanelKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'Escape') return;
+    if (confirm) { e.stopPropagation(); setConfirm(null); }
+    else if (layer) { e.stopPropagation(); setLayer(null); }
+    else if (menuOpen) { e.stopPropagation(); setMenuOpen(false); }
   };
 
   const handleCopy = async (id: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(id);
-      window.setTimeout(() => {
-        setCopiedId((prev) => (prev === id ? null : prev));
-      }, 1800);
-    } catch {
-      // Clipboard API may be restricted in some contexts
-    }
+      window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
+    } catch { /* ignore */ }
   };
-
   const handleSave = (msg: ChatMessage) => {
     onSaveDraft(msg);
-    setSavedIds((prev) => {
-      const next = new Set(prev);
-      next.add(msg.id);
-      return next;
-    });
+    setSavedIds((prev) => new Set(prev).add(msg.id));
   };
-
   const handleDownloadDraft = (draft: SavedDraft) => {
-    const blob = new Blob([`# ${draft.title}\n\n${draft.content}\n`], {
-      type: 'text/markdown;charset=utf-8',
-    });
+    const blob = new Blob([`# ${draft.title}\n\n${draft.content}\n`], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -235,481 +311,265 @@ export function WorkspacePanel({
     URL.revokeObjectURL(url);
   };
 
-  const statusText =
-    assistantMood === 'pinning'
-      ? 'กำลังเดินไปปักหมุดงานที่กระดานโน้ต...'
-      : assistantMood === 'thinking'
-        ? 'กำลังคิดและพิมพ์คำตอบ...'
-        : assistantMood === 'speaking'
-          ? 'ตอบกลับเรียบร้อย · พร้อมคุยต่อ'
-          : 'พร้อมช่วยงานและจด Google Tasks';
+  const subtitleText =
+    assistantMood === 'pinning' ? 'กำลังเดินไปปักหมุดงานที่กระดานโน้ต...'
+    : assistantMood === 'thinking' ? 'กำลังคิดและพิมพ์คำตอบ...'
+    : activeModeKey === 'activity' ? 'สร้างกิจกรรม · Calendar'
+    : 'ถาม-ตอบ · Google Tasks';
 
   return (
-    <aside
-      aria-label="แผงทำงานร่วมกับผู้ช่วย AI มีน่า"
-      className="flex h-full min-h-0 w-full flex-col border-l border-[#332B25] bg-[#FAF6F0] text-[#29221D]"
+    <section
+      aria-label="ลิ้นชักผู้ช่วย มีน่า"
+      className={`czd__panel czd__panel--${level}`}
+      onKeyDown={handlePanelKeyDown}
     >
-      {/* Panel Header */}
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#E2D9CC] bg-[#F4EDE3] px-5 py-3.5">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-[#D4C7B6] bg-[#29231E]">
-            {!portraitFailed ? (
-              <img
-                src={ASSETS.minaPortrait}
-                alt="มีน่า ผู้ช่วยทำงาน AI"
-                referrerPolicy="no-referrer"
-                onError={() => setPortraitFailed(true)}
-                className="pixelated h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center text-xs font-semibold text-[#FAF6F0]">
-                มีน่า
-              </div>
-            )}
-          </div>
-          <div className="min-w-0">
-            <h2 className="font-display truncate text-base font-semibold text-[#29221D]">
-              มีน่า · ผู้ช่วยห้องทำงาน
-            </h2>
-            <p className="truncate text-xs text-[#6E6258]">{statusText}</p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={onCloseWorkspace}
-          title="จบการสนทนา (Esc)"
-          className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[#D8CCBC] bg-[#FAF6F0] px-3 text-xs font-medium text-[#52473E] transition-colors duration-150 hover:bg-[#EFE7DC] hover:text-[#29221D]"
+      {level === 1 && peek && (
+        <div
+          className="czd__peek"
+          role="button"
+          tabIndex={0}
+          onClick={() => { setPeek(null); setLevel(2); }}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { setPeek(null); setLevel(2); } }}
         >
-          <X className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">จบการสนทนา</span>
-        </button>
-      </div>
-
-      {/* Top View Switcher: Chat vs Saved Drafts */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#E2D9CC] px-5 py-2.5">
-        <div className="flex items-center gap-1 rounded-lg bg-[#EDE5D9] p-1">
-          <button
-            type="button"
-            onClick={() => setActiveTab('chat')}
-            className={`cursor-pointer whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors duration-150 ${
-              activeTab === 'chat'
-                ? 'bg-[#FAF6F0] text-[#29221D] shadow-xs'
-                : 'text-[#6E6258] hover:text-[#29221D]'
-            }`}
-          >
-            แชทช่วยงาน
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('telegram')}
-            className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors duration-150 ${
-              activeTab === 'telegram'
-                ? 'bg-[#FAF6F0] text-[#29221D] shadow-xs'
-                : 'text-[#6E6258] hover:text-[#29221D]'
-            }`}
-          >
-            <span>Telegram</span>
-            {telegramUnreadCount > 0 && (
-              <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D97736] px-1 text-[10px] font-bold tabular-nums text-white">
-                {telegramUnreadCount > 99 ? '99+' : telegramUnreadCount}
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('drafts')}
-            className={`cursor-pointer whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold tabular-nums transition-colors duration-150 ${
-              activeTab === 'drafts'
-                ? 'bg-[#FAF6F0] text-[#29221D] shadow-xs'
-                : 'text-[#6E6258] hover:text-[#29221D]'
-            }`}
-          >
-            ฉบับร่าง ({drafts.length})
-          </button>
+          {peek}
         </div>
+      )}
 
-        {activeTab === 'chat' && messages.length > 0 && (
-          <div className="flex items-center gap-2.5">
-            {hasConversationMessages && (
-              <button
-                type="button"
-                onClick={() => setShowShortcutsDrawer((prev) => !prev)}
-                disabled={isStreaming}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors disabled:opacity-40 ${
-                  showShortcutsDrawer
-                    ? 'border-[#3B7A67] bg-[#E7F3EE] text-[#23473C]'
-                    : 'border-[#C9DDD4] bg-[#F1F7F4] text-[#2B5A4C] hover:border-[#3B7A67]'
-                }`}
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-                <span>คำสั่งลัด</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setShowShortcutsDrawer(false);
-                onClearChat();
-              }}
-              disabled={isStreaming}
-              className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#7A6D62] transition-colors hover:text-[#B5472A] disabled:opacity-40"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>ล้างแชท</span>
-            </button>
-          </div>
-        )}
+      <div
+        className="czd__handle"
+        onPointerDown={handleDragStart}
+        onPointerUp={handleDragEnd}
+        role="button"
+        tabIndex={0}
+        aria-label="ลากหรือกดเพื่อเปลี่ยนขนาดลิ้นชักมีน่า"
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (level < 3) stepUp(); else stepDown(); } }}
+      >
+        <i />
       </div>
 
-      {activeTab === 'chat' ? (
-        <>
-          {/* Work Mode Selector */}
-          <div className="shrink-0 border-b border-[#E8DFD3] bg-[#FAF6F0] px-5 py-3">
-            <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-[#EFE7DC] p-1">
-              {WORK_MODES.map((mode) => {
-                const Icon = mode.icon;
-                const active = workMode === mode.id;
-                return (
-                  <button
-                    key={mode.id}
-                    type="button"
-                    onClick={() => onChangeWorkMode(mode.id)}
-                    className={`inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-2 text-xs font-semibold transition-colors duration-150 ${
-                      active
-                        ? 'bg-[#29221D] text-[#FAF6F0]'
-                        : 'text-[#63574D] hover:text-[#29221D]'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{mode.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+      {level > 1 && (
+        <div className="czd__head">
+          <div className="czd__avatar">
+            {!portraitFailed ? (
+              <img src={ASSETS.minaPortrait} alt="มีน่า ผู้ช่วยทำงาน AI" referrerPolicy="no-referrer" onError={() => setPortraitFailed(true)} className="pixelated h-full w-full object-cover" />
+            ) : 'ม'}
           </div>
+          <div className="czd__name">มีน่า<small>{subtitleText}</small></div>
+          <button type="button" className={`czd__ib${layer === 'tg' ? ' is-active' : ''}`} onClick={() => openLayer('tg')} title="แชท Telegram 2 ทาง" aria-label={`Telegram ยังไม่ได้อ่าน ${telegramUnreadCount}`}>
+            <Send className="h-4 w-4" />
+            {telegramUnreadCount > 0 && <span className="czd__badge">{telegramUnreadCount > 99 ? '99+' : telegramUnreadCount}</span>}
+          </button>
+          <button type="button" className={`czd__ib${layer === 'drafts' ? ' is-active' : ''}`} onClick={() => openLayer('drafts')} title="ดราฟต์ที่บันทึกไว้" aria-label={`ดราฟต์ ${drafts.length}`}>
+            <FileText className="h-4 w-4" />
+            {drafts.length > 0 && <span className="czd__badge czd__badge--soft">{drafts.length}</span>}
+          </button>
+          <button type="button" className={`czd__ib${menuOpen ? ' is-active' : ''}`} onClick={() => setMenuOpen((p) => !p)} title="เมนูเพิ่มเติม" aria-label="เมนูเพิ่มเติม" aria-expanded={menuOpen}>
+            <MoreHorizontal className="h-4 w-4" />
+          </button>
+          {level === 2 ? (
+            <button type="button" className="czd__ib" onClick={stepUp} title="ขยายเต็ม" aria-label="ขยายเต็ม"><Maximize2 className="h-3.5 w-3.5" /></button>
+          ) : (
+            <button type="button" className="czd__ib" onClick={stepDown} title="ย่อกลับขนาดกลาง" aria-label="ย่อกลับขนาดกลาง"><Minimize2 className="h-3.5 w-3.5" /></button>
+          )}
+          <button type="button" className="czd__ib" onClick={() => { setLevel(1); setLayer(null); setMenuOpen(false); }} title="พับเหลือแถบพิมพ์" aria-label="พับเหลือแถบพิมพ์"><ChevronDown className="h-4 w-4" /></button>
+          <button type="button" className="czd__ib" onClick={onCloseWorkspace} title="จบการสนทนา (Esc)" aria-label="จบการสนทนา"><X className="h-4 w-4" /></button>
+        </div>
+      )}
 
-          {/* Chat Messages Transcript */}
-          <div className="cozy-scroll flex-1 space-y-4 overflow-y-auto px-5 py-4">
+      {level > 1 && menuOpen && (
+        <div className="czd__menu" role="menu">
+          <button type="button" className="czd__mi" onClick={() => openLayer('general')}><BookOpen className="h-3.5 w-3.5 text-[#2F6F6A]" /><span>คำสั่งลัด & คำถามทั่วไป</span></button>
+          {onRunDailySummary && <button type="button" className="czd__mi" disabled={isStreaming} onClick={() => { setMenuOpen(false); onRunDailySummary(); }}><FileText className="h-3.5 w-3.5 text-[#2F6F6A]" /><span>สรุปกิจกรรมวันนี้</span></button>}
+          {onCreateActivity && <button type="button" className="czd__mi" onClick={() => { setMenuOpen(false); onCreateActivity(); }}><BookmarkPlus className="h-3.5 w-3.5 text-[#2F6F6A]" /><span>เปิดฟอร์มสร้างกิจกรรม</span></button>}
+          <button type="button" className="czd__mi" onClick={() => { setMenuOpen(false); onOpenPinboard(); }}><Pin className="h-3.5 w-3.5 text-[#D97736]" /><span>เปิดกระดานปักหมุด</span></button>
+          <button type="button" className="czd__mi" disabled={isStreaming || !hasConversationMessages} onClick={() => { setMenuOpen(false); onRetryLast(); }}><RotateCcw className="h-3.5 w-3.5" /><span>ลองส่งข้อความล่าสุดใหม่</span></button>
+          <button type="button" className="czd__mi czd__mi--danger" disabled={isStreaming || messages.length === 0} onClick={() => { setMenuOpen(false); setConfirm('chat'); }}><Trash2 className="h-3.5 w-3.5" /><span>ล้างประวัติแชท</span></button>
+        </div>
+      )}
+
+      {level > 1 && (
+        <div className="czd__bodywrap">
+          <div className="czd__chat cozy-scroll" ref={chatRef}>
             {!hasConversationMessages && (
-              <div className="space-y-4 py-4">
-                <div className="rounded-xl border border-[#E2D9CC] bg-[#F4EDE3] p-4">
-                  <p className="text-sm font-semibold text-[#29221D]">
-                    ยินดีต้อนรับเข้าห้องทำงานครับ
-                  </p>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[#5C5046]">
-                    ตอนนี้เราอยู่ในโหมด{' '}
-                    <span className="font-semibold text-[#29221D]">
-                      {currentModeConfig.label}
-                    </span>{' '}
-                    พิมพ์โจทย์ที่อยากให้มีน่าช่วยได้เลย หรือลองเริ่มจากตัวอย่างด้านล่างครับ
-                  </p>
+              <div className="space-y-3 py-1">
+                <div className="czd__empty">
+                  <div>เริ่มคุยกับมีน่าได้เลยครับ หรือพิมพ์ / เพื่อเลือกคำสั่ง</div>
+                  <div className="czd__chips">
+                    {MODE_STARTERS[activeModeKey].map((starter) => (
+                      <button
+                        key={starter}
+                        type="button"
+                        className="czd__chip"
+                        disabled={isStreaming}
+                        onClick={() => (activeModeKey === 'activity' && onSendActivityShortcut ? onSendActivityShortcut(starter, 'planning') : submitPrompt(starter))}
+                      >
+                        {starter}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-
                 <MinaShortcutsCard
+                  compact
                   disabled={isStreaming}
                   canUseAiShortcuts={canUseAiShortcuts}
                   onCreateActivity={onCreateActivity}
                   onDailySummary={onRunDailySummary}
-                  onSelectActivityShortcut={(text) => {
-                    if (onSendActivityShortcut) onSendActivityShortcut(text);
-                    else onSendMessage(text);
-                  }}
+                  onSelectActivityShortcut={(text) => (onSendActivityShortcut ? onSendActivityShortcut(text) : submitPrompt(text))}
                   onSelectQuestion={onSendGeneralQuestion}
                 />
-
-                {workMode === 'qa' && currentModeConfig.starters.length > 0 && (
-                  <div className="space-y-2">
-                    <p className="text-xs font-medium text-[#7A6D62]">
-                      ตัวอย่างคำสั่ง Google Tasks
-                    </p>
-                    {currentModeConfig.starters.map((promptText) => (
-                      <button
-                        key={promptText}
-                        type="button"
-                        onClick={() => onSendMessage(promptText)}
-                        disabled={isStreaming}
-                        className="block w-full cursor-pointer rounded-xl border border-[#E2D9CC] bg-white px-4 py-3 text-left text-sm leading-snug text-[#3D342D] transition-colors duration-150 hover:border-[#D97736] hover:bg-[#FFFDF9] disabled:opacity-50"
-                      >
-                        {promptText}
-                      </button>
-                    ))}
-                  </div>
-                )}
               </div>
             )}
 
             {messages.map((msg) => {
-                const isSystemMessage =
-                  msg.role === 'system' ||
-                  msg.source === 'telegram_notification' ||
-                  msg.source === 'system';
-                const isTelegramNotification = msg.source === 'telegram_notification';
-                const isUser = msg.role === 'user' && !isSystemMessage;
-                const isKnowledge = msg.source === 'knowledge';
-                const senderLabel = isUser ? 'คุณ' : isSystemMessage ? 'ระบบ' : 'มีน่า';
-                const modeLabel = isTelegramNotification
-                  ? 'แจ้งเตือน Telegram'
-                  : isSystemMessage
-                    ? 'แจ้งเตือนระบบ'
-                    : isKnowledge
-                      ? 'คำถามทั่วไป · ไม่ใช้ AI quota'
-                      : (WORK_MODES.find((m) => m.id === msg.mode)?.label ?? 'ถาม-ตอบ');
-                const isSaved = savedIds.has(msg.id);
+              const isSystemMessage = msg.role === 'system' || msg.source === 'telegram_notification' || msg.source === 'system';
+              const isTelegramNotification = msg.source === 'telegram_notification';
+              const isUser = msg.role === 'user' && !isSystemMessage;
+              const isKnowledge = msg.source === 'knowledge';
+              const isSaved = savedIds.has(msg.id);
+              const isLastStreaming = isStreaming && msg === messages[messages.length - 1];
 
-                return (
-                  <div
-                    key={msg.id}
-                    className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
-                  >
-                    <div className="mb-1 flex items-center gap-1.5 text-xs text-[#7D7065]">
-                      <span className="font-medium text-[#4A3F37]">
-                        {senderLabel}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span
-                        className={
-                          isTelegramNotification
-                            ? 'font-medium text-[#B45309]'
-                            : isKnowledge
-                              ? 'font-medium text-[#3B7A67]'
-                              : undefined
-                        }
-                      >
-                        {modeLabel}
+              return (
+                <div key={msg.id} className={`czd__row${isUser ? ' czd__row--user' : ''}`}>
+                  {(isKnowledge || isTelegramNotification) && !isUser && (
+                    <div className="czd__meta">
+                      <span className={isTelegramNotification ? 'czd__meta--tg' : 'czd__meta--knowledge'}>
+                        {isTelegramNotification ? 'แจ้งเตือน Telegram' : 'คำถามทั่วไป · ไม่ใช้ AI quota'}
                       </span>
                     </div>
+                  )}
 
-                    <div
-                      className={`max-w-[92%] rounded-xl px-4 py-3 text-[15px] leading-relaxed ${
-                        isUser
-                          ? 'bg-[#29221D] text-[#FAF6F0]'
-                          : isSystemMessage
-                            ? 'border border-[#E6C9A8] bg-[#FFF8F0] text-[#29221D]'
-                            : isKnowledge
-                              ? 'border border-[#C9DDD4] bg-[#F8FCFA] text-[#29221D]'
-                              : 'border border-[#E2D9CC] bg-white text-[#29221D]'
-                      }`}
-                    >
-                      {isUser || isSystemMessage ? (
-                        <p className="whitespace-pre-wrap">{msg.content}</p>
-                      ) : msg.content ? (
-                        <StructuredResponse content={msg.content} />
-                      ) : (
-                        <span className="text-sm text-[#8A7D72]">
-                          กำลังเรียบเรียงคำตอบ...
-                        </span>
-                      )}
-                    </div>
-
-                    {!isUser &&
-                      Boolean(msg.followUpQuestions?.length) &&
-                      !(isStreaming && msg === messages[messages.length - 1]) && (
-                        <MinaKnowledgeFollowUps
-                          questions={msg.followUpQuestions ?? []}
-                          disabled={isStreaming}
-                          onSelectQuestion={onSendGeneralQuestion}
-                        />
-                      )}
-
-                    {!isUser && msg.calendarReauthNeeded && onReauthCalendar && (
-                      <div className="mt-2">
-                        <button
-                          type="button"
-                          onClick={onReauthCalendar}
-                          className="cursor-pointer rounded-lg border border-[#D9A69D] bg-[#FFF8F5] px-3 py-1.5 text-xs font-semibold text-[#753C34] transition-colors hover:bg-[#FCECE7]"
-                        >
-                          เชื่อมต่อ Google Calendar ใหม่
-                        </button>
-                      </div>
-                    )}
-
-                    {!isUser &&
-                      (msg.activityDraft ||
-                        Boolean(msg.activityScheduleOptions?.length) ||
-                        Boolean(msg.activityPlanDrafts?.length)) && (
-                        <MinaActivityDraftCard
-                          draft={msg.activityDraft}
-                          scheduleOptions={msg.activityScheduleOptions}
-                          planDrafts={msg.activityPlanDrafts}
-                          onOpenActivityDraftForm={onOpenActivityDraftForm}
-                          onConfirmActivityPlan={onConfirmActivityPlan}
-                        />
-                      )}
-
-                    {!isUser && msg.taskProposal && (
-                      <ChatTaskProposalCard
-                        messageId={msg.id}
-                        proposal={msg.taskProposal}
-                        googleUser={googleUser}
-                        accessToken={accessToken}
-                        isSigningInGoogle={isSigningInGoogle}
-                        googleAuthError={googleAuthError}
-                        onGoogleSignIn={onGoogleSignIn}
-                        onConfirm={onConfirmChatTask}
-                        onCancel={onCancelChatTask}
-                        onOpenPinboard={onOpenPinboard}
-                      />
-                    )}
-
-                    {!isUser && !isSystemMessage && msg.content && !(isStreaming && msg === messages[messages.length - 1]) && (
-                      <div className="mt-1.5 flex items-center gap-3 px-1">
-                        <button
-                          type="button"
-                          onClick={() => handleCopy(msg.id, msg.content)}
-                          className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#6E6258] transition-colors hover:text-[#29221D]"
-                        >
-                          {copiedId === msg.id ? (
-                            <>
-                              <Check className="h-3.5 w-3.5 text-[#4D7C6F]" />
-                              <span className="text-[#4D7C6F]">คัดลอกแล้ว</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3.5 w-3.5" />
-                              <span>คัดลอก</span>
-                            </>
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleSave(msg)}
-                          className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#6E6258] transition-colors hover:text-[#D97736]"
-                        >
-                          {isSaved ? (
-                            <>
-                              <Check className="h-3.5 w-3.5 text-[#4D7C6F]" />
-                              <span className="text-[#4D7C6F]">เก็บลงคลังแล้ว</span>
-                            </>
-                          ) : (
-                            <>
-                              <BookmarkPlus className="h-3.5 w-3.5" />
-                              <span>เก็บเป็นฉบับร่าง</span>
-                            </>
-                          )}
-                        </button>
-                        {onSaveToDrive && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onSaveToDrive({
-                                content: msg.content,
-                                assistantName: 'มีน่า',
-                              })
-                            }
-                            title="แปลงเป็น Google Docs, Google Sheets หรือ Markdown แล้วบันทึกลง Google Drive"
-                            className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#2563EB] transition-colors hover:text-[#1D4ED8]"
-                          >
-                            <HardDriveUpload className="h-3.5 w-3.5" />
-                            <span>ลง Docs / Sheets</span>
-                          </button>
-                        )}
-                      </div>
+                  <div className={`czd__bubble${!isUser && isKnowledge ? ' czd__bubble--knowledge' : !isUser && isSystemMessage ? ' czd__bubble--system' : ''}`}>
+                    {isUser || isSystemMessage ? (
+                      <p className="whitespace-pre-wrap">{msg.content}</p>
+                    ) : msg.content ? (
+                      <StructuredResponse content={msg.content} />
+                    ) : (
+                      <span className="czd__typing">มีน่ากำลังพิมพ์…</span>
                     )}
                   </div>
-                );
-              })}
+
+                  {!isUser && Boolean(msg.followUpQuestions?.length) && !isLastStreaming && (
+                    <MinaKnowledgeFollowUps questions={msg.followUpQuestions ?? []} disabled={isStreaming} onSelectQuestion={onSendGeneralQuestion} />
+                  )}
+
+                  {!isUser && (msg.activityDraft || Boolean(msg.activityScheduleOptions?.length) || Boolean(msg.activityPlanDrafts?.length)) && (
+                    <MinaActivityDraftCard draft={msg.activityDraft} scheduleOptions={msg.activityScheduleOptions} planDrafts={msg.activityPlanDrafts} onOpenActivityDraftForm={onOpenActivityDraftForm} onConfirmActivityPlan={onConfirmActivityPlan} />
+                  )}
+
+                  {!isUser && msg.taskProposal && (
+                    <ChatTaskProposalCard messageId={msg.id} proposal={msg.taskProposal} googleUser={googleUser} accessToken={accessToken} isSigningInGoogle={isSigningInGoogle} googleAuthError={googleAuthError} onGoogleSignIn={onGoogleSignIn} onConfirm={onConfirmChatTask} onCancel={onCancelChatTask} onOpenPinboard={onOpenPinboard} />
+                  )}
+
+                  {!isUser && !isSystemMessage && msg.content && !isLastStreaming && (
+                    <div className="czd__tray">
+                      <button type="button" className={isSaved ? 'on' : ''} onClick={() => handleSave(msg)} aria-label="เก็บเป็นดราฟต์" title="เก็บเป็นดราฟต์">
+                        {isSaved ? <Check className="h-3.5 w-3.5" /> : <BookmarkPlus className="h-3.5 w-3.5" />}
+                        <span>{isSaved ? 'เก็บแล้ว' : 'ดราฟต์'}</span>
+                      </button>
+                      {onSaveToDrive && (
+                        <button type="button" onClick={() => onSaveToDrive({ content: msg.content, assistantName: 'มีน่า' })} aria-label="ส่งขึ้น Google Drive" title="ส่งขึ้น Google Drive">
+                          <HardDriveUpload className="h-3.5 w-3.5" /><span>Drive</span>
+                        </button>
+                      )}
+                      <button type="button" className={copiedId === msg.id ? 'on' : ''} onClick={() => void handleCopy(msg.id, msg.content)} aria-label="คัดลอก" title="คัดลอก">
+                        {copiedId === msg.id ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                        <span>{copiedId === msg.id ? 'คัดลอกแล้ว' : 'คัดลอก'}</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
 
             {error && (
-              <div
-                role="alert"
-                className="flex items-start justify-between gap-3 rounded-xl border border-[#DFB4A8] bg-[#FDF2EF] px-4 py-3 text-sm text-[#8C2F1B]"
-              >
-                <p className="leading-relaxed">{error}</p>
-                <button
-                  type="button"
-                  onClick={onRetryLast}
-                  disabled={isStreaming}
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-[#8C2F1B] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#732515] disabled:opacity-50"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  <span>ส่งใหม่</span>
+              <div className="czd__row" role="alert">
+                <div className="czd__bubble czd__bubble--err">{error}</div>
+                <button type="button" className="czd__btn" disabled={isStreaming} onClick={onRetryLast}>
+                  <RotateCcw className="h-3.5 w-3.5" /><span>ลองส่งใหม่</span>
                 </button>
               </div>
             )}
-
-            <div ref={listEndRef} />
           </div>
 
-          {/* Quick Shortcuts Drawer (when chat already has messages) */}
-          {hasConversationMessages && showShortcutsDrawer && (
-            <div className="cozy-scroll max-h-60 shrink-0 overflow-y-auto border-t border-[#D7E6DF] bg-[#F7FBF9] px-4 py-2.5">
-              <MinaShortcutsCard
-                compact
-                disabled={isStreaming}
-                canUseAiShortcuts={canUseAiShortcuts}
-                onCreateActivity={onCreateActivity ? () => {
-                  setShowShortcutsDrawer(false);
-                  onCreateActivity();
-                } : undefined}
-                onDailySummary={onRunDailySummary ? () => {
-                  setShowShortcutsDrawer(false);
-                  onRunDailySummary();
-                } : undefined}
-                onSelectActivityShortcut={(text) => {
-                  setShowShortcutsDrawer(false);
-                  if (onSendActivityShortcut) onSendActivityShortcut(text);
-                  else onSendMessage(text);
-                }}
-                onSelectQuestion={(question) => {
-                  setShowShortcutsDrawer(false);
-                  onSendGeneralQuestion(question);
-                }}
-              />
-            </div>
-          )}
-
-          {/* Message Composer */}
-          <form
-            onSubmit={handleSubmit}
-            className="shrink-0 border-t border-[#E2D9CC] bg-[#F4EDE3] p-4"
-          >
-            <div className="flex items-end gap-2 rounded-xl border border-[#D6C9B8] bg-white p-2 focus-within:border-[#D97736]">
-              <textarea
-                ref={textareaRef}
-                rows={2}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder={currentModeConfig.placeholder}
-                disabled={isStreaming}
-                className="cozy-scroll max-h-32 min-h-[44px] flex-1 resize-none bg-transparent px-2 py-1.5 text-sm leading-relaxed text-[#29221D] placeholder:text-[#96897D] focus:outline-none disabled:opacity-60"
-              />
-              <button
-                type="submit"
-                disabled={!input.trim() || isStreaming}
-                aria-label="ส่งข้อความให้มีน่า"
-                className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-[#D97736] text-[#FAF6F0] transition-colors duration-150 hover:bg-[#C6682A] disabled:cursor-not-allowed disabled:bg-[#CFC4B6] disabled:text-[#FAF6F0]"
-              >
-                <Send className="h-4 w-4" />
-              </button>
-            </div>
-            <p className="mt-2 text-xs text-[#7D7065]">
-              กด Enter เพื่อส่ง · Shift+Enter ขึ้นบรรทัดใหม่ · Esc ลุกจากโต๊ะ
-            </p>
-          </form>
-        </>
-      ) : activeTab === 'telegram' ? (
-        <MinaTelegramChatTab
-          connected={telegramConnected}
-          messages={telegramMessages}
-          unreadCount={telegramUnreadCount}
-          error={telegramError}
-          onSendMessage={onSendTelegramMessage}
-          onClearMessages={onClearTelegramMessages}
-          onMarkRead={onMarkTelegramRead}
-        />
-      ) : (
-        <WorkspaceDraftsTab
-          drafts={drafts}
-          copiedId={copiedId}
-          modeLabelFor={(mode) => WORK_MODES.find((m) => m.id === mode)?.label ?? 'เอกสารร่าง'}
-          onCopy={handleCopy}
-          onDownload={handleDownloadDraft}
-          onDelete={onDeleteDraft}
-          onSaveToDrive={onSaveToDrive}
-        />
+          <MinaDrawerLayers
+            layer={layer}
+            confirm={confirm}
+            isStreaming={isStreaming}
+            drafts={drafts}
+            copiedId={copiedId}
+            telegramConnected={telegramConnected}
+            telegramMessages={telegramMessages}
+            telegramUnreadCount={telegramUnreadCount}
+            telegramError={telegramError}
+            onCloseLayer={() => setLayer(null)}
+            onRequestConfirm={setConfirm}
+            onConfirmClearChat={() => { setLayer(null); onClearChat(); }}
+            onSendTelegramMessage={onSendTelegramMessage}
+            onClearTelegramMessages={onClearTelegramMessages}
+            onMarkTelegramRead={onMarkTelegramRead}
+            onCopy={(id, text) => void handleCopy(id, text)}
+            onDownloadDraft={handleDownloadDraft}
+            onDeleteDraft={onDeleteDraft}
+            onSaveToDrive={onSaveToDrive}
+            canUseAiShortcuts={canUseAiShortcuts}
+            onCreateActivity={onCreateActivity}
+            onDailySummary={onRunDailySummary}
+            onSelectActivityShortcut={(text) => (onSendActivityShortcut ? onSendActivityShortcut(text) : submitPrompt(text))}
+            onSelectGeneralQuestion={onSendGeneralQuestion}
+          />
+        </div>
       )}
-    </aside>
+
+      {level > 1 && (
+        <div className="czd__modes">
+          <button type="button" className={`czd__chip${activeModeKey === 'qa' ? ' on' : ''}`} onClick={() => onChangeWorkMode('qa')}>ถาม-ตอบ</button>
+          <button type="button" className={`czd__chip${activeModeKey === 'activity' ? ' on' : ''}`} onClick={() => onChangeWorkMode('activity')}>สร้างกิจกรรม</button>
+          <button type="button" className={`czd__chip${layer === 'general' ? ' on' : ''}`} onClick={() => openLayer('general')}>คำสั่งลัด</button>
+        </div>
+      )}
+
+      <div className="czd__composer">
+        {palOpen && palItems.length > 0 && (
+          <div className="czd__pal" role="listbox">
+            {palItems.map((p, i) => (
+              <button
+                key={p.id}
+                type="button"
+                role="option"
+                aria-selected={i === palIdx}
+                className={`czd__pi${i === Math.min(palIdx, palItems.length - 1) ? ' on' : ''}`}
+                onClick={() => { setInput(''); runSlashCommand(p.id); }}
+              >
+                <b>{p.cmd}</b>
+                <span>{p.label}{p.id === 'tg' && telegramUnreadCount > 0 ? ` (${telegramUnreadCount})` : ''}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <input
+          className="czd__in"
+          value={input}
+          disabled={isStreaming}
+          placeholder="พิมพ์คุยกับมีน่า หรือ / เพื่อเลือกคำสั่ง"
+          aria-label="ข้อความถึงมีน่า"
+          onChange={(e) => { setInput(e.target.value); setPalIdx(0); }}
+          onKeyDown={handleInputKeyDown}
+        />
+        {level === 1 && (
+          <>
+            <button type="button" className="czd__ib" onClick={() => openLayer('tg')} aria-label={`Telegram ยังไม่ได้อ่าน ${telegramUnreadCount}`} title="แชท Telegram 2 ทาง">
+              <Send className="h-4 w-4" />
+              {telegramUnreadCount > 0 && <span className="czd__badge">{telegramUnreadCount > 99 ? '99+' : telegramUnreadCount}</span>}
+            </button>
+            <button type="button" className="czd__ib" onClick={stepUp} aria-label="ขยายลิ้นชัก" title="ขยายลิ้นชัก"><Maximize2 className="h-3.5 w-3.5" /></button>
+          </>
+        )}
+        {level > 1 && (
+          <button type="button" className="czd__send" disabled={!input.trim() || isStreaming} onClick={() => submitPrompt()} aria-label="ส่งข้อความให้มีน่า">
+            <Send className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+    </section>
   );
 }

@@ -1,0 +1,431 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  BookOpen,
+  Check,
+  Copy,
+  Download,
+  FileText,
+  HardDriveUpload,
+  Loader2,
+  Send,
+  Trash2,
+  X,
+} from 'lucide-react';
+import type { SavedDraft, TelegramMirrorMessage } from '../types/game';
+import { MinaShortcutsCard } from './MinaShortcutsCard';
+import { StructuredResponse } from './WorkspaceSubcomponents';
+
+export type DrawerLayerKind = 'tg' | 'drafts' | 'general' | null;
+export type DrawerConfirmKind = 'chat' | 'tg' | null;
+
+interface MinaDrawerLayersProps {
+  layer: DrawerLayerKind;
+  confirm: DrawerConfirmKind;
+  isStreaming: boolean;
+  drafts: SavedDraft[];
+  copiedId: string | null;
+  telegramConnected: boolean;
+  telegramMessages: TelegramMirrorMessage[];
+  telegramUnreadCount: number;
+  telegramError: string;
+  onCloseLayer: () => void;
+  onRequestConfirm: (kind: DrawerConfirmKind) => void;
+  onConfirmClearChat: () => void;
+  onSendTelegramMessage?: (text: string) => Promise<void>;
+  onClearTelegramMessages?: () => Promise<void>;
+  onMarkTelegramRead?: () => Promise<void>;
+  onCopy: (id: string, text: string) => void;
+  onDownloadDraft: (draft: SavedDraft) => void;
+  onDeleteDraft: (id: string) => void;
+  onSaveToDrive?: (payload: { content: string; title?: string; assistantName: string }) => void;
+  canUseAiShortcuts?: boolean;
+  onCreateActivity?: () => void;
+  onDailySummary?: () => void;
+  onSelectActivityShortcut?: (text: string) => void;
+  onSelectGeneralQuestion: (question: string) => void;
+}
+
+function formatTelegramTime(createdAt?: number): string {
+  if (typeof createdAt !== 'number' || !Number.isFinite(createdAt)) return '';
+  return new Date(createdAt).toLocaleTimeString('th-TH', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+export function MinaDrawerLayers({
+  layer,
+  confirm,
+  isStreaming,
+  drafts,
+  copiedId,
+  telegramConnected,
+  telegramMessages,
+  telegramUnreadCount,
+  telegramError,
+  onCloseLayer,
+  onRequestConfirm,
+  onConfirmClearChat,
+  onSendTelegramMessage,
+  onClearTelegramMessages,
+  onMarkTelegramRead,
+  onCopy,
+  onDownloadDraft,
+  onDeleteDraft,
+  onSaveToDrive,
+  canUseAiShortcuts = false,
+  onCreateActivity,
+  onDailySummary,
+  onSelectActivityShortcut,
+  onSelectGeneralQuestion,
+}: MinaDrawerLayersProps) {
+  const [tgInput, setTgInput] = useState('');
+  const [tgSending, setTgSending] = useState(false);
+  const [tgClearing, setTgClearing] = useState(false);
+  const [tgLocalError, setTgLocalError] = useState('');
+  const tgBodyRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (layer === 'tg' && tgBodyRef.current) {
+      tgBodyRef.current.scrollTop = tgBodyRef.current.scrollHeight;
+    }
+  }, [layer, telegramMessages.length]);
+
+  useEffect(() => {
+    if (layer === 'tg' && telegramConnected && telegramUnreadCount > 0 && onMarkTelegramRead) {
+      void onMarkTelegramRead();
+    }
+  }, [layer, telegramConnected, telegramUnreadCount, onMarkTelegramRead]);
+
+  const sendTelegram = async (rawText: string) => {
+    const trimmed = rawText.trim();
+    if (!trimmed || tgSending || !onSendTelegramMessage) return;
+    setTgSending(true);
+    setTgLocalError('');
+    try {
+      await onSendTelegramMessage(trimmed);
+      setTgInput('');
+    } catch (err) {
+      setTgLocalError(err instanceof Error ? err.message : 'ส่งข้อความไป Telegram ไม่สำเร็จ');
+    } finally {
+      setTgSending(false);
+    }
+  };
+
+  const handleConfirmAction = async () => {
+    if (confirm === 'chat') {
+      onConfirmClearChat();
+      onRequestConfirm(null);
+      return;
+    }
+    if (confirm === 'tg' && onClearTelegramMessages) {
+      setTgClearing(true);
+      setTgLocalError('');
+      try {
+        await onClearTelegramMessages();
+      } catch (err) {
+        setTgLocalError(err instanceof Error ? err.message : 'ล้างสำเนา Telegram ไม่สำเร็จ');
+      } finally {
+        setTgClearing(false);
+        onRequestConfirm(null);
+      }
+    }
+  };
+
+  const combinedTgError = tgLocalError || telegramError;
+
+  return (
+    <>
+      {layer && (
+        <>
+          <div className="czd__scrim" onClick={onCloseLayer} />
+          <div
+            className="czd__layer"
+            role="dialog"
+            aria-label={
+              layer === 'tg' ? 'Telegram' : layer === 'drafts' ? 'ดราฟต์ที่บันทึกไว้' : 'คำถามทั่วไป'
+            }
+          >
+            <div className="czd__lhead">
+              {layer === 'tg' && <Send className="h-4 w-4 text-[#4A6A8A]" />}
+              {layer === 'drafts' && <FileText className="h-4 w-4 text-[#2F6F6A]" />}
+              {layer === 'general' && <BookOpen className="h-4 w-4 text-[#2F6F6A]" />}
+              <span>
+                {layer === 'tg'
+                  ? 'Telegram 2 ทาง'
+                  : layer === 'drafts'
+                    ? `ดราฟต์ที่บันทึกไว้ (${drafts.length})`
+                    : 'คำถามทั่วไป · ไม่ใช้ AI quota'}
+              </span>
+              <span className="sp" />
+              {layer === 'tg' && telegramConnected && (
+                <>
+                  {telegramUnreadCount > 0 && onMarkTelegramRead && (
+                    <button
+                      type="button"
+                      className="czd__btn"
+                      onClick={() => void onMarkTelegramRead()}
+                    >
+                      อ่านแล้วทั้งหมด
+                    </button>
+                  )}
+                  {telegramMessages.length > 0 && onClearTelegramMessages && (
+                    <button
+                      type="button"
+                      className="czd__btn"
+                      disabled={tgClearing}
+                      onClick={() => onRequestConfirm('tg')}
+                    >
+                      ล้าง
+                    </button>
+                  )}
+                </>
+              )}
+              <button
+                type="button"
+                className="czd__ib"
+                onClick={onCloseLayer}
+                aria-label="ปิด"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="czd__lbody cozy-scroll" ref={layer === 'tg' ? tgBodyRef : undefined}>
+              {layer === 'tg' && !telegramConnected && (
+                <div className="czd__empty">
+                  <div>ยังไม่ได้เชื่อมต่อ Telegram</div>
+                  <div>
+                    เชื่อม Telegram ในหน้า Settings เพื่อรับ–ส่งข้อความ 2 ทาง และใช้พยากรณ์อากาศ (/weather) กับข่าวสาร (/news) ใน Telegram
+                  </div>
+                </div>
+              )}
+
+              {layer === 'tg' && telegramConnected && telegramMessages.length === 0 && (
+                <div className="czd__empty">
+                  <div>ยังไม่มีข้อความในสำเนา Telegram</div>
+                  <div>พยากรณ์อากาศ (/weather) และข่าวสาร (/news) ใช้งานผ่าน Telegram</div>
+                  {onSendTelegramMessage && (
+                    <div className="czd__chips">
+                      <button
+                        type="button"
+                        className="czd__chip"
+                        disabled={tgSending}
+                        onClick={() => void sendTelegram('/cmd')}
+                      >
+                        ส่ง /cmd ดูเมนูคำสั่ง
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {layer === 'tg' &&
+                telegramConnected &&
+                telegramMessages.map((msg) => {
+                  const isMine = msg.direction === 'incoming' && msg.kind !== 'notification';
+                  const isNotif = msg.kind === 'notification';
+                  const isUnread = !isMine && !msg.readAt;
+                  const timeStr = formatTelegramTime(msg.createdAt);
+                  return (
+                    <div
+                      key={`tg-${msg.id}`}
+                      className={`czd__tg${isMine ? ' czd__tg--mine' : ''}${isNotif ? ' czd__tg--notif' : ''}${isUnread ? ' czd__tg--new' : ''}`}
+                    >
+                      <small>
+                        {isMine ? 'คุณ' : isNotif ? 'Telegram · แจ้งเตือน' : 'Telegram'}
+                        {timeStr ? ` · ${timeStr}` : ''}
+                      </small>
+                      {msg.text}
+                    </div>
+                  );
+                })}
+
+              {layer === 'tg' && combinedTgError && (
+                <div className="czd__bubble czd__bubble--err" role="alert">
+                  {combinedTgError}
+                </div>
+              )}
+
+              {layer === 'drafts' && drafts.length === 0 && (
+                <div className="czd__empty">
+                  <div>ยังไม่มีดราฟต์ที่บันทึกไว้</div>
+                  <div>กดปุ่มเก็บเป็นดราฟต์ใต้คำตอบของมีน่าเพื่อเก็บไว้ใช้งานต่อ</div>
+                </div>
+              )}
+
+              {layer === 'drafts' &&
+                drafts.map((draft) => {
+                  const dateStr = new Date(draft.createdAt).toLocaleString('th-TH', {
+                    day: 'numeric',
+                    month: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  });
+                  return (
+                    <article key={draft.id} className="czd__draft">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="truncate text-xs font-semibold text-[#3A2F29]">
+                            {draft.title}
+                          </h3>
+                          <p className="text-[11px] tabular-nums text-[#85766B]">{dateStr}</p>
+                        </div>
+                        <button
+                          type="button"
+                          className="czd__ib"
+                          onClick={() => onDeleteDraft(draft.id)}
+                          aria-label="ลบดราฟต์"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <div className="max-h-36 overflow-y-auto border-t border-[#EFE7DC] pt-2 text-xs leading-relaxed text-[#3A2F29]">
+                        <StructuredResponse content={draft.content} />
+                      </div>
+                      <div className="czd__cbtns">
+                        <button
+                          type="button"
+                          className="czd__btn"
+                          onClick={() => onCopy(draft.id, draft.content)}
+                        >
+                          {copiedId === draft.id ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 text-[#2E7D4F]" />
+                              <span>คัดลอกแล้ว</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" />
+                              <span>คัดลอก</span>
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          className="czd__btn"
+                          onClick={() => onDownloadDraft(draft)}
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          <span>.md</span>
+                        </button>
+                        {onSaveToDrive && (
+                          <button
+                            type="button"
+                            className="czd__btn"
+                            onClick={() =>
+                              onSaveToDrive({
+                                title: draft.title,
+                                content: draft.content,
+                                assistantName: 'มีน่า',
+                              })
+                            }
+                          >
+                            <HardDriveUpload className="h-3.5 w-3.5" />
+                            <span>Drive</span>
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+
+              {layer === 'general' && (
+                <MinaShortcutsCard
+                  compact
+                  disabled={isStreaming}
+                  canUseAiShortcuts={canUseAiShortcuts}
+                  onCreateActivity={
+                    onCreateActivity
+                      ? () => {
+                          onCloseLayer();
+                          onCreateActivity();
+                        }
+                      : undefined
+                  }
+                  onDailySummary={
+                    onDailySummary
+                      ? () => {
+                          onCloseLayer();
+                          onDailySummary();
+                        }
+                      : undefined
+                  }
+                  onSelectActivityShortcut={(text) => {
+                    onCloseLayer();
+                    onSelectActivityShortcut?.(text);
+                  }}
+                  onSelectQuestion={(question) => {
+                    onCloseLayer();
+                    onSelectGeneralQuestion(question);
+                  }}
+                />
+              )}
+            </div>
+
+            {layer === 'tg' && telegramConnected && (
+              <form
+                className="czd__lfoot"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void sendTelegram(tgInput);
+                }}
+              >
+                <input
+                  className="czd__in"
+                  maxLength={1200}
+                  placeholder="ตอบกลับหรือส่งข้อความไป Telegram..."
+                  value={tgInput}
+                  disabled={tgSending || !onSendTelegramMessage}
+                  onChange={(e) => setTgInput(e.target.value)}
+                />
+                <button
+                  type="submit"
+                  className="czd__send"
+                  disabled={!tgInput.trim() || tgSending || !onSendTelegramMessage}
+                  aria-label="ส่งข้อความไป Telegram"
+                >
+                  {tgSending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                </button>
+              </form>
+            )}
+          </div>
+        </>
+      )}
+
+      {confirm && (
+        <div className="czd__confirm">
+          <div className="czd__dlg" role="alertdialog">
+            <div>
+              {confirm === 'chat'
+                ? 'ล้างประวัติแชทกับมีน่าทั้งหมด?'
+                : 'ล้างสำเนาข้อความ Telegram ในลิ้นชัก? (ไม่ลบประวัติในแอป Telegram)'}
+            </div>
+            <div className="czd__cbtns" style={{ justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="czd__btn"
+                autoFocus
+                onClick={() => onRequestConfirm(null)}
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                className="czd__btn czd__btn--danger"
+                disabled={tgClearing}
+                onClick={() => void handleConfirmAction()}
+              >
+                ล้าง
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
