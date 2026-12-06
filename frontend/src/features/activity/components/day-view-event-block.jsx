@@ -63,6 +63,7 @@ export default function DayViewEventBlock({
 
   const canDropLink =
     isLinkDragActive &&
+    !draggingSheetUrl &&
     !entry.isLocked &&
     !entry.isStagedArchive &&
     !entry.isStagedDuplicate &&
@@ -75,7 +76,12 @@ export default function DayViewEventBlock({
   const previewLinkType = showInlineLinkPreview
     ? (detectAttachmentLinkType(linkDropPreview.url) || "web")
     : null;
-  const isLinkDropInvalid = Boolean(isLinkDropHover && linkDropStatus && linkDropStatus !== "ready");
+  const isLinkDropInvalid = Boolean(
+    isLinkDropHover &&
+    linkDropStatus &&
+    linkDropStatus !== "ready" &&
+    linkDropStatus !== "same"
+  );
   const linkDropBadgeText = isLinkDropInvalid
     ? linkDropStatus === "duplicate"
       ? "แนบลิ้งค์นี้ไว้แล้ว"
@@ -215,14 +221,14 @@ export default function DayViewEventBlock({
                 !entry.source?.isOnboardingSample;
               const canDragChipToVault =
                 Boolean(onStartSheetDragToVault) &&
+                !entry.isLocked &&
                 !entry.isStagedArchive &&
                 !entry.isStagedDuplicate &&
-                !entry.source?.isOnboardingSample &&
-                (!entry.isLocked || sheet.readOnly);
+                !entry.source?.isOnboardingSample;
               const isDraggingThisChip = draggingSheetUrl === sheet.url;
               const linkTooltip = sheet.title && sheet.title !== serviceLabel
-                ? `เปิด ${serviceLabel}: ${sheet.title}${canDragChipToVault ? " (ลากคืนคลังได้)" : ""}`
-                : `เปิด ${sheet.title || serviceLabel}${canDragChipToVault ? " (ลากคืนคลังได้)" : ""}`;
+                ? `เปิด ${serviceLabel}: ${sheet.title}${canDragChipToVault ? " (ลากย้ายไปกิจกรรมอื่น/วันอื่น หรือคืนคลังได้)" : ""}`
+                : `เปิด ${sheet.title || serviceLabel}${canDragChipToVault ? " (ลากย้ายไปกิจกรรมอื่น/วันอื่น หรือคืนคลังได้)" : ""}`;
               return (
                 <span
                   key={sheet.url}

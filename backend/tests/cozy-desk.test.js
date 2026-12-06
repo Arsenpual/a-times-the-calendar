@@ -1272,6 +1272,71 @@ test("Cozy Desk /sleep/extract falls back across models on 429 and avoids redund
   } finally {
     await srvBoth429.close();
   }
+
+  // 4. A 400 error from Gemini does NOT lock out Mina into a 90-second 429 cooldown
+  let attempts400 = 0;
+  const srv400 = await createTestServer({
+    generateContent: async () => {
+      attempts400 += 1;
+      if (attempts400 <= 2) {
+        const err = new Error("INVALID_ARGUMENT: Unable to process input image");
+        err.status = 400;
+        throw err;
+      }
+      return {
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    isSleepScreenshot: true,
+                    detectedLanguage: "th",
+                    confidence: "high",
+                    scannableSections: ["คะแนนการนอน"],
+                    skippedSections: [],
+                    date: "2026-12-01",
+                    dateLabel: "อ. 1 ธ.ค.",
+                    sourceApp: "Huawei Health",
+                    sleepScore: 88,
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+        usageMetadata: { totalTokenCount: 120 },
+      };
+    },
+  });
+
+  try {
+    const first = await fetch(`${srv400.baseUrl}/api/cozy-desk/sleep/extract`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user": "err400-user" },
+      body: JSON.stringify({
+        imageBase64: Buffer.alloc(120, 0xdd).toString("base64"),
+        mimeType: "image/jpeg",
+        defaultDate: "2026-12-01",
+      }),
+    });
+    assert.equal(first.status, 400);
+
+    const second = await fetch(`${srv400.baseUrl}/api/cozy-desk/sleep/extract`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user": "err400-user" },
+      body: JSON.stringify({
+        imageBase64: Buffer.alloc(120, 0xee).toString("base64"),
+        mimeType: "image/jpeg",
+        defaultDate: "2026-12-01",
+      }),
+    });
+    assert.equal(second.status, 200);
+    const data = await second.json();
+    assert.equal(data.record.sleepScore, 88);
+  } finally {
+    await srv400.close();
+  }
 });
 
 test("Cozy Desk Mina chat reuses MR.Zettascale keyword detection without calling Gemini or consuming quota, while preserving Mina domains", async () => {

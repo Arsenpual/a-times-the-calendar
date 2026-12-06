@@ -114,6 +114,14 @@ function recordCharacterError(userId, id, code, reason, options = {}) {
   const { characterRuntime } = getUserState(userId);
   const c = characterRuntime[id];
   if (!c) return null;
+  // Per-request 400 / invalid-argument errors must NOT lock out the character
+  // and turn subsequent retries into 429 cooldown responses.
+  if (code === "400" || code === "INVALID_ARGUMENT" || code === "MODEL_NOT_FOUND") {
+    c.lastErrorCode = null;
+    c.lastErrorReason = null;
+    c.lastErrorUntil = 0;
+    return null;
+  }
   c.lastErrorCode = code || "ERROR";
   c.lastErrorReason = reason;
   let durationMs;

@@ -374,7 +374,8 @@
   transition: background-color 140ms ease, border-color 140ms ease;
 }
 
-.activity-day-view-step-group button:hover {
+.activity-day-view-step-group button:hover,
+.activity-day-view-step-group button.is-link-hover {
   border-color: var(--dv-border-strong);
   background: var(--dv-hover);
 }
@@ -619,9 +620,14 @@
   transition: background-color 120ms ease, color 120ms ease;
 }
 
-.activity-day-view-tab:hover {
+.activity-day-view-tab:hover,
+.activity-day-view-tab.is-link-hover {
   background: #faf6ec;
   color: var(--text-primary);
+}
+
+.activity-day-view-tab.is-link-hover {
+  border-top-color: var(--text-primary);
 }
 
 .activity-day-view-tab.is-active {
@@ -2909,8 +2915,10 @@
   border-radius: 9px;
   background: var(--dv-surface-subtle, #f5f3ed);
   color: var(--text-primary, #1c1b18);
-  animation: linkVaultSlotIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+  transform-origin: top center;
+  will-change: transform, opacity;
+  animation: linkVaultSlotIn 260ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, transform 180ms cubic-bezier(0.2, 0.9, 0.2, 1);
 }
 
 .activity-link-vault-drop-slot.is-sheet { border-left: 3px solid #0f9d58; }

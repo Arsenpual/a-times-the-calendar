@@ -19,7 +19,6 @@ import { usePushNotifications } from "../features/notifications/hooks/use-push-n
 import { useTelegramConnection } from "../features/notifications/hooks/use-telegram-connection.js";
 import { useTelegramWebChat } from "../features/notifications/hooks/use-telegram-web-chat.js";
 import AppHeader from "./components/app-header.jsx";
-import AppTaskbar from "./components/app-taskbar.jsx";
 import CalendarConnectionOverlays from "../features/calendar-connection/components/calendar-connection-overlays.jsx";
 import ActivityAuthState from "./components/activity-auth-state.jsx";
 import FirestoreQuotaBanner from "./components/firestore-quota-banner.jsx";
@@ -110,7 +109,6 @@ export default function AccountApp({ auth }) {
     openChat: handleOpenTelegramChatInCozy
   }), [telegramChat, handleOpenTelegramChatInCozy]);
   const announcement = useAnnouncementMessage(firebaseUser);
-  const [navigationExpanded, setNavigationExpanded] = useState(false);
   const {
     reminderTimelineColors, setReminderTimelineColors,
     nowIndicatorResetSeconds, setNowIndicatorResetSeconds,
@@ -272,8 +270,6 @@ export default function AccountApp({ auth }) {
   const headerInSummary = mode === "activity" && !isSearchingTags;
   const appHeader = (
     <AppHeader
-        navigationExpanded={navigationExpanded}
-        onToggleNavigation={mode === "cozy" ? () => setNavigationExpanded((expanded) => !expanded) : null}
         firebaseUser={firebaseUser}
         mode={mode}
         setMode={setMode}
@@ -307,7 +303,7 @@ export default function AccountApp({ auth }) {
         setSettingsOpen={setSettingsOpen}
         handleLogout={handleLogout}
         hideViewSwitch={headerInSummary}
-        onSelectMode={(nextMode) => { setMode(nextMode); setNavigationExpanded(false); }}
+        onSelectMode={(nextMode) => setMode(nextMode)}
         unreadCount={telegramChat.unreadCount}
         onSyncGoogleCalendar={handleManualCalendarSync}
         googleCalendarSyncing={loading}
@@ -355,13 +351,6 @@ export default function AccountApp({ auth }) {
         </PopupLayerItem>
       )}
       <div className="app-workspace">
-        {firebaseUser && mode === "cozy" && <AppTaskbar
-          mode={mode}
-          expanded={navigationExpanded}
-          onClose={() => setNavigationExpanded(false)}
-          onSelectMode={(nextMode) => { setMode(nextMode); setNavigationExpanded(false); }}
-          unreadCount={telegramChat.unreadCount}
-        />}
       <main className="app-main" id="app-workspace-content">
         {firebaseUser && (
           // Keep the reminder runtime mounted while Activity Mode is open.
@@ -415,8 +404,6 @@ export default function AccountApp({ auth }) {
             cozyReminderBridge={cozyReminderBridge}
             onSwitchToActivityMode={() => setMode("activity")}
             onSwitchToReminderMode={() => setMode("reminder")}
-            navigationExpanded={navigationExpanded}
-            onToggleNavigation={() => setNavigationExpanded((expanded) => !expanded)}
           />
         )}
 

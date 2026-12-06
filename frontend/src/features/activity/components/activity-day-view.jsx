@@ -266,8 +266,43 @@ export default function ActivityDayView({
   });
 
   const showArchivePanel = Boolean(
-    archive && (isArchiveOpen || scheduleDrag.activeDrag?.isOverArchive || linkDrag.draggingEventLink)
+    archive && (isArchiveOpen || scheduleDrag.activeDrag?.isOverArchive || (linkVault && linkDrag.draggingEventLink))
   );
+  const isAnyLinkDragActive = Boolean(linkDrag.draggingVaultLink || linkDrag.draggingEventLink);
+  const linkNavHoverTimerRef = useRef(null);
+  const [linkNavHoverDir, setLinkNavHoverDir] = useState(0);
+
+  const clearLinkNavHover = () => {
+    if (linkNavHoverTimerRef.current) {
+      window.clearTimeout(linkNavHoverTimerRef.current);
+      linkNavHoverTimerRef.current = null;
+    }
+    setLinkNavHoverDir(0);
+  };
+
+  useEffect(() => {
+    if (!isAnyLinkDragActive) clearLinkNavHover();
+    return () => {
+      if (linkNavHoverTimerRef.current) {
+        window.clearTimeout(linkNavHoverTimerRef.current);
+        linkNavHoverTimerRef.current = null;
+      }
+    };
+  }, [isAnyLinkDragActive]);
+
+  const handleLinkNavDragOver = (event, delta) => {
+    if (!isAnyLinkDragActive) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    if (linkNavHoverDir === delta) return;
+    clearLinkNavHover();
+    setLinkNavHoverDir(delta);
+    linkNavHoverTimerRef.current = window.setTimeout(() => {
+      linkNavHoverTimerRef.current = null;
+      onNavigateDay?.(delta);
+      setLinkNavHoverDir(0);
+    }, 380);
+  };
 
   const dayTimedEntries = useMemo(() => {
     return baseTimedEntries
@@ -704,7 +739,16 @@ export default function ActivityDayView({
           <div className="activity-day-view-step-group" role="group" aria-label="เปลี่ยนวัน">
             <button
               type="button"
+              className={linkNavHoverDir === -1 ? "is-link-hover" : undefined}
               onClick={() => onNavigateDay?.(-1)}
+              onDragOver={(event) => handleLinkNavDragOver(event, -1)}
+              onDragLeave={clearLinkNavHover}
+              onDrop={(event) => {
+                if (!isAnyLinkDragActive) return;
+                event.preventDefault();
+                clearLinkNavHover();
+                onNavigateDay?.(-1);
+              }}
               aria-label="วันก่อนหน้า"
               title="วันก่อนหน้า"
             >
@@ -712,7 +756,16 @@ export default function ActivityDayView({
             </button>
             <button
               type="button"
+              className={linkNavHoverDir === 1 ? "is-link-hover" : undefined}
               onClick={() => onNavigateDay?.(1)}
+              onDragOver={(event) => handleLinkNavDragOver(event, 1)}
+              onDragLeave={clearLinkNavHover}
+              onDrop={(event) => {
+                if (!isAnyLinkDragActive) return;
+                event.preventDefault();
+                clearLinkNavHover();
+                onNavigateDay?.(1);
+              }}
               aria-label="วันถัดไป"
               title="วันถัดไป"
             >
@@ -851,6 +904,7 @@ export default function ActivityDayView({
             language={language}
             showZoomIndicator={false}
             zoomLabel={activeZoom.label}
+            isExternalLinkDrag={isAnyLinkDragActive}
             onSelectTab={handleSelectDayTab}
             onCloseTab={handleCloseDayTab}
             onAddTab={handleAddDayTab}
@@ -973,14 +1027,14 @@ export default function ActivityDayView({
                       onDiscardDraft={handleDiscardEventDraft}
                       onOpenSheetAttach={onSetActivitySheets ? handleOpenSheetAttach : undefined}
                       onRemoveSheet={onSetActivitySheets ? linkDrag.handleRemoveSheetFromEntry : undefined}
-                      onStartSheetDragToVault={linkVault && onSetActivitySheets ? linkDrag.handleEventSheetDragStart : undefined}
+                      onStartSheetDragToVault={onSetActivitySheets ? linkDrag.handleEventSheetDragStart : undefined}
                       onEndSheetDragToVault={linkDrag.handleEventSheetDragEnd}
                       draggingSheetUrl={
                         linkDrag.draggingEventLink?.calendarId === entry.calendarId
                           ? linkDrag.draggingEventLink.sheet?.url || null
                           : null
                       }
-                      isLinkDragActive={Boolean(linkDrag.draggingVaultLink)}
+                      isLinkDragActive={isAnyLinkDragActive}
                       isLinkDropHover={linkDrag.hoveredEventId === entry.calendarId}
                       linkDropStatus={
                         linkDrag.hoveredEventId === entry.calendarId
@@ -988,11 +1042,18 @@ export default function ActivityDayView({
                           : null
                       }
                       linkDropPreview={
-                        linkDrag.hoveredEventId === entry.calendarId && linkDrag.draggingVaultLink?.item
-                          ? {
-                              url: linkDrag.draggingVaultLink.item.url,
-                              title: linkDrag.draggingVaultLink.item.title
-                            }
+                        linkDrag.hoveredEventId === entry.calendarId
+                          ? (linkDrag.draggingVaultLink?.item
+                              ? {
+                                  url: linkDrag.draggingVaultLink.item.url,
+                                  title: linkDrag.draggingVaultLink.item.title
+                                }
+                              : linkDrag.draggingEventLink?.sheet
+                                ? {
+                                    url: linkDrag.draggingEventLink.sheet.url,
+                                    title: linkDrag.draggingEventLink.sheet.title
+                                  }
+                                : null)
                           : null
                       }
                       onLinkDragOver={onSetActivitySheets ? linkDrag.handleEventLinkDragOver : undefined}
@@ -1183,17 +1244,21 @@ export default function ActivityDayView({
           : linkDrag.draggingEventLink.sheet?.title;
         const ghostX = isVaultToTimeline ? linkDrag.draggingVaultLink.x : linkDrag.draggingEventLink.x;
         const ghostY = isVaultToTimeline ? linkDrag.draggingVaultLink.y : linkDrag.draggingEventLink.y;
-        const hoveredEntry = isVaultToTimeline && linkDrag.hoveredEventId
+        const hoveredEntry = linkDrag.hoveredEventId
           ? dayTimedEntries.find((entry) => entry.calendarId === linkDrag.hoveredEventId) || null
           : null;
         const hoveredStatus = hoveredEntry ? linkDrag.getEventLinkDropStatus(hoveredEntry) : null;
         const isGhostSnappedInPreview = Boolean(
-          (isVaultToTimeline && hoveredStatus === "ready") ||
+          hoveredStatus === "ready" ||
           (!isVaultToTimeline && linkDrag.draggingEventLink.isOverVault)
         );
         const ghostHint = isVaultToTimeline
-          ? (hoveredStatus === "ready" ? "ปล่อยเพื่อแนบลิ้งค์" : "ลากไปวางบนกิจกรรม")
-          : (linkDrag.draggingEventLink.isOverVault ? "ปล่อยเพื่อเก็บคืนคลัง" : "ลากไปวางในคลัง");
+          ? (hoveredStatus === "ready" ? "ปล่อยเพื่อแนบลิ้งค์" : "ลากไปวางบนกิจกรรม หรือแท็บวันอื่น")
+          : hoveredStatus === "ready"
+            ? "ปล่อยเพื่อย้ายลิ้งค์"
+            : linkDrag.draggingEventLink.isOverVault
+              ? "ปล่อยเพื่อเก็บคืนคลัง"
+              : "ลากไปวางบนกิจกรรม / แท็บวันอื่น หรือคลัง";
         if (!ghostUrl || (!ghostX && !ghostY)) return null;
         return (
           <div

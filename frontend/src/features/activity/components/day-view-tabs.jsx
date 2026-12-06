@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { toDateInputValue, weekdayShortLabels } from "../../../shared/lib/date-utils.js";
 import DayTabDatePicker from "./day-tab-date-picker.jsx";
 
@@ -31,6 +31,7 @@ export default function DayViewTabs({
   language = "th",
   showZoomIndicator = false,
   zoomLabel = "",
+  isExternalLinkDrag = false,
   onSelectTab,
   onCloseTab,
   onAddTab,
@@ -40,8 +41,28 @@ export default function DayViewTabs({
   const [addingDate, setAddingDate] = useState(false);
   const [draggedKey, setDraggedKey] = useState(null);
   const [dropTarget, setDropTarget] = useState(null);
+  const [linkHoverKey, setLinkHoverKey] = useState(null);
+  const linkHoverTimerRef = useRef(null);
   const weekdayLabels = weekdayShortLabels(language);
   const locale = language === "th" ? "th-TH-u-ca-gregory" : "en-US";
+
+  const clearLinkHover = () => {
+    if (linkHoverTimerRef.current) {
+      window.clearTimeout(linkHoverTimerRef.current);
+      linkHoverTimerRef.current = null;
+    }
+    setLinkHoverKey(null);
+  };
+
+  useEffect(() => {
+    if (!isExternalLinkDrag) clearLinkHover();
+    return () => {
+      if (linkHoverTimerRef.current) {
+        window.clearTimeout(linkHoverTimerRef.current);
+        linkHoverTimerRef.current = null;
+      }
+    };
+  }, [isExternalLinkDrag]);
 
   const handlePickDate = (key) => {
     if (!key) return;
@@ -85,6 +106,21 @@ export default function DayViewTabs({
                 event.dataTransfer.setData("text/plain", key);
               }}
               onDragOver={(event) => {
+                if (isExternalLinkDrag && !draggedKey) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+                  if (key !== activeKey && linkHoverKey !== key) {
+                    if (linkHoverTimerRef.current) window.clearTimeout(linkHoverTimerRef.current);
+                    setLinkHoverKey(key);
+                    linkHoverTimerRef.current = window.setTimeout(() => {
+                      linkHoverTimerRef.current = null;
+                      onSelectTab?.(key);
+                      setLinkHoverKey(null);
+                    }, 260);
+                  }
+                  return;
+                }
                 if (!draggedKey || draggedKey === key) return;
                 event.preventDefault();
                 event.dataTransfer.dropEffect = "move";
@@ -96,10 +132,18 @@ export default function DayViewTabs({
               }}
               onDragLeave={(event) => {
                 if (!event.currentTarget.contains(event.relatedTarget)) {
+                  if (linkHoverKey === key) clearLinkHover();
                   setDropTarget((current) => (current?.key === key ? null : current));
                 }
               }}
               onDrop={(event) => {
+                if (isExternalLinkDrag && !draggedKey) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  clearLinkHover();
+                  if (key !== activeKey) onSelectTab?.(key);
+                  return;
+                }
                 event.preventDefault();
                 const source = draggedKey || event.dataTransfer.getData("text/plain");
                 const position = dropTarget?.key === key ? dropTarget.position : "before";
@@ -113,7 +157,7 @@ export default function DayViewTabs({
                 setDraggedKey(null);
                 setDropTarget(null);
               }}
-              className={`activity-day-view-tab${isActive ? " is-active" : ""}${isTodayTab ? " is-today" : ""}${isDragging ? " is-dragging" : ""}${dropClass}`}
+              className={`activity-day-view-tab${isActive ? " is-active" : ""}${isTodayTab ? " is-today" : ""}${isDragging ? " is-dragging" : ""}${linkHoverKey === key ? " is-link-hover" : ""}${dropClass}`}
             >
               <button
                 type="button"

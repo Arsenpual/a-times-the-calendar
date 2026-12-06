@@ -67,7 +67,7 @@ export function useDayViewLinkDrag({
     if (autoScrollRafRef.current !== null) return;
     const step = () => {
       autoScrollRafRef.current = null;
-      if (!vaultDragRef.current) return;
+      if (!vaultDragRef.current && !eventLinkDragRef.current) return;
       const scroller = gridScrollRef?.current;
       const clientY = lastDragYRef.current;
       if (!scroller || !Number.isFinite(clientY)) return;
@@ -132,6 +132,12 @@ export function useDayViewLinkDrag({
             ? current
             : { ...payload, x: event.clientX, y: event.clientY, isOverVault }
         ));
+        if (!isOverVault && isPointInsideElement(event.clientX, event.clientY, gridScrollRef?.current)) {
+          lastDragYRef.current = event.clientY;
+          startAutoScrollIfNeeded();
+        } else {
+          stopAutoScroll();
+        }
       }
     };
 
@@ -166,18 +172,26 @@ export function useDayViewLinkDrag({
   }, [dayTimedEntriesRef]);
 
   const getEventLinkDropStatus = useCallback((entry) => {
-    const linkItem = vaultDragRef.current || draggingVaultLink?.item;
-    if (!linkItem || !entry) return null;
+    const vaultItem = vaultDragRef.current || draggingVaultLink?.item || null;
+    const eventPayload = eventLinkDragRef.current || draggingEventLink || null;
+    const linkUrl = vaultItem?.url || eventPayload?.sheet?.url || null;
+    if (!linkUrl || !entry) return null;
+    if (
+      eventPayload &&
+      normalizeActivityId(entry.calendarId) === (eventPayload.normalizedId || normalizeActivityId(eventPayload.calendarId))
+    ) {
+      return "same";
+    }
     if (entry.isLocked) return "locked";
     if (entry.isStagedArchive || entry.isStagedDuplicate || entry.source?.isOnboardingSample) return "unsaved";
-    const cleanUrl = normalizeAttachmentUrl(linkItem.url);
+    const cleanUrl = normalizeAttachmentUrl(linkUrl);
     if (!cleanUrl) return "invalid";
     const allSheets = Array.isArray(entry.sheets) ? entry.sheets : [];
     if (allSheets.some((sheet) => sheet.url === cleanUrl)) return "duplicate";
     const editableSheets = allSheets.filter((sheet) => !sheet.readOnly);
     if (editableSheets.length >= MAX_ACTIVITY_SHEETS) return "full";
     return "ready";
-  }, [draggingVaultLink]);
+  }, [draggingVaultLink, draggingEventLink]);
 
   const handleVaultLinkDragStart = useCallback((event, item) => {
     if (!item?.url) return;
@@ -206,39 +220,59 @@ export function useDayViewLinkDrag({
   }, [resetAllDragState]);
 
   const handleEventLinkDragOver = useCallback((event, entry) => {
-    const hasVaultLink = Boolean(
+    const hasLinkDrag = Boolean(
       vaultDragRef.current ||
-      event.dataTransfer?.types?.includes?.(VAULT_LINK_MIME)
+      eventLinkDragRef.current ||
+      event.dataTransfer?.types?.includes?.(VAULT_LINK_MIME) ||
+      event.dataTransfer?.types?.includes?.(EVENT_LINK_MIME)
     );
-    if (!hasVaultLink || !entry) return;
+    if (!hasLinkDrag || !entry) return;
     event.preventDefault();
     event.stopPropagation();
+    const status = getEventLinkDropStatus(entry);
     if (event.dataTransfer) {
-      const status = getEventLinkDropStatus(entry);
       event.dataTransfer.dropEffect = status === "ready" ? "move" : "none";
     }
     setHoveredEventId((current) => (current === entry.calendarId ? current : entry.calendarId));
   }, [getEventLinkDropStatus]);
 
   const handleEventLinkDragLeave = useCallback((event, entry) => {
-    if (!vaultDragRef.current && !event.dataTransfer?.types?.includes?.(VAULT_LINK_MIME)) return;
+    const hasLinkDrag = Boolean(
+      vaultDragRef.current ||
+      eventLinkDragRef.current ||
+      event.dataTransfer?.types?.includes?.(VAULT_LINK_MIME) ||
+      event.dataTransfer?.types?.includes?.(EVENT_LINK_MIME)
+    );
+    if (!hasLinkDrag) return;
     if (event.currentTarget?.contains?.(event.relatedTarget)) return;
     setHoveredEventId((current) => (current === entry?.calendarId ? null : current));
   }, []);
 
   const handleEventLinkDrop = useCallback(async (event, rawEntry) => {
     let linkItem = vaultDragRef.current;
-    if (!linkItem && event.dataTransfer) {
-      const raw = event.dataTransfer.getData(VAULT_LINK_MIME);
-      if (raw) {
+    let eventPayload = eventLinkDragRef.current;
+    if (!linkItem && !eventPayload && event.dataTransfer) {
+      const rawVault = event.dataTransfer.getData(VAULT_LINK_MIME);
+      if (rawVault) {
         try {
-          linkItem = JSON.parse(raw);
+          linkItem = JSON.parse(rawVault);
         } catch {
           linkItem = null;
         }
       }
+      if (!linkItem) {
+        const rawEvent = event.dataTransfer.getData(EVENT_LINK_MIME);
+        if (rawEvent) {
+          try {
+            eventPayload = JSON.parse(rawEvent);
+          } catch {
+            eventPayload = null;
+          }
+        }
+      }
     }
-    if (!linkItem) return;
+    const sourceUrl = linkItem?.url || eventPayload?.sheet?.url || null;
+    if (!sourceUrl) return;
 
     event.preventDefault();
     event.stopPropagation();
@@ -246,6 +280,15 @@ export function useDayViewLinkDrag({
 
     const entry = resolveLatestEntry(rawEntry);
     if (!entry || !onSetActivitySheets) return;
+
+    const targetNormalizedId = normalizeActivityId(entry.calendarId);
+    const sourceNormalizedId = eventPayload
+      ? (eventPayload.normalizedId || normalizeActivityId(eventPayload.calendarId))
+      : null;
+
+    if (eventPayload && targetNormalizedId === sourceNormalizedId) {
+      return;
+    }
 
     if (entry.isLocked) {
       onShowWarning?.("กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนแนบลิ้งค์");
@@ -256,7 +299,7 @@ export function useDayViewLinkDrag({
       return;
     }
 
-    const cleanUrl = normalizeAttachmentUrl(linkItem.url);
+    const cleanUrl = normalizeAttachmentUrl(sourceUrl);
     if (!cleanUrl) return;
 
     const allSheets = Array.isArray(entry.sheets) ? entry.sheets : [];
@@ -271,32 +314,59 @@ export function useDayViewLinkDrag({
       return;
     }
 
-    const title = String(linkItem.title || "").trim() || defaultAttachmentLinkTitle(cleanUrl);
-    const nextSheets = [
+    const rawTitle = linkItem ? linkItem.title : eventPayload?.sheet?.title;
+    const title = String(rawTitle || "").trim() || defaultAttachmentLinkTitle(cleanUrl);
+    const nextTargetSheets = [
       ...editableSheets.map(({ url, title: sheetTitle }) => ({ url, title: sheetTitle })),
       { url: cleanUrl, title }
     ];
 
-    if (linkItem.linkId) {
-      linkVault?.onDeleteLink?.(linkItem.linkId);
+    if (linkItem) {
+      if (linkItem.linkId) {
+        linkVault?.onDeleteLink?.(linkItem.linkId);
+      }
+      const ok = await onSetActivitySheets(targetNormalizedId, nextTargetSheets);
+      if (ok === false && linkItem.linkId) {
+        linkVault?.onAddLink?.({ url: cleanUrl, title });
+      }
+      return;
     }
-    const ok = await onSetActivitySheets(normalizeActivityId(entry.calendarId), nextSheets);
-    if (ok === false && linkItem.linkId) {
-      linkVault?.onAddLink?.({ url: cleanUrl, title });
+
+    const ok = await onSetActivitySheets(targetNormalizedId, nextTargetSheets);
+    if (ok === false) return;
+
+    if (eventPayload.sheet?.readOnly) {
+      onShowWarning?.("คัดลอกลิ้งค์จาก Google Calendar ไปกิจกรรมปลายทางแล้ว");
+      return;
     }
+
+    const liveSource = resolveLatestEntry(null, eventPayload.calendarId);
+    if (liveSource?.isLocked) return;
+    const baseSourceEditable = liveSource
+      ? (Array.isArray(liveSource.sheets) ? liveSource.sheets : [])
+          .filter((sheet) => !sheet.readOnly)
+          .map(({ url, title: sheetTitle }) => ({ url, title: sheetTitle }))
+      : (Array.isArray(eventPayload.sourceEditableSheets) ? eventPayload.sourceEditableSheets : []);
+    const nextSourceSheets = baseSourceEditable.filter((sheet) => sheet.url !== cleanUrl);
+    await onSetActivitySheets(sourceNormalizedId, nextSourceSheets);
   }, [resetAllDragState, resolveLatestEntry, onSetActivitySheets, onShowWarning, linkVault]);
 
   const handleEventSheetDragStart = useCallback((event, entry, sheet) => {
     if (!entry || !sheet?.url) return;
-    if (entry.isLocked && !sheet.readOnly) {
+    if (entry.isLocked) {
       event.preventDefault();
-      onShowWarning?.("กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนย้ายลิ้งค์คืนคลัง");
+      onShowWarning?.("กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนย้ายลิ้งค์");
       return;
     }
     event.stopPropagation();
+    const sourceEditableSheets = (Array.isArray(entry.sheets) ? entry.sheets : [])
+      .filter((item) => !item.readOnly)
+      .map(({ url, title }) => ({ url, title }));
     const payload = {
       calendarId: entry.calendarId,
+      normalizedId: normalizeActivityId(entry.calendarId),
       entryTitle: entry.title || "",
+      sourceEditableSheets,
       sheet: {
         url: sheet.url,
         title: sheet.title || defaultAttachmentLinkTitle(sheet.url),
@@ -364,14 +434,17 @@ export function useDayViewLinkDrag({
     }
 
     const entry = resolveLatestEntry(null, payload.calendarId);
-    if (!entry || !onSetActivitySheets || entry.isLocked) return;
+    if (entry?.isLocked || !onSetActivitySheets) return;
 
-    const editableSheets = (Array.isArray(entry.sheets) ? entry.sheets : []).filter((sheet) => !sheet.readOnly);
+    const editableSheets = entry
+      ? (Array.isArray(entry.sheets) ? entry.sheets : []).filter((sheet) => !sheet.readOnly)
+      : (Array.isArray(payload.sourceEditableSheets) ? payload.sourceEditableSheets : []);
     const nextSheets = editableSheets
       .filter((sheet) => sheet.url !== cleanUrl)
       .map(({ url, title }) => ({ url, title }));
 
-    await onSetActivitySheets(normalizeActivityId(entry.calendarId), nextSheets);
+    const targetId = payload.normalizedId || normalizeActivityId(payload.calendarId);
+    await onSetActivitySheets(targetId, nextSheets);
   }, [resetAllDragState, linkVault, onShowWarning, resolveLatestEntry, onSetActivitySheets]);
 
   const handleRemoveSheetFromEntry = useCallback(async (rawEntry, sheetToRemove) => {
