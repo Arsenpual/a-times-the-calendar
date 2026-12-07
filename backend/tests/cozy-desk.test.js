@@ -1375,6 +1375,68 @@ test("Cozy Desk /sleep/extract falls back across models on 429 and avoids redund
   } finally {
     await srvLoc.close();
   }
+
+  // 6. Both primary and fallback hit 503 -> falls back to gemini-3.6-flash and succeeds
+  const modelsOrder503 = [];
+  const srvTertiary503 = await createTestServer({
+    generateContent: async (_body, opts) => {
+      const model = opts?.model || opts?.env?.GEMINI_MODEL;
+      modelsOrder503.push(model);
+      if (model !== "gemini-3.6-flash") {
+        const err = new Error("This model is currently experiencing high demand.");
+        err.status = 503;
+        throw err;
+      }
+      return {
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    isSleepScreenshot: true,
+                    detectedLanguage: "th",
+                    confidence: "high",
+                    scannableSections: ["คะแนนการนอน"],
+                    skippedSections: [],
+                    date: "2026-12-07",
+                    dateLabel: "จ. 7 ธ.ค.",
+                    sourceApp: "Huawei Health",
+                    sleepScore: 86,
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+        usageMetadata: { totalTokenCount: 130 },
+      };
+    },
+  });
+
+  try {
+    const res = await fetch(`${srvTertiary503.baseUrl}/api/cozy-desk/sleep/extract`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user": "tertiary-503-user" },
+      body: JSON.stringify({
+        imageBase64: Buffer.alloc(120, 0xab).toString("base64"),
+        mimeType: "image/jpeg",
+        defaultDate: "2026-12-07",
+      }),
+    });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.ok, true);
+    assert.equal(data.model, "gemini-3.6-flash");
+    assert.equal(data.record.sleepScore, 86);
+    assert.deepEqual(modelsOrder503, [
+      "gemini-4-hydrogen",
+      "gemini-3.1-flash-lite",
+      "gemini-3.6-flash",
+    ]);
+  } finally {
+    await srvTertiary503.close();
+  }
 });
 
 test("Cozy Desk Mina chat reuses MR.Zettascale keyword detection without calling Gemini or consuming quota, while preserving Mina domains", async () => {

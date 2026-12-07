@@ -54,6 +54,7 @@ const { isValidFirestoreDocId } = require("../lib/validation.js");
 const { matchTimesQuestion } = require("../skills/activity-creation/times-knowledge.js");
 
 const MAX_SLEEP_IMAGE_BASE64_LENGTH = 5_500_000; // ~4 MB decoded image max
+const TERTIARY_SLEEP_MODEL = "gemini-3.6-flash";
 const MINA_DOMAIN_OVERRIDE_PATTERN =
   /google\s*tasks?|pinboard|กระดานโน้ต|งานค้าง|มอบหมาย|สั่งให้มีน่า|การนอน|นอนหลับ|sleep\s*log|sleep\s*score|huawei\s*health/i;
 
@@ -584,25 +585,48 @@ function createCozyDeskRouter({
           "Return ONLY a valid JSON object (no markdown fences) with keys:",
           "isSleepScreenshot (boolean), detectedLanguage, confidence ('high'|'medium'|'low'), scannableSections (string[]), skippedSections (string[]), date (YYYY-MM-DD), dateLabel, sourceApp, sleepScore, starRating, bedtime (HH:mm), wakeTime (HH:mm), deepMinutes, deepText, deepPercent, deepStatus, deepReference, lightMinutes, lightText, lightPercent, lightStatus, lightReference, remMinutes, remText, remPercent, remStatus, remReference, deepSleepContinuityScore, deepSleepContinuityStatus, deepSleepContinuityReference, awakeCount, awakeStatus, awakeReference, breathingQualityScore, breathingQualityStatus, breathingQualityReference.",
         ].join("\n");
-        payload = await resolvedGenerateContent(
-          {
-            contents: [
-              {
-                role: "user",
-                parts: [
-                  { inlineData: { mimeType, data: imageBase64 } },
-                  { text: fallbackPrompt },
-                ],
+        const runFallbackExtract = (targetModel) =>
+          resolvedGenerateContent(
+            {
+              contents: [
+                {
+                  role: "user",
+                  parts: [
+                    { inlineData: { mimeType, data: imageBase64 } },
+                    { text: fallbackPrompt },
+                  ],
+                },
+              ],
+              generationConfig: {
+                responseMimeType: "application/json",
+                maxOutputTokens: 2048,
               },
-            ],
-            generationConfig: {
-              responseMimeType: "application/json",
-              maxOutputTokens: 2048,
+              thinkingLevel: "LOW",
             },
-            thinkingLevel: "LOW",
-          },
-          { env: { ...env, GEMINI_MODEL: fallbackModel }, model: fallbackModel }
-        );
+            { env: { ...env, GEMINI_MODEL: targetModel }, model: targetModel }
+          );
+
+        try {
+          payload = await runFallbackExtract(fallbackModel);
+        } catch (fallbackErr) {
+          const fbClassified = classifyGeminiError(fallbackErr);
+          const canTryTertiary =
+            fbClassified.code === "SERVICE_UNAVAILABLE" &&
+            TERTIARY_SLEEP_MODEL !== primaryModel &&
+            TERTIARY_SLEEP_MODEL !== fallbackModel;
+          if (!canTryTertiary) {
+            throw fallbackErr;
+          }
+          console.warn(
+            `[cozy-desk] /sleep/extract fallback (${fallbackModel}) hit 503, retrying with ${TERTIARY_SLEEP_MODEL}:`,
+            fallbackErr?.message || fallbackErr
+          );
+          if (!hasCustomGenerateContent) {
+            await new Promise((resolve) => setTimeout(resolve, 600));
+          }
+          usedModel = TERTIARY_SLEEP_MODEL;
+          payload = await runFallbackExtract(TERTIARY_SLEEP_MODEL);
+        }
         primaryTokensRecorded = false;
         ({ parsed, rawText } = parseGeminiJsonPayload(payload));
       }
