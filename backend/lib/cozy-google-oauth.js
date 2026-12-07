@@ -13,6 +13,8 @@ const COZY_GOOGLE_SCOPES = [
   "openid",
   "email",
   "profile",
+  "https://www.googleapis.com/auth/calendar.events",
+  "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
   "https://www.googleapis.com/auth/youtube.readonly",
   "https://www.googleapis.com/auth/tasks",
   "https://www.googleapis.com/auth/drive",

@@ -4,34 +4,6 @@ import { auth } from "../../../shared/config/firebase-auth.js";
 import { revokeGoogleAccessTokenBestEffort, runSignOutCleanups } from "../../../shared/lib/session-cleanup.js";
 
 const COZY_GOOGLE_TOKEN_STORAGE_KEY = "cozy_desk_google_oauth_token_v1";
-const COZY_GOOGLE_DRIVE_WRITE_TOKEN_STORAGE_KEY = "cozy_desk_google_drive_write_token_v1";
-const COZY_ACCESS_TOKEN_TTL_MS = 55 * 60 * 1000;
-const COZY_GOOGLE_SCOPES = [
-  "https://www.googleapis.com/auth/youtube.readonly",
-  "https://www.googleapis.com/auth/tasks",
-  "https://www.googleapis.com/auth/drive",
-  "https://www.googleapis.com/auth/gmail.readonly",
-];
-
-function persistInitialCozyToken(user, accessToken) {
-  if (typeof window === "undefined" || !user?.uid || !accessToken) return;
-  const payload = JSON.stringify({
-    accessToken,
-    uid: user.uid,
-    ownerUid: user.uid,
-    expiresAt: Date.now() + COZY_ACCESS_TOKEN_TTL_MS,
-    ...(user.email ? { email: user.email } : {}),
-    ...(user.displayName ? { displayName: user.displayName } : {}),
-    ...(user.photoURL ? { photoURL: user.photoURL } : {}),
-  });
-  for (const key of [COZY_GOOGLE_TOKEN_STORAGE_KEY, COZY_GOOGLE_DRIVE_WRITE_TOKEN_STORAGE_KEY]) {
-    try {
-      window.sessionStorage.setItem(key, payload);
-    } catch {
-      // Ignore storage quota / private-browsing errors
-    }
-  }
-}
 
 function readStoredCozyAccessToken() {
   if (typeof window === "undefined") return null;
@@ -66,9 +38,6 @@ function readStoredCozyAccessToken() {
  */
 function googleProviderForSignIn() {
   const provider = new GoogleAuthProvider();
-  for (const scope of COZY_GOOGLE_SCOPES) {
-    provider.addScope(scope);
-  }
   provider.setCustomParameters({ prompt: "select_account" });
   return provider;
 }
@@ -86,10 +55,6 @@ export async function signInWithGoogle() {
   }
   try {
     const result = await signInWithPopup(auth, googleProviderForSignIn());
-    const credential = GoogleAuthProvider.credentialFromResult(result);
-    if (credential?.accessToken) {
-      persistInitialCozyToken(result.user, credential.accessToken);
-    }
     const idToken = await result.user.getIdToken();
     return { idToken };
   } catch (error) {

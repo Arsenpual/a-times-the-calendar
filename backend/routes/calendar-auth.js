@@ -84,8 +84,18 @@ function createCalendarAuthHandlers({
       const tokenResponse = await exchangeCode(req.query.code);
       if (isCozy) {
         await storeCozyRefreshToken(uid, tokenResponse);
+        try {
+          await storeRefreshToken(uid, tokenResponse);
+        } catch {
+          // Best-effort sync for Calendar when connecting from Cozy Desk
+        }
       } else {
         await storeRefreshToken(uid, tokenResponse);
+        try {
+          await storeCozyRefreshToken(uid, tokenResponse);
+        } catch {
+          // Best-effort sync for Cozy Desk when connecting from Calendar
+        }
       }
       return redirectWithStatus(true, isCozy);
     } catch (error) {

@@ -13,9 +13,15 @@ const GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 // The read-only drive.metadata scope lets Activity Mode resolve file names of
 // attached Google Sheets without reading or modifying file contents.
 const CALENDAR_SCOPE = [
+  "openid",
+  "email",
+  "profile",
   "https://www.googleapis.com/auth/calendar.events",
   "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
-  "https://www.googleapis.com/auth/drive.metadata.readonly"
+  "https://www.googleapis.com/auth/drive",
+  "https://www.googleapis.com/auth/tasks",
+  "https://www.googleapis.com/auth/gmail.readonly",
+  "https://www.googleapis.com/auth/youtube.readonly",
 ].join(" ");
 const STATE_TTL_MS = 10 * 60 * 1000;
 const ACCESS_TOKEN_SAFETY_MARGIN_MS = 60 * 1000;
