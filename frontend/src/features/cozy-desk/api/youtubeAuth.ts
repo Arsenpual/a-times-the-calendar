@@ -19,7 +19,7 @@ import { cozyApiFetch } from './cozyApi';
 export const SCOPES = [
   'https://www.googleapis.com/auth/youtube.readonly',
   'https://www.googleapis.com/auth/tasks',
-  'https://www.googleapis.com/auth/drive.readonly',
+  'https://www.googleapis.com/auth/drive',
   'https://www.googleapis.com/auth/gmail.readonly',
 ] as const;
 
@@ -453,6 +453,11 @@ export const signInWithGoogleForYouTube = async (): Promise<{
       clearGoogleDriveWriteAccessToken();
     }
     setCachedToken(
+      credential.accessToken,
+      result.user.uid,
+      primaryAuth.currentUser?.uid ?? null
+    );
+    setCachedDriveWriteToken(
       credential.accessToken,
       result.user.uid,
       primaryAuth.currentUser?.uid ?? null
