@@ -201,7 +201,17 @@ export function useAuth() {
       setError(null);
       await signInWithGoogle();
       const status = await getCalendarConnectionStatus();
-      setCalendarAccessToken(status.connected ? "server-managed" : null);
+      if (status?.connected) {
+        setCalendarAccessToken("server-managed");
+      } else {
+        setCalendarAccessToken(null);
+        try {
+          await beginCalendarAuthorization({ skipAccountSelect: true });
+          return;
+        } catch {
+          // Allow entering the app if backend OAuth is not configured (e.g. local dev)
+        }
+      }
       // firebaseUser itself is set by the subscribeToAuthState listener
       // above, not here — signInWithPopup's result also triggers that
       // subscription, so we'd otherwise be setting it twice.

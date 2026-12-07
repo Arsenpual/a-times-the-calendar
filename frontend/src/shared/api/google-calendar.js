@@ -33,8 +33,11 @@ export async function getCalendarConnectionStatus() {
   return backendCalendarRequest("/api/calendar-auth/status");
 }
 
-export async function beginCalendarAuthorization() {
-  const { authorizationUrl } = await backendCalendarRequest("/api/calendar-auth/authorization-url", { method: "POST" });
+export async function beginCalendarAuthorization({ skipAccountSelect = false } = {}) {
+  const { authorizationUrl } = await backendCalendarRequest("/api/calendar-auth/authorization-url", {
+    method: "POST",
+    body: JSON.stringify({ skipAccountSelect })
+  });
   window.location.assign(authorizationUrl);
 }
 

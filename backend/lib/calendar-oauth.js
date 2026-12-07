@@ -158,7 +158,7 @@ function createCalendarOAuthService({
     return payload;
   }
 
-  async function createAuthorizationUrl(userId, { loginHint = "" } = {}) {
+  async function createAuthorizationUrl(userId, { loginHint = "", skipAccountSelect = false } = {}) {
     const redirectUri = requiredEnv("GOOGLE_OAUTH_REDIRECT_URI");
     const nonce = crypto.randomUUID();
     const exp = nowFn() + STATE_TTL_MS;
@@ -168,17 +168,18 @@ function createCalendarOAuthService({
       createdAt: nowFn()
     });
     const state = signState({ uid: userId, exp, nonce });
+    const normalizedHint = String(loginHint || "").trim();
+    const promptValue = skipAccountSelect && normalizedHint ? "consent" : "select_account consent";
     const params = new URLSearchParams({
       client_id: requiredEnv("GOOGLE_OAUTH_CLIENT_ID"),
       redirect_uri: redirectUri,
       response_type: "code",
       scope: CALENDAR_SCOPE,
       access_type: "offline",
-      prompt: "select_account consent",
+      prompt: promptValue,
       include_granted_scopes: "true",
       state
     });
-    const normalizedHint = String(loginHint || "").trim();
     if (normalizedHint) {
       params.set("login_hint", normalizedHint);
     }

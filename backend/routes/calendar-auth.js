@@ -50,7 +50,10 @@ function createCalendarAuthHandlers({
   router.post("/authorization-url", async (req, res, next) => {
     try {
       res.json({
-        authorizationUrl: await createAuthorizationUrl(req.userId, { loginHint: req.userEmail })
+        authorizationUrl: await createAuthorizationUrl(req.userId, {
+          loginHint: req.userEmail,
+          skipAccountSelect: req.body?.skipAccountSelect === true
+        })
       });
     } catch (error) { next(error); }
   });
