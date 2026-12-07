@@ -1359,7 +1359,6 @@ function createCozyDeskRouter({
         {
           systemInstruction: { parts: [{ text: systemInstruction }] },
           contents: sanitizedMessages,
-          tools: [{ functionDeclarations: [PROPOSE_GOOGLE_TASK_TOOL] }],
           generationConfig: { maxOutputTokens: 2048 },
           thinkingLevel: "LOW",
         },
@@ -1367,41 +1366,9 @@ function createCozyDeskRouter({
       );
 
       const parts = payload?.candidates?.[0]?.content?.parts || [];
-      let emittedTaskProposal = false;
       let emittedText = "";
 
       for (const part of parts) {
-        if (part.functionCall && part.functionCall.name === "propose_google_task" && !emittedTaskProposal) {
-          const args = part.functionCall.args || {};
-          const rawTitle = typeof args.title === "string" ? args.title.trim().slice(0, 160) : "";
-          if (rawTitle) {
-            const rawNotes = typeof args.notes === "string" && args.notes.trim() ? args.notes.trim().slice(0, 1000) : undefined;
-            const rawDue = typeof args.dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(args.dueDate.trim()) ? args.dueDate.trim() : undefined;
-            const assignToMina = args.assignToMina === true;
-            const rawAssistantId =
-              isLocalDevRequest(req) && (args.assistantId === "antigravity" || args.assistantId === "ai_studio")
-                ? args.assistantId
-                : "mina";
-            const rawScheduledTime =
-              typeof args.scheduledTime === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(args.scheduledTime.trim())
-                ? args.scheduledTime.trim()
-                : undefined;
-
-            emittedTaskProposal = true;
-            res.write(
-              `data: ${JSON.stringify({
-                type: "task_proposal",
-                task: {
-                  title: rawTitle,
-                  ...(rawNotes ? { notes: rawNotes } : {}),
-                  ...(rawDue ? { dueDate: rawDue } : {}),
-                  ...(assignToMina ? { assignToMina: true, assistantId: rawAssistantId } : {}),
-                  ...(rawScheduledTime ? { scheduledTime: rawScheduledTime } : {}),
-                },
-              })}\n\n`
-            );
-          }
-        }
         if (typeof part.text === "string" && !part.thought) {
           emittedText += part.text;
         }
@@ -1409,13 +1376,6 @@ function createCozyDeskRouter({
 
       if (emittedText.trim()) {
         res.write(`data: ${JSON.stringify({ type: "chunk", text: emittedText })}\n\n`);
-      } else if (emittedTaskProposal) {
-        res.write(
-          `data: ${JSON.stringify({
-            type: "chunk",
-            text: "รับทราบครับ! มีน่าเตรียมรายการงานสำหรับ **Google Tasks** ให้เรียบร้อยแล้ว ตรวจสอบและกดยืนยันด้านล่างได้เลย เดี๋ยวมีน่าเดินไปปักหมุดบนกระดานโน้ตให้ทันทีครับ",
-          })}\n\n`
-        );
       }
 
       const inputChars =
@@ -1436,21 +1396,20 @@ function createCozyDeskRouter({
     }
   });
 
-  const requireLocalDevForDevAssistants = (req, res, next) => {
+  const rejectUnsupportedTaskAssistants = (req, res, next) => {
     const requested = req.body?.assistantId;
-    if ((requested === "antigravity" || requested === "ai_studio") && !isLocalDevRequest(req)) {
-      return res.status(403).json({
-        code: "LOCAL_DEV_ONLY",
-        error: "ฟีเจอร์ Antigravity และ Google AI Studio เปิดให้ใช้งานเฉพาะนักพัฒนาบน localhost เท่านั้นครับ",
+    if (requested === "antigravity" || requested === "ai_studio") {
+      return res.status(400).json({
+        code: "ASSISTANT_DELEGATION_DISABLED",
+        error: "ยกเลิกการสั่งงาน Antigravity และ AI Studio ผ่าน Google Tasks แล้ว — รองรับเฉพาะมีน่าเท่านั้นครับ",
       });
     }
     return next();
   };
 
-  router.post("/assistant/execute-task", requireLocalDevForDevAssistants, requireCozyAiAccess, cozyAiLimiter, async (req, res) => {
+  router.post("/assistant/execute-task", rejectUnsupportedTaskAssistants, requireCozyAiAccess, cozyAiLimiter, async (req, res) => {
     const body = req.body ?? {};
-    const assistantId =
-      body.assistantId === "antigravity" || body.assistantId === "ai_studio" ? body.assistantId : "mina";
+    const assistantId = "mina";
     const rawTitle = typeof body.title === "string" ? body.title.trim().slice(0, 200) : "";
     if (!rawTitle) {
       return res.status(400).json({ error: "กรุณาระบุชื่องานที่ต้องการให้ผู้ช่วย AI ทำครับ" });

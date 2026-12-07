@@ -87,38 +87,31 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
       soundEngine.playEnterOffice();
       soundEngine.playMessageReceived();
 
-      if (delivery.assistantId === 'mina') {
-        const content = formatTaskDeliveryChatMessage(delivery);
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `mina-task-${delivery.id}`,
-            role: 'assistant',
-            content,
-            mode: workMode,
-            createdAt: Date.now(),
-          },
-        ]);
-        setGameState('WORKING');
-        setAssistantMood(delivery.success ? 'greeting' : 'idle');
-        showMinaBubble(
-          delivery.success
-            ? `มาถึงแล้วครับ! ส่งงาน "${shortTitle}" ในแชทเรียบร้อยแล้ว`
-            : `ขออภัยครับ มีข้อผิดพลาดในงาน "${shortTitle}" แจ้งในแชทแล้ว`,
-          4500
-        );
-        window.setTimeout(() => {
-          setAssistantMood((curr) => (curr === 'greeting' ? 'idle' : curr));
-        }, 2000);
-      } else if (delivery.assistantId === 'antigravity') {
-        if (!isLocalDevAssistantsEnabled()) return;
-        setDeliveredChatTaskAgy(delivery);
-        setIsAntigravityOpen(true);
-      } else {
-        if (!isLocalDevAssistantsEnabled()) return;
-        setDeliveredChatTaskAiStudio(delivery);
-        setIsAiStudioOpen(true);
+      if (delivery.assistantId !== 'mina') {
+        return;
       }
+      const content = formatTaskDeliveryChatMessage(delivery);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `mina-task-${delivery.id}`,
+          role: 'assistant',
+          content,
+          mode: workMode,
+          createdAt: Date.now(),
+        },
+      ]);
+      setGameState('WORKING');
+      setAssistantMood(delivery.success ? 'greeting' : 'idle');
+      showMinaBubble(
+        delivery.success
+          ? `มาถึงแล้วครับ! ส่งงาน "${shortTitle}" ในแชทเรียบร้อยแล้ว`
+          : `ขออภัยครับ มีข้อผิดพลาดในงาน "${shortTitle}" แจ้งในแชทแล้ว`,
+        4500
+      );
+      window.setTimeout(() => {
+        setAssistantMood((curr) => (curr === 'greeting' ? 'idle' : curr));
+      }, 2000);
     },
     [showMinaBubble, workMode]
   );
@@ -273,10 +266,9 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
 
       const shortTitle = task.title.length > 36 ? `${task.title.slice(0, 36)}…` : task.title;
       const meta = parseMinaTaskMeta(task);
-      if (!isAssistantAvailableInCurrentEnv(meta.assistantId)) {
-        if (options?.triggerSource === 'manual') {
-          showToast(LOCAL_DEV_ONLY_MESSAGE, 'house');
-        }
+      if (!meta.assignedToMina) {
+        runningMinaTaskIdsRef.current.delete(task.id);
+        setRunningMinaTaskIds(Array.from(runningMinaTaskIdsRef.current));
         return false;
       }
       const assistantLabel = meta.assistantName;

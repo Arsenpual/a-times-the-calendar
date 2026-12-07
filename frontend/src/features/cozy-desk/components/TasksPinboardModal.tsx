@@ -27,13 +27,12 @@ import {
   type TaskAssistantId,
 } from '../types/game';
 import {
-  ASSISTANT_DISPLAY_NAMES,
   buildMinaTaskNotes,
-  computeNextRecurringDueDate,
   detectMinaMentionInTitle,
+  ensureMinaCommandPrefix,
   getDefaultScheduleTime,
-  type MinaTaskRecurrence,
   parseMinaTaskMeta,
+  stripMinaCommandPrefix,
 } from '../lib/minaTaskScheduler';
 import { getLocalIsoDate } from '../api/sleepLogsApi';
 import {
@@ -107,8 +106,6 @@ export function TasksPinboardModal({
   const [newNotes, setNewNotes] = useState('');
   const [newDueDate, setNewDueDate] = useState('');
   const [newAssignToMina, setNewAssignToMina] = useState(false);
-  const [newAssistantId, setNewAssistantId] = useState<TaskAssistantId>('mina');
-  const [newRecurrence, setNewRecurrence] = useState<MinaTaskRecurrence>('none');
   const [newScheduledTime, setNewScheduledTime] = useState(() => getDefaultScheduleTime(2));
   const [showNewOptions, setShowNewOptions] = useState(false);
 
@@ -118,8 +115,6 @@ export function TasksPinboardModal({
   const [editNotes, setEditNotes] = useState('');
   const [editDueDate, setEditDueDate] = useState('');
   const [editAssignToMina, setEditAssignToMina] = useState(false);
-  const [editAssistantId, setEditAssistantId] = useState<TaskAssistantId>('mina');
-  const [editRecurrence, setEditRecurrence] = useState<MinaTaskRecurrence>('none');
   const [editScheduledTime, setEditScheduledTime] = useState('09:00');
   const [editResetMinaRun, setEditResetMinaRun] = useState(false);
 
@@ -217,7 +212,6 @@ export function TasksPinboardModal({
         setNewDueDate((curr) => curr || getLocalIsoDate());
         setNewScheduledTime((curr) => curr || getDefaultScheduleTime(2));
       } else {
-        setNewRecurrence('none');
       }
       return next;
     });
@@ -240,14 +234,6 @@ export function TasksPinboardModal({
 
   const newTitleMention = useMemo(() => detectMinaMentionInTitle(newTitle), [newTitle]);
   const isNewTaskAssignedToMina = newAssignToMina || newTitleMention.matched;
-  const effectiveNewAssistantId: TaskAssistantId = newAssignToMina
-    ? newAssistantId
-    : newTitleMention.matched
-      ? newTitleMention.assistantId
-      : newAssistantId;
-  const effectiveNewAssistantName = ASSISTANT_DISPLAY_NAMES[effectiveNewAssistantId];
-  const effectiveNewRecurrence: MinaTaskRecurrence =
-    newRecurrence !== 'none' ? newRecurrence : newTitleMention.inlineRecurrence;
 
   const requestCreateTask = (e: React.FormEvent) => {
     e.preventDefault();
@@ -257,55 +243,43 @@ export function TasksPinboardModal({
     const currentListTitle =
       taskLists.find((l) => l.id === selectedListId)?.title ?? 'Google Tasks';
     const assignedToMina = newAssignToMina || newTitleMention.matched;
+    const finalTitle = assignedToMina ? ensureMinaCommandPrefix(trimmed) : trimmed;
     const effectiveTime = newAssignToMina
       ? newScheduledTime || getDefaultScheduleTime(2)
       : newTitleMention.inlineTime;
     const effectiveDueDate = newDueDate
       ? newDueDate
-      : newAssignToMina || Boolean(effectiveTime) || effectiveNewRecurrence !== 'none'
+      : newAssignToMina || Boolean(effectiveTime)
         ? getLocalIsoDate()
         : '';
 
-    const needsStructuredHeader =
-      newAssignToMina ||
-      Boolean(effectiveTime) ||
-      effectiveNewRecurrence !== 'none' ||
-      effectiveNewAssistantId !== 'mina';
+    const needsStructuredHeader = newAssignToMina || Boolean(effectiveTime);
 
     const formattedNotes = needsStructuredHeader
       ? buildMinaTaskNotes({
           assignedToMina: true,
-          assistantId: effectiveNewAssistantId,
           scheduledTime: effectiveTime,
-          recurrence: effectiveNewRecurrence,
           status: 'pending',
           userPromptNotes: newNotes,
         })
       : newNotes.trim();
 
-    const recurrenceText =
-      effectiveNewRecurrence === 'daily'
-        ? ' (ทำซ้ำทุกวัน)'
-        : effectiveNewRecurrence === 'weekly'
-          ? ' (ทำซ้ำทุกสัปดาห์)'
-          : '';
-
     const scheduleHint = assignedToMina
       ? effectiveDueDate || effectiveTime
-        ? ` โดยมอบหมายให้ ${effectiveNewAssistantName} ทำอัตโนมัติ${effectiveDueDate ? `วันที่ ${formatDueDate(effectiveDueDate) ?? effectiveDueDate}` : ''}${effectiveTime ? ` เวลา ${effectiveTime} น.` : ''}${recurrenceText} เมื่อเสร็จแล้วจะเดินมาเปิดแชทส่งงานให้ทันที`
-        : ` โดยมอบหมายให้ ${effectiveNewAssistantName} เริ่มทำทันที${recurrenceText} เมื่อเสร็จแล้วจะเดินมาเปิดแชทส่งงานให้ทันที`
+        ? ` โดยมอบหมายให้มีน่าทำอัตโนมัติ (งานครั้งเดียว)${effectiveDueDate ? ` วันที่ ${formatDueDate(effectiveDueDate) ?? effectiveDueDate}` : ''}${effectiveTime ? ` เวลา ${effectiveTime} น.` : ''} เมื่อเสร็จแล้วจะเดินมาเปิดแชทส่งงานให้ทันที`
+        : ' โดยมอบหมายให้มีน่าเริ่มทำทันที (งานครั้งเดียว) เมื่อเสร็จแล้วจะเดินมาเปิดแชทส่งงานให้ทันที'
       : '';
 
     setPendingConfirm({
       title: assignedToMina
-        ? `ยืนยันการสั่งงาน ${effectiveNewAssistantName} ลง Google Tasks`
+        ? 'ยืนยันการสั่งงานมีน่าลง Google Tasks'
         : 'ยืนยันการเพิ่มงานลง Google Tasks',
-      description: `ต้องการสร้างงาน "${trimmed}" ในรายการ "${currentListTitle}"${scheduleHint} หรือไม่?`,
-      confirmLabel: assignedToMina ? `สั่งงาน ${effectiveNewAssistantName}` : 'เพิ่มงาน',
+      description: `ต้องการสร้างงาน "${finalTitle}" ในรายการ "${currentListTitle}"${scheduleHint} หรือไม่?`,
+      confirmLabel: assignedToMina ? 'สั่งงานมีน่า' : 'เพิ่มงาน',
       tone: 'primary',
       execute: async () => {
         const created = await createTask(accessToken, selectedListId, {
-          title: trimmed,
+          title: finalTitle,
           notes: formattedNotes,
           dueDate: effectiveDueDate || undefined,
         });
@@ -314,8 +288,6 @@ export function TasksPinboardModal({
         setNewNotes('');
         setNewDueDate('');
         setNewAssignToMina(false);
-        setNewAssistantId('mina');
-        setNewRecurrence('none');
         setNewScheduledTime(getDefaultScheduleTime(2));
         setShowNewOptions(false);
         onTasksChanged?.();
@@ -326,14 +298,6 @@ export function TasksPinboardModal({
   const requestToggleStatus = (task: GoogleTask) => {
     if (!accessToken || !selectedListId) return;
     const nextStatus = task.status === 'completed' ? 'needsAction' : 'completed';
-    const meta = parseMinaTaskMeta(task);
-    const nextDueIso =
-      nextStatus === 'completed' && meta.assignedToMina && meta.recurrence !== 'none'
-        ? computeNextRecurringDueDate(meta.scheduledDateIso, meta.recurrence)
-        : null;
-    const recurrenceDesc = nextDueIso
-      ? ` (ระบบจะสร้างงานรอบถัดไปสำหรับวันที่ ${formatDueDate(nextDueIso) ?? nextDueIso} ให้อัตโนมัติ)`
-      : '';
 
     setPendingConfirm({
       title:
@@ -342,7 +306,7 @@ export function TasksPinboardModal({
           : 'ยืนยันการย้ายกลับเป็นงานที่ต้องทำ',
       description:
         nextStatus === 'completed'
-          ? `ต้องการอัปเดตสถานะงาน "${task.title}" เป็นเสร็จสิ้นใน Google Tasks หรือไม่?${recurrenceDesc}`
+          ? `ต้องการอัปเดตสถานะงาน "${task.title}" เป็นเสร็จสิ้นใน Google Tasks หรือไม่?`
           : `ต้องการเปิดงาน "${task.title}" กลับมาเป็นยังไม่เสร็จใน Google Tasks หรือไม่?`,
       confirmLabel: nextStatus === 'completed' ? 'ติ๊กเสร็จสิ้น' : 'เปิดงานอีกครั้ง',
       tone: 'primary',
@@ -350,26 +314,7 @@ export function TasksPinboardModal({
         const updated = await updateTask(accessToken, selectedListId, task.id, {
           status: nextStatus,
         });
-        let nextCreated: GoogleTask | null = null;
-        if (nextDueIso) {
-          const nextNotes = buildMinaTaskNotes({
-            assignedToMina: true,
-            assistantId: meta.assistantId,
-            scheduledTime: meta.scheduledTime,
-            recurrence: meta.recurrence,
-            status: 'pending',
-            userPromptNotes: meta.userPromptNotes,
-          });
-          nextCreated = await createTask(accessToken, selectedListId, {
-            title: task.title,
-            notes: nextNotes,
-            dueDate: nextDueIso,
-          });
-        }
-        setTasks((prev) => {
-          const mapped = prev.map((t) => (t.id === task.id ? updated : t));
-          return nextCreated ? [nextCreated, ...mapped] : mapped;
-        });
+        setTasks((prev) => prev.map((t) => (t.id === task.id ? updated : t)));
         onTasksChanged?.();
       },
     });
@@ -382,8 +327,6 @@ export function TasksPinboardModal({
     setEditNotes(meta.userPromptNotes);
     setEditDueDate(task.due ? task.due.slice(0, 10) : '');
     setEditAssignToMina(meta.assignedToMina);
-    setEditAssistantId(meta.assistantId);
-    setEditRecurrence(meta.recurrence);
     setEditScheduledTime(meta.scheduledTime ?? getDefaultScheduleTime(2));
     setEditResetMinaRun(false);
   };
@@ -393,18 +336,21 @@ export function TasksPinboardModal({
     if (!trimmed || !accessToken || !selectedListId) return;
 
     const existingMeta = parseMinaTaskMeta(task);
-    const effectiveDueDate = editAssignToMina
+    const editMention = detectMinaMentionInTitle(trimmed);
+    const shouldAssignToMina = editAssignToMina || editMention.matched;
+    const finalTitle = shouldAssignToMina
+      ? ensureMinaCommandPrefix(trimmed)
+      : stripMinaCommandPrefix(trimmed);
+    const effectiveDueDate = shouldAssignToMina
       ? editDueDate || getLocalIsoDate()
       : editDueDate;
-    const effectiveTime = editAssignToMina ? editScheduledTime || '09:00' : null;
+    const effectiveTime = shouldAssignToMina ? editScheduledTime || '09:00' : null;
     const keepSummary =
-      editAssignToMina && !editResetMinaRun && existingMeta.status === 'ready_for_review';
+      shouldAssignToMina && !editResetMinaRun && existingMeta.status === 'ready_for_review';
 
     const nextNotes = buildMinaTaskNotes({
-      assignedToMina: editAssignToMina,
-      assistantId: editAssistantId,
+      assignedToMina: shouldAssignToMina,
       scheduledTime: effectiveTime,
-      recurrence: editAssignToMina ? editRecurrence : 'none',
       status: keepSummary ? 'ready_for_review' : 'pending',
       completedAtLabel: keepSummary ? existingMeta.completedAtLabel : null,
       userPromptNotes: editNotes,
@@ -414,12 +360,12 @@ export function TasksPinboardModal({
 
     setPendingConfirm({
       title: 'ยืนยันการบันทึกการแก้ไขงาน',
-      description: `ต้องการอัปเดตรายละเอียดงาน "${trimmed}" ในบัญชี Google Tasks หรือไม่?`,
+      description: `ต้องการอัปเดตรายละเอียดงาน "${finalTitle}" ในบัญชี Google Tasks หรือไม่?`,
       confirmLabel: 'บันทึกการแก้ไข',
       tone: 'primary',
       execute: async () => {
         const updated = await updateTask(accessToken, selectedListId, task.id, {
-          title: trimmed,
+          title: finalTitle,
           notes: nextNotes,
           dueDate: effectiveDueDate || null,
         });
@@ -634,7 +580,7 @@ export function TasksPinboardModal({
               </div>
             </div>
 
-            {/* Add New Task Composer (supports typing activity + "มีน่า"/"นีน่า" or explicit schedule toggle) */}
+            {/* Add New Task Composer (requires /mina shortcut or explicit Mina toggle; one-time only) */}
             <form
               onSubmit={requestCreateTask}
               className="shrink-0 border-b border-[#E2D9CC] bg-[#FAF6F0] px-5 py-3.5"
@@ -647,8 +593,8 @@ export function TasksPinboardModal({
                   onFocus={() => setShowNewOptions(true)}
                   placeholder={
                     isNewTaskAssignedToMina
-                      ? 'เช่น ร่างอีเมล์ "มีน่า" 14:30 หรือพิมพ์คำสั่งเพิ่มเติมด้านล่าง...'
-                      : 'ปักโน้ตงานใหม่ หรือฝังชื่อผู้ช่วย เช่น ร่างอีเมล์ "มีน่า"...'
+                      ? 'เช่น /mina ร่างอีเมล 14:30 หรือพิมพ์คำสั่งเพิ่มเติมด้านล่าง...'
+                      : 'ปักโน้ตงานใหม่ หรือใช้คีย์ลัด /mina เพื่อสั่งงานมีน่า...'
                   }
                   disabled={isMutating || !selectedListId}
                   className="h-10 min-w-0 flex-1 rounded-lg border border-[#D4C6B4] bg-white px-3.5 text-sm text-[#29221D] placeholder:text-[#96897D] focus:border-[#D97736] focus:outline-none disabled:opacity-60"
@@ -666,10 +612,10 @@ export function TasksPinboardModal({
                   <Sparkles className="h-3.5 w-3.5 text-[#3F6F62]" />
                   <span>
                     {newAssignToMina
-                      ? `ตั้งเวลา ${effectiveNewAssistantName} แล้ว`
+                      ? 'ตั้งเวลามีน่าแล้ว'
                       : newTitleMention.matched
-                        ? `พบชื่อ ${effectiveNewAssistantName} · ตั้งเวลาเพิ่ม`
-                        : 'สั่งงาน AI'}
+                        ? 'พบ /mina · ตั้งเวลาเพิ่ม'
+                        : 'สั่งงานมีน่า (/mina)'}
                   </span>
                 </button>
                 <button
@@ -680,9 +626,9 @@ export function TasksPinboardModal({
                   <Plus className="h-4 w-4" />
                   <span>
                     {newAssignToMina
-                      ? `ตั้งเวลาสั่ง ${effectiveNewAssistantName}`
+                      ? 'ตั้งเวลาสั่งมีน่า'
                       : newTitleMention.matched
-                        ? `สั่งงาน ${effectiveNewAssistantName}`
+                        ? 'สั่งงานมีน่า'
                         : 'เพิ่มงาน'}
                   </span>
                 </button>
@@ -693,14 +639,9 @@ export function TasksPinboardModal({
                 isNewTaskAssignedToMina={isNewTaskAssignedToMina}
                 newNotes={newNotes}
                 setNewNotes={setNewNotes}
-                effectiveNewAssistantName={effectiveNewAssistantName}
                 newDueDate={newDueDate}
                 setNewDueDate={setNewDueDate}
-                effectiveNewAssistantId={effectiveNewAssistantId}
-                setNewAssistantId={setNewAssistantId}
                 setNewAssignToMina={setNewAssignToMina}
-                effectiveNewRecurrence={effectiveNewRecurrence}
-                setNewRecurrence={setNewRecurrence}
                 newAssignToMina={newAssignToMina}
                 newScheduledTime={newScheduledTime}
                 setNewScheduledTime={setNewScheduledTime}
@@ -742,10 +683,6 @@ export function TasksPinboardModal({
               editAssignToMina={editAssignToMina}
               editDueDate={editDueDate}
               setEditDueDate={setEditDueDate}
-              editAssistantId={editAssistantId}
-              setEditAssistantId={setEditAssistantId}
-              editRecurrence={editRecurrence}
-              setEditRecurrence={setEditRecurrence}
               editScheduledTime={editScheduledTime}
               setEditScheduledTime={setEditScheduledTime}
               editResetMinaRun={editResetMinaRun}

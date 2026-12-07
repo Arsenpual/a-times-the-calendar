@@ -105,7 +105,7 @@ const SLASH_COMMANDS = [
 const MODE_STARTERS: Record<'qa' | 'activity', string[]> = {
   qa: [
     'สรุปงานค้างใน Google Tasks ตอนนี้',
-    'เพิ่มงานลง Google Tasks: ส่งรายงานประจำสัปดาห์ พรุ่งนี้',
+    'เช็คงานที่มีกำหนดส่งวันนี้ใน Google Tasks',
     'ช่วยจัดลำดับความสำคัญงานค้างให้หน่อย',
   ],
   activity: [

@@ -13,50 +13,28 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import { ASSETS, type GoogleTask, type TaskAssistantId } from '../types/game';
-import { type MinaTaskRecurrence, parseMinaTaskMeta } from '../lib/minaTaskScheduler';
-import {
-  isAssistantAvailableInCurrentEnv,
-  isLocalDevAssistantsEnabled,
-} from '../lib/devAssistantsGate';
+import { ASSETS, type GoogleTask } from '../types/game';
+import { parseMinaTaskMeta } from '../lib/minaTaskScheduler';
 
 export const MINA_TASK_TEMPLATES: Array<{
   label: string;
-  assistantId: TaskAssistantId;
   title: string;
   notes: string;
-  recurrence?: MinaTaskRecurrence;
 }> = [
   {
     label: 'สรุปอีเมลวันนี้',
-    assistantId: 'mina',
-    title: 'สรุปอีเมลสำคัญวันนี้ "มีน่า"',
+    title: '/mina สรุปอีเมลสำคัญวันนี้',
     notes: 'คัดเฉพาะอีเมลที่ยังไม่อ่านหรือเรื่องด่วนที่ต้องตอบ พร้อมสรุปประเด็นสั้นๆ',
-    recurrence: 'daily',
   },
   {
     label: 'ร่างอีเมล',
-    assistantId: 'mina',
-    title: 'ร่างอีเมล์ "มีน่า"',
+    title: '/mina ร่างอีเมล',
     notes: 'เรื่อง: [ระบุหัวข้อ] ถึง: [ระบุผู้รับ] โทนสุภาพ กระชับ พร้อมส่ง',
   },
   {
     label: 'จัดลำดับงานค้าง',
-    assistantId: 'mina',
-    title: 'จัดลำดับความสำคัญงานค้างวันนี้ "มีน่า"',
+    title: '/mina จัดลำดับความสำคัญงานค้างวันนี้',
     notes: 'ช่วยเรียงลำดับงานค้างทั้งหมดตามความเร่งด่วนและแนะนำ 3 งานแรกที่ควรทำก่อน',
-  },
-  {
-    label: 'รีวิวโค้ด (Antigravity)',
-    assistantId: 'antigravity',
-    title: 'ตรวจโครงสร้างและคุณภาพโค้ด "Antigravity"',
-    notes: 'ระบุไฟล์ที่อยากให้ตรวจ: [เช่น server.ts หรือ src/App.tsx] พร้อมจุดเสี่ยงที่ควรระวัง',
-  },
-  {
-    label: 'ออกแบบ Prompt (AI Studio)',
-    assistantId: 'ai_studio',
-    title: 'ออกแบบ System Prompt คุณภาพสูง "AI Studio"',
-    notes: 'เป้าหมายของ AI: [ระบุบทบาทและรูปแบบผลลัพธ์ที่ต้องการ]',
   },
 ];
 
@@ -140,10 +118,6 @@ export function TasksPinboardCardsArea({
   editAssignToMina,
   editDueDate,
   setEditDueDate,
-  editAssistantId,
-  setEditAssistantId,
-  editRecurrence,
-  setEditRecurrence,
   editScheduledTime,
   setEditScheduledTime,
   editResetMinaRun,
@@ -229,42 +203,12 @@ export function TasksPinboardCardsArea({
                                 className="rounded-lg border border-[#D4C6B4] bg-white px-2.5 py-1 text-xs tabular-nums text-[#29221D]"
                               />
                               {editAssignToMina && (
-                                <>
-                                  <select
-                                    value={editAssistantId}
-                                    onChange={(e) =>
-                                      setEditAssistantId(e.target.value as TaskAssistantId)
-                                    }
-                                    aria-label="เลือกผู้ช่วย AI"
-                                    className="rounded-lg border border-[#9DC3B8] bg-white px-2 py-1 text-xs font-medium text-[#1F3F37]"
-                                  >
-                                    <option value="mina">มีน่า</option>
-                                    {isLocalDevAssistantsEnabled() && (
-                                      <>
-                                        <option value="antigravity">Antigravity</option>
-                                        <option value="ai_studio">AI Studio</option>
-                                      </>
-                                    )}
-                                  </select>
-                                  <select
-                                    value={editRecurrence}
-                                    onChange={(e) =>
-                                      setEditRecurrence(e.target.value as MinaTaskRecurrence)
-                                    }
-                                    aria-label="ความถี่การทำงานซ้ำ"
-                                    className="rounded-lg border border-[#9DC3B8] bg-white px-2 py-1 text-xs text-[#1F3F37]"
-                                  >
-                                    <option value="none">ทำครั้งเดียว</option>
-                                    <option value="daily">ซ้ำทุกวัน</option>
-                                    <option value="weekly">ซ้ำทุกสัปดาห์</option>
-                                  </select>
-                                  <input
-                                    type="time"
-                                    value={editScheduledTime}
-                                    onChange={(e) => setEditScheduledTime(e.target.value)}
-                                    className="rounded-lg border border-[#9DC3B8] bg-white px-2.5 py-1 text-xs tabular-nums text-[#1F3F37]"
-                                  />
-                                </>
+                                <input
+                                  type="time"
+                                  value={editScheduledTime}
+                                  onChange={(e) => setEditScheduledTime(e.target.value)}
+                                  className="rounded-lg border border-[#9DC3B8] bg-white px-2.5 py-1 text-xs tabular-nums text-[#1F3F37]"
+                                />
                               )}
                             </div>
 
@@ -460,21 +404,9 @@ export function TasksPinboardCardsArea({
                                         ? `${dueLabel} · ${meta.scheduledTime} น.`
                                         : `ครบกำหนด ${dueLabel}`}
                                     </span>
-                                    {meta.assignedToMina && meta.recurrence !== 'none' && (
-                                      <span className="rounded bg-[#EDE5D9] px-1.5 py-0.5 text-[10px] font-semibold text-[#5E4D3E]">
-                                        {meta.recurrence === 'daily' ? 'ซ้ำทุกวัน' : 'ซ้ำทุกสัปดาห์'}
-                                      </span>
-                                    )}
                                   </>
                                 ) : (
-                                  <>
-                                    <span>{isDone ? 'เสร็จสิ้นแล้ว' : 'กำลังดำเนินการ'}</span>
-                                    {meta.assignedToMina && meta.recurrence !== 'none' && (
-                                      <span className="rounded bg-[#EDE5D9] px-1.5 py-0.5 text-[10px] font-semibold text-[#5E4D3E]">
-                                        {meta.recurrence === 'daily' ? 'ซ้ำทุกวัน' : 'ซ้ำทุกสัปดาห์'}
-                                      </span>
-                                    )}
-                                  </>
+                                  <span>{isDone ? 'เสร็จสิ้นแล้ว' : 'กำลังดำเนินการ'}</span>
                                 )}
                               </div>
 
@@ -554,11 +486,7 @@ export function TasksPinboardNewTaskOptions({
   effectiveNewAssistantName,
   newDueDate,
   setNewDueDate,
-  effectiveNewAssistantId,
-  setNewAssistantId,
   setNewAssignToMina,
-  effectiveNewRecurrence,
-  setNewRecurrence,
   newAssignToMina,
   newScheduledTime,
   setNewScheduledTime,
@@ -576,7 +504,7 @@ export function TasksPinboardNewTaskOptions({
           onChange={(e) => setNewNotes(e.target.value)}
           placeholder={
             isNewTaskAssignedToMina
-              ? `คำสั่งหรือรายละเอียดให้ ${effectiveNewAssistantName} ทำ (เช่น เนื้อหาอีเมล / ไฟล์ที่ให้ตรวจ)...`
+              ? 'คำสั่งหรือรายละเอียดให้มีน่าทำ (เช่น เนื้อหาอีเมลที่ต้องการร่าง)...'
               : 'รายละเอียดเพิ่มเติม (ไม่บังคับ)'
           }
           className="h-9 min-w-0 flex-1 rounded-lg border border-[#DDD1C2] bg-white px-3 text-xs text-[#29221D] placeholder:text-[#96897D] focus:border-[#D97736] focus:outline-none"
@@ -588,43 +516,12 @@ export function TasksPinboardNewTaskOptions({
           aria-label="วันครบกำหนด"
           className="h-9 rounded-lg border border-[#DDD1C2] bg-white px-3 text-xs tabular-nums text-[#29221D] focus:border-[#D97736] focus:outline-none"
         />
-        {isNewTaskAssignedToMina && (
-          <>
-            <select
-              value={effectiveNewAssistantId}
-              onChange={(e) => {
-                setNewAssistantId(e.target.value as TaskAssistantId);
-                setNewAssignToMina(true);
-              }}
-              aria-label="เลือกผู้ช่วย AI"
-              className="h-9 rounded-lg border border-[#9DC3B8] bg-white px-2.5 text-xs font-semibold text-[#1F3F37] focus:border-[#3F6F62] focus:outline-none"
-            >
-              <option value="mina">มีน่า (งานทั่วไป/อีเมล)</option>
-              {isLocalDevAssistantsEnabled() && (
-                <>
-                  <option value="antigravity">Antigravity (โค้ด/โปรเจกต์)</option>
-                  <option value="ai_studio">AI Studio (ออกแบบ Prompt)</option>
-                </>
-              )}
-            </select>
-            <select
-              value={effectiveNewRecurrence}
-              onChange={(e) => setNewRecurrence(e.target.value as MinaTaskRecurrence)}
-              aria-label="ความถี่การทำงานซ้ำ"
-              className="h-9 rounded-lg border border-[#9DC3B8] bg-white px-2.5 text-xs font-medium text-[#1F3F37] focus:border-[#3F6F62] focus:outline-none"
-            >
-              <option value="none">ทำครั้งเดียว</option>
-              <option value="daily">ซ้ำทุกวัน</option>
-              <option value="weekly">ซ้ำทุกสัปดาห์</option>
-            </select>
-          </>
-        )}
         {newAssignToMina && (
           <input
             type="time"
             value={newScheduledTime}
             onChange={(e) => setNewScheduledTime(e.target.value)}
-            aria-label="เวลาที่ให้ผู้ช่วย AI เริ่มทำงาน"
+            aria-label="เวลาที่ให้มีน่าเริ่มทำงาน"
             className="h-9 rounded-lg border border-[#9DC3B8] bg-white px-3 text-xs font-medium tabular-nums text-[#1F3F37] focus:border-[#3F6F62] focus:outline-none"
           />
         )}
@@ -641,50 +538,35 @@ export function TasksPinboardNewTaskOptions({
           <span>
             {newTitleMention.matched && !newAssignToMina ? (
               <>
-                ตรวจพบชื่อผู้ช่วยในชื่องาน (<strong>{newTitleMention.cleanTitle}</strong>) —{' '}
-                <strong>{effectiveNewAssistantName}</strong> จะทำ
+                ตรวจพบคีย์ลัด <strong>/mina</strong> (<strong>{newTitleMention.cleanTitle}</strong>) —{' '}
+                <strong>มีน่า</strong> จะทำครั้งเดียว
                 {newTitleMention.inlineTime
                   ? `ตอนเวลา ${newTitleMention.inlineTime} น.`
                   : newDueDate
                     ? `ตามวันที่ ${formatDueDate(newDueDate) ?? newDueDate}`
-                    : 'ทันที'}
-                {effectiveNewRecurrence === 'daily'
-                  ? ' (ซ้ำทุกวัน)'
-                  : effectiveNewRecurrence === 'weekly'
-                    ? ' (ซ้ำทุกสัปดาห์)'
-                    : ''}{' '}
+                    : 'ทันที'}{' '}
                 เมื่อทำงานเสร็จจะเดินมาหา แล้วเปิดแชทส่งงานให้คุณตรวจทันทีครับ
               </>
             ) : (
               <>
-                เมื่อถึงวันและเวลาที่ตั้งไว้ <strong>{effectiveNewAssistantName}</strong> จะลงมือทำงาน
-                {effectiveNewRecurrence === 'daily'
-                  ? ' (และสร้างรอบวันถัดไปเมื่อคุณติ๊กเสร็จ)'
-                  : effectiveNewRecurrence === 'weekly'
-                    ? ' (และสร้างรอบสัปดาห์ถัดไปเมื่อคุณติ๊กเสร็จ)'
-                    : ''}{' '}
-                พอเสร็จแล้วจะเดินมาหา เปิดแชท และเริ่มบทสนทนาเพื่อส่งงานทันที (หรือแจ้งข้อผิดพลาดผ่านแชทถ้ามีปัญหา) ครับ
+                ระบบจะใส่คีย์ลัด <strong>/mina</strong> ให้อัตโนมัติ เมื่อถึงวันและเวลาที่ตั้งไว้ <strong>มีน่า</strong> จะลงมือทำงานครั้งเดียว พอเสร็จแล้วจะเดินมาหาและเปิดแชทส่งงานให้คุณตรวจทันทีครับ
               </>
             )}
           </span>
         </div>
       )}
 
-      {/* Quick AI Task Templates — visible only while AI assignment mode is active */}
+      {/* Quick Mina Task Templates — visible only while Mina assignment mode is active */}
       {newAssignToMina && (
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-          <span className="text-[11px] font-medium text-[#7D7065]">คำสั่งด่วน:</span>
-          {MINA_TASK_TEMPLATES.filter((tpl) =>
-            isAssistantAvailableInCurrentEnv(tpl.assistantId)
-          ).map((tpl) => (
+          <span className="text-[11px] font-medium text-[#7D7065]">คำสั่งด่วน (/mina):</span>
+          {MINA_TASK_TEMPLATES.map((tpl) => (
             <button
               key={tpl.label}
               type="button"
               onClick={() => {
                 setNewTitle(tpl.title);
                 setNewNotes(tpl.notes);
-                setNewAssistantId(tpl.assistantId);
-                setNewRecurrence(tpl.recurrence ?? 'none');
                 setNewAssignToMina(true);
                 setShowNewOptions(true);
               }}

@@ -183,7 +183,7 @@ test("Cozy Desk character status and SSE assistant chat work with Gemini transpo
       method: "POST",
       headers: { "Content-Type": "application/json", "x-test-user": "alice" },
       body: JSON.stringify({
-        messages: [{ role: "user", content: "มีน่า ตั้ง task ส่งรายงานพรุ่งนี้ 09:00" }],
+        messages: [{ role: "user", content: "มีน่า ช่วยสรุปงานวันนี้ให้หน่อย" }],
         mode: "qa",
         timeOfDay: "morning",
         localDate: "2026-11-23",
@@ -191,8 +191,8 @@ test("Cozy Desk character status and SSE assistant chat work with Gemini transpo
     });
     assert.equal(chatRes.status, 200);
     const sseText = await chatRes.text();
-    assert.match(sseText, /"type":"task_proposal"/);
-    assert.match(sseText, /ส่งรายงานประจำสัปดาห์/);
+    assert.doesNotMatch(sseText, /"type":"task_proposal"/);
+    assert.match(sseText, /เตรียมรายการงานให้แล้วครับ/);
     assert.match(sseText, /"type":"chunk"/);
     assert.match(sseText, /"type":"done"/);
   } finally {
@@ -1085,16 +1085,16 @@ test("cozy-desk: blocks Antigravity/AI Studio on public hosts and enforces Optio
       headers: publicDevHeaders,
       body: JSON.stringify({ assistantId: "antigravity", title: "Review code" }),
     });
-    assert.equal(execAgyPublic.status, 403);
-    assert.equal((await execAgyPublic.json()).code, "LOCAL_DEV_ONLY");
+    assert.equal(execAgyPublic.status, 400);
+    assert.equal((await execAgyPublic.json()).code, "ASSISTANT_DELEGATION_DISABLED");
 
     const execAiStudioPublic = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/execute-task`, {
       method: "POST",
       headers: publicDevHeaders,
       body: JSON.stringify({ assistantId: "ai_studio", title: "Design prompt" }),
     });
-    assert.equal(execAiStudioPublic.status, 403);
-    assert.equal((await execAiStudioPublic.json()).code, "LOCAL_DEV_ONLY");
+    assert.equal(execAiStudioPublic.status, 400);
+    assert.equal((await execAiStudioPublic.json()).code, "ASSISTANT_DELEGATION_DISABLED");
 
     // Non-developer on public host is blocked from Mina (Option A)
     const execMinaPublic = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/execute-task`, {
