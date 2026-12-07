@@ -232,9 +232,11 @@ export function SleepQuestModal({
     setStatusMessage(null);
     setDuplicateSkipDate(null);
     setExtractPhaseText(
-      existingDates.length > 0 && !forceRescan
-        ? 'กำลังตรวจหาวันที่ในภาพก่อน เพื่อป้องกันการสแกนซ้ำ...'
-        : 'กำลังสแกนและสกัดข้อมูลตามมาตรฐาน Huawei Health...'
+      source != null
+        ? 'กำลังปรับขนาดและเตรียมภาพก่อนส่งให้ AI...'
+        : existingDates.length > 0 && !forceRescan
+          ? 'กำลังส่งภาพให้ AI สแกนหาวันที่...'
+          : 'กำลังส่งภาพให้ AI สแกนข้อมูลการนอน...'
     );
     setIsExtracting(true);
     try {
@@ -248,6 +250,11 @@ export function SleepQuestModal({
       if (extractSeqRef.current !== reqSeq || controller.signal.aborted) return;
       lastPreparedImageRef.current = prepared;
       setPreviewUrl(prepared.previewDataUrl);
+      setExtractPhaseText(
+        existingDates.length > 0 && !forceRescan
+          ? 'กำลังเชื่อมต่อ AI เพื่อสแกนหาวันที่ในภาพ...'
+          : 'กำลังเชื่อมต่อ AI เพื่อสกัดข้อมูลการนอน...'
+      );
 
       const extraction = await extractSleepRecordFromImage(
         prepared.imageBase64,
@@ -257,6 +264,11 @@ export function SleepQuestModal({
           signal: controller.signal,
           existingDates,
           forceRescan,
+          onProgress: (message) => {
+            if (extractSeqRef.current === reqSeq && !controller.signal.aborted) {
+              setExtractPhaseText(message);
+            }
+          },
         }
       );
       if (extractSeqRef.current !== reqSeq || controller.signal.aborted) return;

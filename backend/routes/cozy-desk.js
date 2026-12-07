@@ -447,6 +447,61 @@ function createCozyDeskRouter({
         : "สแกนและสกัดข้อมูลการนอนมาตรฐาน Huawei Health"
     );
 
+    const wantsStream =
+      body.stream === true ||
+      String(req.headers?.accept || "").toLowerCase().includes("text/event-stream");
+    let sseStarted = false;
+    const ensureSseStarted = () => {
+      if (!wantsStream || sseStarted) return;
+      sseStarted = true;
+      res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache, no-transform");
+      res.setHeader("Connection", "keep-alive");
+      res.setHeader("X-Accel-Buffering", "no");
+      if (typeof res.flushHeaders === "function") {
+        res.flushHeaders();
+      }
+    };
+    const emitProgress = (stage, message) => {
+      if (!wantsStream || res.writableEnded) return;
+      ensureSseStarted();
+      res.write(`data: ${JSON.stringify({ type: "status", stage, message })}\n\n`);
+    };
+    const sendResult = (payloadObj) => {
+      if (wantsStream) {
+        ensureSseStarted();
+        if (!res.writableEnded) {
+          res.write(`data: ${JSON.stringify({ type: "result", ...payloadObj })}\n\n`);
+          res.end();
+        }
+        return;
+      }
+      res.json(payloadObj);
+    };
+    const sendError = (statusCode, payloadObj, retryAfterSeconds) => {
+      if (wantsStream && sseStarted) {
+        if (!res.writableEnded) {
+          res.write(
+            `data: ${JSON.stringify({
+              type: "error",
+              status: statusCode,
+              ...payloadObj,
+              ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
+            })}\n\n`
+          );
+          res.end();
+        }
+        return;
+      }
+      if (retryAfterSeconds) {
+        res.set("Retry-After", String(retryAfterSeconds));
+      }
+      res.status(statusCode).json({
+        ...payloadObj,
+        ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
+      });
+    };
+
     try {
       const primaryModel = normalizeGeminiModel(env.GEMINI_MODEL || PRIMARY_MODEL);
       let dateCheckRateLimited = false;
@@ -455,6 +510,7 @@ function createCozyDeskRouter({
       // so screenshots for an already-scanned date skip full heavy extraction.
       if (existingDatesSet.size > 0 && !forceRescan) {
         const dateCheckModel = FALLBACK_MODEL;
+        emitProgress("date_prescan", `กำลังสแกนหาวันที่ในภาพก่อน (${dateCheckModel})...`);
         const dateCheckPrompt = [
           "You are a fast date detector for sleep tracking screenshots (Huawei Health or other health apps).",
           `Reference local date: ${defaultDate}. If the screenshot shows only day/month without a year (e.g. 'จ. 23 พ.ย.', '11/23', 'Nov 23'), infer the year from this reference date.`,
@@ -492,7 +548,7 @@ function createCozyDeskRouter({
           recordTokenUsage(req.userId, dateCheckTokens);
 
           if (dateParsed.isSleepScreenshot === false) {
-            return res.status(422).json({
+            return sendError(422, {
               code: "NOT_A_SLEEP_IMAGE",
               error:
                 "ไม่พบข้อมูลสถิติการนอนที่ตรงตามมาตรฐาน Huawei Health ในภาพนี้ กรุณาอัปโหลดภาพหน้าจอสรุปการนอนที่มีตัวเลขชัดเจนครับ",
@@ -505,7 +561,7 @@ function createCozyDeskRouter({
               : null;
 
           if (detectedDate && existingDatesSet.has(detectedDate)) {
-            return res.json({
+            return sendResult({
               ok: true,
               skippedDuplicate: true,
               duplicateDate: detectedDate,
@@ -528,6 +584,10 @@ function createCozyDeskRouter({
             "[cozy-desk] /sleep/extract date pre-scan failed, proceeding to full extraction:",
             dateErr?.message || dateErr
           );
+          emitProgress(
+            "date_prescan_fallback",
+            "ข้ามขั้นตรวจวันที่ล่วงหน้า กำลังสลับไปสแกนข้อมูลการนอนเต็มรูปแบบ..."
+          );
         }
       }
 
@@ -538,6 +598,10 @@ function createCozyDeskRouter({
 
       let primaryTokensRecorded = false;
       try {
+        emitProgress(
+          "extract_primary",
+          `กำลังสแกนและสกัดข้อมูลการนอนด้วยโมเดลหลัก (${primaryModel})...`
+        );
         payload = await resolvedGenerateContent(
           {
             contents: [
@@ -577,6 +641,13 @@ function createCozyDeskRouter({
         console.warn(
           "[cozy-desk] /sleep/extract primary attempt failed, retrying with fallback model:",
           primaryErr?.message || primaryErr
+        );
+        emitProgress(
+          "extract_fallback",
+          primaryClassified.code === "SERVICE_UNAVAILABLE" ||
+            primaryClassified.code === "RESOURCE_EXHAUSTED"
+            ? `โมเดลหลัก (${primaryModel}) หนาแน่น กำลังสลับไปใช้โมเดลสำรอง (${fallbackModel})...`
+            : `กำลังสลับไปใช้โมเดลสำรอง (${fallbackModel}) เพื่อสกัดข้อมูลใหม่...`
         );
         usedModel = fallbackModel;
         const fallbackPrompt = [
@@ -621,6 +692,10 @@ function createCozyDeskRouter({
             `[cozy-desk] /sleep/extract fallback (${fallbackModel}) hit 503, retrying with ${TERTIARY_SLEEP_MODEL}:`,
             fallbackErr?.message || fallbackErr
           );
+          emitProgress(
+            "extract_tertiary",
+            `โมเดลสำรอง (${fallbackModel}) หนาแน่น กำลังสลับไปใช้ ${TERTIARY_SLEEP_MODEL}...`
+          );
           if (!hasCustomGenerateContent) {
             await new Promise((resolve) => setTimeout(resolve, 600));
           }
@@ -630,6 +705,11 @@ function createCozyDeskRouter({
         primaryTokensRecorded = false;
         ({ parsed, rawText } = parseGeminiJsonPayload(payload));
       }
+
+      emitProgress(
+        "sanitizing",
+        `AI อ่านภาพเสร็จแล้ว (${usedModel}) กำลังจัดโครงสร้างข้อมูลมาตรฐาน Huawei Health...`
+      );
 
       const numOrNull = (v) => {
         const n = toFiniteNumberOrNull(v);
@@ -705,7 +785,7 @@ function createCozyDeskRouter({
 
       const standardFieldsFound = countStandardHuaweiFields(baseExtracted);
       if (parsed.isSleepScreenshot === false && standardFieldsFound === 0) {
-        return res.status(422).json({
+        return sendError(422, {
           code: "NOT_A_SLEEP_IMAGE",
           error:
             "ไม่พบข้อมูลสถิติการนอนที่ตรงตามมาตรฐาน Huawei Health ในภาพนี้ กรุณาอัปโหลดภาพหน้าจอสรุปการนอนที่มีตัวเลขชัดเจนครับ",
@@ -717,7 +797,7 @@ function createCozyDeskRouter({
 
       const record = sanitizeSleepRecord(baseExtracted, defaultDate);
 
-      res.json({ ok: true, record, model: usedModel });
+      sendResult({ ok: true, record, model: usedModel });
     } catch (err) {
       console.error("[cozy-desk] /sleep/extract failed:", err);
       if (req.cozyAiClaim?.refs && typeof releaseGeminiChatUsage === "function") {
@@ -740,16 +820,16 @@ function createCozyDeskRouter({
               ? err.retryAfterSeconds
               : cooldownSeconds)
           : undefined;
-      if (retryAfterSeconds) {
-        res.set("Retry-After", String(retryAfterSeconds));
-      }
       const detail = err instanceof Error ? err.message.slice(0, 220) : undefined;
-      res.status(classified.status).json({
-        error: classified.message,
-        code: classified.code,
-        detail,
-        ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
-      });
+      sendError(
+        classified.status,
+        {
+          error: classified.message,
+          code: classified.code,
+          detail,
+        },
+        retryAfterSeconds
+      );
     } finally {
       endCharacterTask(req.userId, "mina");
     }

@@ -324,7 +324,9 @@ export function SleepUploadPreviewCard({
         <div className="flex items-center justify-between gap-2 border-b border-[#312B4A] bg-[#211D32] px-3.5 py-2 text-xs text-[#C7D2FE]">
           <div className="flex min-w-0 items-center gap-2">
             <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#A5B4FC]" />
-            <span className="truncate">{extractPhaseText}</span>
+            <span className="leading-snug" title={extractPhaseText}>
+              {extractPhaseText}
+            </span>
           </div>
           <button
             type="button"

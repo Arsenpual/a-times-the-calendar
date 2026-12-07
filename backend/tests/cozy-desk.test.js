@@ -1437,6 +1437,102 @@ test("Cozy Desk /sleep/extract falls back across models on 429 and avoids redund
   } finally {
     await srvTertiary503.close();
   }
+
+  // 7. SSE streaming mode (stream: true) emits live AI progress statuses across date pre-scan and model fallback
+  const srvStream = await createTestServer({
+    generateContent: async (body, opts) => {
+      const model = opts?.model || opts?.env?.GEMINI_MODEL;
+      const isDateCheck = body?.generationConfig?.maxOutputTokens === 256;
+      if (isDateCheck) {
+        return {
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      isSleepScreenshot: true,
+                      date: "2026-12-07",
+                      dateLabel: "จ. 7 ธ.ค.",
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+          usageMetadata: { totalTokenCount: 30 },
+        };
+      }
+      if (model === "gemini-4-hydrogen") {
+        const err = new Error("This model is currently experiencing high demand.");
+        err.status = 503;
+        throw err;
+      }
+      return {
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    isSleepScreenshot: true,
+                    detectedLanguage: "th",
+                    confidence: "high",
+                    scannableSections: ["คะแนนการนอน"],
+                    skippedSections: [],
+                    date: "2026-12-07",
+                    dateLabel: "จ. 7 ธ.ค.",
+                    sourceApp: "Huawei Health",
+                    sleepScore: 90,
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+        usageMetadata: { totalTokenCount: 120 },
+      };
+    },
+  });
+
+  try {
+    const res = await fetch(`${srvStream.baseUrl}/api/cozy-desk/sleep/extract`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "text/event-stream",
+        "x-test-user": "sse-stream-user",
+      },
+      body: JSON.stringify({
+        imageBase64: Buffer.alloc(120, 0xac).toString("base64"),
+        mimeType: "image/jpeg",
+        defaultDate: "2026-12-07",
+        existingDates: ["2026-12-06"],
+        stream: true,
+      }),
+    });
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get("content-type") || "", /text\/event-stream/);
+    const sseText = await res.text();
+    const events = sseText
+      .split(/\r?\n\r?\n/)
+      .map((block) => block.trim())
+      .filter((block) => block.startsWith("data:"))
+      .map((block) => JSON.parse(block.slice(5).trim()));
+    const stages = events.filter((e) => e.type === "status").map((e) => e.stage);
+    assert.deepEqual(stages, [
+      "date_prescan",
+      "extract_primary",
+      "extract_fallback",
+      "sanitizing",
+    ]);
+    const finalEvt = events.find((e) => e.type === "result");
+    assert.equal(finalEvt?.ok, true);
+    assert.equal(finalEvt?.record?.sleepScore, 90);
+    assert.equal(finalEvt?.model, "gemini-3.1-flash-lite");
+  } finally {
+    await srvStream.close();
+  }
 });
 
 test("Cozy Desk Mina chat reuses MR.Zettascale keyword detection without calling Gemini or consuming quota, while preserving Mina domains", async () => {

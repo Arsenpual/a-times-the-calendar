@@ -440,10 +440,11 @@ export async function extractSleepRecordFromImage(
     timeoutMs?: number;
     existingDates?: string[];
     forceRescan?: boolean;
+    onProgress?: (message: string) => void;
   } = {}
 ): Promise<SleepExtractionResult> {
   const controller = new AbortController();
-  const timeoutMs = options.timeoutMs ?? 55_000;
+  const timeoutMs = options.timeoutMs ?? 65_000;
   let timedOut = false;
 
   const onExternalAbort = () => controller.abort();
@@ -459,20 +460,146 @@ export async function extractSleepRecordFromImage(
     controller.abort();
   }, timeoutMs);
 
-  let res: Response;
+  const formatExtractError = (
+    status: number,
+    payload: { error?: string; detail?: string; retryAfterSeconds?: number },
+    retryHeader?: string | null
+  ): Error => {
+    const baseMsg =
+      payload.error || `ไม่สามารถแปลงข้อมูลการนอนจากรูปภาพได้ (HTTP ${status})`;
+    const retrySec = Number(payload.retryAfterSeconds || retryHeader);
+    const hasRetryHint = Number.isFinite(retrySec) && retrySec > 0 && !baseMsg.includes('วินาที');
+    const msgWithRetry =
+      status === 429 && hasRetryHint
+        ? `${baseMsg} (ลองใหม่ได้ในอีก ~${Math.ceil(retrySec)} วินาที)`
+        : baseMsg;
+    return new Error(payload.detail ? `${msgWithRetry} [${payload.detail}]` : msgWithRetry);
+  };
+
   try {
-    res = await cozyApiFetch('/api/sleep/extract', {
+    const useStream = typeof options.onProgress === 'function';
+    const res = await cozyApiFetch('/api/sleep/extract', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(useStream ? { Accept: 'text/event-stream, application/json' } : {}),
+      },
       body: JSON.stringify({
         imageBase64,
         mimeType,
         defaultDate,
         existingDates: options.existingDates,
         forceRescan: options.forceRescan === true,
+        ...(useStream ? { stream: true } : {}),
       }),
       signal: controller.signal,
     });
+
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    if (res.ok && contentType.includes('text/event-stream') && res.body) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let finalResult: {
+        skippedDuplicate?: boolean;
+        duplicateDate?: string;
+        dateLabel?: string;
+        record?: DailySleepRecord;
+        model?: string;
+      } | null = null;
+      let streamError: {
+        status?: number;
+        error?: string;
+        detail?: string;
+        retryAfterSeconds?: number;
+      } | null = null;
+
+      const processBlock = (block: string) => {
+        const lines = block.split(/\r?\n/);
+        for (const line of lines) {
+          if (!line.startsWith('data:')) continue;
+          const jsonStr = line.slice(5).trim();
+          if (!jsonStr) continue;
+          try {
+            const evt = JSON.parse(jsonStr) as Record<string, unknown>;
+            if (evt.type === 'status' && typeof evt.message === 'string' && evt.message.trim()) {
+              options.onProgress?.(evt.message.trim());
+            } else if (evt.type === 'result') {
+              finalResult = evt as typeof finalResult;
+            } else if (evt.type === 'error') {
+              streamError = evt as typeof streamError;
+            }
+          } catch {
+            // Ignore malformed partial SSE frames
+          }
+        }
+      };
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const parts = buffer.split(/\r?\n\r?\n/);
+        buffer = parts.pop() ?? '';
+        for (const part of parts) {
+          processBlock(part);
+        }
+      }
+      buffer += decoder.decode();
+      if (buffer.trim()) {
+        processBlock(buffer);
+      }
+
+      if (streamError) {
+        throw formatExtractError(streamError.status ?? 500, streamError, null);
+      }
+      if (finalResult?.skippedDuplicate && typeof finalResult.duplicateDate === 'string') {
+        return {
+          skippedDuplicate: true,
+          duplicateDate: finalResult.duplicateDate,
+          dateLabel: finalResult.dateLabel,
+          model: finalResult.model || 'gemini-3.1-flash-lite',
+        };
+      }
+      if (finalResult?.record) {
+        return {
+          skippedDuplicate: false,
+          record: finalResult.record,
+          model: finalResult.model || 'gemini-4-hydrogen',
+        };
+      }
+      throw new Error('ไม่สามารถแปลงข้อมูลการนอนจากรูปภาพได้ (ไม่ได้รับผลลัพธ์จาก AI)');
+    }
+
+    const data = (await res.json().catch(() => ({}))) as {
+      skippedDuplicate?: boolean;
+      duplicateDate?: string;
+      dateLabel?: string;
+      record?: DailySleepRecord;
+      model?: string;
+      error?: string;
+      detail?: string;
+      retryAfterSeconds?: number;
+    };
+
+    if (res.ok && data.skippedDuplicate && typeof data.duplicateDate === 'string') {
+      return {
+        skippedDuplicate: true,
+        duplicateDate: data.duplicateDate,
+        dateLabel: data.dateLabel,
+        model: data.model || 'gemini-3.1-flash-lite',
+      };
+    }
+
+    if (!res.ok || !data.record) {
+      throw formatExtractError(res.status, data, res.headers.get('retry-after'));
+    }
+
+    return {
+      skippedDuplicate: false,
+      record: data.record,
+      model: data.model || 'gemini-4-hydrogen',
+    };
   } catch (err) {
     if (timedOut) {
       throw new Error('การสแกนภาพใช้เวลานานเกินกำหนด กรุณาลองใหม่อีกครั้ง');
@@ -487,44 +614,6 @@ export async function extractSleepRecordFromImage(
       options.signal.removeEventListener('abort', onExternalAbort);
     }
   }
-
-  const data = (await res.json().catch(() => ({}))) as {
-    skippedDuplicate?: boolean;
-    duplicateDate?: string;
-    dateLabel?: string;
-    record?: DailySleepRecord;
-    model?: string;
-    error?: string;
-    detail?: string;
-    retryAfterSeconds?: number;
-  };
-
-  if (res.ok && data.skippedDuplicate && typeof data.duplicateDate === 'string') {
-    return {
-      skippedDuplicate: true,
-      duplicateDate: data.duplicateDate,
-      dateLabel: data.dateLabel,
-      model: data.model || 'gemini-3.1-flash-lite',
-    };
-  }
-
-  if (!res.ok || !data.record) {
-    const baseMsg =
-      data.error || `ไม่สามารถแปลงข้อมูลการนอนจากรูปภาพได้ (HTTP ${res.status})`;
-    const retrySec = Number(data.retryAfterSeconds || res.headers.get('retry-after'));
-    const hasRetryHint = Number.isFinite(retrySec) && retrySec > 0 && !baseMsg.includes('วินาที');
-    const msgWithRetry =
-      res.status === 429 && hasRetryHint
-        ? `${baseMsg} (ลองใหม่ได้ในอีก ~${Math.ceil(retrySec)} วินาที)`
-        : baseMsg;
-    throw new Error(data.detail ? `${msgWithRetry} [${data.detail}]` : msgWithRetry);
-  }
-
-  return {
-    skippedDuplicate: false,
-    record: data.record,
-    model: data.model || 'gemini-4-hydrogen',
-  };
 }
 
 export async function analyzeSleepRecordWithAi(
