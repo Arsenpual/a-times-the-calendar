@@ -815,8 +815,8 @@ test("Cozy Desk /sleep/extract retries fallback on 503 high-demand spike and cla
     });
     assert.equal(res.status, 200);
     assert.equal(attempts, 2);
-    assert.equal(modelsSeen[0], "gemini-4-hydrogen");
-    assert.equal(modelsSeen[1], "gemini-3.1-flash-lite");
+    assert.equal(modelsSeen[0], "gemini-3.1-flash-lite");
+    assert.equal(modelsSeen[1], "gemini-3.6-flash");
   } finally {
     await srvRecover.close();
   }
@@ -973,7 +973,7 @@ test("Cozy Desk /sleep/extract scans date first and skips full extraction when d
     assert.equal(forceData.ok, true);
     assert.equal(forceData.record.date, "2026-11-23");
     assert.equal(callCount, 1);
-    assert.equal(modelsUsed[0], "gemini-4-hydrogen");
+    assert.equal(modelsUsed[0], "gemini-3.1-flash-lite");
   } finally {
     await srv.close();
   }
@@ -1176,18 +1176,18 @@ test("Cozy Desk /sleep/extract falls back across models on 429 and avoids redund
     const data = await res.json();
     assert.equal(data.ok, true);
     assert.equal(data.record.sleepScore, 87);
-    assert.deepEqual(modelsOrder1, ["gemini-3.1-flash-lite", "gemini-4-hydrogen"]);
+    assert.deepEqual(modelsOrder1, ["gemini-3.1-flash-lite", "gemini-3.6-flash"]);
   } finally {
     await srvPreScan429.close();
   }
 
-  // 2. Primary model hits 429 -> falls back to gemini-3.1-flash-lite and succeeds
+  // 2. Cheapest model hits 429 -> falls back to gemini-3.6-flash and succeeds
   const modelsOrder2 = [];
   const srvPrimary429 = await createTestServer({
     generateContent: async (_body, opts) => {
       const model = opts?.model || opts?.env?.GEMINI_MODEL;
       modelsOrder2.push(model);
-      if (model === "gemini-4-hydrogen") {
+      if (model === "gemini-3.1-flash-lite") {
         const err = new Error("RESOURCE_EXHAUSTED: primary rpm limit");
         err.status = 429;
         throw err;
@@ -1233,12 +1233,12 @@ test("Cozy Desk /sleep/extract falls back across models on 429 and avoids redund
     const data = await res.json();
     assert.equal(data.ok, true);
     assert.equal(data.record.sleepScore, 91);
-    assert.deepEqual(modelsOrder2, ["gemini-4-hydrogen", "gemini-3.1-flash-lite"]);
+    assert.deepEqual(modelsOrder2, ["gemini-3.1-flash-lite", "gemini-3.6-flash"]);
   } finally {
     await srvPrimary429.close();
   }
 
-  // 3. Both models hit 429 when date pre-scan already rate-limited -> does NOT retry fallback twice, returns Retry-After
+  // 3. All models hit 429 when date pre-scan already rate-limited -> tries each remaining model once and returns Retry-After
   const modelsOrder3 = [];
   const srvBoth429 = await createTestServer({
     generateContent: async (_body, opts) => {
@@ -1268,7 +1268,7 @@ test("Cozy Desk /sleep/extract falls back across models on 429 and avoids redund
     assert.equal(data.code, "RESOURCE_EXHAUSTED");
     assert.equal(data.retryAfterSeconds, 18);
     assert.equal(res.headers.get("retry-after"), "18");
-    assert.deepEqual(modelsOrder3, ["gemini-3.1-flash-lite", "gemini-4-hydrogen"]);
+    assert.deepEqual(modelsOrder3, ["gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-4-hydrogen"]);
   } finally {
     await srvBoth429.close();
   }
@@ -1278,7 +1278,7 @@ test("Cozy Desk /sleep/extract falls back across models on 429 and avoids redund
   const srv400 = await createTestServer({
     generateContent: async () => {
       attempts400 += 1;
-      if (attempts400 <= 2) {
+      if (attempts400 <= 3) {
         const err = new Error("INVALID_ARGUMENT: Unable to process input image");
         err.status = 400;
         throw err;
@@ -1376,13 +1376,13 @@ test("Cozy Desk /sleep/extract falls back across models on 429 and avoids redund
     await srvLoc.close();
   }
 
-  // 6. Both primary and fallback hit 503 -> falls back to gemini-3.6-flash and succeeds
+  // 6. Cheapest and mid-tier models hit 503 -> falls back to strongest gemini-4-hydrogen and succeeds
   const modelsOrder503 = [];
   const srvTertiary503 = await createTestServer({
     generateContent: async (_body, opts) => {
       const model = opts?.model || opts?.env?.GEMINI_MODEL;
       modelsOrder503.push(model);
-      if (model !== "gemini-3.6-flash") {
+      if (model !== "gemini-4-hydrogen") {
         const err = new Error("This model is currently experiencing high demand.");
         err.status = 503;
         throw err;
@@ -1427,12 +1427,12 @@ test("Cozy Desk /sleep/extract falls back across models on 429 and avoids redund
     assert.equal(res.status, 200);
     const data = await res.json();
     assert.equal(data.ok, true);
-    assert.equal(data.model, "gemini-3.6-flash");
+    assert.equal(data.model, "gemini-4-hydrogen");
     assert.equal(data.record.sleepScore, 86);
     assert.deepEqual(modelsOrder503, [
-      "gemini-4-hydrogen",
       "gemini-3.1-flash-lite",
       "gemini-3.6-flash",
+      "gemini-4-hydrogen",
     ]);
   } finally {
     await srvTertiary503.close();
@@ -1463,7 +1463,7 @@ test("Cozy Desk /sleep/extract falls back across models on 429 and avoids redund
           usageMetadata: { totalTokenCount: 30 },
         };
       }
-      if (model === "gemini-4-hydrogen") {
+      if (model === "gemini-3.1-flash-lite") {
         const err = new Error("This model is currently experiencing high demand.");
         err.status = 503;
         throw err;
@@ -1529,7 +1529,7 @@ test("Cozy Desk /sleep/extract falls back across models on 429 and avoids redund
     const finalEvt = events.find((e) => e.type === "result");
     assert.equal(finalEvt?.ok, true);
     assert.equal(finalEvt?.record?.sleepScore, 90);
-    assert.equal(finalEvt?.model, "gemini-3.1-flash-lite");
+    assert.equal(finalEvt?.model, "gemini-3.6-flash");
   } finally {
     await srvStream.close();
   }

@@ -54,7 +54,7 @@ const { isValidFirestoreDocId } = require("../lib/validation.js");
 const { matchTimesQuestion } = require("../skills/activity-creation/times-knowledge.js");
 
 const MAX_SLEEP_IMAGE_BASE64_LENGTH = 5_500_000; // ~4 MB decoded image max
-const TERTIARY_SLEEP_MODEL = "gemini-3.6-flash";
+const MID_TIER_SLEEP_MODEL = "gemini-3.6-flash";
 const MINA_DOMAIN_OVERRIDE_PATTERN =
   /google\s*tasks?|pinboard|กระดานโน้ต|งานค้าง|มอบหมาย|สั่งให้มีน่า|การนอน|นอนหลับ|sleep\s*log|sleep\s*score|huawei\s*health/i;
 
@@ -503,13 +503,20 @@ function createCozyDeskRouter({
     };
 
     try {
-      const primaryModel = normalizeGeminiModel(env.GEMINI_MODEL || PRIMARY_MODEL);
-      let dateCheckRateLimited = false;
+      // Cost-first model chain for sleep screenshot extraction:
+      // 1. Cheapest model first (gemini-3.1-flash-lite)
+      // 2. Mid-tier Flash fallback (gemini-3.6-flash)
+      // 3. Strongest model last (configured GEMINI_MODEL / gemini-4-hydrogen)
+      const configuredStrongModel = normalizeGeminiModel(env.GEMINI_MODEL || PRIMARY_MODEL);
+      const sleepModelChain = Array.from(
+        new Set([FALLBACK_MODEL, MID_TIER_SLEEP_MODEL, configuredStrongModel, DEFAULT_MODEL])
+      );
+      const unavailableModels = new Set();
 
       // Step 1: Fast lightweight date pre-scan when we already have known dates
       // so screenshots for an already-scanned date skip full heavy extraction.
       if (existingDatesSet.size > 0 && !forceRescan) {
-        const dateCheckModel = FALLBACK_MODEL;
+        const dateCheckModel = sleepModelChain[0];
         emitProgress("date_prescan", `กำลังสแกนหาวันที่ในภาพก่อน (${dateCheckModel})...`);
         const dateCheckPrompt = [
           "You are a fast date detector for sleep tracking screenshots (Huawei Health or other health apps).",
@@ -573,12 +580,16 @@ function createCozyDeskRouter({
           const dateClassified = classifyGeminiError(dateErr);
           if (
             dateClassified.code === "API_KEY_INVALID" ||
-            dateClassified.code === "PERMISSION_DENIED"
+            dateClassified.code === "PERMISSION_DENIED" ||
+            dateClassified.code === "LOCATION_NOT_SUPPORTED"
           ) {
             throw dateErr;
           }
-          if (dateClassified.code === "RESOURCE_EXHAUSTED") {
-            dateCheckRateLimited = true;
+          if (
+            dateClassified.code === "RESOURCE_EXHAUSTED" ||
+            dateClassified.code === "SERVICE_UNAVAILABLE"
+          ) {
+            unavailableModels.add(dateCheckModel);
           }
           console.warn(
             "[cozy-desk] /sleep/extract date pre-scan failed, proceeding to full extraction:",
@@ -591,119 +602,104 @@ function createCozyDeskRouter({
         }
       }
 
+      const fallbackPrompt = [
+        extractPrompt,
+        "",
+        "Return ONLY a valid JSON object (no markdown fences) with keys:",
+        "isSleepScreenshot (boolean), detectedLanguage, confidence ('high'|'medium'|'low'), scannableSections (string[]), skippedSections (string[]), date (YYYY-MM-DD), dateLabel, sourceApp, sleepScore, starRating, bedtime (HH:mm), wakeTime (HH:mm), deepMinutes, deepText, deepPercent, deepStatus, deepReference, lightMinutes, lightText, lightPercent, lightStatus, lightReference, remMinutes, remText, remPercent, remStatus, remReference, deepSleepContinuityScore, deepSleepContinuityStatus, deepSleepContinuityReference, awakeCount, awakeStatus, awakeReference, breathingQualityScore, breathingQualityStatus, breathingQualityReference.",
+      ].join("\n");
+
+      const candidateModels = sleepModelChain.filter((m) => !unavailableModels.has(m));
+      if (candidateModels.length === 0) {
+        candidateModels.push(sleepModelChain[sleepModelChain.length - 1]);
+      }
+
       let payload;
       let parsed;
       let rawText;
-      let usedModel = primaryModel;
-
+      let usedModel = candidateModels[0];
       let primaryTokensRecorded = false;
-      try {
-        emitProgress(
-          "extract_primary",
-          `กำลังสแกนและสกัดข้อมูลการนอนด้วยโมเดลหลัก (${primaryModel})...`
-        );
-        payload = await resolvedGenerateContent(
-          {
-            contents: [
-              {
-                role: "user",
-                parts: [
-                  { inlineData: { mimeType, data: imageBase64 } },
-                  { text: extractPrompt },
-                ],
-              },
-            ],
-            generationConfig: {
-              responseMimeType: "application/json",
-              responseSchema: SLEEP_EXTRACT_RESPONSE_SCHEMA,
-              maxOutputTokens: 2048,
-            },
-            thinkingLevel: "LOW",
-          },
-          { env, model: primaryModel }
-        );
-        if (payload?.usageMetadata?.totalTokenCount) {
-          recordTokenUsage(req.userId, payload.usageMetadata.totalTokenCount);
-          primaryTokensRecorded = true;
+      let lastAttemptErr = null;
+
+      for (let idx = 0; idx < candidateModels.length; idx += 1) {
+        const targetModel = candidateModels[idx];
+        const isFirstAttempt = idx === 0;
+        usedModel = targetModel;
+
+        if (isFirstAttempt) {
+          emitProgress(
+            "extract_primary",
+            `กำลังสแกนและสกัดข้อมูลการนอนด้วยโมเดลประหยัด (${targetModel})...`
+          );
+        } else {
+          const prevModel = candidateModels[idx - 1];
+          const prevClassified = lastAttemptErr ? classifyGeminiError(lastAttemptErr) : null;
+          const stageKey = idx === 1 ? "extract_fallback" : "extract_tertiary";
+          const reasonBusy =
+            prevClassified?.code === "SERVICE_UNAVAILABLE" ||
+            prevClassified?.code === "RESOURCE_EXHAUSTED";
+          emitProgress(
+            stageKey,
+            reasonBusy
+              ? `โมเดล ${prevModel} หนาแน่น กำลังสลับไปใช้โมเดลสำรอง (${targetModel})...`
+              : `กำลังสลับไปใช้โมเดลสำรอง (${targetModel}) เพื่อสกัดข้อมูลใหม่...`
+          );
+          if (prevClassified?.code === "SERVICE_UNAVAILABLE" && !hasCustomGenerateContent) {
+            await new Promise((resolve) => setTimeout(resolve, 500));
+          }
         }
-        ({ parsed, rawText } = parseGeminiJsonPayload(payload));
-      } catch (primaryErr) {
-        const primaryClassified = classifyGeminiError(primaryErr);
-        const fallbackModel =
-          primaryModel === FALLBACK_MODEL ? DEFAULT_MODEL : FALLBACK_MODEL;
-        const canFallbackOnQuota =
-          primaryClassified.code === "RESOURCE_EXHAUSTED" &&
-          fallbackModel !== primaryModel &&
-          !(dateCheckRateLimited && fallbackModel === FALLBACK_MODEL);
-        if (!canFallbackOnQuota && shouldSkipFallbackRetry(primaryErr)) {
-          throw primaryErr;
-        }
-        console.warn(
-          "[cozy-desk] /sleep/extract primary attempt failed, retrying with fallback model:",
-          primaryErr?.message || primaryErr
-        );
-        emitProgress(
-          "extract_fallback",
-          primaryClassified.code === "SERVICE_UNAVAILABLE" ||
-            primaryClassified.code === "RESOURCE_EXHAUSTED"
-            ? `โมเดลหลัก (${primaryModel}) หนาแน่น กำลังสลับไปใช้โมเดลสำรอง (${fallbackModel})...`
-            : `กำลังสลับไปใช้โมเดลสำรอง (${fallbackModel}) เพื่อสกัดข้อมูลใหม่...`
-        );
-        usedModel = fallbackModel;
-        const fallbackPrompt = [
-          extractPrompt,
-          "",
-          "Return ONLY a valid JSON object (no markdown fences) with keys:",
-          "isSleepScreenshot (boolean), detectedLanguage, confidence ('high'|'medium'|'low'), scannableSections (string[]), skippedSections (string[]), date (YYYY-MM-DD), dateLabel, sourceApp, sleepScore, starRating, bedtime (HH:mm), wakeTime (HH:mm), deepMinutes, deepText, deepPercent, deepStatus, deepReference, lightMinutes, lightText, lightPercent, lightStatus, lightReference, remMinutes, remText, remPercent, remStatus, remReference, deepSleepContinuityScore, deepSleepContinuityStatus, deepSleepContinuityReference, awakeCount, awakeStatus, awakeReference, breathingQualityScore, breathingQualityStatus, breathingQualityReference.",
-        ].join("\n");
-        const runFallbackExtract = (targetModel) =>
-          resolvedGenerateContent(
+
+        try {
+          payload = await resolvedGenerateContent(
             {
               contents: [
                 {
                   role: "user",
                   parts: [
                     { inlineData: { mimeType, data: imageBase64 } },
-                    { text: fallbackPrompt },
+                    { text: isFirstAttempt ? extractPrompt : fallbackPrompt },
                   ],
                 },
               ],
-              generationConfig: {
-                responseMimeType: "application/json",
-                maxOutputTokens: 2048,
-              },
+              generationConfig: isFirstAttempt
+                ? {
+                    responseMimeType: "application/json",
+                    responseSchema: SLEEP_EXTRACT_RESPONSE_SCHEMA,
+                    maxOutputTokens: 2048,
+                  }
+                : {
+                    responseMimeType: "application/json",
+                    maxOutputTokens: 2048,
+                  },
               thinkingLevel: "LOW",
             },
             { env: { ...env, GEMINI_MODEL: targetModel }, model: targetModel }
           );
-
-        try {
-          payload = await runFallbackExtract(fallbackModel);
-        } catch (fallbackErr) {
-          const fbClassified = classifyGeminiError(fallbackErr);
-          const canTryTertiary =
-            fbClassified.code === "SERVICE_UNAVAILABLE" &&
-            TERTIARY_SLEEP_MODEL !== primaryModel &&
-            TERTIARY_SLEEP_MODEL !== fallbackModel;
-          if (!canTryTertiary) {
-            throw fallbackErr;
+          if (payload?.usageMetadata?.totalTokenCount) {
+            recordTokenUsage(req.userId, payload.usageMetadata.totalTokenCount);
+            primaryTokensRecorded = true;
+          } else {
+            primaryTokensRecorded = false;
+          }
+          ({ parsed, rawText } = parseGeminiJsonPayload(payload));
+          lastAttemptErr = null;
+          break;
+        } catch (attemptErr) {
+          lastAttemptErr = attemptErr;
+          const attemptClassified = classifyGeminiError(attemptErr);
+          const isFatalError =
+            attemptClassified.code === "API_KEY_INVALID" ||
+            attemptClassified.code === "PERMISSION_DENIED" ||
+            attemptClassified.code === "LOCATION_NOT_SUPPORTED" ||
+            attemptClassified.code === "TIMEOUT";
+          if (isFatalError || idx === candidateModels.length - 1) {
+            throw attemptErr;
           }
           console.warn(
-            `[cozy-desk] /sleep/extract fallback (${fallbackModel}) hit 503, retrying with ${TERTIARY_SLEEP_MODEL}:`,
-            fallbackErr?.message || fallbackErr
+            `[cozy-desk] /sleep/extract attempt (${targetModel}) failed, retrying with next model (${candidateModels[idx + 1]}):`,
+            attemptErr?.message || attemptErr
           );
-          emitProgress(
-            "extract_tertiary",
-            `โมเดลสำรอง (${fallbackModel}) หนาแน่น กำลังสลับไปใช้ ${TERTIARY_SLEEP_MODEL}...`
-          );
-          if (!hasCustomGenerateContent) {
-            await new Promise((resolve) => setTimeout(resolve, 600));
-          }
-          usedModel = TERTIARY_SLEEP_MODEL;
-          payload = await runFallbackExtract(TERTIARY_SLEEP_MODEL);
         }
-        primaryTokensRecorded = false;
-        ({ parsed, rawText } = parseGeminiJsonPayload(payload));
       }
 
       emitProgress(
