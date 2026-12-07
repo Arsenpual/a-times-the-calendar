@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   AlertTriangle,
@@ -67,6 +67,8 @@ interface TasksPinboardModalProps {
 import {
   formatDueDate,
   GoogleSignInButton,
+  MINA_TASK_TEMPLATES,
+  MinaSlashSuggestionsPopover,
   type PendingConfirmation,
   type TaskFilter,
   TasksPinboardCardsArea,
@@ -108,6 +110,9 @@ export function TasksPinboardModal({
   const [newAssignToMina, setNewAssignToMina] = useState(false);
   const [newScheduledTime, setNewScheduledTime] = useState(() => getDefaultScheduleTime(2));
   const [showNewOptions, setShowNewOptions] = useState(false);
+  const [showMinaSuggestions, setShowMinaSuggestions] = useState(false);
+  const [suggestionIdx, setSuggestionIdx] = useState(0);
+  const dueDateInputRef = useRef<HTMLInputElement | null>(null);
 
   // Inline edit state
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
@@ -234,6 +239,32 @@ export function TasksPinboardModal({
 
   const newTitleMention = useMemo(() => detectMinaMentionInTitle(newTitle), [newTitle]);
   const isNewTaskAssignedToMina = newAssignToMina || newTitleMention.matched;
+
+  const filteredMinaSuggestions = useMemo(() => {
+    const trimmed = newTitle.trim();
+    if (!/^\/mina(?:\s|$)/i.test(trimmed)) return [];
+    const query = trimmed.slice(5).trim().toLowerCase();
+    if (!query) return MINA_TASK_TEMPLATES;
+    return MINA_TASK_TEMPLATES.filter(
+      (tpl) =>
+        tpl.label.toLowerCase().includes(query) ||
+        tpl.title.toLowerCase().includes(query) ||
+        tpl.notes.toLowerCase().includes(query)
+    );
+  }, [newTitle]);
+
+  const selectMinaSuggestion = (tpl: (typeof MINA_TASK_TEMPLATES)[number]) => {
+    setNewTitle(tpl.title);
+    setNewNotes(tpl.notes);
+    setNewAssignToMina(true);
+    setShowNewOptions(true);
+    setNewDueDate((prev) => prev || getLocalIsoDate());
+    setShowMinaSuggestions(false);
+    setSuggestionIdx(0);
+    window.requestAnimationFrame(() => {
+      dueDateInputRef.current?.focus();
+    });
+  };
 
   const requestCreateTask = (e: React.FormEvent) => {
     e.preventDefault();
@@ -586,19 +617,62 @@ export function TasksPinboardModal({
               className="shrink-0 border-b border-[#E2D9CC] bg-[#FAF6F0] px-5 py-3.5"
             >
               <div className="flex flex-col gap-2 sm:flex-row">
-                <input
-                  type="text"
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  onFocus={() => setShowNewOptions(true)}
-                  placeholder={
-                    isNewTaskAssignedToMina
-                      ? 'เช่น /mina ร่างอีเมล 14:30 หรือพิมพ์คำสั่งเพิ่มเติมด้านล่าง...'
-                      : 'ปักโน้ตงานใหม่ หรือใช้คีย์ลัด /mina เพื่อสั่งงานมีน่า...'
-                  }
-                  disabled={isMutating || !selectedListId}
-                  className="h-10 min-w-0 flex-1 rounded-lg border border-[#D4C6B4] bg-white px-3.5 text-sm text-[#29221D] placeholder:text-[#96897D] focus:border-[#D97736] focus:outline-none disabled:opacity-60"
-                />
+                <div className="relative min-w-0 flex-1">
+                  <input
+                    type="text"
+                    value={newTitle}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setNewTitle(next);
+                      setShowMinaSuggestions(/^\/mina(?:\s|$)/i.test(next.trim()));
+                      setSuggestionIdx(0);
+                    }}
+                    onFocus={() => {
+                      setShowNewOptions(true);
+                      if (/^\/mina(?:\s|$)/i.test(newTitle.trim())) {
+                        setShowMinaSuggestions(true);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (!showMinaSuggestions || filteredMinaSuggestions.length === 0) return;
+                      if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        setSuggestionIdx((i) => (i + 1) % filteredMinaSuggestions.length);
+                      } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        setSuggestionIdx(
+                          (i) => (i - 1 + filteredMinaSuggestions.length) % filteredMinaSuggestions.length
+                        );
+                      } else if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                        e.preventDefault();
+                        selectMinaSuggestion(
+                          filteredMinaSuggestions[
+                            Math.min(suggestionIdx, filteredMinaSuggestions.length - 1)
+                          ]
+                        );
+                      } else if (e.key === 'Escape') {
+                        e.preventDefault();
+                        setShowMinaSuggestions(false);
+                      }
+                    }}
+                    placeholder={
+                      isNewTaskAssignedToMina
+                        ? 'พิมพ์ /mina เพื่อเลือกคำสั่งแนะนำ หรือระบุคำสั่งเอง...'
+                        : 'ปักโน้ตงานใหม่ หรือพิมพ์ /mina เพื่อสั่งงานมีน่า...'
+                    }
+                    disabled={isMutating || !selectedListId}
+                    className="h-10 w-full rounded-lg border border-[#D4C6B4] bg-white px-3.5 text-sm text-[#29221D] placeholder:text-[#96897D] focus:border-[#D97736] focus:outline-none disabled:opacity-60"
+                  />
+
+                  {showMinaSuggestions && (
+                    <MinaSlashSuggestionsPopover
+                      suggestions={filteredMinaSuggestions}
+                      activeIdx={suggestionIdx}
+                      onHoverIdx={setSuggestionIdx}
+                      onSelect={selectMinaSuggestion}
+                    />
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={toggleNewAssignToMina}
@@ -646,8 +720,7 @@ export function TasksPinboardModal({
                 newScheduledTime={newScheduledTime}
                 setNewScheduledTime={setNewScheduledTime}
                 newTitleMention={newTitleMention}
-                setNewTitle={setNewTitle}
-                setShowNewOptions={setShowNewOptions}
+                dueDateInputRef={dueDateInputRef}
               />
 
               {(counts.minaScheduled > 0 || counts.minaReview > 0) && (

@@ -491,8 +491,7 @@ export function TasksPinboardNewTaskOptions({
   newScheduledTime,
   setNewScheduledTime,
   newTitleMention,
-  setNewTitle,
-  setShowNewOptions,
+  dueDateInputRef,
 }: any) {
   if (!showNewOptions && !isNewTaskAssignedToMina) return null;
   return (
@@ -510,6 +509,7 @@ export function TasksPinboardNewTaskOptions({
           className="h-9 min-w-0 flex-1 rounded-lg border border-[#DDD1C2] bg-white px-3 text-xs text-[#29221D] placeholder:text-[#96897D] focus:border-[#D97736] focus:outline-none"
         />
         <input
+          ref={dueDateInputRef}
           type="date"
           value={newDueDate}
           onChange={(e) => setNewDueDate(e.target.value)}
@@ -556,27 +556,55 @@ export function TasksPinboardNewTaskOptions({
         </div>
       )}
 
-      {/* Quick Mina Task Templates — visible only while Mina assignment mode is active */}
-      {newAssignToMina && (
-        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-          <span className="text-[11px] font-medium text-[#7D7065]">คำสั่งด่วน (/mina):</span>
-          {MINA_TASK_TEMPLATES.map((tpl) => (
-            <button
-              key={tpl.label}
-              type="button"
-              onClick={() => {
-                setNewTitle(tpl.title);
-                setNewNotes(tpl.notes);
-                setNewAssignToMina(true);
-                setShowNewOptions(true);
-              }}
-              className="cursor-pointer rounded-md border border-[#DFD2C0] bg-white px-2 py-0.5 text-[11px] font-medium text-[#4F443B] transition-colors hover:border-[#9DC3B8] hover:bg-[#EDF6F3] hover:text-[#234C42]"
-            >
-              + {tpl.label}
-            </button>
-          ))}
-        </div>
-      )}
+    </div>
+  );
+}
+
+export function MinaSlashSuggestionsPopover({
+  suggestions,
+  activeIdx,
+  onHoverIdx,
+  onSelect,
+}: {
+  suggestions: typeof MINA_TASK_TEMPLATES;
+  activeIdx: number;
+  onHoverIdx: (idx: number) => void;
+  onSelect: (tpl: (typeof MINA_TASK_TEMPLATES)[number]) => void;
+}) {
+  if (suggestions.length === 0) return null;
+  const clampedIdx = Math.min(activeIdx, suggestions.length - 1);
+  return (
+    <div
+      role="listbox"
+      aria-label="คำสั่งแนะนำสำหรับมีน่า"
+      className="absolute left-0 right-0 top-[calc(100%+4px)] z-30 rounded-xl border border-[#C6DFD7] bg-white p-1.5 shadow-lg"
+    >
+      <div className="flex items-center justify-between px-2.5 py-1 text-[11px] font-medium text-[#3C6457]">
+        <span>เลือกคำสั่งมีน่า (กดแล้วข้ามไปตั้งวันที่และเวลาทันที)</span>
+        <span className="text-[10px] text-[#7D7065]">↑↓ · Enter</span>
+      </div>
+      {suggestions.map((tpl, idx) => {
+        const active = idx === clampedIdx;
+        return (
+          <button
+            key={tpl.label}
+            type="button"
+            role="option"
+            aria-selected={active}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              onSelect(tpl);
+            }}
+            onMouseEnter={() => onHoverIdx(idx)}
+            className={`flex w-full cursor-pointer flex-col items-start rounded-lg px-2.5 py-2 text-left transition-colors ${
+              active ? 'bg-[#E5F2EE] text-[#1F3F37]' : 'text-[#29221D] hover:bg-[#F5EFE6]'
+            }`}
+          >
+            <span className="text-xs font-semibold">{tpl.title}</span>
+            <span className="mt-0.5 line-clamp-1 text-[11px] text-[#6E6258]">{tpl.notes}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
