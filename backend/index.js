@@ -245,6 +245,8 @@ const oauthCallbackLimiter = rateLimit({
 // OAuth callback มาจาก Google จึงไม่มี Firebase Authorization header;
 // state ที่ลงลายเซ็นและ single-use nonce ผูก callback กลับเข้ากับ uid อย่างปลอดภัยแทน.
 app.get("/oauth/google/calendar/callback", oauthCallbackLimiter, calendarAuthRouter.callback);
+app.post("/oauth/google/login/start", oauthCallbackLimiter, calendarAuthRouter.startUnifiedLogin);
+app.post("/oauth/google/login/exchange", oauthCallbackLimiter, calendarAuthRouter.exchangeLoginTicket);
 
 app.use("/api", (req, res) => {
   res.status(404).json({ error: "ไม่พบ endpoint นี้" });

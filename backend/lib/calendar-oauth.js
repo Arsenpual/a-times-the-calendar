@@ -158,16 +158,35 @@ function createCalendarOAuthService({
     return payload;
   }
 
-  async function createAuthorizationUrl(userId, { loginHint = "", skipAccountSelect = false } = {}) {
+  function isConfigured() {
+    try {
+      requiredEnv("GOOGLE_OAUTH_CLIENT_ID");
+      requiredEnv("GOOGLE_OAUTH_CLIENT_SECRET");
+      requiredEnv("GOOGLE_OAUTH_REDIRECT_URI");
+      requiredEnv("GOOGLE_OAUTH_STATE_SECRET");
+      getEncryptionKey();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function createAuthorizationUrl(userId, { loginHint = "", skipAccountSelect = false, purpose } = {}) {
     const redirectUri = requiredEnv("GOOGLE_OAUTH_REDIRECT_URI");
     const nonce = crypto.randomUUID();
     const exp = nowFn() + STATE_TTL_MS;
     await calendarOAuthStateDoc(nonce).set({
       uid: String(userId),
+      ...(purpose ? { purpose: String(purpose) } : {}),
       exp,
       createdAt: nowFn()
     });
-    const state = signState({ uid: userId, exp, nonce });
+    const state = signState({
+      uid: userId,
+      ...(purpose ? { purpose: String(purpose) } : {}),
+      exp,
+      nonce
+    });
     const normalizedHint = String(loginHint || "").trim();
     const promptValue = skipAccountSelect && normalizedHint ? "consent" : "select_account consent";
     const params = new URLSearchParams({
@@ -184,6 +203,48 @@ function createCalendarOAuthService({
       params.set("login_hint", normalizedHint);
     }
     return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
+  }
+
+  async function createLoginTicket({ uid, customToken = null, googleIdToken = null }) {
+    const ticket = crypto.randomUUID();
+    const exp = nowFn() + 2 * 60 * 1000;
+    await calendarOAuthStateDoc(ticket).set({
+      uid: "__ticket__",
+      purpose: "login_ticket",
+      targetUid: String(uid),
+      customToken: customToken ? String(customToken) : null,
+      googleIdToken: googleIdToken ? String(googleIdToken) : null,
+      exp,
+      createdAt: nowFn()
+    });
+    return ticket;
+  }
+
+  async function consumeLoginTicket(ticket) {
+    const cleanTicket = String(ticket || "").trim();
+    if (!NONCE_PATTERN.test(cleanTicket)) {
+      throw new Error("Login ticket ไม่ถูกต้อง");
+    }
+    const ref = calendarOAuthStateDoc(cleanTicket);
+    const now = nowFn();
+    let result = null;
+    await db.runTransaction(async (transaction) => {
+      const snap = await transaction.get(ref);
+      if (!snap.exists) {
+        throw new Error("Login ticket ถูกใช้งานไปแล้วหรือหมดอายุ");
+      }
+      const record = snap.data() || {};
+      transaction.delete(ref);
+      if (record.purpose !== "login_ticket" || !Number.isFinite(record.exp) || now > record.exp) {
+        throw new Error("Login ticket หมดอายุหรือไม่ถูกต้อง");
+      }
+      result = {
+        uid: record.targetUid || null,
+        customToken: record.customToken || null,
+        googleIdToken: record.googleIdToken || null
+      };
+    });
+    return result;
   }
 
   async function exchangeCode(code) {
@@ -302,8 +363,11 @@ function createCalendarOAuthService({
   }
 
   return {
+    isConfigured,
     signState,
     createAuthorizationUrl,
+    createLoginTicket,
+    consumeLoginTicket,
     verifyState,
     consumeVerifiedState,
     exchangeCode,
