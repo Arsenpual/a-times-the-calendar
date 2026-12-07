@@ -116,7 +116,12 @@ function recordCharacterError(userId, id, code, reason, options = {}) {
   if (!c) return null;
   // Per-request 400 / invalid-argument errors must NOT lock out the character
   // and turn subsequent retries into 429 cooldown responses.
-  if (code === "400" || code === "INVALID_ARGUMENT" || code === "MODEL_NOT_FOUND") {
+  if (
+    code === "400" ||
+    code === "INVALID_ARGUMENT" ||
+    code === "MODEL_NOT_FOUND" ||
+    code === "LOCATION_NOT_SUPPORTED"
+  ) {
     c.lastErrorCode = null;
     c.lastErrorReason = null;
     c.lastErrorUntil = 0;

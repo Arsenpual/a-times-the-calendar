@@ -77,6 +77,7 @@ function shouldSkipFallbackRetry(err) {
     classified.code === "RESOURCE_EXHAUSTED" ||
     classified.code === "API_KEY_INVALID" ||
     classified.code === "PERMISSION_DENIED" ||
+    classified.code === "LOCATION_NOT_SUPPORTED" ||
     classified.code === "TIMEOUT"
   );
 }

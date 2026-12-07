@@ -1337,6 +1337,44 @@ test("Cozy Desk /sleep/extract falls back across models on 429 and avoids redund
   } finally {
     await srv400.close();
   }
+
+  // 5. User location not supported -> returns 400 LOCATION_NOT_SUPPORTED without wasted fallback retry or 429 lockout
+  let locCalls = 0;
+  const srvLoc = await createTestServer({
+    generateContent: async () => {
+      locCalls += 1;
+      const err = new Error(
+        JSON.stringify({
+          error: {
+            code: 400,
+            message: "User location is not supported for the API use.",
+            status: "FAILED_PRECONDITION",
+          },
+        })
+      );
+      err.status = 400;
+      throw err;
+    },
+  });
+
+  try {
+    const res = await fetch(`${srvLoc.baseUrl}/api/cozy-desk/sleep/extract`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user": "loc-user" },
+      body: JSON.stringify({
+        imageBase64: Buffer.alloc(120, 0xff).toString("base64"),
+        mimeType: "image/jpeg",
+        defaultDate: "2026-12-01",
+      }),
+    });
+    assert.equal(res.status, 400);
+    assert.equal(locCalls, 1);
+    const body = await res.json();
+    assert.equal(body.code, "LOCATION_NOT_SUPPORTED");
+    assert.match(body.error, /Region|ภูมิภาค/);
+  } finally {
+    await srvLoc.close();
+  }
 });
 
 test("Cozy Desk Mina chat reuses MR.Zettascale keyword detection without calling Gemini or consuming quota, while preserving Mina domains", async () => {

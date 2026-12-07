@@ -65,6 +65,14 @@ function classifyGeminiError(err) {
       message: "สิทธิ์การเข้าถึง Gemini API ถูกปฏิเสธ กรุณาตรวจสอบ API Key ใน Settings > Secrets",
     };
   }
+  if (lower.includes("user location is not supported")) {
+    return {
+      status: 400,
+      code: "LOCATION_NOT_SUPPORTED",
+      message:
+        "ตำแหน่งภูมิภาค (IP) ของเซิร์ฟเวอร์ Backend ไม่รองรับการใช้งาน Gemini API กรุณาย้าย Region ของเซิร์ฟเวอร์ไปยังโซนที่รองรับ (เช่น US Oregon)",
+    };
+  }
   if (lower.includes("not_found") || lower.includes("is not found") || statusNum === 404) {
     return {
       status: 404,
