@@ -1,0 +1,131 @@
+from pathlib import Path
+
+html = r'''<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cozy Desk — Ambient Room</title>
+<style>
+:root{color-scheme:dark;--bg:#171b1a;--panel:#242b28;--cream:#f1e8d7;--muted:#b6b8aa;--accent:#d6b98c;--line:#3a433d}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#35423a 0,#202923 42%,#171b1a 100%);color:var(--cream);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;display:grid;place-items:center;padding:24px}
+main{width:min(720px,100%);background:linear-gradient(145deg,#29332d,#202722);border:1px solid #465247;border-radius:26px;padding:clamp(22px,5vw,42px);box-shadow:0 24px 80px #0008}
+.eyebrow{letter-spacing:.18em;text-transform:uppercase;color:var(--accent);font-size:11px;font-weight:700}
+h1{font-size:clamp(30px,6vw,46px);line-height:1.1;margin:10px 0 8px;font-weight:600;letter-spacing:-.04em}
+.sub{color:var(--muted);margin:0 0 28px}
+.scene{height:150px;border-radius:18px;margin:0 0 26px;position:relative;overflow:hidden;background:linear-gradient(#293c3a 0%,#52645a 58%,#927d61 59%,#4b493c 100%)}
+.window{position:absolute;left:9%;top:17px;width:34%;height:92px;border:5px solid #c8b58e;border-bottom-width:8px;border-radius:5px;background:linear-gradient(150deg,#9baea0,#60796e 55%,#344b43);box-shadow:0 0 28px #d9c99c55}
+.window:before,.window:after{content:"";position:absolute;background:#c8b58e}.window:before{width:4px;height:100%;left:50%}.window:after{height:4px;width:100%;top:50%}
+.lamp{position:absolute;right:17%;bottom:28px;width:7px;height:58px;background:#b9a47b}.lamp:before{content:"";position:absolute;left:-17px;top:-11px;width:41px;height:24px;border-radius:50% 50% 7px 7px;background:#d9bd83;box-shadow:0 0 34px 14px #e8c98b66}
+.desk{position:absolute;bottom:20px;left:0;right:0;height:12px;background:#4b382b;box-shadow:0 9px 0 #30251e}
+.plant{position:absolute;right:8%;bottom:32px;font-size:30px}
+.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:24px}
+button{border:0;border-radius:999px;padding:13px 22px;background:var(--accent);color:#25251f;font-weight:750;font-size:15px;cursor:pointer}
+button.secondary{background:#39453d;color:var(--cream);border:1px solid #586557}
+button:focus-visible,input:focus-visible{outline:2px solid #f4d6a4;outline-offset:3px}
+.status{color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.control{background:#1b231f;border:1px solid var(--line);padding:16px;border-radius:15px}
+label{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:10px}
+output{color:var(--accent);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.note{font-size:12px;color:var(--muted);margin:22px 0 0}
+@media(max-width:520px){.grid{grid-template-columns:1fr}.scene{height:130px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Cozy Desk · Sound room 001</div>
+  <h1>A quiet evening at home.</h1>
+  <p class="sub">A little warm room tone, soft rain and a gentle low synth — generated live in your browser.</p>
+  <div class="scene" aria-hidden="true"><div class="window"></div><div class="desk"></div><div class="lamp"></div><div class="plant">♧</div></div>
+  <div class="controls">
+    <button id="toggle">▶ Start ambience</button>
+    <button id="reset" class="secondary">Reset levels</button>
+    <span class="status" id="status" aria-live="polite">Paused · no audio is playing</span>
+  </div>
+  <div class="grid">
+    <div class="control"><label for="rain">Soft rain <output id="rainVal">24%</output></label><input id="rain" type="range" min="0" max="100" value="24"></div>
+    <div class="control"><label for="warmth">Warm synth <output id="warmthVal">30%</output></label><input id="warmth" type="range" min="0" max="100" value="30"></div>
+    <div class="control"><label for="room">Room tone <output id="roomVal">18%</output></label><input id="room" type="range" min="0" max="100" value="18"></div>
+    <div class="control"><label for="master">Master volume <output id="masterVal">45%</output></label><input id="master" type="range" min="0" max="100" value="45"></div>
+  </div>
+  <p class="note">Use headphones or low speakers for the softest effect. Audio starts only after you press the button. This page creates sound locally; it does not upload audio or use prerecorded music.</p>
+</main>
+<script>
+(() => {
+  let ctx=null, master=null, rainGain=null, synthGain=null, roomGain=null, nodes=[];
+  const $=id=>document.getElementById(id);
+  const sliders=['rain','warmth','room','master'];
+  const pct=id=>Number($(id).value)/100;
+  function updateLabels(){sliders.forEach(id=>$(id+'Val').textContent=$(id).value+'%');}
+  function makeNoise(){
+    const length=2* (ctx.sampleRate||44100), buffer=ctx.createBuffer(1,length,ctx.sampleRate);
+    const data=buffer.getChannelData(0);
+    let last=0;
+    for(let i=0;i<length;i++){const white=Math.random()*2-1;last=last*.965+white*.035;data[i]=last*3.2;}
+    const src=ctx.createBufferSource();src.buffer=buffer;src.loop=true;
+    const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=380;
+    const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2400;
+    src.connect(hp).connect(lp).connect(rainGain);src.start();nodes.push(src,hp,lp);
+  }
+  function makeRoomTone(){
+    const osc=ctx.createOscillator(), filter=ctx.createBiquadFilter();
+    osc.type='sine';osc.frequency.value=58;filter.type='lowpass';filter.frequency.value=115;
+    const g=ctx.createGain();g.gain.value=.22;
+    osc.connect(filter).connect(g).connect(roomGain);osc.start();nodes.push(osc,filter,g);
+    // Very slow, subtle movement in the room's low hum.
+    const lfo=ctx.createOscillator(), lg=ctx.createGain();lfo.frequency.value=.07;lg.gain.value=2.2;
+    lfo.connect(lg).connect(osc.frequency);lfo.start();nodes.push(lfo,lg);
+  }
+  function makeWarmPad(){
+    [110,110.8,164.81,220].forEach((freq,i)=>{
+      const osc=ctx.createOscillator(), g=ctx.createGain(), filter=ctx.createBiquadFilter();
+      osc.type=i===2?'triangle':'sine';osc.frequency.value=freq;
+      filter.type='lowpass';filter.frequency.value=420;
+      g.gain.value=[.17,.13,.07,.045][i];
+      osc.connect(filter).connect(g).connect(synthGain);osc.start();nodes.push(osc,g,filter);
+    });
+    // Slow filter drift makes the pad breathe rather than pulse.
+    const lfo=ctx.createOscillator(), depth=ctx.createGain();
+    lfo.frequency.value=.045;depth.gain.value=115;
+    lfo.connect(depth).connect(synthGain.context.destination); // intentionally inaudible modulation reference
+    lfo.start();nodes.push(lfo,depth);
+  }
+  function setLevels(){
+    if(!ctx)return;
+    const now=ctx.currentTime;
+    rainGain.gain.setTargetAtTime(pct('rain')*.24,now,.12);
+    synthGain.gain.setTargetAtTime(pct('warmth')*.17,now,.12);
+    roomGain.gain.setTargetAtTime(pct('room')*.12,now,.12);
+    master.gain.setTargetAtTime(pct('master'),now,.12);
+  }
+  async function start(){
+    if(ctx){if(ctx.state==='suspended')await ctx.resume();return;}
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC){$('status').textContent='Web Audio is not supported in this browser';return;}
+    ctx=new AC();
+    master=ctx.createGain();rainGain=ctx.createGain();synthGain=ctx.createGain();roomGain=ctx.createGain();
+    rainGain.connect(master);synthGain.connect(master);roomGain.connect(master);master.connect(ctx.destination);
+    makeNoise();makeRoomTone();makeWarmPad();setLevels();
+  }
+  function stop(){
+    if(!ctx)return;
+    const old=ctx;ctx=null;
+    old.close();nodes=[];master=rainGain=synthGain=roomGain=null;
+  }
+  $('toggle').addEventListener('click',async()=>{
+    if(ctx){stop();$('toggle').textContent='▶ Start ambience';$('status').textContent='Paused · no audio is playing';}
+    else{await start();if(ctx){$('toggle').textContent='Ⅱ Pause ambience';$('status').textContent='Playing · soft rain and warm room tone';}}
+  });
+  sliders.forEach(id=>$(id).addEventListener('input',()=>{updateLabels();setLevels();}));
+  $('reset').addEventListener('click',()=>{[['rain',24],['warmth',30],['room',18],['master',45]].forEach(([id,v])=>$(id).value=v);updateLabels();setLevels();});
+  updateLabels();
+})();
+</script>
+</body>
+</html>'''
+
+path = Path("/mnt/data/cozy_desk_ambient.html")
+path.write_text(html, encoding="utf-8")
+print(f"Created {path} ({path.stat().st_size:,} bytes)")

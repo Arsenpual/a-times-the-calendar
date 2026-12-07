@@ -10,7 +10,7 @@
 
 กด `Ctrl + Alt + 2` เพื่อเปิด **Login Concept 2 (Cozy Desk)** โดยตรง และกด `Ctrl + Alt + 5` เพื่อเปิด **Login Concept 5 (Bento Gateway)** โดยตรง
 
-กด `Ctrl + Alt + P` เพื่อสลับเปิด/ปิด **Activity · Popup Menu** (`activity-mode-activity-popup-mockup`), กด `Ctrl + Alt + A` เพื่อสลับเปิด/ปิด **Activity · Add Activity (Hybrid)** (`activity-mode-add-activity-hybrid-mockup`), กด `Ctrl + Alt + C` เพื่อสลับเปิด/ปิด **Cozy Desk · Workspace Drawer** (`cozy-desk-workspace-drawer-mockup`) และกด `Ctrl + Alt + R` เพื่อสลับเปิด/ปิด **Reminder · Add Reminder** (`reminder-mode-add-reminder-mockup`)
+กด `Ctrl + Alt + P` เพื่อสลับเปิด/ปิด **Activity · Popup Menu** (`activity-mode-activity-popup-mockup`), กด `Ctrl + Alt + A` เพื่อสลับเปิด/ปิด **Activity · Add Activity (Hybrid)** (`activity-mode-add-activity-hybrid-mockup`), กด `Ctrl + Alt + C` เพื่อสลับเปิด/ปิด **Cozy Desk · Workspace Drawer** (`cozy-desk-workspace-drawer-mockup`), กด `Ctrl + Alt + H` เพื่อสลับเปิด/ปิด **Cozy Desk · HUD & Controls** (`cozy-desk-hud-controls-mockup`) และกด `Ctrl + Alt + R` เพื่อสลับเปิด/ปิด **Reminder · Add Reminder** (`reminder-mode-add-reminder-mockup`)
 
 เพิ่ม Activity mockup ด้วยชื่อ `activity-mode-<ชื่อ>-mockup.jsx`, Login mockup ด้วยชื่อ `login-<ชื่อ>-mockup.jsx`, Cozy Desk mockup ด้วยชื่อ `cozy-desk-<ชื่อ>-mockup.jsx` หรือ Reminder mockup ด้วยชื่อ `reminder-mode-<ชื่อ>-mockup.jsx` ในโฟลเดอร์นี้หรือโฟลเดอร์ย่อย (เช่น `login-concept-5-bento/`) โดย export default component ระบบ lazy `import.meta.glob` ใน `dev-mockups-entry.jsx` จะพบให้อัตโนมัติ และโหลดไฟล์เมื่อเปิดตัวอย่างนั้นเท่านั้น
 

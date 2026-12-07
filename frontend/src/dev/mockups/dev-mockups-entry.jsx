@@ -8,6 +8,7 @@ const MOCKUP_LABELS = {
   "activity-mode-activity-popup-mockup": "Activity · Popup Menu",
   "activity-mode-add-activity-hybrid-mockup": "Activity · Add Activity (Hybrid)",
   "cozy-desk-workspace-drawer-mockup": "Cozy Desk · Workspace Drawer",
+  "cozy-desk-hud-controls-mockup": "Cozy Desk · HUD & Controls",
   "reminder-mode-add-reminder-mockup": "Reminder · Add Reminder",
 };
 
@@ -119,6 +120,17 @@ export function useDevMockupShortcut() {
           navigateInTab(null);
         } else {
           navigateInTab("cozy-desk-workspace-drawer-mockup");
+        }
+        return;
+      }
+
+      if (event.code === "KeyH") {
+        event.preventDefault();
+        const currentMockup = new URLSearchParams(window.location.search).get("mockup");
+        if (isDevMockupRequest() && currentMockup === "cozy-desk-hud-controls-mockup") {
+          navigateInTab(null);
+        } else {
+          navigateInTab("cozy-desk-hud-controls-mockup");
         }
         return;
       }
