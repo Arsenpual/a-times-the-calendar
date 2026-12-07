@@ -569,7 +569,7 @@ export function SleepHistoryArchiveSection({
                   className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg bg-[#4F46E5] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#4338CA] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <MessageCircle className="h-3.5 w-3.5 shrink-0" />
-                  <span>ให้มีน่าสรุปภาพรวมการนอนทางแชท AI ({logs.length} วัน)</span>
+                  <span>ให้มีน่ารวบรวมข้อมูลการนอนส่งทางแชท ({logs.length} วัน)</span>
                 </button>
               )}
             </div>
@@ -577,7 +577,7 @@ export function SleepHistoryArchiveSection({
 
           {logs.length > 0 && logs.length < 3 && (
             <div className="rounded-lg border border-[#473E59] bg-[#231F31] px-3.5 py-2.5 text-xs text-[#C7D2FE]">
-              ตอนนี้มีข้อมูลสะสม {logs.length} วัน — ยิ่งสะสมหลายวัน มีน่าจะยิ่งสรุปภาพรวมการนอนได้ครบถ้วนขึ้น หรือกด “ให้มีน่าสรุปภาพรวมการนอนทางแชท AI” ได้ทันที
+              ตอนนี้มีข้อมูลสะสม {logs.length} วัน — สามารถกด “ให้มีน่ารวบรวมข้อมูลการนอนส่งทางแชท” เพื่อรวบรวมข้อมูลทั้งหมดส่งเข้าแชทมีน่าได้ทันที (ไม่ใช้ AI quota)
             </div>
           )}
 

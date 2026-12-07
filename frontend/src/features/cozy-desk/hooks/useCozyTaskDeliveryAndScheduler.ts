@@ -14,6 +14,7 @@ import {
 } from '../lib/minaTaskScheduler';
 import { formatSleepTimeSummary } from '../api/sleepLogsApi';
 import { soundEngine } from '../lib/sound';
+import { compileSleepLogsCollection } from '../lib/sleepReportCompiler';
 import {
   fetchAllTaskListsWithTasks,
   GoogleTasksApiError,
@@ -457,57 +458,17 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
     runningSleepAnalysisRef.current = true;
 
     const totalDays = sleepLogs.length;
-    const taskTitle = `สรุปภาพรวมการนอนทั้งหมด (${totalDays} วัน)`;
+    const taskTitle = `รวบรวมข้อมูลการนอนทั้งหมด (${totalDays} วัน)`;
     soundEngine.playInteract();
     setIsSleepLogOpen(false);
     setGameState('PLAYING');
-    setAssistantMood('thinking');
-    handleUpdateCharacterActivity('mina', {
-      busy: true,
-      taskLabel: `สรุปภาพรวมการนอน ${totalDays} วัน`,
-    });
-    showMinaBubble(`รับทราบครับ! กำลังรวบรวมสรุปภาพรวมการนอน ${totalDays} วันให้สักครู่นะครับ`, 5000);
-    showToast(`มีน่ากำลังสรุปภาพรวมข้อมูลการนอน ${totalDays} วัน — เสร็จแล้วจะเดินมาส่งในแชท`, 'mina');
+    showMinaBubble(`รับทราบครับ! รวบรวมข้อมูลการนอน ${totalDays} วันเรียบร้อยแล้ว เดี๋ยวเดินไปส่งในแชทนะครับ`, 4500);
+    showToast(`มีน่ารวบรวมข้อมูลการนอน ${totalDays} วันเรียบร้อยแล้ว — กำลังเดินมาส่งในแชท`, 'mina');
 
     try {
-      const notesPrompt = [
-        `ช่วยสรุปภาพรวมข้อมูลการนอนทั้งหมดที่เก็บสะสมไว้จำนวน ${totalDays} วัน (จากไฟล์ .json) ตามเทมเพลตมาตรฐาน:`,
-        '1) ### 📊 ภาพรวมสถิติการนอนทั้งหมด (จำนวนวัน, ช่วงวันที่, คะแนนการนอน เฉลี่ย/ต่ำสุด/สูงสุด, ระยะเวลานอนรวม เฉลี่ย/ต่ำสุด/สูงสุด, ช่วงเวลาเข้านอน–ตื่นนอนโดยรวม, สัดส่วนและเวลาเฉลี่ย หลับลึก/หลับตื้น/REM, และตัวชี้วัดเสริม: ความต่อเนื่องในการหลับลึก, คะแนนการหายใจ, จำนวนครั้งที่ตื่น)',
-        '2) ### 📅 รายการสรุปรายวัน (สรุปทุกวันที่เก็บข้อมูลได้)',
-        'ข้อห้ามสำคัญ: ห้ามใส่ข้อมูลที่ไม่เกี่ยวข้องกับการนอนเด็ดขาด (ห้ามพูดถึงความเครียด ห้ามใส่ชื่อแอป และไม่ต้องวิเคราะห์เชิงลึก)',
-      ].join('\n');
-
-      const res = await cozyApiFetch('/api/assistant/execute-task', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          assistantId: 'mina',
-          taskType: 'sleep_summary',
-          title: taskTitle,
-          notes: notesPrompt,
-          localDate: todayIsoDate,
-          timeOfDay,
-          sleepLogsContext: sleepLogs,
-        }),
-      });
-
-      if (!res.ok) {
-        let errMsg = 'มีน่าไม่สามารถสรุปภาพรวมข้อมูลการนอนได้ในขณะนี้';
-        try {
-          const payload = (await res.json()) as { error?: string; detail?: string };
-          if (payload.error) {
-            errMsg = payload.detail ? `${payload.error} [${payload.detail}]` : payload.error;
-          }
-        } catch {
-          // Keep default error message
-        }
-        throw new Error(errMsg);
-      }
-
-      const data = (await res.json()) as { summary?: string };
-      const summaryText = (data.summary ?? '').trim();
-      if (!summaryText) {
-        throw new Error('ไม่ได้รับสรุปภาพรวมการนอนจากมีน่า');
+      const compiledText = compileSleepLogsCollection(sleepLogs);
+      if (!compiledText) {
+        throw new Error('ไม่พบข้อมูลการนอนสำหรับรวบรวม');
       }
 
       enqueueTaskDelivery({
@@ -515,25 +476,25 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
         assistantId: 'mina',
         assistantName: 'มีน่า (Mina)',
         taskListId: 'sleep-analysis',
-        taskId: `sleep-summary-${Date.now()}`,
+        taskId: `sleep-collection-${Date.now()}`,
         taskTitle,
         cleanTitle: taskTitle,
         scheduledTime: null,
         completedAtLabel: formatThaiShortDateTime(new Date()),
         success: true,
-        summary: summaryText,
+        summary: compiledText,
       });
     } catch (err) {
       const msg =
         err instanceof Error
           ? err.message
-          : 'เกิดข้อผิดพลาดระหว่างให้มีน่าสรุปภาพรวมข้อมูลการนอน';
+          : 'เกิดข้อผิดพลาดระหว่างรวบรวมข้อมูลการนอน';
       enqueueTaskDelivery({
         id: Date.now(),
         assistantId: 'mina',
         assistantName: 'มีน่า (Mina)',
         taskListId: 'sleep-analysis',
-        taskId: `sleep-summary-${Date.now()}`,
+        taskId: `sleep-collection-${Date.now()}`,
         taskTitle,
         cleanTitle: taskTitle,
         scheduledTime: null,
@@ -543,19 +504,12 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
       });
     } finally {
       runningSleepAnalysisRef.current = false;
-      handleUpdateCharacterActivity('mina', { busy: false, taskLabel: null });
-      setAssistantMood('idle');
-      void fetchCharacterStatuses();
     }
   }, [
     enqueueTaskDelivery,
-    fetchCharacterStatuses,
-    handleUpdateCharacterActivity,
     showMinaBubble,
     showToast,
     sleepLogs,
-    timeOfDay,
-    todayIsoDate,
   ]);
 
   const scanAndRunDueMinaTasks = useCallback(async () => {
