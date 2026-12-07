@@ -15,8 +15,7 @@ const COZY_GOOGLE_SCOPES = [
   "profile",
   "https://www.googleapis.com/auth/youtube.readonly",
   "https://www.googleapis.com/auth/tasks",
-  "https://www.googleapis.com/auth/drive.readonly",
-  "https://www.googleapis.com/auth/drive.file",
+  "https://www.googleapis.com/auth/drive",
   "https://www.googleapis.com/auth/gmail.readonly",
 ].join(" ");
 
