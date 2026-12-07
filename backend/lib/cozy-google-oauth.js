@@ -16,6 +16,7 @@ const COZY_GOOGLE_SCOPES = [
   "https://www.googleapis.com/auth/youtube.readonly",
   "https://www.googleapis.com/auth/tasks",
   "https://www.googleapis.com/auth/drive.readonly",
+  "https://www.googleapis.com/auth/drive.file",
   "https://www.googleapis.com/auth/gmail.readonly",
 ].join(" ");
 
@@ -242,6 +243,7 @@ function createCozyGoogleOAuthService({
           needsReauth: false,
           accessToken: cached.accessToken,
           expiresInSeconds: Math.max(60, Math.floor((cached.expiresAt - nowFn()) / 1000)),
+          scope: record.scope ?? null,
           email: record.email ?? null,
           displayName: record.displayName ?? null,
           photoURL: record.photoURL ?? null,
@@ -293,12 +295,22 @@ function createCozyGoogleOAuthService({
       };
     }
 
+    const grantedScope =
+      typeof data.scope === "string" && data.scope.trim() ? data.scope.trim() : record.scope ?? null;
+    if (grantedScope && grantedScope !== record.scope) {
+      await ref.set(
+        { scope: grantedScope, updatedAt: new Date(nowFn()).toISOString() },
+        { merge: true }
+      );
+    }
+
     writeCachedAccessToken(userId, data.access_token, data.expires_in);
     return {
       connected: true,
       needsReauth: false,
       accessToken: data.access_token,
       expiresInSeconds: Number(data.expires_in) || 3600,
+      scope: grantedScope,
       email: record.email ?? null,
       displayName: record.displayName ?? null,
       photoURL: record.photoURL ?? null,

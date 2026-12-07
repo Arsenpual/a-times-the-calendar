@@ -212,7 +212,12 @@ function setCachedToken(
   );
 }
 
-function setCachedDriveWriteToken(accessToken: string, uid: string, ownerUid: string | null): void {
+function setCachedDriveWriteToken(
+  accessToken: string,
+  uid: string,
+  ownerUid: string | null,
+  ttlMs = GOOGLE_ACCESS_TOKEN_TTL_MS
+): void {
   cachedDriveWriteToken = accessToken;
   cachedDriveWriteUid = uid;
   cachedDriveWriteOwnerUid = ownerUid;
@@ -220,7 +225,8 @@ function setCachedDriveWriteToken(accessToken: string, uid: string, ownerUid: st
     COZY_GOOGLE_DRIVE_WRITE_TOKEN_STORAGE_KEY,
     accessToken,
     uid,
-    ownerUid
+    ownerUid,
+    ttlMs
   );
 }
 
@@ -253,6 +259,7 @@ export const refreshYouTubeAccessToken = async (
         connected?: boolean;
         accessToken?: string | null;
         expiresInSeconds?: number;
+        scope?: string | null;
         email?: string | null;
         displayName?: string | null;
         photoURL?: string | null;
@@ -271,6 +278,15 @@ export const refreshYouTubeAccessToken = async (
       const cozyAuth = getCozyGoogleAuth();
       const user = cozyAuth?.currentUser ?? buildCozyUserFromPrimary(primaryUser, profile);
       setCachedToken(data.accessToken, user.uid, primaryUser.uid, ttlMs, profile);
+
+      const scopes = (data.scope || '').split(/\s+/).filter(Boolean);
+      if (
+        scopes.includes(DRIVE_WRITE_SCOPE) ||
+        scopes.includes('https://www.googleapis.com/auth/drive')
+      ) {
+        setCachedDriveWriteToken(data.accessToken, user.uid, primaryUser.uid, ttlMs);
+      }
+
       return { user, accessToken: data.accessToken };
     } catch {
       return null;
