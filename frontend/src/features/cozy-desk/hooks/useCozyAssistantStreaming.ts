@@ -29,6 +29,8 @@ export function useCozyAssistantStreaming(ctx: any) {
     setSuppressedUnreadBaseline,
     setSyncedTaskLists,
     setTasksSyncError,
+    tasksScopeMissing = false,
+    setTasksScopeMissing,
     setIsSyncingTasks,
     gameState,
     syncedTaskLists,
@@ -178,12 +180,16 @@ export function useCozyAssistantStreaming(ctx: any) {
       setTasksSyncError(null);
       try {
         const lists = await fetchAllTaskListsWithTasks(token);
+        setTasksScopeMissing?.(false);
         setSyncedTaskLists(lists);
         return lists;
       } catch (err) {
-        if (err instanceof GoogleTasksApiError && (err.status === 401 || err.status === 403)) {
+        if (err instanceof GoogleTasksApiError && err.status === 401) {
           handleYouTubeTokenExpired();
           setTasksSyncError('สิทธิ์ Google Tasks หมดอายุ กรุณาเข้าสู่ระบบใหม่');
+        } else if (err instanceof GoogleTasksApiError && err.status === 403) {
+          setTasksScopeMissing?.(true);
+          setTasksSyncError(err.message);
         } else {
           setTasksSyncError(
             err instanceof Error ? err.message : 'ดึงข้อมูล Google Tasks ไม่สำเร็จชั่วคราว'
@@ -194,14 +200,16 @@ export function useCozyAssistantStreaming(ctx: any) {
         setIsSyncingTasks(false);
       }
     },
-    [handleYouTubeTokenExpired, youtubeToken]
+    [handleYouTubeTokenExpired, setTasksScopeMissing, youtubeToken]
   );
 
   // Auto-sync Google Tasks whenever signed in, opening Mina's Workspace, or refocusing the window
   useEffect(() => {
-    if (!youtubeToken) {
-      setSyncedTaskLists(null);
-      setTasksSyncError(null);
+    if (!youtubeToken || tasksScopeMissing) {
+      if (!youtubeToken) {
+        setSyncedTaskLists(null);
+        setTasksSyncError(null);
+      }
       return;
     }
     if (gameState === 'WORKING' || !syncedTaskLists) {
@@ -221,7 +229,7 @@ export function useCozyAssistantStreaming(ctx: any) {
       window.removeEventListener('focus', handleWindowFocus);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [youtubeToken, gameState]);
+  }, [youtubeToken, gameState, tasksScopeMissing]);
 
   const handleToggleWorkspace = () => {
     if (gameState !== 'WORKING') return;
@@ -326,9 +334,13 @@ export function useCozyAssistantStreaming(ctx: any) {
             setTasksSyncError(null);
             tasksContext = serializeLists(listsWithTasks);
           } catch (err) {
-            if (err instanceof GoogleTasksApiError && (err.status === 401 || err.status === 403)) {
+            if (err instanceof GoogleTasksApiError && err.status === 401) {
               handleYouTubeTokenExpired();
               tasksContext = { status: 'auth_expired' };
+            } else if (err instanceof GoogleTasksApiError && err.status === 403) {
+              setTasksScopeMissing?.(true);
+              setTasksSyncError(err.message);
+              tasksContext = { status: 'unavailable', errorDetail: err.message };
             } else if (syncedTaskLists) {
               // Fall back to fresh in-session snapshot if live refresh transiently timed out
               tasksContext = serializeLists(syncedTaskLists);
@@ -629,8 +641,10 @@ export function useCozyAssistantStreaming(ctx: any) {
           'mina'
         );
       } catch (err) {
-        if (err instanceof GoogleTasksApiError && (err.status === 401 || err.status === 403)) {
+        if (err instanceof GoogleTasksApiError && err.status === 401) {
           handleYouTubeTokenExpired();
+        } else if (err instanceof GoogleTasksApiError && err.status === 403) {
+          setTasksScopeMissing?.(true);
         }
         const errorMessage =
           err instanceof Error

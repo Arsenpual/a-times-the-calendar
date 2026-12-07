@@ -191,6 +191,7 @@ export default function CozyDeskApp({
   // Live Gmail Roadside Mailbox notification state
   const [gmailUnreadTotal, setGmailUnreadTotal] = useState(0);
   const [gmailScopeMissing, setGmailScopeMissing] = useState(false);
+  const [tasksScopeMissing, setTasksScopeMissing] = useState(false);
   const [locallyReadMailIds, setLocallyReadMailIds] = useState<Set<string>>(() => new Set());
   const [locallyReadUnreadIds, setLocallyReadUnreadIds] = useState<Set<string>>(() => new Set());
   const [suppressedUnreadBaseline, setSuppressedUnreadBaseline] = useState<number | null>(null);
@@ -265,7 +266,7 @@ export default function CozyDeskApp({
     minaActionMenu, setMinaActionMenu, gameState, setGameState, playerSeat, setPlayerSeat, showMinaBubble, showToast,
     setZone, setAssistantMood, setMinaSummonCommand, setTimeOfDay, tipIndex, setTipIndex, setGmailFreshArrival,
     handleWaterPorchPlants, handleInteractClock, setCustomTvFeed, setActiveTvItem, setIsSigningInGoogle,
-    setGoogleAuthError, setGoogleUser, setYoutubeToken, setGmailScopeMissing, firebaseUser, setSyncedTaskLists,
+    setGoogleAuthError, setGoogleUser, setYoutubeToken, setGmailScopeMissing, setTasksScopeMissing, firebaseUser, setSyncedTaskLists,
     setTasksSyncError, setGmailUnreadTotal, setLocallyReadMailIds, setLocallyReadUnreadIds,
     setSuppressedUnreadBaseline, knownGmailUnreadIdsRef, hasPolledGmailOnceRef,
   });
@@ -319,6 +320,8 @@ export default function CozyDeskApp({
     googleUser,
     isScanningMinaTasksRef,
     setTasksSyncError,
+    tasksScopeMissing,
+    setTasksScopeMissing,
   });
 
   const {
@@ -358,6 +361,8 @@ export default function CozyDeskApp({
     setSuppressedUnreadBaseline,
     setSyncedTaskLists,
     setTasksSyncError,
+    tasksScopeMissing,
+    setTasksScopeMissing,
     setIsSyncingTasks,
     gameState,
     syncedTaskLists,
@@ -727,6 +732,8 @@ export default function CozyDeskApp({
         setIsMailboxOpen={setIsMailboxOpen}
         gmailScopeMissing={gmailScopeMissing}
         setGmailScopeMissing={setGmailScopeMissing}
+        tasksScopeMissing={tasksScopeMissing}
+        setTasksScopeMissing={setTasksScopeMissing}
         effectiveMailboxUnreadCount={effectiveMailboxUnreadCount}
         locallyReadMailIds={locallyReadMailIds}
         handleMarkMailRead={handleMarkMailRead}

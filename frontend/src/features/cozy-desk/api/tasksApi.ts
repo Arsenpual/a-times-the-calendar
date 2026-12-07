@@ -4,10 +4,38 @@ const TASKS_API_BASE = 'https://tasks.googleapis.com/tasks/v1';
 
 export class GoogleTasksApiError extends Error {
   public readonly status: number;
+  public readonly isScopeError: boolean;
+  public readonly reason?: string;
 
-  constructor(status: number, message: string) {
+  constructor(
+    status: number,
+    message: string,
+    options?: { isScopeError?: boolean; reason?: string }
+  ) {
     super(message);
+    this.name = 'GoogleTasksApiError';
     this.status = status;
+    this.isScopeError = options?.isScopeError ?? status === 403;
+    this.reason = options?.reason;
+  }
+}
+
+async function parseGoogleTasksErrorDetail(
+  res: Response
+): Promise<{ reason?: string; rawMessage?: string }> {
+  try {
+    const body = (await res.json()) as {
+      error?: {
+        message?: string;
+        status?: string;
+        errors?: Array<{ reason?: string; message?: string }>;
+      };
+    };
+    const reason = body?.error?.errors?.[0]?.reason || body?.error?.status;
+    const rawMessage = body?.error?.message || body?.error?.errors?.[0]?.message;
+    return { reason, rawMessage };
+  } catch {
+    return {};
   }
 }
 
@@ -30,18 +58,42 @@ async function tasksFetch<T>(
     if (res.status === 401) {
       throw new GoogleTasksApiError(
         401,
-        'เซสชัน Google หมดอายุ กรุณากด Sign in with Google ใหม่อีกครั้ง'
+        'เซสชัน Google หมดอายุ กรุณากด Sign in with Google ใหม่อีกครั้ง',
+        { isScopeError: false }
       );
     }
     if (res.status === 403) {
+      const { reason, rawMessage } = await parseGoogleTasksErrorDetail(res);
+      const lower = (rawMessage || '').toLowerCase();
+      if (
+        reason === 'accessNotConfigured' ||
+        lower.includes('has not been used in project') ||
+        lower.includes('api has not been enabled') ||
+        lower.includes('is disabled')
+      ) {
+        throw new GoogleTasksApiError(
+          403,
+          'ยังไม่ได้เปิดใช้งาน Google Tasks API ใน Google Cloud Project ของระบบ กรุณาเปิด Tasks API ใน Google Cloud Console ก่อนใช้งาน',
+          { isScopeError: false, reason }
+        );
+      }
+      if (reason === 'rateLimitExceeded' || reason === 'userRateLimitExceeded') {
+        throw new GoogleTasksApiError(
+          403,
+          'เรียกใช้งาน Google Tasks ถี่เกินขีดจำกัดชั่วคราว กรุณารอสักครู่แล้วกดลองใหม่',
+          { isScopeError: false, reason }
+        );
+      }
       throw new GoogleTasksApiError(
         403,
-        'ยังไม่มีสิทธิ์เข้าถึง Google Tasks กรุณากด Sign in with Google เพื่ออนุญาตสิทธิ์ Tasks ใหม่อีกครั้ง'
+        'ยังไม่มีสิทธิ์เข้าถึง Google Tasks กรุณากด Sign in with Google เพื่ออนุญาตสิทธิ์ Tasks ใหม่อีกครั้ง',
+        { isScopeError: true, reason }
       );
     }
     throw new GoogleTasksApiError(
       res.status,
-      `ไม่สามารถเชื่อมต่อ Google Tasks ได้ (${res.status})`
+      `ไม่สามารถเชื่อมต่อ Google Tasks ได้ (${res.status})`,
+      { isScopeError: false }
     );
   }
 

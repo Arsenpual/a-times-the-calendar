@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { soundEngine } from '../lib/sound';
 import {
   clearYouTubeAccessToken,
@@ -17,6 +17,7 @@ export function useCozyGoogleAuthActions(ctx: any) {
     setGoogleUser,
     setYoutubeToken,
     setGmailScopeMissing,
+    setTasksScopeMissing,
     setSyncedTaskLists,
     setTasksSyncError,
     setGmailUnreadTotal,
@@ -33,6 +34,7 @@ export function useCozyGoogleAuthActions(ctx: any) {
     setTasksSyncError(null);
     setGmailUnreadTotal(0);
     setGmailScopeMissing(false);
+    setTasksScopeMissing?.(false);
     setGmailFreshArrival(false);
     setLocallyReadMailIds(new Set());
     setLocallyReadUnreadIds(new Set());
@@ -51,8 +53,12 @@ export function useCozyGoogleAuthActions(ctx: any) {
     setMinaReadyReviewCount,
     setSuppressedUnreadBaseline,
     setSyncedTaskLists,
+    setTasksScopeMissing,
     setTasksSyncError,
   ]);
+
+  const isRefreshingTokenRef = useRef(false);
+  const lastTokenRefreshAtRef = useRef(0);
 
   const handleGoogleSignIn = async () => {
     setIsSigningInGoogle(true);
@@ -130,17 +136,33 @@ export function useCozyGoogleAuthActions(ctx: any) {
   };
 
   const handleYouTubeTokenExpired = useCallback(() => {
-    void refreshYouTubeAccessToken(true).then((refreshed) => {
-      if (refreshed) {
-        setGoogleUser(refreshed.user);
-        setYoutubeToken(refreshed.accessToken);
-        return;
-      }
+    if (isRefreshingTokenRef.current) return;
+    const now = Date.now();
+    // Prevent tight refresh loops if a freshly refreshed token still fails immediately
+    if (now - lastTokenRefreshAtRef.current < 15_000) {
       clearYouTubeAccessToken();
       setGoogleUser(null);
       setYoutubeToken(null);
       resetCozyGoogleAccountCaches();
-    });
+      return;
+    }
+    isRefreshingTokenRef.current = true;
+    lastTokenRefreshAtRef.current = now;
+    void refreshYouTubeAccessToken(true)
+      .then((refreshed) => {
+        if (refreshed) {
+          setGoogleUser(refreshed.user);
+          setYoutubeToken(refreshed.accessToken);
+          return;
+        }
+        clearYouTubeAccessToken();
+        setGoogleUser(null);
+        setYoutubeToken(null);
+        resetCozyGoogleAccountCaches();
+      })
+      .finally(() => {
+        isRefreshingTokenRef.current = false;
+      });
   }, [resetCozyGoogleAccountCaches, setGoogleUser, setYoutubeToken]);
 
   return {

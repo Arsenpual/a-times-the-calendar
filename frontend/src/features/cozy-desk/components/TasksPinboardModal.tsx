@@ -61,6 +61,8 @@ interface TasksPinboardModalProps {
   onGoogleSignIn: () => void;
   onGoogleSignOut: () => void;
   onTokenExpired: () => void;
+  tasksScopeMissing?: boolean;
+  onTasksScopeError?: () => void;
   onClose: () => void;
 }
 
@@ -89,6 +91,8 @@ export function TasksPinboardModal({
   onGoogleSignIn,
   onGoogleSignOut,
   onTokenExpired,
+  tasksScopeMissing = false,
+  onTasksScopeError,
   onClose,
 }: TasksPinboardModalProps) {
   const isAuthenticated = Boolean(googleUser && accessToken);
@@ -129,15 +133,17 @@ export function TasksPinboardModal({
   const handleApiError = useCallback(
     (err: unknown) => {
       if (err instanceof GoogleTasksApiError) {
-        if (err.status === 401 || err.status === 403) {
+        if (err.status === 401) {
           onTokenExpired();
+        } else if (err.status === 403) {
+          onTasksScopeError?.();
         }
         setApiError(err.message);
       } else {
         setApiError('ไม่สามารถเชื่อมต่อกับ Google Tasks ได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง');
       }
     },
-    [onTokenExpired]
+    [onTasksScopeError, onTokenExpired]
   );
 
   const loadListsAndTasks = useCallback(async () => {
@@ -532,10 +538,14 @@ export function TasksPinboardModal({
             <span>{authError || apiError}</span>
             <button
               type="button"
-              onClick={isAuthenticated ? () => void loadListsAndTasks() : onGoogleSignIn}
+              onClick={
+                isAuthenticated && !tasksScopeMissing
+                  ? () => void loadListsAndTasks()
+                  : onGoogleSignIn
+              }
               className="cursor-pointer rounded-md bg-[#8C2F1B] px-3 py-1 font-semibold text-white hover:bg-[#732515]"
             >
-              {isAuthenticated ? 'ลองโหลดใหม่' : 'Sign in with Google'}
+              {isAuthenticated && !tasksScopeMissing ? 'ลองโหลดใหม่' : 'Sign in with Google'}
             </button>
           </div>
         )}

@@ -68,6 +68,8 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
     setTasksBoardRefreshNonce,
     fetchCharacterStatuses,
     handleYouTubeTokenExpired,
+    tasksScopeMissing = false,
+    setTasksScopeMissing,
     setIsSleepLogOpen,
     handleUpdateCharacterActivity,
     googleUser,
@@ -508,6 +510,7 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
     if (
       !googleUser ||
       !youtubeToken ||
+      tasksScopeMissing ||
       gameState === 'TITLE_MENU' ||
       isScanningMinaTasksRef.current
     ) {
@@ -516,6 +519,7 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
     isScanningMinaTasksRef.current = true;
     try {
       const lists = await fetchAllTaskListsWithTasks(youtubeToken);
+      setTasksScopeMissing?.(false);
       setSyncedTaskLists(lists);
       setTasksSyncError(null);
       setMinaReadyReviewCount(countMinaReadyReviewTasks(lists));
@@ -543,8 +547,13 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
         await executeMinaScheduledTask(item.listId, item.task, { triggerSource: 'schedule' });
       }
     } catch (err) {
-      if (err instanceof GoogleTasksApiError && (err.status === 401 || err.status === 403)) {
-        handleYouTubeTokenExpired();
+      if (err instanceof GoogleTasksApiError) {
+        if (err.status === 401) {
+          handleYouTubeTokenExpired();
+        } else if (err.status === 403) {
+          setTasksScopeMissing?.(true);
+          setTasksSyncError(err.message);
+        }
       }
     } finally {
       isScanningMinaTasksRef.current = false;
@@ -555,12 +564,17 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
     gameState,
     googleUser,
     handleYouTubeTokenExpired,
+    setTasksScopeMissing,
+    setTasksSyncError,
+    tasksScopeMissing,
     youtubeToken,
   ]);
 
   useEffect(() => {
-    if (!googleUser || !youtubeToken || gameState === 'TITLE_MENU') {
-      setMinaReadyReviewCount(0);
+    if (!googleUser || !youtubeToken || tasksScopeMissing || gameState === 'TITLE_MENU') {
+      if (!googleUser || !youtubeToken || gameState === 'TITLE_MENU') {
+        setMinaReadyReviewCount(0);
+      }
       return;
     }
 

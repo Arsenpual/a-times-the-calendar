@@ -88,6 +88,8 @@ export interface CozyModalsLayerProps {
   setIsMailboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
   gmailScopeMissing: boolean;
   setGmailScopeMissing: React.Dispatch<React.SetStateAction<boolean>>;
+  tasksScopeMissing?: boolean;
+  setTasksScopeMissing?: React.Dispatch<React.SetStateAction<boolean>>;
   effectiveMailboxUnreadCount: number;
   locallyReadMailIds: Set<string>;
   handleMarkMailRead: (messageId: string, wasUnread: boolean) => void;
@@ -165,6 +167,8 @@ export function CozyModalsLayer({
   setIsMailboxOpen,
   gmailScopeMissing,
   setGmailScopeMissing,
+  tasksScopeMissing = false,
+  setTasksScopeMissing,
   effectiveMailboxUnreadCount,
   locallyReadMailIds,
   handleMarkMailRead,
@@ -251,6 +255,8 @@ export function CozyModalsLayer({
           onGoogleSignIn={() => void handleGoogleSignIn()}
           onGoogleSignOut={() => void handleGoogleSignOut()}
           onTokenExpired={handleYouTubeTokenExpired}
+          tasksScopeMissing={tasksScopeMissing}
+          onTasksScopeError={() => setTasksScopeMissing?.(true)}
           onClose={() => {
             soundEngine.playInteract();
             setIsPinboardOpen(false);
