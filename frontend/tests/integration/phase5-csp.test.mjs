@@ -40,6 +40,7 @@ assert.equal(scriptSrc.includes("'unsafe-eval'"), false, "production script-src 
 const connectSrc = directives.get("connect-src") || [];
 assert.ok(connectSrc.includes("'self'"));
 assert.ok(connectSrc.includes("https://times-the-calendar-backend.onrender.com"));
+assert.ok(connectSrc.includes("https://times-the-calendar-backend-us.onrender.com"));
 assert.ok(connectSrc.includes("https://*.googleapis.com"));
 assert.equal(
   connectSrc.some((v) => v.startsWith("http://localhost")),

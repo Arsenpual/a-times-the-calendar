@@ -7,6 +7,9 @@ const {
   connectionStatus: defaultConnectionStatus,
   disconnectCalendar: defaultDisconnectCalendar
 } = require("../lib/calendar-oauth.js");
+const {
+  storeRefreshToken: defaultStoreCozyRefreshToken
+} = require("../lib/cozy-google-oauth.js");
 
 function parseValidFrontendUrl(raw) {
   const value = String(raw || "").trim();
@@ -31,6 +34,7 @@ function createCalendarAuthHandlers({
   consumeVerifiedState = defaultConsumeVerifiedState,
   exchangeCode = defaultExchangeCode,
   storeRefreshToken = defaultStoreRefreshToken,
+  storeCozyRefreshToken = defaultStoreCozyRefreshToken,
   connectionStatus = defaultConnectionStatus,
   disconnectCalendar = defaultDisconnectCalendar,
   env = process.env
@@ -63,22 +67,30 @@ function createCalendarAuthHandlers({
       console.error("[calendar-oauth] callback ล้มเหลว: ไม่พบหรือค่า FRONTEND_URL ไม่ถูกต้อง");
       return res.status(503).json({ error: "ระบบยังไม่ได้ตั้งค่า FRONTEND_URL สำหรับรับผล OAuth" });
     }
-    const redirectWithStatus = (connected) => {
+    const redirectWithStatus = (connected, isCozy = false) => {
       const target = new URL(baseUrl.toString());
-      target.searchParams.set("calendar-connected", connected ? "1" : "0");
+      target.searchParams.set(isCozy ? "cozy-google-connected" : "calendar-connected", connected ? "1" : "0");
       return res.redirect(target.toString());
     };
+    let isCozy = false;
     try {
       if (req.query.error) throw new Error(`Google OAuth ถูกยกเลิก: ${sanitizeLogToken(req.query.error)}`);
-      const { uid } = await consumeVerifiedState(req.query.state);
+      const verifiedState = await consumeVerifiedState(req.query.state);
+      const { uid, purpose } = verifiedState;
+      isCozy = purpose === "cozy";
       if (!req.query.code || typeof req.query.code !== "string") {
         throw new Error("Google OAuth ไม่ได้ส่ง authorization code");
       }
-      await storeRefreshToken(uid, await exchangeCode(req.query.code));
-      return redirectWithStatus(true);
+      const tokenResponse = await exchangeCode(req.query.code);
+      if (isCozy) {
+        await storeCozyRefreshToken(uid, tokenResponse);
+      } else {
+        await storeRefreshToken(uid, tokenResponse);
+      }
+      return redirectWithStatus(true, isCozy);
     } catch (error) {
       console.error("[calendar-oauth] callback ล้มเหลว:", sanitizeLogToken(error.message, 240));
-      return redirectWithStatus(false);
+      return redirectWithStatus(false, isCozy);
     }
   }
 

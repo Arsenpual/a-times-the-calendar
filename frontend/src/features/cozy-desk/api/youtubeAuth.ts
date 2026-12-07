@@ -14,6 +14,7 @@ import {
   registerSignOutCleanup,
   revokeGoogleAccessTokenBestEffort,
 } from '../../../shared/lib/session-cleanup.js';
+import { cozyApiFetch } from './cozyApi';
 
 export const SCOPES = [
   'https://www.googleapis.com/auth/youtube.readonly',
@@ -36,6 +37,9 @@ interface PersistedGoogleToken {
   uid: string;
   ownerUid: string | null;
   expiresAt: number;
+  email?: string | null;
+  displayName?: string | null;
+  photoURL?: string | null;
 }
 
 let cachedCozyAuth: Auth | null = null;
@@ -109,9 +113,11 @@ function writePersistedTokenForKey(
   storageKey: string,
   accessToken: string,
   uid: string,
-  ownerUid: string | null
+  ownerUid: string | null,
+  ttlMs = GOOGLE_ACCESS_TOKEN_TTL_MS,
+  profile?: { email?: string | null; displayName?: string | null; photoURL?: string | null }
 ): number {
-  const expiresAt = Date.now() + GOOGLE_ACCESS_TOKEN_TTL_MS;
+  const expiresAt = Date.now() + Math.max(60_000, ttlMs);
   clearLegacyLocalStorageToken(storageKey);
   if (typeof window !== 'undefined') {
     try {
@@ -120,6 +126,9 @@ function writePersistedTokenForKey(
         uid,
         ownerUid,
         expiresAt,
+        ...(profile?.email ? { email: profile.email } : {}),
+        ...(profile?.displayName ? { displayName: profile.displayName } : {}),
+        ...(profile?.photoURL ? { photoURL: profile.photoURL } : {}),
       };
       window.sessionStorage.setItem(storageKey, JSON.stringify(payload));
     } catch {
@@ -162,15 +171,44 @@ let cachedDriveWriteUid: string | null = null;
 let cachedDriveWriteOwnerUid: string | null = null;
 let cachedDriveWriteExpiresAt: number | null = null;
 
-function setCachedToken(accessToken: string, uid: string, ownerUid: string | null): void {
+let cachedServerProfile: {
+  email?: string | null;
+  displayName?: string | null;
+  photoURL?: string | null;
+} | null = null;
+let inFlightServerTokenPromise: Promise<{ user: User; accessToken: string } | null> | null = null;
+
+function buildCozyUserFromPrimary(
+  primaryUser: User,
+  profile?: { email?: string | null; displayName?: string | null; photoURL?: string | null } | null
+): User {
+  return {
+    ...primaryUser,
+    uid: primaryUser.uid,
+    email: profile?.email ?? primaryUser.email ?? null,
+    displayName: profile?.displayName ?? primaryUser.displayName ?? null,
+    photoURL: profile?.photoURL ?? primaryUser.photoURL ?? null,
+  } as User;
+}
+
+function setCachedToken(
+  accessToken: string,
+  uid: string,
+  ownerUid: string | null,
+  ttlMs = GOOGLE_ACCESS_TOKEN_TTL_MS,
+  profile?: { email?: string | null; displayName?: string | null; photoURL?: string | null } | null
+): void {
   cachedAccessToken = accessToken;
   cachedTokenUid = uid;
   cachedTokenOwnerUid = ownerUid;
+  if (profile) cachedServerProfile = profile;
   cachedTokenExpiresAt = writePersistedTokenForKey(
     COZY_GOOGLE_TOKEN_STORAGE_KEY,
     accessToken,
     uid,
-    ownerUid
+    ownerUid,
+    ttlMs,
+    profile ?? undefined
   );
 }
 
@@ -194,13 +232,81 @@ export const getCurrentCozyGoogleUser = (expectedOwnerUid?: string | null): User
   return token ? cozyUser : null;
 };
 
+export const refreshYouTubeAccessToken = async (
+  forceRefresh = false
+): Promise<{ user: User; accessToken: string } | null> => {
+  const primaryUser = primaryAuth.currentUser as User | null;
+  if (!primaryUser) return null;
+
+  if (!forceRefresh && inFlightServerTokenPromise) {
+    return inFlightServerTokenPromise;
+  }
+
+  const run = (async () => {
+    try {
+      const res = await cozyApiFetch(
+        `/api/cozy-desk/google-auth/access-token${forceRefresh ? '?refresh=1' : ''}`,
+        { cache: 'no-store' }
+      );
+      if (!res.ok) return null;
+      const data = (await res.json()) as {
+        connected?: boolean;
+        accessToken?: string | null;
+        expiresInSeconds?: number;
+        email?: string | null;
+        displayName?: string | null;
+        photoURL?: string | null;
+      };
+      if (!data.connected || !data.accessToken) return null;
+
+      const profile = {
+        email: data.email ?? null,
+        displayName: data.displayName ?? null,
+        photoURL: data.photoURL ?? null,
+      };
+      const ttlMs =
+        typeof data.expiresInSeconds === 'number' && data.expiresInSeconds > 120
+          ? (data.expiresInSeconds - 60) * 1000
+          : GOOGLE_ACCESS_TOKEN_TTL_MS;
+      const cozyAuth = getCozyGoogleAuth();
+      const user = cozyAuth?.currentUser ?? buildCozyUserFromPrimary(primaryUser, profile);
+      setCachedToken(data.accessToken, user.uid, primaryUser.uid, ttlMs, profile);
+      return { user, accessToken: data.accessToken };
+    } catch {
+      return null;
+    } finally {
+      if (!forceRefresh) {
+        inFlightServerTokenPromise = null;
+      }
+    }
+  })();
+
+  if (!forceRefresh) {
+    inFlightServerTokenPromise = run;
+  }
+  return run;
+};
+
 export const initYouTubeAuth = (
   onAuthSuccess?: (user: User, token: string) => void,
   onAuthFailure?: () => void
 ) => {
+  if (typeof window !== 'undefined') {
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('cozy-google-connected')) {
+        url.searchParams.delete('cozy-google-connected');
+        window.history.replaceState({}, '', url.toString());
+      }
+    } catch {
+      // Ignore URL cleanup errors
+    }
+  }
+
   const cozyAuth = getCozyGoogleAuth();
   let currentPrimaryUser: User | null = (primaryAuth.currentUser as User | null) ?? null;
   let currentCozyUser: User | null = cozyAuth?.currentUser ?? null;
+  let disposed = false;
 
   const syncAuthState = () => {
     if (!currentPrimaryUser) {
@@ -212,23 +318,47 @@ export const initYouTubeAuth = (
       return;
     }
 
-    if (currentCozyUser) {
-      const token = getYouTubeAccessToken(currentCozyUser.uid, currentPrimaryUser.uid);
+    const activeUser = currentCozyUser;
+    if (activeUser) {
+      const token = getYouTubeAccessToken(activeUser.uid, currentPrimaryUser.uid);
       if (token) {
-        onAuthSuccess?.(currentCozyUser, token);
-      } else if (!isSigningIn) {
-        cachedAccessToken = null;
-        cachedTokenUid = null;
-        cachedTokenOwnerUid = null;
-        cachedTokenExpiresAt = null;
-        onAuthFailure?.();
+        onAuthSuccess?.(activeUser, token);
+        return;
       }
+    }
+
+    const primaryToken = getYouTubeAccessToken(currentPrimaryUser.uid, currentPrimaryUser.uid);
+    if (primaryToken) {
+      const persisted = readPersistedTokenForKey(
+        COZY_GOOGLE_TOKEN_STORAGE_KEY,
+        currentPrimaryUser.uid,
+        currentPrimaryUser.uid
+      );
+      const user = buildCozyUserFromPrimary(
+        currentPrimaryUser,
+        cachedServerProfile ?? {
+          email: persisted?.email ?? null,
+          displayName: persisted?.displayName ?? null,
+          photoURL: persisted?.photoURL ?? null,
+        }
+      );
+      onAuthSuccess?.(user, primaryToken);
       return;
     }
 
     if (!isSigningIn) {
-      clearYouTubeAccessToken();
-      onAuthFailure?.();
+      void refreshYouTubeAccessToken(false).then((refreshed) => {
+        if (disposed) return;
+        if (refreshed) {
+          onAuthSuccess?.(refreshed.user, refreshed.accessToken);
+        } else {
+          cachedAccessToken = null;
+          cachedTokenUid = null;
+          cachedTokenOwnerUid = null;
+          cachedTokenExpiresAt = null;
+          onAuthFailure?.();
+        }
+      });
     }
   };
 
@@ -254,6 +384,7 @@ export const initYouTubeAuth = (
     : () => {};
 
   return () => {
+    disposed = true;
     unsubscribePrimary();
     unsubscribeCozy();
   };
@@ -263,6 +394,33 @@ export const signInWithGoogleForYouTube = async (): Promise<{
   user: User;
   accessToken: string;
 }> => {
+  // Prefer persistent server-side OAuth refresh token when backend OAuth Client is configured
+  if (primaryAuth.currentUser && typeof window !== 'undefined') {
+    try {
+      const statusRes = await cozyApiFetch('/api/cozy-desk/google-auth/status', {
+        cache: 'no-store',
+      });
+      if (statusRes.ok) {
+        const status = (await statusRes.json()) as { configured?: boolean };
+        if (status.configured) {
+          const authUrlRes = await cozyApiFetch('/api/cozy-desk/google-auth/authorization-url', {
+            method: 'POST',
+          });
+          if (authUrlRes.ok) {
+            const data = (await authUrlRes.json()) as { authorizationUrl?: string };
+            if (data.authorizationUrl) {
+              isSigningIn = true;
+              window.location.assign(data.authorizationUrl);
+              return new Promise(() => {});
+            }
+          }
+        }
+      }
+    } catch {
+      // Fall back to Firebase popup sign-in when server OAuth is unavailable
+    }
+  }
+
   const cozyAuth = getCozyGoogleAuth();
   if (!cozyAuth) {
     throw new Error('ระบบยังไม่ได้ตั้งค่า Firebase Auth สำหรับเชื่อมต่อบัญชี Google ในโหมดนี้');
@@ -452,6 +610,9 @@ export const signOutGoogle = async (): Promise<void> => {
 
   await Promise.allSettled([
     cozyAuth ? firebaseSignOut(cozyAuth) : Promise.resolve(),
+    primaryAuth.currentUser
+      ? cozyApiFetch('/api/cozy-desk/google-auth/connection', { method: 'DELETE' }).catch(() => {})
+      : Promise.resolve(),
     revokeGoogleAccessTokenBestEffort(tokenToRevoke, { timeoutMs: REVOKE_TIMEOUT_MS }),
     driveWriteTokenToRevoke && driveWriteTokenToRevoke !== tokenToRevoke
       ? revokeGoogleAccessTokenBestEffort(driveWriteTokenToRevoke, {

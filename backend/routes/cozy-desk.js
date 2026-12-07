@@ -87,6 +87,7 @@ function createCozyDeskRouter({
   generateContent,
   generateContentStream,
   sleepLogsCol = (...args) => require("../lib/firestore-db.js").cozySleepLogsCol(...args),
+  cozyGoogleOAuth = require("../lib/cozy-google-oauth.js"),
   claimGlobalAiUsage,
   matchKnowledge = matchTimesQuestion,
   env = process.env,
@@ -1626,6 +1627,63 @@ function createCozyDeskRouter({
       res.status(classified.status).json({ error: classified.message, code: classified.code, detail });
     } finally {
       endCharacterTask(req.userId, assistantId);
+    }
+  });
+
+  router.get("/google-auth/status", async (req, res) => {
+    try {
+      const status = await cozyGoogleOAuth.connectionStatus(req.userId);
+      res.json(status);
+    } catch (err) {
+      console.error("[cozy-desk] Failed to get Google auth status:", err);
+      res.json({ configured: false, connected: false, needsReauth: false });
+    }
+  });
+
+  router.post("/google-auth/authorization-url", async (req, res) => {
+    try {
+      if (!cozyGoogleOAuth.isConfigured()) {
+        return res.status(503).json({
+          error: "ระบบยังไม่ได้ตั้งค่า Google OAuth Client สำหรับเชื่อมต่อถาวร",
+          configured: false,
+        });
+      }
+      const authorizationUrl = await cozyGoogleOAuth.createAuthorizationUrl(req.userId, {
+        loginHint: req.userEmail || "",
+      });
+      res.json({ authorizationUrl });
+    } catch (err) {
+      console.error("[cozy-desk] Failed to create Cozy Google OAuth URL:", err);
+      res.status(500).json({ error: "ไม่สามารถสร้างลิงก์เชื่อมต่อบัญชี Google ได้" });
+    }
+  });
+
+  router.get("/google-auth/access-token", async (req, res) => {
+    try {
+      if (!cozyGoogleOAuth.isConfigured()) {
+        return res.json({ configured: false, connected: false, accessToken: null });
+      }
+      const bypassCache = req.query.refresh === "1";
+      const result = await cozyGoogleOAuth.getFreshAccessTokenResult(req.userId, { bypassCache });
+      res.json({ configured: true, ...result });
+    } catch (err) {
+      console.error("[cozy-desk] Failed to refresh Cozy Google access token:", err);
+      res.status(500).json({
+        configured: cozyGoogleOAuth.isConfigured(),
+        connected: false,
+        needsReauth: false,
+        accessToken: null,
+      });
+    }
+  });
+
+  router.delete("/google-auth/connection", async (req, res) => {
+    try {
+      const result = await cozyGoogleOAuth.disconnectCozyGoogle(req.userId);
+      res.json(result);
+    } catch (err) {
+      console.error("[cozy-desk] Failed to disconnect Cozy Google OAuth:", err);
+      res.status(500).json({ error: "ไม่สามารถตัดการเชื่อมต่อบัญชี Google ได้" });
     }
   });
 

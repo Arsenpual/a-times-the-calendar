@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { soundEngine } from '../lib/sound';
 import {
   clearYouTubeAccessToken,
+  refreshYouTubeAccessToken,
   requestGoogleDriveWriteAccess,
   signInWithGoogleForYouTube,
   signOutGoogle,
@@ -129,10 +130,17 @@ export function useCozyGoogleAuthActions(ctx: any) {
   };
 
   const handleYouTubeTokenExpired = useCallback(() => {
-    clearYouTubeAccessToken();
-    setGoogleUser(null);
-    setYoutubeToken(null);
-    resetCozyGoogleAccountCaches();
+    void refreshYouTubeAccessToken(true).then((refreshed) => {
+      if (refreshed) {
+        setGoogleUser(refreshed.user);
+        setYoutubeToken(refreshed.accessToken);
+        return;
+      }
+      clearYouTubeAccessToken();
+      setGoogleUser(null);
+      setYoutubeToken(null);
+      resetCozyGoogleAccountCaches();
+    });
   }, [resetCozyGoogleAccountCaches, setGoogleUser, setYoutubeToken]);
 
   return {
