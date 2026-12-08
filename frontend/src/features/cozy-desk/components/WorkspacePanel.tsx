@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import '../styles/mina-drawer.css';
+import '../styles/mina-drawer-overlays.css';
 import type {
   AssistantMood,
   ChatMessage,
