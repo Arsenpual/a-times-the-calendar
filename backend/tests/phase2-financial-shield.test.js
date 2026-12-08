@@ -55,12 +55,10 @@ test("Phase 2 / SEC-02: /characters/quota-config is blocked on public hosts and 
       assert.equal(resetRes.status, 403);
       assert.equal((await resetRes.json()).code, "LOCAL_DEV_ONLY");
 
-      // Non-developer on public host is blocked from all 4 Cozy Desk AI routes
+      // Non-developer on public host is blocked from Sleep AI routes (DEVELOPER_ONLY)
       for (const [path, body] of [
         ["/sleep/extract", { imageBase64: "A".repeat(200), mimeType: "image/jpeg" }],
         ["/sleep/analyze", { targetRecord: { date: "2026-12-01" } }],
-        ["/assistant/chat", { messages: [{ role: "user", content: "hello" }] }],
-        ["/assistant/execute-task", { assistantId: "mina", title: "work" }],
       ]) {
         const res = await fetch(`${baseUrl}/api/cozy-desk${path}`, {
           method: "POST",
@@ -69,6 +67,23 @@ test("Phase 2 / SEC-02: /characters/quota-config is blocked on public hosts and 
         });
         assert.equal(res.status, 403, `expected 403 on ${path}`);
         assert.equal((await res.json()).code, "DEVELOPER_ONLY");
+      }
+
+      // Mina AI routes are strictly localhost-only on public hosts (even for developer UIDs)
+      const publicDevHeaders = { ...publicHeaders, "x-test-user": "dev-uid" };
+      for (const headers of [publicHeaders, publicDevHeaders]) {
+        for (const [path, body] of [
+          ["/assistant/chat", { messages: [{ role: "user", content: "hello" }] }],
+          ["/assistant/execute-task", { assistantId: "mina", title: "work" }],
+        ]) {
+          const res = await fetch(`${baseUrl}/api/cozy-desk${path}`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify(body),
+          });
+          assert.equal(res.status, 403, `expected 403 MINA_LOCALHOST_ONLY on ${path}`);
+          assert.equal((await res.json()).code, "MINA_LOCALHOST_ONLY");
+        }
       }
       assert.equal(geminiCalls, 0);
     }

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { ASSETS, type GoogleTask } from '../types/game';
 import { parseMinaTaskMeta } from '../lib/minaTaskScheduler';
+import { isMinaLocalhostAllowed, MINA_LOCALHOST_ONLY_MESSAGE } from '../lib/minaAvailability';
 
 export const MINA_TASK_TEMPLATES: Array<{
   label: string;
@@ -415,13 +416,15 @@ export function TasksPinboardCardsArea({
                                   <button
                                     type="button"
                                     onClick={() => void onRunMinaTaskNow(selectedListId, task)}
-                                    disabled={isMutating || isMinaRunning}
+                                    disabled={isMutating || isMinaRunning || !isMinaLocalhostAllowed()}
                                     title={
-                                      isFailed
-                                        ? `ลองให้ ${meta.assistantName} ทำงานนี้อีกครั้งแล้วส่งในแชท`
-                                        : isWaitingReview
-                                          ? `ให้ ${meta.assistantName} ทำใหม่แล้วเดินมาส่งในแชทอีกครั้ง`
-                                          : `ไม่ต้องรอถึงเวลา — สั่งให้ ${meta.assistantName} ทำทันทีแล้วมาส่งในแชท`
+                                      !isMinaLocalhostAllowed()
+                                        ? MINA_LOCALHOST_ONLY_MESSAGE
+                                        : isFailed
+                                          ? `ลองให้ ${meta.assistantName} ทำงานนี้อีกครั้งแล้วส่งในแชท`
+                                          : isWaitingReview
+                                            ? `ให้ ${meta.assistantName} ทำใหม่แล้วเดินมาส่งในแชทอีกครั้ง`
+                                            : `ไม่ต้องรอถึงเวลา — สั่งให้ ${meta.assistantName} ทำทันทีแล้วมาส่งในแชท`
                                     }
                                     className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
                                       isFailed

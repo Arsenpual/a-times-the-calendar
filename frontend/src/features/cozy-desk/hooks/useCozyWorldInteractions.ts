@@ -14,6 +14,7 @@ import type {
 } from '../types/game';
 import { soundEngine } from '../lib/sound';
 import { BOOKSHELF_TIPS } from '../lib/cozyDeskDefaults';
+import { isMinaLocalhostAllowed, MINA_LOCALHOST_ONLY_MESSAGE } from '../lib/minaAvailability';
 import { useCozyGoogleAuthActions } from './useCozyGoogleAuthActions';
 
 
@@ -194,9 +195,18 @@ export function useCozyWorldInteractions(ctx: any) {
     [showMinaBubble]
   );
 
-  const handleRequestMinaMenu = useCallback((anchor: MinaActionMenuAnchor) => {
-    setMinaActionMenu(anchor);
-  }, []);
+  const handleRequestMinaMenu = useCallback(
+    (anchor: MinaActionMenuAnchor) => {
+      if (!isMinaLocalhostAllowed()) {
+        soundEngine.playInteract();
+        showMinaBubble(MINA_LOCALHOST_ONLY_MESSAGE, 4200);
+        showToast(MINA_LOCALHOST_ONLY_MESSAGE, 'mina');
+        return;
+      }
+      setMinaActionMenu(anchor);
+    },
+    [showMinaBubble, showToast]
+  );
 
   const handleDismissMinaMenu = useCallback(() => {
     setMinaActionMenu(null);
@@ -204,6 +214,12 @@ export function useCozyWorldInteractions(ctx: any) {
 
   const handleSelectMinaSummonMode = useCallback(
     (mode: MinaSummonMode) => {
+      if (!isMinaLocalhostAllowed()) {
+        setMinaActionMenu(null);
+        showMinaBubble(MINA_LOCALHOST_ONLY_MESSAGE, 4200);
+        showToast(MINA_LOCALHOST_ONLY_MESSAGE, 'mina');
+        return;
+      }
       setMinaActionMenu(null);
       setPlayerSeat(null);
       soundEngine.playEnterOffice();
@@ -251,6 +267,12 @@ export function useCozyWorldInteractions(ctx: any) {
       setMinaActionMenu(null);
 
       if (id === 'mina_desk') {
+        if (!isMinaLocalhostAllowed()) {
+          soundEngine.playInteract();
+          showMinaBubble(MINA_LOCALHOST_ONLY_MESSAGE, 4200);
+          showToast(MINA_LOCALHOST_ONLY_MESSAGE, 'mina');
+          return;
+        }
         soundEngine.playEnterOffice();
         setPlayerSeat(null);
         setGameState('WORKING');

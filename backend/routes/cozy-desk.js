@@ -102,13 +102,25 @@ function createCozyDeskRouter({
     return clean === "127.0.0.1" || clean === "::1" || clean === "::ffff:127.0.0.1";
   };
 
-  const isLocalhostHost = (rawHost) => {
-    const host = String(rawHost || "")
+  const AI_STUDIO_HOST_RE = /^ais-(?:dev|pre)-([a-z0-9-]+\.[a-z0-9-]+\.run\.app)$/i;
+  const AI_STUDIO_SERVICE_RE = /^ais-(?:dev|pre)-[a-z0-9-]+$/i;
+
+  const normalizeHost = (rawHost) =>
+    String(rawHost || "")
       .trim()
       .toLowerCase()
       .replace(/^\[([^\]]+)\](:\d+)?$/, "$1")
       .split(":")[0];
+
+  const isLocalhostHost = (rawHost) => {
+    const host = normalizeHost(rawHost);
     return host === "localhost" || host === "127.0.0.1" || host === "::1";
+  };
+
+  const getAiStudioHostSuffix = (rawHost) => {
+    const host = normalizeHost(rawHost);
+    const match = host.match(AI_STUDIO_HOST_RE);
+    return match ? match[1] : null;
   };
 
   const isLocalDevRequest = (req) => {
@@ -124,11 +136,48 @@ function createCozyDeskRouter({
     return isLoopbackAddress(remoteIp);
   };
 
+  const isAiStudioPreviewRequest = (req) => {
+    if (env.RENDER || env.FIREBASE_CONFIG) return false;
+    const serviceName = String(env.K_SERVICE || "").trim().toLowerCase();
+    let appUrlHost = "";
+    try {
+      appUrlHost = env.APP_URL ? new URL(env.APP_URL).hostname.toLowerCase() : "";
+    } catch {
+      appUrlHost = "";
+    }
+    const appUrlSuffix = getAiStudioHostSuffix(appUrlHost);
+    const isAiStudioRuntime = AI_STUDIO_SERVICE_RE.test(serviceName) || Boolean(appUrlSuffix);
+    if (!isAiStudioRuntime) return false;
+
+    const rawHost = req.headers?.["x-forwarded-host"] || req.hostname || req.headers?.host || "";
+    if (isLocalhostHost(rawHost)) return true;
+    const reqSuffix = getAiStudioHostSuffix(rawHost);
+    if (!reqSuffix) return false;
+    if (appUrlSuffix && reqSuffix !== appUrlSuffix) return false;
+    return true;
+  };
+
+  const isMinaAllowedRequest = (req) => isLocalDevRequest(req) || isAiStudioPreviewRequest(req);
+
   const requireLocalDevOnly = (req, res, next) => {
     if (isLocalDevRequest(req)) return next();
     return res.status(403).json({
       code: "LOCAL_DEV_ONLY",
       error: "ฟีเจอร์ตั้งค่าโควต้าเปิดให้ใช้งานเฉพาะนักพัฒนาบน localhost เท่านั้นครับ",
+    });
+  };
+
+  const requireMinaLocalhostOnly = (req, res, next) => {
+    if (!enabledGlobally(env)) {
+      return res.status(503).json({
+        code: "AI_GLOBALLY_DISABLED",
+        error: "ผู้ช่วย AI ถูกปิดใช้งานชั่วคราวโดยผู้ดูแลระบบ",
+      });
+    }
+    if (isMinaAllowedRequest(req)) return next();
+    return res.status(403).json({
+      code: "MINA_LOCALHOST_ONLY",
+      error: "ผู้ช่วย AI มีน่าเปิดให้ใช้งานเฉพาะบน localhost และสภาพแวดล้อมทดสอบนี้เท่านั้นครับ",
     });
   };
 
@@ -956,6 +1005,7 @@ function createCozyDeskRouter({
   router.get("/characters/status", (req, res) => {
     res.json({
       ok: true,
+      minaAvailable: isMinaAllowedRequest(req),
       characters: buildCharacterStatusMap(req.userId, env),
       updatedAt: Date.now(),
     });
@@ -1034,7 +1084,7 @@ function createCozyDeskRouter({
     }
   });
 
-  router.post("/assistant/chat", cozyAiLimiter, async (req, res, next) => {
+  router.post("/assistant/chat", requireMinaLocalhostOnly, cozyAiLimiter, async (req, res) => {
     const body = req.body ?? {};
     const mode = body.mode === "brainstorm" || body.mode === "draft" ? body.mode : "qa";
     const timeOfDay = body.timeOfDay === "morning" || body.timeOfDay === "evening" ? body.timeOfDay : "afternoon";
@@ -1051,7 +1101,7 @@ function createCozyDeskRouter({
     const latestPrompt = sanitizedMessages[sanitizedMessages.length - 1].parts[0].text;
 
     // Shared MR.Zettascale keyword detection: answer T.i.M.E.S. product questions
-    // deterministically before enforcing Gemini access/quota or calling Gemini.
+    // deterministically before enforcing Gemini quota or calling Gemini.
     const knowledgeMatch = matchMinaProductKnowledge(latestPrompt, matchKnowledge);
     if (knowledgeMatch) {
       res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
@@ -1069,17 +1119,6 @@ function createCozyDeskRouter({
       res.write(`data: ${JSON.stringify({ type: "usage", tokensUsed: 0 })}\n\n`);
       res.write(`data: ${JSON.stringify({ type: "done" })}\n\n`);
       return res.end();
-    }
-
-    try {
-      const granted = await new Promise((resolve, reject) => {
-        Promise.resolve(
-          requireCozyAiAccess(req, res, (err) => (err ? reject(err) : resolve(true)))
-        ).then(() => resolve(false), reject);
-      });
-      if (!granted || res.headersSent) return;
-    } catch (err) {
-      return next(err);
     }
 
     const allowance = checkCharacterAllowance(req.userId, "mina", env);
@@ -1162,7 +1201,7 @@ function createCozyDeskRouter({
     return next();
   };
 
-  router.post("/assistant/execute-task", rejectUnsupportedTaskAssistants, requireCozyAiAccess, cozyAiLimiter, async (req, res) => {
+  router.post("/assistant/execute-task", rejectUnsupportedTaskAssistants, requireMinaLocalhostOnly, cozyAiLimiter, async (req, res) => {
     const body = req.body ?? {};
     const assistantId = "mina";
     const rawTitle = typeof body.title === "string" ? body.title.trim().slice(0, 200) : "";

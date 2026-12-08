@@ -8,6 +8,7 @@ import { cozyApiFetch } from '../api/cozyApi';
 import { applyMinaKnowledgeMeta, executeMinaGeneralQuestion } from '../api/productKnowledgeApi';
 import { executeMinaActivityCreation, executeMinaDailySummary } from '../lib/minaActivityCreator';
 import { summarizeMinaTask } from '../lib/cozyDeskDefaults';
+import { isMinaLocalhostAllowed, MINA_LOCALHOST_ONLY_MESSAGE } from '../lib/minaAvailability';
 
 export function useCozyAssistantStreaming(ctx: any) {
   const {
@@ -246,6 +247,7 @@ export function useCozyAssistantStreaming(ctx: any) {
 
   const streamAssistantResponse = useCallback(
     async (historyToSend: ChatMessage[], mode: WorkMode) => {
+      if (!isMinaLocalhostAllowed()) { setApiError(MINA_LOCALHOST_ONLY_MESSAGE); return; }
       abortControllerRef.current?.abort();
       const controller = new AbortController();
       abortControllerRef.current = controller;
@@ -709,7 +711,14 @@ export function useCozyAssistantStreaming(ctx: any) {
       setMessages, setIsStreaming, setApiError, setAssistantMood, showMinaBubble,
     });
 
+  const guardMinaLocalhost = () => {
+    if (isMinaLocalhostAllowed()) return true;
+    setApiError(MINA_LOCALHOST_ONLY_MESSAGE);
+    return false;
+  };
+
   const handleSendMessage = (text: string) => {
+    if (!guardMinaLocalhost()) return;
     soundEngine.playMessageSent();
     const userMsg: ChatMessage = { id: `user-${Date.now()}`, role: 'user', content: text, mode: workMode, createdAt: Date.now() };
     const nextHistory = [...messages, userMsg];
@@ -719,7 +728,7 @@ export function useCozyAssistantStreaming(ctx: any) {
   };
 
   const handleSendActivityShortcut = (text: string) => {
-    if (!cozyActivityAssistantBridge || isStreaming) return;
+    if (!guardMinaLocalhost() || !cozyActivityAssistantBridge || isStreaming) return;
     soundEngine.playMessageSent();
     const userMsg: ChatMessage = { id: `user-${Date.now()}`, role: 'user', content: text, mode: 'activity', createdAt: Date.now() };
     const nextHistory = [...messages, userMsg];
@@ -728,16 +737,17 @@ export function useCozyAssistantStreaming(ctx: any) {
   };
 
   const handleRunDailySummary = () => {
-    if (!cozyActivityAssistantBridge || isStreaming) return;
+    if (!guardMinaLocalhost() || !cozyActivityAssistantBridge || isStreaming) return;
     void executeMinaDailySummary({ bridge: cozyActivityAssistantBridge, setMessages, setIsStreaming, setApiError, setAssistantMood, showMinaBubble });
   };
 
   const handleSendGeneralQuestion = (question: string) => {
+    if (!guardMinaLocalhost()) return;
     void executeMinaGeneralQuestion({ question, workMode, isStreaming, abortControllerRef, setMessages, setIsStreaming, setApiError, setAssistantMood, showMinaBubble });
   };
 
   const handleRetryLast = () => {
-    if (isStreaming || messages.length === 0) return;
+    if (!guardMinaLocalhost() || isStreaming || messages.length === 0) return;
     const lastUserIdx = [...messages].reverse().findIndex((m) => m.role === 'user');
     if (lastUserIdx === -1) return;
     const trimmedHistory = messages.slice(0, messages.length - lastUserIdx);

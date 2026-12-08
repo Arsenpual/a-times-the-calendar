@@ -28,6 +28,7 @@ import type {
   WorkMode,
 } from '../types/game';
 import { ASSETS } from '../types/game';
+import { isMinaLocalhostAllowed, MINA_LOCALHOST_ONLY_MESSAGE } from '../lib/minaAvailability';
 import { MinaActivityDraftCard } from './MinaActivityDraftCard';
 import {
   MinaDrawerLayers,
@@ -154,6 +155,7 @@ export function WorkspacePanel({
   const levelRef = useRef(level);
   levelRef.current = level;
 
+  const minaAllowed = isMinaLocalhostAllowed();
   const activeModeKey: 'qa' | 'activity' = workMode === 'activity' ? 'activity' : 'qa';
   const hasConversationMessages = messages.some(
     (m) => m.role !== 'system' && m.source !== 'system'
@@ -230,22 +232,26 @@ export function WorkspacePanel({
     }
   };
 
+  const availableSlashCommands = minaAllowed
+    ? SLASH_COMMANDS
+    : SLASH_COMMANDS.filter((p) => p.id === 'tg' || p.id === 'drafts' || p.id === 'clear');
   const palOpen = input.startsWith('/') && !input.includes(' ');
   const palItems = palOpen
-    ? SLASH_COMMANDS.filter((p) => p.cmd.toLowerCase().includes(input.toLowerCase()))
+    ? availableSlashCommands.filter((p) => p.cmd.toLowerCase().includes(input.toLowerCase()))
     : [];
 
   const submitPrompt = (rawText?: string) => {
     const trimmed = (rawText ?? input).trim();
     if (!trimmed || isStreaming) return;
     if (trimmed.startsWith('/')) {
-      const cmdMatch = SLASH_COMMANDS.find((p) => p.cmd === trimmed.split(' ')[0]);
+      const cmdMatch = availableSlashCommands.find((p) => p.cmd === trimmed.split(' ')[0]);
       if (cmdMatch) {
         setInput('');
         runSlashCommand(cmdMatch.id);
         return;
       }
     }
+    if (!minaAllowed) return;
     setInput('');
     if (level === 1) setLevel(2);
     setLayer(null);
@@ -296,7 +302,8 @@ export function WorkspacePanel({
   };
 
   const subtitleText =
-    assistantMood === 'pinning' ? 'กำลังเดินไปปักหมุดงานที่กระดานโน้ต...'
+    !minaAllowed ? 'ใช้งานได้เฉพาะ localhost / สภาพแวดล้อมทดสอบ'
+    : assistantMood === 'pinning' ? 'กำลังเดินไปปักหมุดงานที่กระดานโน้ต...'
     : assistantMood === 'thinking' ? 'กำลังคิดและพิมพ์คำตอบ...'
     : activeModeKey === 'activity' ? 'สร้างกิจกรรม · Calendar'
     : 'ถาม-ตอบ · Google Tasks';
@@ -362,9 +369,9 @@ export function WorkspacePanel({
 
       {level > 1 && menuOpen && (
         <div className="czd__menu" role="menu">
-          <button type="button" className="czd__mi" onClick={() => openLayer('general')}><BookOpen className="h-3.5 w-3.5 text-[#2F6F6A]" /><span>คำสั่งลัด & คำถามทั่วไป</span></button>
+          {minaAllowed && <button type="button" className="czd__mi" onClick={() => openLayer('general')}><BookOpen className="h-3.5 w-3.5 text-[#2F6F6A]" /><span>คำสั่งลัด & คำถามทั่วไป</span></button>}
           {onCreateActivity && <button type="button" className="czd__mi" onClick={() => { setMenuOpen(false); onCreateActivity(); }}><BookmarkPlus className="h-3.5 w-3.5 text-[#2F6F6A]" /><span>เปิดฟอร์มสร้างกิจกรรม</span></button>}
-          <button type="button" className="czd__mi" disabled={isStreaming || !hasConversationMessages} onClick={() => { setMenuOpen(false); onRetryLast(); }}><RotateCcw className="h-3.5 w-3.5" /><span>ลองส่งข้อความล่าสุดใหม่</span></button>
+          {minaAllowed && <button type="button" className="czd__mi" disabled={isStreaming || !hasConversationMessages} onClick={() => { setMenuOpen(false); onRetryLast(); }}><RotateCcw className="h-3.5 w-3.5" /><span>ลองส่งข้อความล่าสุดใหม่</span></button>}
           <button type="button" className="czd__mi czd__mi--danger" disabled={isStreaming || messages.length === 0} onClick={() => { setMenuOpen(false); setConfirm('chat'); }}><Trash2 className="h-3.5 w-3.5" /><span>ล้างประวัติแชท</span></button>
         </div>
       )}
@@ -372,7 +379,12 @@ export function WorkspacePanel({
       {level > 1 && (
         <div className="czd__bodywrap">
           <div className="czd__chat cozy-scroll" ref={chatRef}>
-            {!hasConversationMessages && (
+            {!minaAllowed && (
+              <div className="czd__empty" role="status">
+                <div>{MINA_LOCALHOST_ONLY_MESSAGE}</div>
+              </div>
+            )}
+            {minaAllowed && !hasConversationMessages && (
               <div className="space-y-3 py-1">
                 <div className="czd__empty">
                   <div>เริ่มคุยกับมีน่าได้เลยครับ หรือพิมพ์ / เพื่อเลือกคำสั่ง</div>
@@ -512,8 +524,8 @@ export function WorkspacePanel({
         <input
           className="czd__in"
           value={input}
-          disabled={isStreaming}
-          placeholder="พิมพ์คุยกับมีน่า หรือ / เพื่อเลือกคำสั่ง"
+          disabled={isStreaming || !minaAllowed}
+          placeholder={minaAllowed ? 'พิมพ์คุยกับมีน่า หรือ / เพื่อเลือกคำสั่ง' : 'ผู้ช่วย AI มีน่าใช้ได้เฉพาะ localhost / สภาพแวดล้อมทดสอบ'}
           aria-label="ข้อความถึงมีน่า"
           onChange={(e) => { setInput(e.target.value); setPalIdx(0); }}
           onKeyDown={handleInputKeyDown}
@@ -528,7 +540,7 @@ export function WorkspacePanel({
           </>
         )}
         {level > 1 && (
-          <button type="button" className="czd__send" disabled={!input.trim() || isStreaming} onClick={() => submitPrompt()} aria-label="ส่งข้อความให้มีน่า">
+          <button type="button" className="czd__send" disabled={!minaAllowed || !input.trim() || isStreaming} onClick={() => submitPrompt()} aria-label="ส่งข้อความให้มีน่า">
             <Send className="h-4 w-4" />
           </button>
         )}

@@ -22,6 +22,7 @@ import {
   type GoogleTaskListWithTasks,
 } from '../api/tasksApi';
 import { cozyApiFetch } from '../api/cozyApi';
+import { isMinaLocalhostAllowed, MINA_LOCALHOST_ONLY_MESSAGE } from '../lib/minaAvailability';
 
 
 export function useCozyTaskDeliveryAndScheduler(ctx: any) {
@@ -196,13 +197,18 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
 
   const handleOpenAssistantChatFromPinboard = useCallback(
     (_assistantId?: TaskAssistantId | string) => {
+      if (!isMinaLocalhostAllowed()) {
+        soundEngine.playInteract();
+        showToast(MINA_LOCALHOST_ONLY_MESSAGE, 'mina');
+        return;
+      }
       soundEngine.playInteract();
       setIsPinboardOpen(false);
       setPlayerSeat(null);
       setGameState('WORKING');
       setMinaSummonCommand({ id: Date.now(), mode: 'chat_then_walk' });
     },
-    []
+    [showToast]
   );
 
   const countMinaReadyReviewTasks = useCallback((lists: GoogleTaskListWithTasks[]): number => {
@@ -225,6 +231,12 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
       task: GoogleTask,
       options?: { triggerSource?: 'schedule' | 'manual'; refineInstruction?: string }
     ) => {
+      if (!isMinaLocalhostAllowed()) {
+        if (options?.triggerSource === 'manual') {
+          showToast(MINA_LOCALHOST_ONLY_MESSAGE, 'mina');
+        }
+        return false;
+      }
       if (!youtubeToken || runningMinaTaskIdsRef.current.has(task.id)) {
         return;
       }
@@ -414,6 +426,11 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
   const runningSleepAnalysisRef = useRef(false);
 
   const handleAskMinaAnalyzeSleep = useCallback(async () => {
+    if (!isMinaLocalhostAllowed()) {
+      showMinaBubble(MINA_LOCALHOST_ONLY_MESSAGE, 4200);
+      showToast(MINA_LOCALHOST_ONLY_MESSAGE, 'mina');
+      return;
+    }
     if (runningSleepAnalysisRef.current || sleepLogs.length === 0) return;
     runningSleepAnalysisRef.current = true;
 
@@ -474,6 +491,7 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
 
   const scanAndRunDueMinaTasks = useCallback(async () => {
     if (
+      !isMinaLocalhostAllowed() ||
       !googleUser ||
       !youtubeToken ||
       tasksScopeMissing ||

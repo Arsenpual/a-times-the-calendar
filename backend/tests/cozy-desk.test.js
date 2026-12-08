@@ -1062,22 +1062,30 @@ test("cozy-desk: removed character endpoints return 404, unsupported assistantId
     assert.equal(execAiStudioPublic.status, 400);
     assert.equal((await execAiStudioPublic.json()).code, "ASSISTANT_DELEGATION_DISABLED");
 
-    // Non-developer on public host is blocked from Mina (Option A)
+    // Public host (non-developer AND developer UID) is blocked from Mina (localhost-only)
     const execMinaPublic = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/execute-task`, {
       method: "POST",
       headers: publicHeaders,
       body: JSON.stringify({ assistantId: "mina", title: "Summarize my day" }),
     });
     assert.equal(execMinaPublic.status, 403);
-    assert.equal((await execMinaPublic.json()).code, "DEVELOPER_ONLY");
+    assert.equal((await execMinaPublic.json()).code, "MINA_LOCALHOST_ONLY");
 
-    // Developer UID on public host can still use Mina
     const execMinaDevPublic = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/execute-task`, {
       method: "POST",
       headers: publicDevHeaders,
       body: JSON.stringify({ assistantId: "mina", title: "Summarize my day" }),
     });
-    assert.equal(execMinaDevPublic.status, 200);
+    assert.equal(execMinaDevPublic.status, 403);
+    assert.equal((await execMinaDevPublic.json()).code, "MINA_LOCALHOST_ONLY");
+
+    // Localhost can still use Mina
+    const execMinaLocal = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/execute-task`, {
+      method: "POST",
+      headers: localHeaders,
+      body: JSON.stringify({ assistantId: "mina", title: "Summarize my day" }),
+    });
+    assert.equal(execMinaLocal.status, 200);
   } finally {
     await srv.close();
   }
@@ -1526,10 +1534,10 @@ test("Cozy Desk Mina chat reuses MR.Zettascale keyword detection without calling
       "x-forwarded-for": "203.0.113.10",
     };
 
-    // 1. Exact/reviewed keyword question works even for non-developer on public host with 0 Gemini calls
+    // 1. Exact/reviewed keyword question works on localhost with 0 Gemini calls
     const dataLabRes = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/chat`, {
       method: "POST",
-      headers: publicHeaders,
+      headers: { "Content-Type": "application/json", "x-test-user": "alice" },
       body: JSON.stringify({
         messages: [{ role: "user", content: "Data Lab คืออะไร" }],
         mode: "qa",
@@ -1544,7 +1552,7 @@ test("Cozy Desk Mina chat reuses MR.Zettascale keyword detection without calling
     assert.equal(geminiCalls, 0);
     assert.equal(globalClaimCalls, 0);
 
-    // 2. General keyword match ("buffer ของ reminder") also bypasses Gemini
+    // 2. General keyword match ("buffer ของ reminder") also bypasses Gemini on localhost
     const bufferRes = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-test-user": "alice" },
@@ -1589,20 +1597,119 @@ test("Cozy Desk Mina chat reuses MR.Zettascale keyword detection without calling
     assert.match(tasksSse, /คำตอบจาก Gemini สำหรับมีน่า/);
     assert.equal(geminiCalls, 2);
 
-    // 5. Non-keyword prompt from non-developer on public host still enforces Option A DEVELOPER_ONLY
-    const blockedRes = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/chat`, {
-      method: "POST",
-      headers: publicHeaders,
-      body: JSON.stringify({
-        messages: [{ role: "user", content: "ช่วยเขียนอีเมลลางานให้หน่อย" }],
-        mode: "qa",
-      }),
-    });
-    assert.equal(blockedRes.status, 403);
-    assert.equal((await blockedRes.json()).code, "DEVELOPER_ONLY");
+    // 5. Public host (both keyword and free-form prompts) is strictly blocked with MINA_LOCALHOST_ONLY
+    for (const content of ["Data Lab คืออะไร", "ช่วยเขียนอีเมลลางานให้หน่อย"]) {
+      const blockedRes = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/chat`, {
+        method: "POST",
+        headers: publicHeaders,
+        body: JSON.stringify({
+          messages: [{ role: "user", content }],
+          mode: "qa",
+        }),
+      });
+      assert.equal(blockedRes.status, 403);
+      assert.equal((await blockedRes.json()).code, "MINA_LOCALHOST_ONLY");
+    }
     assert.equal(geminiCalls, 2);
   } finally {
     await srv.close();
+  }
+});
+
+test("cozy-desk: Mina AI allows AI Studio preview runtime (ais-dev/ais-pre) and blocks spoofed headers elsewhere", async () => {
+  const aiStudioAppUrl = "https://ais-dev-demoapp-12345.asia-northeast1.run.app";
+  const aiStudioSrv = await createTestServer({
+    env: {
+      GEMINI_API_KEY: "test-key",
+      K_SERVICE: "ais-dev-demoapp",
+      APP_URL: aiStudioAppUrl,
+    },
+    generateContent: async () => ({
+      candidates: [{ content: { parts: [{ text: "ตอบจากสภาพแวดล้อมทดสอบ AI Studio ครับ" }] } }],
+      usageMetadata: { totalTokenCount: 25 },
+    }),
+  });
+
+  const prodSrv = await createTestServer({
+    env: {
+      GEMINI_API_KEY: "test-key",
+      RENDER: "true",
+    },
+    generateContent: async () => ({
+      candidates: [{ content: { parts: [{ text: "should-never-run" }] } }],
+      usageMetadata: { totalTokenCount: 10 },
+    }),
+  });
+
+  try {
+    // 1. AI Studio dev & shared preview hosts are allowed
+    for (const host of [
+      "ais-dev-demoapp-12345.asia-northeast1.run.app",
+      "ais-pre-demoapp-12345.asia-northeast1.run.app",
+    ]) {
+      const statusRes = await fetch(`${aiStudioSrv.baseUrl}/api/cozy-desk/characters/status`, {
+        headers: {
+          "x-test-user": "alice",
+          "x-forwarded-host": host,
+          "x-forwarded-for": "203.0.113.10",
+        },
+      });
+      assert.equal(statusRes.status, 200);
+      assert.equal((await statusRes.json()).minaAvailable, true);
+
+      const chatRes = await fetch(`${aiStudioSrv.baseUrl}/api/cozy-desk/assistant/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-test-user": "alice",
+          "x-forwarded-host": host,
+          "x-forwarded-for": "203.0.113.10",
+        },
+        body: JSON.stringify({
+          messages: [{ role: "user", content: "สวัสดีมีน่า" }],
+          mode: "qa",
+        }),
+      });
+      assert.equal(chatRes.status, 200);
+      assert.match(await chatRes.text(), /ตอบจากสภาพแวดล้อมทดสอบ AI Studio ครับ/);
+    }
+
+    // 2. Mismatched AI Studio host suffix is rejected even inside AI Studio runtime
+    const wrongHostRes = await fetch(`${aiStudioSrv.baseUrl}/api/cozy-desk/assistant/chat`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-test-user": "alice",
+        "x-forwarded-host": "ais-dev-otherapp-99999.asia-northeast1.run.app",
+        "x-forwarded-for": "203.0.113.10",
+      },
+      body: JSON.stringify({
+        messages: [{ role: "user", content: "สวัสดีมีน่า" }],
+        mode: "qa",
+      }),
+    });
+    assert.equal(wrongHostRes.status, 403);
+    assert.equal((await wrongHostRes.json()).code, "MINA_LOCALHOST_ONLY");
+
+    // 3. Spoofing AI Studio host header on Render/production server is strictly rejected
+    const spoofRes = await fetch(`${prodSrv.baseUrl}/api/cozy-desk/assistant/chat`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-test-user": "alice",
+        "x-forwarded-host": "ais-dev-demoapp-12345.asia-northeast1.run.app",
+        "x-forwarded-for": "203.0.113.10",
+      },
+      body: JSON.stringify({
+        messages: [{ role: "user", content: "สวัสดีมีน่า" }],
+        mode: "qa",
+      }),
+    });
+    assert.equal(spoofRes.status, 403);
+    assert.equal((await spoofRes.json()).code, "MINA_LOCALHOST_ONLY");
+  } finally {
+    await aiStudioSrv.close();
+    await prodSrv.close();
   }
 });
 
