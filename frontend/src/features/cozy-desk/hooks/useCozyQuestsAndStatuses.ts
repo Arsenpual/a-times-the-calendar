@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
-import type { CharacterTaskActivityUpdate } from '../components/AiStudioModal';
 import type {
   AssistantMood,
   CharacterId,
   CharacterStatusMap,
   CharacterStatusSnapshot,
+  CharacterTaskActivityUpdate,
   ChatMessage,
   DailyPlantWateringRecord,
   DailySleepRecord,
@@ -144,7 +144,7 @@ export function useCozyQuestsAndStatuses({
           ok?: boolean;
           characters?: CharacterStatusMap;
         };
-        if (data.ok && data.characters) {
+        if (data.ok && data.characters?.mina) {
           setServerCharacterStatuses(data.characters);
         }
       } catch {
@@ -185,11 +185,12 @@ export function useCozyQuestsAndStatuses({
   );
 
   const characterStatuses = useMemo<CharacterStatusMap>(() => {
-    const base = serverCharacterStatuses ?? createFallbackCharacterStatuses();
+    const fallbackStatuses = createFallbackCharacterStatuses();
+    const base = serverCharacterStatuses ?? fallbackStatuses;
 
     const mergeOne = (id: CharacterId): CharacterStatusSnapshot => {
-      const serverSnap = base[id];
-      const clientAct = clientCharacterActivities[id];
+      const serverSnap = base?.[id] ?? fallbackStatuses[id];
+      const clientAct = clientCharacterActivities?.[id] ?? { busy: false, taskLabel: null };
 
       if (id === 'mina' && assistantMood === 'pinning' && minaMission) {
         const shortTitle =
@@ -211,7 +212,7 @@ export function useCozyQuestsAndStatuses({
         };
       }
 
-      if (serverSnap.status === 'unavailable') {
+      if (serverSnap?.status === 'unavailable') {
         return serverSnap;
       }
 
@@ -230,8 +231,6 @@ export function useCozyQuestsAndStatuses({
 
     return {
       mina: mergeOne('mina'),
-      antigravity: mergeOne('antigravity'),
-      ai_studio: mergeOne('ai_studio'),
     };
   }, [assistantMood, clientCharacterActivities, minaMission, serverCharacterStatuses]);
 

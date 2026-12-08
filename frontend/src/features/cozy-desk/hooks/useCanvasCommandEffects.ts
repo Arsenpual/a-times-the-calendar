@@ -127,22 +127,12 @@ export function useCanvasCommandEffects(ctx: any) {
     deliveryWalkCommand,
     lastDeliveryCmdIdRef,
     activeDeliveryRef,
-    agyNpcRef,
-    aiStudioNpcRef,
-    agyWaypointsRef,
-    aiStudioWaypointsRef,
-    agyTargetRef,
-    aiStudioTargetRef,
-    agyRepathTimerRef,
-    aiStudioRepathTimerRef,
     isModalOpen,
     dragStateRef,
     suppressNextClickRef,
     playerSeat,
     pickNextSofaActivity,
     gameState,
-    agyEngagedRef,
-    aiStudioEngagedRef,
     hoverPointerRef,
     plantWateringTriggerId,
     lastPlantWaterTriggerRef,
@@ -366,66 +356,33 @@ export function useCanvasCommandEffects(ctx: any) {
     const player = playerRef.current;
     activeDeliveryRef.current = deliveryWalkCommand;
 
-    if (deliveryWalkCommand.assistantId === 'mina') {
-      const mina = minaRef.current;
-      minaReturningFromMissionRef.current = false;
-      minaPinTimerRef.current = 0;
-      mina.pinProgress = 0;
+    const mina = minaRef.current;
+    minaReturningFromMissionRef.current = false;
+    minaPinTimerRef.current = 0;
+    mina.pinProgress = 0;
 
-      const path = findMeetingPathForMina(mina.x, mina.y, player.x, player.y);
-      if (path.length === 0) {
-        minaWaypointsRef.current = [];
-        minaSummonModeRef.current = null;
-        minaSummonTargetRef.current = null;
-        mina.isMoving = false;
-        mina.walkFrame = 0;
-        mina.phase = 'greeting_player';
-        mina.facing = faceToward(mina.x, mina.y, player.x, player.y);
-        player.facing = faceToward(player.x, player.y, mina.x, mina.y);
-        activeDeliveryRef.current = null;
-        propsRef.current.onAssistantDeliveryArrived?.(deliveryWalkCommand.id, 'mina');
-        return;
-      }
-
-      minaWaypointsRef.current = path;
-      minaSummonModeRef.current = 'walk_then_chat';
-      minaSummonTargetRef.current = { x: player.x, y: player.y };
-      minaSummonRepathTimerRef.current = 0;
-      mina.phase = 'summoned_to_player';
-      mina.isMoving = true;
-      mina.facing = faceToward(mina.x, mina.y, path[0].x, path[0].y);
-      return;
-    }
-
-    const isAgy = deliveryWalkCommand.assistantId === 'antigravity';
-    const npc = isAgy ? agyNpcRef.current : aiStudioNpcRef.current;
-    const wpRef = isAgy ? agyWaypointsRef : aiStudioWaypointsRef;
-    const targetRef = isAgy ? agyTargetRef : aiStudioTargetRef;
-    const repathRef = isAgy ? agyRepathTimerRef : aiStudioRepathTimerRef;
-
-    const path = findMeetingPathForMina(npc.x, npc.y, player.x, player.y);
+    const path = findMeetingPathForMina(mina.x, mina.y, player.x, player.y);
     if (path.length === 0) {
-      wpRef.current = [];
-      targetRef.current = null;
-      npc.isMoving = false;
-      npc.walkFrame = 0;
-      npc.phase = 'waiting_with_player';
-      npc.facing = faceToward(npc.x, npc.y, player.x, player.y);
-      player.facing = faceToward(player.x, player.y, npc.x, npc.y);
+      minaWaypointsRef.current = [];
+      minaSummonModeRef.current = null;
+      minaSummonTargetRef.current = null;
+      mina.isMoving = false;
+      mina.walkFrame = 0;
+      mina.phase = 'greeting_player';
+      mina.facing = faceToward(mina.x, mina.y, player.x, player.y);
+      player.facing = faceToward(player.x, player.y, mina.x, mina.y);
       activeDeliveryRef.current = null;
-      propsRef.current.onAssistantDeliveryArrived?.(
-        deliveryWalkCommand.id,
-        deliveryWalkCommand.assistantId
-      );
+      propsRef.current.onAssistantDeliveryArrived?.(deliveryWalkCommand.id, 'mina');
       return;
     }
 
-    wpRef.current = path;
-    targetRef.current = { x: player.x, y: player.y };
-    repathRef.current = 0;
-    npc.phase = 'walking_to_player';
-    npc.isMoving = true;
-    npc.facing = faceToward(npc.x, npc.y, path[0].x, path[0].y);
+    minaWaypointsRef.current = path;
+    minaSummonModeRef.current = 'walk_then_chat';
+    minaSummonTargetRef.current = { x: player.x, y: player.y };
+    minaSummonRepathTimerRef.current = 0;
+    mina.phase = 'summoned_to_player';
+    mina.isMoving = true;
+    mina.facing = faceToward(mina.x, mina.y, path[0].x, path[0].y);
   }, [deliveryWalkCommand]);
 
   useEffect(() => {
@@ -676,9 +633,7 @@ export function useCanvasCommandEffects(ctx: any) {
         const nearest = getEffectiveNearestInteractable(
           playerRef.current,
           minaRef.current,
-          greenCarRef.current,
-          agyEngagedRef.current,
-          aiStudioEngagedRef.current
+          greenCarRef.current
         );
         if (nearest) {
           e.preventDefault();

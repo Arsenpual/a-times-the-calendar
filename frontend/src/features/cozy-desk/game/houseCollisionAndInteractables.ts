@@ -1,6 +1,5 @@
 import type { GreenCarState, InteractableObject, Rect, RoomZone } from '../types/game';
 import {
-  AISTUDIO_DESK_RECT,
   BEDROOM_BED_RECT,
   CENTER_TABLE_RECT,
   COLLIDERS,
@@ -147,28 +146,6 @@ export const INTERACTABLES: InteractableObject[] = [
     y: 6.15 * TILE,
     w: 2.65 * TILE,
     h: 3.25 * TILE,
-    interactRadius: 76,
-  },
-  {
-    id: 'antigravity_desk',
-    zone: 'office',
-    label: 'Antigravity (Localhost Agent)',
-    actionLabel: 'เปิดคอนโซล Antigravity',
-    x: 11.15 * TILE + CORE_OFFSET_X,
-    y: 9.65 * TILE,
-    w: 2.35 * TILE,
-    h: 1.95 * TILE,
-    interactRadius: 76,
-  },
-  {
-    id: 'ai_studio_desk',
-    zone: 'office',
-    label: 'Google AI Studio',
-    actionLabel: 'เปิดเวิร์กเบนช์ AI Studio',
-    x: AISTUDIO_DESK_RECT.x,
-    y: AISTUDIO_DESK_RECT.y - 0.65 * TILE,
-    w: AISTUDIO_DESK_RECT.w,
-    h: AISTUDIO_DESK_RECT.h + 0.65 * TILE,
     interactRadius: 76,
   },
   {

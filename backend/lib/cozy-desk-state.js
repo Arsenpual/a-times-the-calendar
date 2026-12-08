@@ -35,24 +35,6 @@ function getUserState(userId = "global") {
         lastErrorCode: null,
         lastErrorUntil: 0,
       },
-      antigravity: {
-        id: "antigravity",
-        name: "Antigravity",
-        activeRequests: 0,
-        currentTask: null,
-        lastErrorReason: null,
-        lastErrorCode: null,
-        lastErrorUntil: 0,
-      },
-      ai_studio: {
-        id: "ai_studio",
-        name: "Google AI Studio",
-        activeRequests: 0,
-        currentTask: null,
-        lastErrorReason: null,
-        lastErrorCode: null,
-        lastErrorUntil: 0,
-      },
     });
   }
   return {
@@ -238,7 +220,7 @@ function buildCharacterStatusMap(userId, env = process.env) {
   const remaining = Math.max(0, quotaState.tokensLimit - quotaState.tokensUsed);
 
   const result = {};
-  for (const id of ["mina", "antigravity", "ai_studio"]) {
+  for (const id of ["mina"]) {
     const c = characterRuntime[id];
     const hasActiveError = Boolean(c.lastErrorReason && now < c.lastErrorUntil);
 

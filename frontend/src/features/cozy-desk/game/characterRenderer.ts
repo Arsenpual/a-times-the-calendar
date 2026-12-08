@@ -1,20 +1,16 @@
 import type {
   AssistantMood,
+  CharacterId,
   MinaNpcState,
   PlayerState,
-  RovingAssistantNpcState,
 } from '../types/game';
 import {
-  AGY_APPROACH_RADIUS,
-  AGY_POS,
-  AISTUDIO_APPROACH_RADIUS,
-  AISTUDIO_POS,
   getRoomZone,
   MINA_APPROACH_RADIUS,
   MINA_POS,
-  TILE,
   WORLD_W,
 } from './houseMap';
+import type { RenderContextState } from './pixelRenderer';
 
 export function pxRect(
   ctx: CanvasRenderingContext2D,
@@ -170,171 +166,6 @@ export function drawMinaNpc(
   }
 }
 
-export function drawAntigravityNpc(
-  ctx: CanvasRenderingContext2D,
-  player: PlayerState,
-  tick: number,
-  isAntigravityOpen: boolean,
-  npc?: RovingAssistantNpcState
-) {
-  const x = Math.round(npc?.x ?? AGY_POS.x);
-  const y = Math.round(npc?.y ?? AGY_POS.y);
-  const isRoving = Boolean(npc && npc.phase !== 'at_desk');
-  const distToPlayer = Math.hypot(player.x - x, player.y - y);
-  const isEngaged =
-    isRoving ||
-    isAntigravityOpen ||
-    (getRoomZone(player.x, player.y) === 'office' && distToPlayer <= AGY_APPROACH_RADIUS);
-  const walkBob = npc?.isMoving ? Math.abs(Math.sin(npc.walkFrame)) * 1.5 : 0;
-  const breathe = npc?.isMoving ? Math.round(-walkBob) : Math.sin(tick * 0.09) > 0.3 ? 1 : 0;
-  const blink = tick % 175 > 168;
-
-  // Floor shadow & legs when standing/walking or turned to greet player
-  if (isEngaged) {
-    pxRect(ctx, x - 9, y + 7, 18, 5, 'rgba(20, 24, 36, 0.28)');
-    const legSwing = npc?.isMoving ? Math.sin(npc.walkFrame) * 2.5 : 0;
-    pxRect(ctx, x - 6, y + 2 + Math.round(legSwing), 5, 7, '#1E2436');
-    pxRect(ctx, x + 1, y + 2 - Math.round(legSwing), 5, 7, '#1E2436');
-  }
-
-  // Torso: Sleek Antigravity dark-indigo tech hoodie with cyan chest core accent
-  pxRect(ctx, x - 8, y - 8 + breathe, 16, 13, '#252F4C');
-  pxRect(ctx, x - 6, y - 7 + breathe, 12, 11, '#313E63');
-  const coreColor = Math.floor(tick / 15) % 2 === 0 ? '#38BDF8' : '#818CF8';
-  const emblemShift = isEngaged ? 0 : -2;
-  pxRect(ctx, x - 2 + emblemShift, y - 4 + breathe, 4, 3, coreColor);
-
-  // Arms: typing left at terminal when idle, or friendly wave/gesture when player approaches
-  if (!isEngaged) {
-    const typeShift = Math.floor(tick / 5) % 2;
-    pxRect(ctx, x + 6, y - 5 + breathe, 3, 8, '#252F4C');
-    pxRect(ctx, x - 17, y - 6 + typeShift, 11, 4, '#313E63');
-    pxRect(ctx, x - 20, y - 5 + typeShift, 4, 3, '#F1C5A2');
-    pxRect(ctx, x - 17, y - 1 + (1 - typeShift), 11, 4, '#252F4C');
-    pxRect(ctx, x - 20, y + (1 - typeShift), 4, 3, '#F1C5A2');
-  } else {
-    const waveY = Math.floor(tick / 9) % 2 === 0 ? -12 : -9;
-    pxRect(ctx, x - 11, y - 6 + breathe, 3, 9, '#252F4C');
-    pxRect(ctx, x + 8, y + waveY, 4, 8, '#313E63');
-    pxRect(ctx, x + 8, y + waveY - 2, 4, 3, '#F1C5A2');
-  }
-
-  // Head & face
-  pxRect(ctx, x - 7, y - 21 + breathe, 14, 13, '#F1C5A2');
-  pxRect(ctx, x - 6, y - 10 + breathe, 12, 2, '#DFAD87');
-
-  // Stylish silver-indigo spiky tech hair
-  pxRect(ctx, x - 8, y - 25 + breathe, 16, 5, '#1E243B');
-  pxRect(ctx, x - 7, y - 26 + breathe, 14, 2, '#3B4975');
-  pxRect(ctx, x - 9, y - 22 + breathe, 3, 7, '#1E243B');
-  pxRect(ctx, x + 6, y - 22 + breathe, 3, 7, '#1E243B');
-
-  // Headphones earcups (cyan/slate)
-  pxRect(ctx, x - 9, y - 17 + breathe, 2, 5, '#38BDF8');
-  pxRect(ctx, x + 7, y - 17 + breathe, 2, 5, '#38BDF8');
-
-  // Eyes & sleek tech visor glasses
-  const eyeShift = isEngaged ? (player.x >= x ? 1 : -1) : -2;
-  pxRect(ctx, x - 6 + eyeShift, y - 16 + breathe, 12, 4, 'rgba(30, 41, 59, 0.85)');
-  if (!blink) {
-    pxRect(ctx, x - 5 + eyeShift, y - 15 + breathe, 4, 2, '#38BDF8');
-    pxRect(ctx, x + 1 + eyeShift, y - 15 + breathe, 4, 2, '#38BDF8');
-  } else {
-    pxRect(ctx, x - 5 + eyeShift, y - 15 + breathe, 4, 1, '#7DD3FC');
-    pxRect(ctx, x + 1 + eyeShift, y - 15 + breathe, 4, 1, '#7DD3FC');
-  }
-  pxRect(ctx, x - 2 + eyeShift, y - 11 + breathe, 4, 1, '#A16E54');
-}
-
-export function drawAiStudioNpc(
-  ctx: CanvasRenderingContext2D,
-  player: PlayerState,
-  tick: number,
-  isAiStudioOpen: boolean,
-  status?: CharacterStatusSnapshot,
-  npc?: RovingAssistantNpcState
-) {
-  const x = Math.round(npc?.x ?? AISTUDIO_POS.x);
-  const y = Math.round(npc?.y ?? AISTUDIO_POS.y);
-  const isRoving = Boolean(npc && npc.phase !== 'at_desk');
-  const distToPlayer = Math.hypot(player.x - x, player.y - y);
-  const isEngaged =
-    isRoving ||
-    isAiStudioOpen ||
-    (getRoomZone(player.x, player.y) === 'office' && distToPlayer <= AISTUDIO_APPROACH_RADIUS);
-  const isBusy = status?.status === 'busy';
-  const isUnavailable = status?.status === 'unavailable';
-  const walkBob = npc?.isMoving ? Math.abs(Math.sin(npc.walkFrame)) * 1.5 : 0;
-  const breathe = npc?.isMoving ? Math.round(-walkBob) : Math.sin(tick * 0.085) > 0.35 ? 1 : 0;
-  const blink = tick % 185 > 179;
-
-  // Floor shadow & legs when standing/walking or turned to greet player
-  if (isEngaged) {
-    pxRect(ctx, x - 9, y + 6, 18, 5, 'rgba(18, 24, 42, 0.28)');
-    const legSwing = npc?.isMoving ? Math.sin(npc.walkFrame) * 2.5 : 0;
-    pxRect(ctx, x - 6, y + 2 + Math.round(legSwing), 5, 6, '#1E293B');
-    pxRect(ctx, x + 1, y + 2 - Math.round(legSwing), 5, 6, '#1E293B');
-  }
-
-  // Torso: crisp Google AI Studio cobalt-blue & alabaster lab jacket
-  pxRect(ctx, x - 8, y - 8 + breathe, 16, 12, '#EFF6FF');
-  pxRect(ctx, x - 7, y - 7 + breathe, 4, 10, '#2563EB');
-  pxRect(ctx, x + 3, y - 7 + breathe, 4, 10, '#2563EB');
-  // Luminous Gemini spark chest badge
-  const badgeColor = isUnavailable
-    ? '#F87171'
-    : isBusy
-      ? Math.floor(tick / 6) % 2 === 0
-        ? '#FBBF24'
-        : '#60A5FA'
-      : Math.floor(tick / 16) % 2 === 0
-        ? '#3B82F6'
-        : '#60A5FA';
-  pxRect(ctx, x - 1, y - 5 + breathe, 2, 4, badgeColor);
-  pxRect(ctx, x - 2, y - 4 + breathe, 4, 2, badgeColor);
-
-  // Arms: typing toward studio keyboard when seated/busy, or welcoming gesture when player enters radius
-  if (!isEngaged) {
-    const speed = isBusy ? 4 : 7;
-    const typeShift = Math.floor(tick / speed) % 2;
-    pxRect(ctx, x - 10, y - 3 + typeShift, 4, 8, '#2563EB');
-    pxRect(ctx, x - 9, y + 4 + typeShift, 3, 3, '#F4C6A3');
-    pxRect(ctx, x + 6, y - 3 + (1 - typeShift), 4, 8, '#2563EB');
-    pxRect(ctx, x + 6, y + 4 + (1 - typeShift), 3, 3, '#F4C6A3');
-  } else {
-    const waveY = Math.floor(tick / 9) % 2 === 0 ? -12 : -9;
-    pxRect(ctx, x - 11, y - 6 + breathe, 3, 9, '#2563EB');
-    pxRect(ctx, x + 8, y + waveY, 4, 8, '#2563EB');
-    pxRect(ctx, x + 8, y + waveY - 2, 4, 3, '#F4C6A3');
-  }
-
-  // Head & face
-  pxRect(ctx, x - 7, y - 21 + breathe, 14, 13, '#F6CCB0');
-  pxRect(ctx, x - 6, y - 10 + breathe, 12, 2, '#E5B492');
-
-  // Sleek cobalt-slate modern hair with bright sky highlight
-  pxRect(ctx, x - 8, y - 25 + breathe, 16, 6, '#1E3A8A');
-  pxRect(ctx, x - 7, y - 26 + breathe, 14, 2, '#3B82F6');
-  pxRect(ctx, x - 9, y - 22 + breathe, 3, 7, '#1E3A8A');
-  pxRect(ctx, x + 6, y - 22 + breathe, 3, 7, '#1E3A8A');
-  // Signature twin blue spark hairclip accent
-  pxRect(ctx, x + 4, y - 23 + breathe, 2, 2, '#93C5FD');
-
-  // Eyes (glancing toward player when engaged, or focused down at studio screens)
-  const eyeShift = isEngaged ? (player.x > x + 8 ? 1 : player.x < x - 8 ? -1 : 0) : 0;
-  if (!blink) {
-    pxRect(ctx, x - 5 + eyeShift, y - 16 + breathe, 3, 3, '#1E293B');
-    pxRect(ctx, x + 2 + eyeShift, y - 16 + breathe, 3, 3, '#1E293B');
-    pxRect(ctx, x - 4 + eyeShift, y - 15 + breathe, 1, 1, '#93C5FD');
-    pxRect(ctx, x + 3 + eyeShift, y - 15 + breathe, 1, 1, '#93C5FD');
-  } else {
-    pxRect(ctx, x - 5 + eyeShift, y - 14 + breathe, 3, 1, '#1E293B');
-    pxRect(ctx, x + 2 + eyeShift, y - 14 + breathe, 3, 1, '#1E293B');
-  }
-  // Subtle friendly smile
-  pxRect(ctx, x - 2 + eyeShift, y - 11 + breathe, 4, 1, '#A16E54');
-}
-
 function formatCompactTokensShort(n: number): string {
   const safe = Math.max(0, Math.round(n));
   if (safe >= 1_000_000) {
@@ -366,7 +197,7 @@ interface ActiveOverlayCandidate {
   y: number;
   dist: number;
   priority: number;
-  interactableId: 'mina_desk' | 'antigravity_desk' | 'ai_studio_desk';
+  interactableId: 'mina_desk';
   fallbackName: string;
   accentColor: string;
 }
@@ -401,61 +232,17 @@ export function drawActiveCharacterOverlay(
     });
   }
 
-  const agyDist = Math.hypot(state.player.x - AGY_POS.x, state.player.y - AGY_POS.y);
-  const agyEngaged =
-    Boolean(state.isAntigravityOpen) || (inOffice && agyDist <= AGY_APPROACH_RADIUS);
-  if (agyEngaged) {
-    candidates.push({
-      id: 'antigravity',
-      x: Math.round(AGY_POS.x),
-      y: Math.round(AGY_POS.y),
-      dist: agyDist,
-      priority: state.isAntigravityOpen ? 3 : 1,
-      interactableId: 'antigravity_desk',
-      fallbackName: 'Antigravity',
-      accentColor: '#38BDF8',
-    });
-  }
-
-  const aiStudioDist = Math.hypot(state.player.x - AISTUDIO_POS.x, state.player.y - AISTUDIO_POS.y);
-  const aiStudioEngaged =
-    Boolean(state.isAiStudioOpen) || (inOffice && aiStudioDist <= AISTUDIO_APPROACH_RADIUS);
-  if (aiStudioEngaged) {
-    candidates.push({
-      id: 'ai_studio',
-      x: Math.round(AISTUDIO_POS.x),
-      y: Math.round(AISTUDIO_POS.y),
-      dist: aiStudioDist,
-      priority: state.isAiStudioOpen ? 3 : 1,
-      interactableId: 'ai_studio_desk',
-      fallbackName: 'Google AI Studio',
-      accentColor: '#60A5FA',
-    });
-  }
-
-  // If player is outside every character's radius, show active delivery / mission bubble when walking
+  // If player is outside Mina's radius, show active delivery / mission bubble when walking
   if (candidates.length === 0) {
     if (state.deliveryBubble?.text) {
-      const db = state.deliveryBubble;
-      const bx =
-        db.assistantId === 'antigravity'
-          ? Math.round(state.antigravityNpc?.x ?? AGY_POS.x)
-          : db.assistantId === 'ai_studio'
-            ? Math.round(state.aiStudioNpc?.x ?? AISTUDIO_POS.x)
-            : Math.round(state.mina.x);
-      const by =
-        db.assistantId === 'antigravity'
-          ? Math.round(state.antigravityNpc?.y ?? AGY_POS.y)
-          : db.assistantId === 'ai_studio'
-            ? Math.round(state.aiStudioNpc?.y ?? AISTUDIO_POS.y)
-            : Math.round(state.mina.y);
-      const border =
-        db.assistantId === 'antigravity'
-          ? '#38BDF8'
-          : db.assistantId === 'ai_studio'
-            ? '#60A5FA'
-            : '#D97736';
-      drawSpeechBubble(ctx, bx, by - 30, db.text, '#FAF6F0', border);
+      drawSpeechBubble(
+        ctx,
+        Math.round(state.mina.x),
+        Math.round(state.mina.y) - 30,
+        state.deliveryBubble.text,
+        '#FAF6F0',
+        '#D97736'
+      );
       return;
     }
     if (
@@ -489,8 +276,6 @@ export function drawActiveCharacterOverlay(
     state.showInteractPrompt !== false &&
     !state.isWorking &&
     !state.isTvOn &&
-    !state.isAntigravityOpen &&
-    !state.isAiStudioOpen &&
     state.nearestInteractable?.id === active.interactableId;
 
   let dotColor = '#34D399';

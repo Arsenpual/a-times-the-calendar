@@ -24,20 +24,11 @@ import type {
   RoomNotebookRoomId,
   RoomNotebookStatusSummary,
   RoomZone,
-  RovingAssistantNpcState,
   SofaActivity,
   TaskAssistantId,
   TimeOfDay,
 } from '../types/game';
 import {
-  AGY_APPROACH_RADIUS,
-  AGY_LEAVE_RADIUS,
-  AGY_POS,
-  AGY_STAND_POS,
-  AISTUDIO_APPROACH_RADIUS,
-  AISTUDIO_LEAVE_RADIUS,
-  AISTUDIO_POS,
-  AISTUDIO_STAND_POS,
   BEDROOM_BED_SEAT_POS,
   BEDROOM_BED_STAND_POS,
   CAMERA_BASE_SCALE,
@@ -108,8 +99,6 @@ interface GameCanvasProps {
   extraPinCount: number;
   isTvOn: boolean;
   isDriveOpen: boolean;
-  isAntigravityOpen?: boolean;
-  isAiStudioOpen?: boolean;
   isMailboxOpen?: boolean;
   mailboxUnreadCount?: number;
   mailboxFreshArrival?: boolean;
@@ -135,8 +124,6 @@ interface GameCanvasProps {
   onAssistantDeliveryArrived?: (commandId: number, assistantId: TaskAssistantId) => void;
   onMinaMissionEvent?: (event: 'started' | 'pinned' | 'returned', taskTitle: string) => void;
   onMinaProximityEvent?: (event: 'approached' | 'returning') => void;
-  onAntigravityProximityEvent?: (event: 'approached' | 'returning') => void;
-  onAiStudioProximityEvent?: (event: 'approached' | 'returning') => void;
   onCameraChange?: (cameraState: CameraUiState) => void;
   onCarWrapHome?: (direction: 'left' | 'right') => void;
   onDrivingHudChange?: (hud: DrivingHudState | null) => void;
@@ -155,8 +142,6 @@ import {
   getViewportMetrics,
   INSPECT_HINT_DELAY,
   INSPECT_REVEAL_DELAY,
-  isPlayerInsideAgyRadius,
-  isPlayerInsideAiStudioRadius,
   isPlayerInsideMinaRadius,
   MINA_MIN_OFFICE_X,
   MINA_MOVE_SPEED,
@@ -170,7 +155,6 @@ import {
 import {
   stepGreenCarDriving,
   stepPlayerShowerCycle,
-  stepRovingAssistantNpc,
 } from '../game/simulationStep';
 
 export function GameCanvas({
@@ -187,8 +171,6 @@ export function GameCanvas({
   extraPinCount,
   isTvOn,
   isDriveOpen,
-  isAntigravityOpen = false,
-  isAiStudioOpen = false,
   isMailboxOpen = false,
   mailboxUnreadCount = 0,
   mailboxFreshArrival = false,
@@ -214,8 +196,6 @@ export function GameCanvas({
   onAssistantDeliveryArrived,
   onMinaMissionEvent,
   onMinaProximityEvent,
-  onAntigravityProximityEvent,
-  onAiStudioProximityEvent,
   onCameraChange,
   onCarWrapHome,
   onDrivingHudChange,
@@ -294,32 +274,9 @@ export function GameCanvas({
   const lastMissionIdRef = useRef<number | null>(null);
   const pinboardGlowTickRef = useRef(0);
 
-  // Delivery walk state for all 3 AI assistants (Mina, Antigravity, AI Studio)
+  // Delivery walk state for Mina
   const activeDeliveryRef = useRef<AssistantDeliveryWalkCommand | null>(null);
   const lastDeliveryCmdIdRef = useRef<number | null>(null);
-  const agyNpcRef = useRef<RovingAssistantNpcState>({
-    x: AGY_POS.x,
-    y: AGY_POS.y,
-    facing: 'left',
-    isMoving: false,
-    walkFrame: 0,
-    phase: 'at_desk',
-  });
-  const agyWaypointsRef = useRef<Array<{ x: number; y: number }>>([]);
-  const agyTargetRef = useRef<{ x: number; y: number } | null>(null);
-  const agyRepathTimerRef = useRef(0);
-
-  const aiStudioNpcRef = useRef<RovingAssistantNpcState>({
-    x: AISTUDIO_POS.x,
-    y: AISTUDIO_POS.y,
-    facing: 'down',
-    isMoving: false,
-    walkFrame: 0,
-    phase: 'at_desk',
-  });
-  const aiStudioWaypointsRef = useRef<Array<{ x: number; y: number }>>([]);
-  const aiStudioTargetRef = useRef<{ x: number; y: number } | null>(null);
-  const aiStudioRepathTimerRef = useRef(0);
 
   const keysRef = useRef<Set<string>>(new Set());
   const waypointsRef = useRef<Array<{ x: number; y: number }>>([]);
@@ -331,8 +288,6 @@ export function GameCanvas({
     key: null,
     elapsed: 0,
   });
-  const agyEngagedRef = useRef(false);
-  const aiStudioEngagedRef = useRef(false);
   const greenCarRef = useRef<GreenCarState>(createInitialGreenCar());
   const wrapToastCooldownRef = useRef(0);
   const lastDrivingHudKeyRef = useRef('');
@@ -404,8 +359,6 @@ export function GameCanvas({
     extraPinCount,
     isTvOn,
     isDriveOpen,
-    isAntigravityOpen,
-    isAiStudioOpen,
     isMailboxOpen,
     mailboxUnreadCount,
     mailboxFreshArrival,
@@ -430,8 +383,6 @@ export function GameCanvas({
     onAssistantDeliveryArrived,
     onMinaMissionEvent,
     onMinaProximityEvent,
-    onAntigravityProximityEvent,
-    onAiStudioProximityEvent,
     onCameraChange,
     onCarWrapHome,
     onDrivingHudChange,
@@ -447,8 +398,6 @@ export function GameCanvas({
     extraPinCount,
     isTvOn,
     isDriveOpen,
-    isAntigravityOpen,
-    isAiStudioOpen,
     isMailboxOpen,
     mailboxUnreadCount,
     mailboxFreshArrival,
@@ -473,8 +422,6 @@ export function GameCanvas({
     onAssistantDeliveryArrived,
     onMinaMissionEvent,
     onMinaProximityEvent,
-    onAntigravityProximityEvent,
-    onAiStudioProximityEvent,
     onCameraChange,
     onCarWrapHome,
     onDrivingHudChange,
@@ -513,22 +460,12 @@ export function GameCanvas({
     deliveryWalkCommand,
     lastDeliveryCmdIdRef,
     activeDeliveryRef,
-    agyNpcRef,
-    aiStudioNpcRef,
-    agyWaypointsRef,
-    aiStudioWaypointsRef,
-    agyTargetRef,
-    aiStudioTargetRef,
-    agyRepathTimerRef,
-    aiStudioRepathTimerRef,
     isModalOpen,
     dragStateRef,
     suppressNextClickRef,
     playerSeat,
     pickNextSofaActivity,
     gameState,
-    agyEngagedRef,
-    aiStudioEngagedRef,
     hoverPointerRef,
     plantWateringTriggerId,
     lastPlantWaterTriggerRef,
@@ -555,8 +492,6 @@ export function GameCanvas({
         keysRef,
         waypointsRef,
         pendingInteractRef,
-        agyEngagedRef,
-        aiStudioEngagedRef,
         currentZoneRef,
         cameraRef,
         lastDrivingHudKeyRef,
@@ -574,14 +509,6 @@ export function GameCanvas({
         pinboardGlowTickRef,
         activeDeliveryRef,
         activeMissionTitleRef,
-        agyNpcRef,
-        agyWaypointsRef,
-        agyTargetRef,
-        agyRepathTimerRef,
-        aiStudioNpcRef,
-        aiStudioWaypointsRef,
-        aiStudioTargetRef,
-        aiStudioRepathTimerRef,
         nearestKeyRef,
         nearestPromptRef,
         clickMarkerRef,
@@ -624,8 +551,6 @@ export function GameCanvas({
     waypointsRef,
     pendingInteractRef,
     clickMarkerRef,
-    agyEngagedRef,
-    aiStudioEngagedRef,
   });
 
   return (

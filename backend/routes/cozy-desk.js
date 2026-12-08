@@ -1,4 +1,3 @@
-const path = require("path");
 const express = require("express");
 const rateLimit = require("express-rate-limit");
 const {
@@ -41,13 +40,8 @@ const {
   buildDeterministicSleepSummary,
 } = require("../lib/cozy-desk-sleep.js");
 const {
-  WORKSPACE_ROOT,
   PROPOSE_GOOGLE_TASK_TOOL,
   classifyGeminiError,
-  buildAiStudioSystemInstruction,
-  listSafeWorkspaceFiles,
-  readSafeWorkspaceFile,
-  buildAntigravitySystemInstruction,
   buildMinaSystemInstruction,
 } = require("../lib/cozy-desk-prompts.js");
 const { isValidFirestoreDocId } = require("../lib/validation.js");
@@ -85,7 +79,6 @@ function shouldSkipFallbackRetry(err) {
 
 function createCozyDeskRouter({
   generateContent,
-  generateContentStream,
   sleepLogsCol = (...args) => require("../lib/firestore-db.js").cozySleepLogsCol(...args),
   cozyGoogleOAuth = require("../lib/cozy-google-oauth.js"),
   claimGlobalAiUsage,
@@ -102,10 +95,6 @@ function createCozyDeskRouter({
   const resolvedGenerateContent = hasCustomGenerateContent
     ? generateContent
     : (...args) => require("../lib/gemini-api.js").generateContent(...args);
-  const resolvedGenerateContentStream =
-    typeof generateContentStream === "function"
-      ? generateContentStream
-      : (...args) => require("../lib/gemini-api.js").generateContentStream(...args);
   const router = express.Router();
 
   const isLoopbackAddress = (addr) => {
@@ -139,7 +128,7 @@ function createCozyDeskRouter({
     if (isLocalDevRequest(req)) return next();
     return res.status(403).json({
       code: "LOCAL_DEV_ONLY",
-      error: "ฟีเจอร์ Antigravity และ Google AI Studio เปิดให้ใช้งานเฉพาะนักพัฒนาบน localhost เท่านั้นครับ",
+      error: "ฟีเจอร์ตั้งค่าโควต้าเปิดให้ใช้งานเฉพาะนักพัฒนาบน localhost เท่านั้นครับ",
     });
   };
 
@@ -1022,240 +1011,6 @@ function createCozyDeskRouter({
     return sanitized;
   }
 
-  router.post("/aistudio/chat", requireLocalDevOnly, requireCozyAiAccess, cozyAiLimiter, async (req, res) => {
-    const body = req.body ?? {};
-    const mode = body.mode === "build" || body.mode === "schema" ? body.mode : "prompt";
-    const selectedModel =
-      body.model === "gemini-3.1-flash-lite" || body.model === "gemini-4-hydrogen"
-        ? body.model
-        : PRIMARY_MODEL;
-    const selectedThinkingLevel =
-      body.thinkingLevel === "LOW" || body.thinkingLevel === "MEDIUM" || body.thinkingLevel === "HIGH"
-        ? body.thinkingLevel
-        : "MEDIUM";
-    const customSysInst = typeof body.systemInstruction === "string" ? body.systemInstruction : "";
-    const sanitizedMessages = sanitizeIncomingMessages(body.messages);
-
-    if (sanitizedMessages.length === 0 || sanitizedMessages[sanitizedMessages.length - 1].role !== "user") {
-      return res.status(400).json({ error: "กรุณาพิมพ์ Prompt ก่อนส่งให้ Google AI Studio ครับ" });
-    }
-
-    const allowance = checkCharacterAllowance(req.userId, "ai_studio", env);
-    if (!allowance.allowed) {
-      if (allowance.retryAfterSeconds) {
-        res.set("Retry-After", String(allowance.retryAfterSeconds));
-      }
-      return res.status(allowance.status).json({
-        error: allowance.message,
-        code: allowance.code,
-        retryAfterSeconds: allowance.retryAfterSeconds,
-      });
-    }
-
-    const latestPrompt = sanitizedMessages[sanitizedMessages.length - 1].parts[0].text;
-    beginCharacterTask(req.userId, "ai_studio", summarizeTaskLabel(latestPrompt, "ทดลอง Prompt Lab"));
-
-    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
-    res.setHeader("Cache-Control", "no-cache, no-transform");
-    res.setHeader("Connection", "keep-alive");
-    res.flushHeaders?.();
-
-    try {
-      const systemInstruction = buildAiStudioSystemInstruction(mode, customSysInst);
-      const inputChars =
-        systemInstruction.length + sanitizedMessages.reduce((acc, m) => acc + m.parts[0].text.length, 0);
-
-      let totalOutputChars = 0;
-      let reportedTokens = null;
-
-      if (hasCustomGenerateContent && typeof generateContentStream !== "function") {
-        const payload = await resolvedGenerateContent(
-          {
-            systemInstruction: { parts: [{ text: systemInstruction }] },
-            contents: sanitizedMessages,
-            generationConfig: { maxOutputTokens: 4096 },
-            thinkingLevel: selectedModel === "gemini-4-hydrogen" ? selectedThinkingLevel : undefined,
-          },
-          { env, model: selectedModel }
-        );
-        const text = (
-          payload?.text ||
-          payload?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") ||
-          ""
-        ).trim();
-        totalOutputChars = text.length;
-        reportedTokens = payload?.usageMetadata?.totalTokenCount ?? null;
-        if (text) {
-          res.write(`data: ${JSON.stringify({ type: "chunk", text })}\n\n`);
-        }
-      } else {
-        const runStreamWithModel = async (targetModel) => {
-          const stream = await resolvedGenerateContentStream(
-            {
-              model: targetModel,
-              systemInstruction,
-              contents: sanitizedMessages,
-              maxOutputTokens: 4096,
-              thinkingLevel: targetModel === "gemini-4-hydrogen" ? selectedThinkingLevel : undefined,
-            },
-            { env }
-          );
-          for await (const chunk of stream) {
-            if (chunk?.usageMetadata?.totalTokenCount) {
-              reportedTokens = chunk.usageMetadata.totalTokenCount;
-            }
-            const chunkText = typeof chunk?.text === "string" ? chunk.text : "";
-            if (chunkText) {
-              totalOutputChars += chunkText.length;
-              res.write(`data: ${JSON.stringify({ type: "chunk", text: chunkText })}\n\n`);
-            }
-          }
-        };
-
-        try {
-          await runStreamWithModel(selectedModel);
-        } catch (primaryErr) {
-          const altModel = selectedModel === PRIMARY_MODEL ? FALLBACK_MODEL : PRIMARY_MODEL;
-          if (totalOutputChars > 0 || shouldSkipFallbackRetry(primaryErr) || altModel === selectedModel) {
-            throw primaryErr;
-          }
-          console.warn(
-            `[cozy-desk] /aistudio/chat primary model (${selectedModel}) failed, retrying with ${altModel}:`,
-            primaryErr?.message || primaryErr
-          );
-          await runStreamWithModel(altModel);
-        }
-      }
-
-      const usedTokens = reportedTokens ?? estimateFallbackTokens(inputChars, totalOutputChars);
-      recordTokenUsage(req.userId, usedTokens);
-
-      res.write(`data: ${JSON.stringify({ type: "usage", tokensUsed: usedTokens })}\n\n`);
-      res.write(`data: ${JSON.stringify({ type: "done" })}\n\n`);
-    } catch (err) {
-      const classified = classifyGeminiError(err);
-      recordCharacterError(req.userId, "ai_studio", classified.code, classified.message);
-      res.write(`data: ${JSON.stringify({ type: "error", error: classified.message })}\n\n`);
-    } finally {
-      endCharacterTask(req.userId, "ai_studio");
-      res.end();
-    }
-  });
-
-  router.get("/antigravity/status", requireLocalDevOnly, async (_req, res) => {
-    const files = await listSafeWorkspaceFiles();
-    res.json({
-      ok: true,
-      agent: "Antigravity Localhost Agent",
-      host: "http://localhost:4000",
-      endpoint: "/api/cozy-desk/antigravity/chat",
-      workspace: path.basename(WORKSPACE_ROOT),
-      model: normalizeGeminiModel(env.GEMINI_MODEL || PRIMARY_MODEL),
-      fileCount: files.length,
-      files,
-    });
-  });
-
-  router.post("/antigravity/chat", requireLocalDevOnly, requireCozyAiAccess, cozyAiLimiter, async (req, res) => {
-    const body = req.body ?? {};
-    const mode = body.mode === "workspace" || body.mode === "arch" ? body.mode : "code";
-    const requestedFiles = Array.isArray(body.focusFiles)
-      ? body.focusFiles.filter((f) => typeof f === "string")
-      : [];
-    const sanitizedMessages = sanitizeIncomingMessages(body.messages);
-
-    if (sanitizedMessages.length === 0 || sanitizedMessages[sanitizedMessages.length - 1].role !== "user") {
-      return res.status(400).json({ error: "กรุณาพิมพ์คำสั่งหรือคำถามก่อนส่งให้ Antigravity ครับ" });
-    }
-
-    const allowance = checkCharacterAllowance(req.userId, "antigravity", env);
-    if (!allowance.allowed) {
-      if (allowance.retryAfterSeconds) {
-        res.set("Retry-After", String(allowance.retryAfterSeconds));
-      }
-      return res.status(allowance.status).json({
-        error: allowance.message,
-        code: allowance.code,
-        retryAfterSeconds: allowance.retryAfterSeconds,
-      });
-    }
-
-    const latestPrompt = sanitizedMessages[sanitizedMessages.length - 1].parts[0].text;
-    beginCharacterTask(req.userId, "antigravity", summarizeTaskLabel(latestPrompt, "ตรวจโค้ด & แก้บัค"));
-
-    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
-    res.setHeader("Cache-Control", "no-cache, no-transform");
-    res.setHeader("Connection", "keep-alive");
-    res.flushHeaders?.();
-
-    try {
-      const workspaceFiles = await listSafeWorkspaceFiles();
-      const lastUserText = latestPrompt.toLowerCase();
-      const matchedPaths = [];
-      for (const reqFile of requestedFiles) {
-        if (workspaceFiles.includes(reqFile) && !matchedPaths.includes(reqFile)) {
-          matchedPaths.push(reqFile);
-        }
-      }
-      for (const wf of workspaceFiles) {
-        if (matchedPaths.length >= 3) break;
-        const base = path.posix.basename(wf).toLowerCase();
-        if (
-          !matchedPaths.includes(wf) &&
-          (lastUserText.includes(wf.toLowerCase()) || (base.length >= 5 && lastUserText.includes(base)))
-        ) {
-          matchedPaths.push(wf);
-        }
-      }
-
-      const fileContexts = [];
-      for (const relPath of matchedPaths.slice(0, 3)) {
-        const content = await readSafeWorkspaceFile(relPath);
-        if (content) fileContexts.push({ path: relPath, content });
-      }
-
-      if (fileContexts.length > 0) {
-        res.write(
-          `data: ${JSON.stringify({
-            type: "inspected_files",
-            files: fileContexts.map((f) => f.path),
-          })}\n\n`
-        );
-      }
-
-      const systemInstruction = buildAntigravitySystemInstruction(mode, workspaceFiles, fileContexts);
-      const payload = await resolvedGenerateContent(
-        {
-          systemInstruction: { parts: [{ text: systemInstruction }] },
-          contents: sanitizedMessages,
-          generationConfig: { maxOutputTokens: 4096 },
-        },
-        { env }
-      );
-      const text = (
-        payload?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || ""
-      ).trim();
-      const inputChars =
-        systemInstruction.length + sanitizedMessages.reduce((acc, m) => acc + m.parts[0].text.length, 0);
-      const usedTokens =
-        payload?.usageMetadata?.totalTokenCount ?? estimateFallbackTokens(inputChars, text.length);
-      recordTokenUsage(req.userId, usedTokens);
-
-      if (text) {
-        res.write(`data: ${JSON.stringify({ type: "chunk", text })}\n\n`);
-      }
-      res.write(`data: ${JSON.stringify({ type: "usage", tokensUsed: usedTokens })}\n\n`);
-      res.write(`data: ${JSON.stringify({ type: "done" })}\n\n`);
-    } catch (err) {
-      const classified = classifyGeminiError(err);
-      recordCharacterError(req.userId, "antigravity", classified.code, classified.message);
-      res.write(`data: ${JSON.stringify({ type: "error", error: classified.message })}\n\n`);
-    } finally {
-      endCharacterTask(req.userId, "antigravity");
-      res.end();
-    }
-  });
-
   router.get("/youtube/oembed", async (req, res) => {
     const rawId = typeof req.query.videoId === "string" ? req.query.videoId.trim() : "";
     if (!/^[a-zA-Z0-9_-]{11}$/.test(rawId)) {
@@ -1398,10 +1153,10 @@ function createCozyDeskRouter({
 
   const rejectUnsupportedTaskAssistants = (req, res, next) => {
     const requested = req.body?.assistantId;
-    if (requested === "antigravity" || requested === "ai_studio") {
+    if (requested && requested !== "mina") {
       return res.status(400).json({
         code: "ASSISTANT_DELEGATION_DISABLED",
-        error: "ยกเลิกการสั่งงาน Antigravity และ AI Studio ผ่าน Google Tasks แล้ว — รองรับเฉพาะมีน่าเท่านั้นครับ",
+        error: "รองรับการสั่งงานผ่าน Google Tasks เฉพาะมีน่าเท่านั้นครับ",
       });
     }
     return next();
@@ -1441,12 +1196,7 @@ function createCozyDeskRouter({
     const refineInstruction = typeof body.refineInstruction === "string" ? body.refineInstruction.trim().slice(0, 600) : "";
     const previousSummary = typeof body.previousSummary === "string" ? body.previousSummary.trim().slice(0, 2000) : "";
 
-    const personaHeader =
-      assistantId === "antigravity"
-        ? 'คุณคือ "Antigravity (AGY)" ผู้ช่วยวิศวกรซอฟต์แวร์และ Localhost Agent ประจำสถานี Dev Station ในบ้าน Cozy Desk'
-        : assistantId === "ai_studio"
-          ? 'คุณคือ "AI Studio" ผู้ช่วยออกแบบ Prompt, System Instruction และสถาปัตยกรรม AI ในบ้าน Cozy Desk'
-          : 'คุณคือ "มีน่า (Mina)" ผู้ช่วย AI ประจำห้องทำงานในบ้าน Cozy Desk';
+    const personaHeader = 'คุณคือ "มีน่า (Mina)" ผู้ช่วย AI ประจำห้องทำงานในบ้าน Cozy Desk';
 
     const sleepContextBlock =
       Array.isArray(body.sleepLogsContext) && body.sleepLogsContext.length > 0

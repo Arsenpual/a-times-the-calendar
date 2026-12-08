@@ -865,28 +865,58 @@ export default function ActivityDayView({
           onDragLeave={archiveDrop.handleScheduleDragLeave}
           onDrop={archiveDrop.handleScheduleDrop}
         >
-          {quickMove.isActive && pendingQuickMove && (
-            <div className="activity-day-view-quick-move-bar" role="status" aria-live="polite">
-              <span
-                className="activity-day-view-quick-move-dot"
-                style={{ backgroundColor: pendingQuickMove.color || "#16a34a" }}
-                aria-hidden="true"
-              />
-              <span className="activity-day-view-quick-move-text">
-                {quickMove.isSaving
-                  ? `กำลังบันทึกเวลาใหม่ของ “${pendingQuickMove.title}”…`
-                  : `ย้าย “${pendingQuickMove.title}” มาวันนี้แล้ว (บันทึกแล้ว) · เลื่อนเลือกเวลาแล้วคลิกวาง หรือลากบนตารางเพื่อบันทึกอัตโนมัติ`}
-              </span>
-              <button
-                type="button"
-                className="activity-day-view-quick-move-done"
-                disabled={quickMove.isSaving}
-                onClick={quickMove.cancelQuickMove}
+          {quickMove.isActive && pendingQuickMove && (() => {
+            const hasConflictNotice = Boolean(pendingQuickMove.conflictReason);
+            const requestedTimeText = pendingQuickMove.requestedStart instanceof Date
+              ? formatTime(pendingQuickMove.requestedStart, language)
+              : null;
+            const placedTimeText = pendingQuickMove.initialStart instanceof Date
+              ? formatTime(pendingQuickMove.initialStart, language)
+              : null;
+            const conflictHeadline = pendingQuickMove.conflictReason === "overlap-limit"
+              ? `ย้าย “${pendingQuickMove.title}” ไปเวลาเดิม${requestedTimeText ? ` (${requestedTimeText})` : ""} ไม่ได้ — ช่วงเวลานี้มีกิจกรรมซ้อนกันครบ 3 กิจกรรมแล้ว`
+              : pendingQuickMove.conflictReason === "same-start-time"
+                ? `ย้าย “${pendingQuickMove.title}” ไปเวลาเดิม${requestedTimeText ? ` (${requestedTimeText})` : ""} ไม่ได้ — มีกิจกรรมที่เริ่มเวลาพร้อมกันอยู่แล้ว`
+                : `ย้าย “${pendingQuickMove.title}” มาวันนี้แล้ว · เลื่อนเลือกเวลาแล้วคลิกวางหรือลากบนตารางเพื่อบันทึกทันที`;
+            const conflictRuleDetail = hasConflictNotice
+              ? `ข้อบังคับ: ห้ามซ้อนกันเกิน 3 กิจกรรม และห้ามมีกิจกรรมเริ่มเวลาพร้อมกัน · ระบบวางชั่วคราวไว้ที่ ${placedTimeText || "ช่องว่างใกล้สุด"} แล้ว เลื่อนเลือกเวลาใหม่บนตารางเพื่อบันทึกทันที`
+              : null;
+            return (
+              <div
+                className={`activity-day-view-quick-move-bar${hasConflictNotice ? " is-conflict-notice" : ""}`}
+                role={hasConflictNotice ? "alert" : "status"}
+                aria-live="polite"
               >
-                คงเวลาเดิม
-              </button>
-            </div>
-          )}
+                <span
+                  className="activity-day-view-quick-move-dot"
+                  style={hasConflictNotice ? undefined : { backgroundColor: pendingQuickMove.color || "#16a34a" }}
+                  aria-hidden="true"
+                >
+                  {hasConflictNotice ? "!" : null}
+                </span>
+                <span className="activity-day-view-quick-move-text">
+                  {quickMove.isSaving ? (
+                    `กำลังบันทึกเวลาใหม่ของ “${pendingQuickMove.title}”…`
+                  ) : hasConflictNotice ? (
+                    <>
+                      <strong className="activity-day-view-quick-move-title">{conflictHeadline}</strong>
+                      <span className="activity-day-view-quick-move-rule">{conflictRuleDetail}</span>
+                    </>
+                  ) : (
+                    conflictHeadline
+                  )}
+                </span>
+                <button
+                  type="button"
+                  className="activity-day-view-quick-move-done"
+                  disabled={quickMove.isSaving}
+                  onClick={quickMove.cancelQuickMove}
+                >
+                  {hasConflictNotice && placedTimeText ? `ใช้เวลา ${placedTimeText}` : "คงเวลาเดิม"}
+                </button>
+              </div>
+            );
+          })()}
           {archiveDrop.isScheduleDropActive && archiveDrop.dropPreview && !archiveDrop.dropPreview.isLiveCanvas && (
             <div className="activity-day-view-archive-drop-hint" role="status" aria-live="polite">
               <span>
@@ -1107,9 +1137,9 @@ export default function ActivityDayView({
                   );
                   const isPreviewConflicting = isSameStartConflict || isOverflowConflict;
                   const previewBadgeText = isSameStartConflict
-                    ? "⚠ เวลาเริ่มซ้ำ"
+                    ? "⚠ ห้ามเริ่มพร้อมกัน"
                     : isOverflowConflict
-                      ? "⚠ ซ้อนเกิน 3"
+                      ? "⚠ ซ้อนเกิน 3 กิจกรรม"
                       : preview.isQuickMove
                         ? (quickMove.isPointerPressed ? "ปล่อยเพื่อวาง · บันทึกทันที" : "คลิกวาง · บันทึกทันที")
                         : "รอบันทึก";

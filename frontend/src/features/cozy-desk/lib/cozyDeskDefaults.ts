@@ -124,8 +124,6 @@ export function createFallbackCharacterStatuses(): CharacterStatusMap {
   });
   return {
     mina: base('mina', 'มีน่า'),
-    antigravity: base('antigravity', 'Antigravity'),
-    ai_studio: base('ai_studio', 'Google AI Studio'),
   };
 }
 

@@ -22,20 +22,11 @@ import type {
   PlayerSeatId,
   PlayerState,
   RoomZone,
-  RovingAssistantNpcState,
   SofaActivity,
   TaskAssistantId,
   TimeOfDay,
 } from '../types/game';
 import {
-  AGY_APPROACH_RADIUS,
-  AGY_LEAVE_RADIUS,
-  AGY_POS,
-  AGY_STAND_POS,
-  AISTUDIO_APPROACH_RADIUS,
-  AISTUDIO_LEAVE_RADIUS,
-  AISTUDIO_POS,
-  AISTUDIO_STAND_POS,
   BEDROOM_BED_SEAT_POS,
   BEDROOM_BED_STAND_POS,
   CAMERA_BASE_SCALE,
@@ -92,15 +83,12 @@ import {
   getViewportMetrics,
   INSPECT_HINT_DELAY,
   INSPECT_REVEAL_DELAY,
-  isPlayerInsideAgyRadius,
-  isPlayerInsideAiStudioRadius,
   MOVE_SPEED,
   viewportToWorld,
 } from './cameraAndProximity';
 import {
   stepGreenCarDriving,
   stepPlayerShowerCycle,
-  stepRovingAssistantNpc,
 } from './simulationStep';
 import { stepMinaNpcSimulation } from './minaNpcSimulation';
 
@@ -118,8 +106,6 @@ export function stepGameCanvasFrame(stateCtx: any, dt: number, tick: number) {
     keysRef,
     waypointsRef,
     pendingInteractRef,
-    agyEngagedRef,
-    aiStudioEngagedRef,
     currentZoneRef,
     cameraRef,
     lastDrivingHudKeyRef,
@@ -137,14 +123,6 @@ export function stepGameCanvasFrame(stateCtx: any, dt: number, tick: number) {
     pinboardGlowTickRef,
     activeDeliveryRef,
     activeMissionTitleRef,
-    agyNpcRef,
-    agyWaypointsRef,
-    agyTargetRef,
-    agyRepathTimerRef,
-    aiStudioNpcRef,
-    aiStudioWaypointsRef,
-    aiStudioTargetRef,
-    aiStudioRepathTimerRef,
     nearestKeyRef,
     nearestPromptRef,
     clickMarkerRef,
@@ -258,9 +236,7 @@ export function stepGameCanvasFrame(stateCtx: any, dt: number, tick: number) {
               const nearest = getEffectiveNearestInteractable(
                 player,
                 mina,
-                greenCar,
-                agyEngagedRef.current,
-                aiStudioEngagedRef.current
+                greenCar
               );
               if (nearest && nearest.id === pendingInteractRef.current) {
                 propsRef.current.onInteract(pendingInteractRef.current);
@@ -384,72 +360,11 @@ export function stepGameCanvasFrame(stateCtx: any, dt: number, tick: number) {
         propsRef,
       }, dt);
 
-      stepRovingAssistantNpc(
-        'antigravity',
-        agyNpcRef.current,
-        player,
-        agyWaypointsRef,
-        agyTargetRef,
-        agyRepathTimerRef,
-        AGY_POS,
-        'left',
-        Boolean(propsRef.current.isAntigravityOpen),
-        activeDeliveryRef,
-        propsRef.current.onAssistantDeliveryArrived,
-        dt
-      );
-      stepRovingAssistantNpc(
-        'ai_studio',
-        aiStudioNpcRef.current,
-        player,
-        aiStudioWaypointsRef,
-        aiStudioTargetRef,
-        aiStudioRepathTimerRef,
-        AISTUDIO_POS,
-        'down',
-        Boolean(propsRef.current.isAiStudioOpen),
-        activeDeliveryRef,
-        propsRef.current.onAssistantDeliveryArrived,
-        dt
-      );
-
-      // Autonomous Antigravity & Google AI Studio proximity tracking
-      if (!modalOpen) {
-        const nextAgyEngaged = isPlayerInsideAgyRadius(player, agyEngagedRef.current);
-        if (nextAgyEngaged !== agyEngagedRef.current) {
-          agyEngagedRef.current = nextAgyEngaged;
-          if (state === 'PLAYING') {
-            propsRef.current.onAntigravityProximityEvent?.(
-              nextAgyEngaged ? 'approached' : 'returning'
-            );
-          }
-        }
-
-        const nextAiStudioEngaged = isPlayerInsideAiStudioRadius(
-          player,
-          aiStudioEngagedRef.current
-        );
-        if (nextAiStudioEngaged !== aiStudioEngagedRef.current) {
-          aiStudioEngagedRef.current = nextAiStudioEngaged;
-          if (state === 'PLAYING') {
-            propsRef.current.onAiStudioProximityEvent?.(
-              nextAiStudioEngaged ? 'approached' : 'returning'
-            );
-          }
-        }
-      }
-
       // Nearest interactable detection (hidden while seated; standing up clears seat).
       // The [E] prompt banner/tag displays for 2 seconds per approach, while pressing E remains active.
       const activeNearest =
         state === 'PLAYING' && !modalOpen && !player.isSitting
-          ? getEffectiveNearestInteractable(
-              player,
-              mina,
-              greenCar,
-              agyEngagedRef.current,
-              aiStudioEngagedRef.current
-            )
+          ? getEffectiveNearestInteractable(player, mina, greenCar)
           : null;
       const activeNearestKey = activeNearest ? `${activeNearest.id}:${activeNearest.label}` : null;
       if (nearestPromptRef?.current) {
@@ -618,8 +533,6 @@ export function stepGameCanvasFrame(stateCtx: any, dt: number, tick: number) {
         renderHouseScene(ctx, {
           player,
           mina,
-          antigravityNpc: agyNpcRef.current,
-          aiStudioNpc: aiStudioNpcRef.current,
           deliveryBubble: activeDeliveryRef.current
             ? {
                 assistantId: activeDeliveryRef.current.assistantId,
@@ -639,8 +552,6 @@ export function stepGameCanvasFrame(stateCtx: any, dt: number, tick: number) {
           isWorking: state === 'WORKING',
           isTvOn: tvOn,
           isDriveOpen: propsRef.current.isDriveOpen,
-          isAntigravityOpen: propsRef.current.isAntigravityOpen,
-          isAiStudioOpen: propsRef.current.isAiStudioOpen,
           isMailboxOpen: propsRef.current.isMailboxOpen,
           mailboxUnreadCount: propsRef.current.mailboxUnreadCount,
           mailboxFreshArrival: propsRef.current.mailboxFreshArrival,

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { Footprints, MessageSquare } from 'lucide-react';
-import type { CharacterTaskActivityUpdate } from './components/AiStudioModal';
 import { GameCanvas } from './components/GameCanvas';
 import { TitleScreen } from './components/TitleScreen';
 import { TopHud } from './components/TopHud';
@@ -10,11 +9,11 @@ import { CAMERA_DEFAULT_ZOOM } from './game/houseMap';
 import type {
   AssistantDeliveryWalkCommand,
   AssistantMood,
-  AssistantTaskDelivery,
   CameraCommand,
   CameraUiState,
   CharacterId,
   CharacterStatusMap,
+  CharacterTaskActivityUpdate,
   ChatMessage,
   CozyReminderBridge,
   DailySleepRecord,
@@ -60,7 +59,6 @@ import {
   type ActivityModeEvent,
 } from './hooks/useGrandfatherClockActivities';
 import { useRoomNotebookReminders } from './hooks/useRoomNotebookReminders';
-import { useTelegramMinaNotifications } from './hooks/useTelegramMinaNotifications';
 import type { CozyActivityAssistantBridge, TelegramMirrorMessage } from './types/game';
 
 export interface CozyDeskAppProps {
@@ -111,7 +109,6 @@ export default function CozyDeskApp({
   onToggleNavigation,
 }: CozyDeskAppProps) {
   const [gameState, setGameState] = useState<GameState>('TITLE_MENU');
-  const [canUseAiShortcuts, setCanUseAiShortcuts] = useState(false);
   const [zone, setZone] = useState<RoomZone>('living');
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('afternoon');
   const [muted, setMuted] = useState(false);
@@ -129,10 +126,6 @@ export default function CozyDeskApp({
   const [minaSummonCommand, setMinaSummonCommand] = useState<MinaSummonCommand | null>(null);
   const [deliveryWalkCommand, setDeliveryWalkCommand] =
     useState<AssistantDeliveryWalkCommand | null>(null);
-  const [deliveredChatTaskAgy, setDeliveredChatTaskAgy] =
-    useState<AssistantTaskDelivery | null>(null);
-  const [deliveredChatTaskAiStudio, setDeliveredChatTaskAiStudio] =
-    useState<AssistantTaskDelivery | null>(null);
   const [saveToDriveRequest, setSaveToDriveRequest] = useState<{
     content: string;
     title?: string;
@@ -148,12 +141,10 @@ export default function CozyDeskApp({
   const [toast, setToast] = useState<WorldToast | null>(null);
   const [tipIndex, setTipIndex] = useState(0);
 
-  // Living room YouTube TV, Office Google Tasks Pinboard, Drive Table, Antigravity, Google AI Studio, Roadside Mailbox & Bedroom Sleep Quest modal states
+  // Living room YouTube TV, Office Google Tasks Pinboard, Drive Table, Roadside Mailbox & Bedroom Sleep Quest modal states
   const [isTvOpen, setIsTvOpen] = useState(false);
   const [isPinboardOpen, setIsPinboardOpen] = useState(false);
   const [isDriveOpen, setIsDriveOpen] = useState(false);
-  const [isAntigravityOpen, setIsAntigravityOpen] = useState(false);
-  const [isAiStudioOpen, setIsAiStudioOpen] = useState(false);
   const [isMailboxOpen, setIsMailboxOpen] = useState(false);
   const [isSleepLogOpen, setIsSleepLogOpen] = useState(false);
   const [activeNotebookRoom, setActiveNotebookRoom] = useState<RoomNotebookRoomId | null>(null);
@@ -166,8 +157,6 @@ export default function CozyDeskApp({
     Record<CharacterId, CharacterTaskActivityUpdate>
   >({
     mina: { busy: false, taskLabel: null },
-    antigravity: { busy: false, taskLabel: null },
-    ai_studio: { busy: false, taskLabel: null },
   });
   const [customTvFeed, setCustomTvFeed] = useState<TvFeedItem[]>(() =>
     loadStorage<TvFeedItem[]>(STORAGE_TV_FEED_KEY, [])
@@ -203,11 +192,13 @@ export default function CozyDeskApp({
   // Workspace state persisted in localStorage
   const [workMode, setWorkMode] = useState<WorkMode>('qa');
   const [messages, setMessages] = useState<ChatMessage[]>(() =>
-    loadStorage<ChatMessage[]>(STORAGE_MESSAGES_KEY, []).map((m) =>
-      m.taskProposal?.status === 'saving'
-        ? { ...m, taskProposal: { ...m.taskProposal, status: 'pending' } }
-        : m
-    )
+    loadStorage<Array<ChatMessage & { source?: string }>>(STORAGE_MESSAGES_KEY, [])
+      .filter((m) => m.source !== 'telegram_notification' && !String(m.id || '').startsWith('tg-notif-'))
+      .map((m) =>
+        m.taskProposal?.status === 'saving'
+          ? { ...m, taskProposal: { ...m.taskProposal, status: 'pending' } }
+          : m
+      )
   );
   const [drafts, setDrafts] = useState<SavedDraft[]>(() =>
     loadStorage<SavedDraft[]>(STORAGE_DRAFTS_KEY, [])
@@ -252,7 +243,7 @@ export default function CozyDeskApp({
 
   const {
     handleStartGame, handleZoneChange,
-    handleMinaProximityEvent, handleAntigravityProximityEvent, handleAiStudioProximityEvent, handleRequestMinaMenu,
+    handleMinaProximityEvent, handleRequestMinaMenu,
     handleDismissMinaMenu, handleSelectMinaSummonMode, handleMinaSummonArrived, handleInteract, handleCarWrapHome,
     handleAddCustomTvItem, handleDeleteCustomTvItem, handleGoogleSignIn, handleGoogleSignOut,
     handleRequestDriveWriteAccess, handleYouTubeTokenExpired, runningMinaTaskIds, setRunningMinaTaskIds,
@@ -261,8 +252,8 @@ export default function CozyDeskApp({
   } = useCozyWorldInteractions({
     showHelp, setShowHelp, isVisible,
     isClockScheduleOpen, setIsClockScheduleOpen, activeNotebookRoom, setActiveNotebookRoom, isSleepLogOpen,
-    setIsSleepLogOpen, isMailboxOpen, setIsMailboxOpen, isAiStudioOpen, setIsAiStudioOpen, isAntigravityOpen,
-    setIsAntigravityOpen, isDriveOpen, setIsDriveOpen, isPinboardOpen, setIsPinboardOpen, isTvOpen, setIsTvOpen,
+    setIsSleepLogOpen, isMailboxOpen, setIsMailboxOpen, isDriveOpen, setIsDriveOpen, isPinboardOpen,
+    setIsPinboardOpen, isTvOpen, setIsTvOpen,
     minaActionMenu, setMinaActionMenu, gameState, setGameState, playerSeat, setPlayerSeat, showMinaBubble, showToast,
     setZone, setAssistantMood, setMinaSummonCommand, setTimeOfDay, tipIndex, setTipIndex, setGmailFreshArrival,
     handleWaterPorchPlants, handleInteractClock, setCustomTvFeed, setActiveTvItem, setIsSigningInGoogle,
@@ -285,10 +276,6 @@ export default function CozyDeskApp({
     setGameState,
     setAssistantMood,
     showMinaBubble,
-    setDeliveredChatTaskAgy,
-    setIsAntigravityOpen,
-    setDeliveredChatTaskAiStudio,
-    setIsAiStudioOpen,
     inFlightDeliveryRef,
     pendingDeliveriesRef,
     uiBlockersRef,
@@ -299,8 +286,6 @@ export default function CozyDeskApp({
     isDriveOpen,
     isMailboxOpen,
     isSleepLogOpen,
-    isAntigravityOpen,
-    isAiStudioOpen,
     gameState,
     setMinaSummonCommand,
     youtubeToken,
@@ -390,15 +375,6 @@ export default function CozyDeskApp({
     cozyActivityAssistantBridge,
   });
 
-  useTelegramMinaNotifications({
-    telegramMessages,
-    reminderNotifications: cozyReminderBridge?.dueNotifications ?? [],
-    isVisible,
-    setMessages,
-    showToast,
-    showMinaBubble,
-  });
-
   // Sync soundEngine mute state when Cozy Desk mode visibility changes
   useEffect(() => {
     if (!isVisible) {
@@ -413,22 +389,6 @@ export default function CozyDeskApp({
       setGameState('WORKING');
     }
   }, [openTelegramTabNonce]);
-
-  useEffect(() => {
-    if (!isVisible || !cozyActivityAssistantBridge?.getAssistantStatus) return undefined;
-    let active = true;
-    cozyActivityAssistantBridge
-      .getAssistantStatus()
-      .then((res) => {
-        if (active) setCanUseAiShortcuts(Boolean(res?.aiChat?.enabled && res?.aiChat?.allowed));
-      })
-      .catch(() => {
-        if (active) setCanUseAiShortcuts(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isVisible, cozyActivityAssistantBridge]);
 
   if (gameState === 'TITLE_MENU') {
     return (
@@ -519,8 +479,6 @@ export default function CozyDeskApp({
                   extraPinCount={extraPinCount}
                   isTvOn={isTvOpen}
                   isDriveOpen={isDriveOpen}
-                  isAntigravityOpen={isAntigravityOpen}
-                  isAiStudioOpen={isAiStudioOpen}
                   isMailboxOpen={isMailboxOpen}
                   isSleepLogOpen={isSleepLogOpen}
                   hasLoggedTodaySleep={hasLoggedTodaySleep}
@@ -547,8 +505,6 @@ export default function CozyDeskApp({
                     isTvOpen ||
                     isPinboardOpen ||
                     isDriveOpen ||
-                    isAntigravityOpen ||
-                    isAiStudioOpen ||
                     isMailboxOpen ||
                     isSleepLogOpen ||
                     isClockScheduleOpen ||
@@ -565,8 +521,6 @@ export default function CozyDeskApp({
                   onAssistantDeliveryArrived={handleAssistantDeliveryArrived}
                   onMinaMissionEvent={handleMinaMissionEvent}
                   onMinaProximityEvent={handleMinaProximityEvent}
-                  onAntigravityProximityEvent={handleAntigravityProximityEvent}
-                  onAiStudioProximityEvent={handleAiStudioProximityEvent}
                   onCameraChange={setCameraUi}
                   onCarWrapHome={handleCarWrapHome}
                   onDrivingHudChange={setDrivingHud}
@@ -579,8 +533,6 @@ export default function CozyDeskApp({
                   !isTvOpen &&
                   !isPinboardOpen &&
                   !isDriveOpen &&
-                  !isAntigravityOpen &&
-                  !isAiStudioOpen &&
                   !isMailboxOpen &&
                   !isSleepLogOpen &&
                   !activeNotebookRoom && (
@@ -661,7 +613,6 @@ export default function CozyDeskApp({
             onSendActivityShortcut={handleSendActivityShortcut}
             onRunDailySummary={handleRunDailySummary}
             onCreateActivity={cozyActivityAssistantBridge?.openNewActivityForm}
-            canUseAiShortcuts={canUseAiShortcuts}
             onReauthCalendar={cozyActivityAssistantBridge?.reauthCalendar}
             onSendGeneralQuestion={handleSendGeneralQuestion}
             onRetryLast={handleRetryLast}
@@ -716,18 +667,9 @@ export default function CozyDeskApp({
         scanAndRunDueMinaTasks={scanAndRunDueMinaTasks}
         isDriveOpen={isDriveOpen}
         setIsDriveOpen={setIsDriveOpen}
-        isAntigravityOpen={isAntigravityOpen}
-        setIsAntigravityOpen={setIsAntigravityOpen}
-        characterStatuses={characterStatuses}
-        deliveredChatTaskAgy={deliveredChatTaskAgy}
-        handleUpdateCharacterActivity={handleUpdateCharacterActivity}
         showToast={showToast}
-        fetchCharacterStatuses={fetchCharacterStatuses}
         saveToDriveRequest={saveToDriveRequest}
         setSaveToDriveRequest={setSaveToDriveRequest}
-        isAiStudioOpen={isAiStudioOpen}
-        setIsAiStudioOpen={setIsAiStudioOpen}
-        deliveredChatTaskAiStudio={deliveredChatTaskAiStudio}
         isMailboxOpen={isMailboxOpen}
         setIsMailboxOpen={setIsMailboxOpen}
         gmailScopeMissing={gmailScopeMissing}

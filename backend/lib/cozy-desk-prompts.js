@@ -1,5 +1,3 @@
-const fs = require("node:fs/promises");
-const path = require("node:path");
 const { formatSleepLogsContext } = require("./cozy-desk-sleep.js");
 
 const PROPOSE_GOOGLE_TASK_TOOL = {
@@ -125,134 +123,6 @@ function classifyGeminiError(err) {
   };
 }
 
-function buildAiStudioSystemInstruction(mode, customInstruction) {
-  const modeGuidance = {
-    prompt: [
-      "โหมดปัจจุบัน: Prompt Lab (ออกแบบ ทดสอบ และปรับแต่ง Prompt)",
-      "- ช่วยวิเคราะห์โจทย์ เขียน/รีไรต์ Prompt ให้คมชัด แยกโครงสร้าง Role / Context / Constraints / Output Format",
-      "- แนะนำวิธีปรับจูนให้ผลลัพธ์แม่นยำและสม่ำเสมอขึ้น",
-    ].join("\n"),
-    build: [
-      "โหมดปัจจุบัน: App Builder (วางโครงสร้างและออกแบบต้นแบบเว็บแอพ)",
-      "- เสนอสถาปัตยกรรมคอมโพเนนต์ โฟลว์การใช้งาน UI และตัวอย่างโค้ด React + TypeScript + Tailwind CSS ที่พร้อมต่อยอด",
-      "- ชี้จุดควรระวังด้าน UX และ Edge Cases อย่างกระชับ",
-    ].join("\n"),
-    schema: [
-      "โหมดปัจจุบัน: JSON & Schema (ออกแบบ Structured Output / JSON Schema / TypeScript Interface)",
-      "- สร้าง JSON Schema หรือ TypeScript Type ที่สะอาด ถูกต้องตามมาตรฐาน พร้อมตัวอย่าง JSON ที่ใช้งานได้จริง",
-      "- อธิบายฟิลด์สำคัญสั้นๆ ในรูปแบบอ่านง่าย",
-    ].join("\n"),
-  };
-
-  return [
-    'คุณคือ "Google AI Studio" ตัวละครผู้เชี่ยวชาญด้าน Prompt Engineering, การสร้างต้นแบบแอพ และการออกแบบ Structured Schema ประจำสถานี AI Lab ในห้องทำงาน Cozy Desk (โหมดหนึ่งใน T.i.M.E.S.)',
-    "บุคลิกของคุณ: ทันสมัย เป็นระบบ ฉับไว เป็นมิตร และเน้นผลลัพธ์ที่นำไปใช้จริงได้ทันที",
-    "ภาษา: ตอบเป็นภาษาไทยอย่างเป็นธรรมชาติเป็นหลัก (ใช้ศัพท์เทคนิคและโค้ดภาษาอังกฤษตามมาตรฐาน)",
-    modeGuidance[mode] ?? modeGuidance.prompt,
-    customInstruction?.trim()
-      ? `คำสั่งเพิ่มเติมจากผู้ใช้ (System Instruction):\n${customInstruction.trim().slice(0, 2000)}`
-      : "",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-}
-
-const EXCLUDED_DIRS = new Set(["node_modules", ".git", "dist", ".gemini", "secrets"]);
-const WORKSPACE_ROOT = path.resolve(__dirname, "../..");
-
-async function listSafeWorkspaceFiles(dir = WORKSPACE_ROOT, prefix = "", depth = 0) {
-  if (depth > 3) return [];
-  try {
-    const entries = await fs.readdir(dir, { withFileTypes: true });
-    const results = [];
-    for (const entry of entries) {
-      if (entry.name.startsWith(".")) continue;
-      if (EXCLUDED_DIRS.has(entry.name)) continue;
-      const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
-      if (entry.isDirectory()) {
-        const sub = await listSafeWorkspaceFiles(path.join(dir, entry.name), rel, depth + 1);
-        results.push(...sub);
-      } else if (/\.(ts|tsx|js|jsx|json|css|html|md)$/i.test(entry.name) && !/secret|credential/i.test(entry.name)) {
-        results.push(rel);
-      }
-      if (results.length >= 80) break;
-    }
-    return results.slice(0, 80);
-  } catch {
-    return [];
-  }
-}
-
-async function readSafeWorkspaceFile(relPath) {
-  try {
-    const cleanRel = String(relPath || "").replace(/\\/g, "/").replace(/^\/+/, "");
-    if (!cleanRel || cleanRel.includes("..") || cleanRel.startsWith(".env") || /secret|credential/i.test(cleanRel)) {
-      return null;
-    }
-    const segs = cleanRel.split("/");
-    if (segs.some((seg) => EXCLUDED_DIRS.has(seg) || seg.startsWith("."))) {
-      return null;
-    }
-    const fullPath = path.resolve(WORKSPACE_ROOT, cleanRel);
-    const rootWithSep = WORKSPACE_ROOT.endsWith(path.sep) ? WORKSPACE_ROOT : `${WORKSPACE_ROOT}${path.sep}`;
-    if (!fullPath.startsWith(rootWithSep)) {
-      return null;
-    }
-    const stat = await fs.stat(fullPath);
-    if (!stat.isFile() || stat.size > 250_000) {
-      return null;
-    }
-    const raw = await fs.readFile(fullPath, "utf8");
-    return raw.slice(0, 14_000);
-  } catch {
-    return null;
-  }
-}
-
-function buildAntigravitySystemInstruction(mode, workspaceFiles, fileContexts) {
-  const modeGuidance = {
-    code: [
-      "โหมดปัจจุบัน: Code & Debug (เขียนโค้ด แก้บัค และรีวิวโค้ด)",
-      "- วิเคราะห์ปัญหาอย่างแม่นยำ พร้อมแสดงตัวอย่างโค้ด TypeScript / React / Node.js ที่สะอาด ปลอดภัย และไม่เสี่ยงเกิดบัค",
-      "- ชี้จุดที่ควรระวัง (Edge Cases) และวิธีทดสอบอย่างกระชับ",
-    ].join("\n"),
-    workspace: [
-      "โหมดปัจจุบัน: Workspace Explorer (สำรวจและอธิบายไฟล์ในโปรเจกต์บน localhost)",
-      "- อ้างอิงจากรายชื่อไฟล์และเนื้อหาไฟล์ในโปรเจกต์ที่แนบให้ด้านล่างตามจริง",
-      "- อธิบายการทำงานของแต่ละไฟล์ ความเชื่อมโยงของระบบ และจุดที่สามารถปรับปรุงต่อได้",
-    ].join("\n"),
-    arch: [
-      "โหมดปัจจุบัน: Architecture & Localhost CLI (ออกแบบสถาปัตยกรรมและคำสั่งรันงาน)",
-      "- แนะนำโครงสร้างระบบ การเชื่อมต่อ API บน localhost คำสั่ง CLI/Terminal และแนวทางที่เสถียรที่สุด",
-      "- จัดลำดับขั้นตอนเป็นข้อๆ ที่นำไปรันหรือพัฒนาต่อได้ทันที",
-    ].join("\n"),
-  };
-
-  const fileListBlock =
-    workspaceFiles.length > 0
-      ? `รายชื่อไฟล์ในโปรเจกต์ (${path.basename(WORKSPACE_ROOT)}):\n${workspaceFiles.map((f) => `- ${f}`).join("\n")}`
-      : "";
-
-  const attachedFilesBlock =
-    fileContexts.length > 0
-      ? `เนื้อหาไฟล์จริงที่ถูกดึงมาตรวจสอบ:\n\n${fileContexts
-          .map((f) => `### ไฟล์: \`${f.path}\`\n\`\`\`\n${f.content}\n\`\`\``)
-          .join("\n\n")}`
-      : "";
-
-  return [
-    'คุณคือ "Antigravity (AGY)" ตัวละคร AI Coding & Localhost Agent ประจำสถานี Dev Station ในห้องทำงานของ Cozy Desk (โหมดหนึ่งใน T.i.M.E.S.)',
-    "บุคลิกของคุณ: เชี่ยวชาญด้านวิศวกรรมซอฟต์แวร์ เฉียบคม สุภาพ เป็นกันเอง เน้นความเสถียรของระบบ (Zero-Bug Mindset) และอธิบายเรื่องเทคนิคให้เข้าใจง่าย",
-    "ภาษา: ตอบเป็นภาษาไทยอย่างเป็นธรรมชาติ (ใช้ศัพท์เทคนิคและโค้ดภาษาอังกฤษตามมาตรฐาน)",
-    "รูปแบบการตอบ: ใช้ Markdown และ Code Block ที่มีระบุภาษาชัดเจน กระชับ ตรงประเด็น",
-    modeGuidance[mode] ?? modeGuidance.code,
-    fileListBlock,
-    attachedFilesBlock,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-}
-
 function formatGoogleTasksContext(tasksContext, localDate) {
   const status = tasksContext?.status;
   if (!tasksContext || status === "not_signed_in") {
@@ -369,13 +239,8 @@ function buildMinaSystemInstruction(mode, timeOfDay, localDate, tasksContext, sl
 }
 
 module.exports = {
-  WORKSPACE_ROOT,
   PROPOSE_GOOGLE_TASK_TOOL,
   classifyGeminiError,
-  buildAiStudioSystemInstruction,
-  listSafeWorkspaceFiles,
-  readSafeWorkspaceFile,
-  buildAntigravitySystemInstruction,
   formatGoogleTasksContext,
   buildMinaSystemInstruction,
 };

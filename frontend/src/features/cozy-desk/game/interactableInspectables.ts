@@ -101,18 +101,6 @@ export const INTERACTABLE_INSPECT_METADATA: Record<InteractableId, InteractableI
     detail: 'โต๊ะและผู้ช่วย AI ส่วนตัวที่ช่วยตอบคำถาม ระดมไอเดีย ร่างเอกสาร และเดินไปปักหมุดงานบนกระดาน — กด E หรือคลิกเพื่อคุยงาน',
     priority: 18,
   },
-  antigravity_desk: {
-    areaLabel: 'ห้องทำงาน · Localhost Agent',
-    name: 'สถานี Antigravity (Localhost Agent)',
-    detail: 'คอนโซลผู้ช่วยสายโค้ด เวิร์กสเปซ และสถาปัตยกรรมระบบ — เดินเข้าใกล้แล้วกด E หรือคลิกเพื่อเปิดคอนโซล Antigravity',
-    priority: 18,
-  },
-  ai_studio_desk: {
-    areaLabel: 'ห้องทำงาน · สถานี AI Lab',
-    name: 'สถานี Google AI Studio',
-    detail: 'โต๊ะทดลอง Prompt Lab, App Builder และ JSON Schema พร้อมตัวละครผู้ช่วย Google AI Studio — เดินเข้าใกล้แล้วกด E หรือคลิกเพื่อเปิดเวิร์กเบนช์',
-    priority: 18,
-  },
   dining_chair_nw: {
     areaLabel: 'ห้องครัว · โต๊ะอาหาร',
     name: 'เก้าอี้ไม้โอ๊ค (ฝั่งบนซ้าย)',
@@ -234,7 +222,6 @@ export const INTERACTABLE_INSPECT_METADATA: Record<InteractableId, InteractableI
  * (kept there so specialized child props like the Christmas turkey keep priority).
  */
 const EXPLICITLY_DEFINED_INTERACTABLE_IDS = new Set<InteractableId>([
-  'ai_studio_desk',
   'dining_chair_nw',
   'dining_chair_ne',
   'dining_chair_sw',

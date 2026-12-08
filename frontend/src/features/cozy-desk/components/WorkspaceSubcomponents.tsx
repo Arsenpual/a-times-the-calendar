@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   Calendar,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Copy,
   Download,
@@ -59,9 +61,6 @@ export function ChatTaskProposalCard({
   const [assignToMina, setAssignToMina] = useState(
     Boolean(proposal.assignToMina || initialMention.matched)
   );
-  const [assistantId, setAssistantId] = useState<TaskAssistantId>(
-    proposal.assistantId ?? (initialMention.matched ? initialMention.assistantId : 'mina')
-  );
   const [scheduledTime, setScheduledTime] = useState(
     proposal.scheduledTime ?? initialMention.inlineTime ?? ''
   );
@@ -72,16 +71,12 @@ export function ChatTaskProposalCard({
     setNotes(proposal.notes ?? '');
     setDueDate(proposal.dueDate ?? '');
     setAssignToMina(Boolean(proposal.assignToMina || mention.matched));
-    setAssistantId(
-      proposal.assistantId ?? (mention.matched ? mention.assistantId : 'mina')
-    );
     setScheduledTime(proposal.scheduledTime ?? mention.inlineTime ?? '');
   }, [
     proposal.title,
     proposal.notes,
     proposal.dueDate,
     proposal.assignToMina,
-    proposal.assistantId,
     proposal.scheduledTime,
   ]);
 
@@ -213,35 +208,22 @@ export function ChatTaskProposalCard({
           </button>
 
           {assignToMina && (
-            <>
-              <select
-                value={assistantId}
+            <div className="inline-flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5 text-[#3F6F62]" />
+              <input
+                type="time"
+                value={scheduledTime}
                 disabled={isSaving}
-                onChange={(e) => setAssistantId(e.target.value as TaskAssistantId)}
-                aria-label="เลือกผู้ช่วย AI"
-                className="rounded-lg border border-[#9DC3B8] bg-white px-2 py-1 text-xs font-medium text-[#1F3F37] focus:border-[#3F6F62] focus:outline-none disabled:opacity-60"
-              >
-                <option value="mina">มีน่า</option>
-                <option value="antigravity">Antigravity</option>
-                <option value="ai_studio">AI Studio</option>
-              </select>
-              <div className="inline-flex items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5 text-[#3F6F62]" />
-                <input
-                  type="time"
-                  value={scheduledTime}
-                  disabled={isSaving}
-                  onChange={(e) => setScheduledTime(e.target.value)}
-                  aria-label="เวลาที่ให้ผู้ช่วย AI เริ่มทำ"
-                  className="rounded-lg border border-[#9DC3B8] bg-white px-2 py-1 text-xs tabular-nums text-[#1F3F37] focus:border-[#3F6F62] focus:outline-none disabled:opacity-60"
-                />
-                {!scheduledTime && (
-                  <span className="text-[11px] text-[#3C6457]">
-                    (ไม่ระบุเวลา = ทำทันที)
-                  </span>
-                )}
-              </div>
-            </>
+                onChange={(e) => setScheduledTime(e.target.value)}
+                aria-label="เวลาที่ให้มีน่าเริ่มทำ"
+                className="rounded-lg border border-[#9DC3B8] bg-white px-2 py-1 text-xs tabular-nums text-[#1F3F37] focus:border-[#3F6F62] focus:outline-none disabled:opacity-60"
+              />
+              {!scheduledTime && (
+                <span className="text-[11px] text-[#3C6457]">
+                  (ไม่ระบุเวลา = ทำทันที)
+                </span>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -316,7 +298,7 @@ export function ChatTaskProposalCard({
                   notes: notes.trim() || undefined,
                   dueDate: dueDate || undefined,
                   assignToMina,
-                  assistantId: assignToMina ? assistantId : undefined,
+                  assistantId: assignToMina ? 'mina' : undefined,
                   scheduledTime: assignToMina && scheduledTime ? scheduledTime : undefined,
                 })
               }
@@ -431,6 +413,85 @@ export function StructuredResponse({ content }: { content: string }) {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+const ASSISTANT_BUBBLE_COLLAPSE_THRESHOLD_PX = 276;
+
+export function CollapsibleAssistantBubble({
+  content,
+  className,
+}: {
+  content: string;
+  className: string;
+}) {
+  const bubbleRef = useRef<HTMLDivElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const [isOverflowing, setIsOverflowing] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = bodyRef.current;
+    if (!el) return undefined;
+
+    const measure = () => {
+      const exceeds = el.scrollHeight > ASSISTANT_BUBBLE_COLLAPSE_THRESHOLD_PX;
+      setIsOverflowing((prev) => (prev === exceeds ? prev : exceeds));
+    };
+
+    measure();
+
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [content]);
+
+  const isCollapsed = isOverflowing && !isExpanded;
+
+  const handleToggle = () => {
+    if (isExpanded) {
+      setIsExpanded(false);
+      window.requestAnimationFrame(() => {
+        bubbleRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+    } else {
+      setIsExpanded(true);
+    }
+  };
+
+  return (
+    <div
+      ref={bubbleRef}
+      className={`${className}${isOverflowing ? ' czd__bubble--collapsible' : ''}`}
+    >
+      <div
+        ref={bodyRef}
+        className={`czd__bubble-body${isCollapsed ? ' czd__bubble-body--collapsed' : ''}`}
+      >
+        <StructuredResponse content={content} />
+      </div>
+      {isOverflowing && (
+        <button
+          type="button"
+          className="czd__expand-btn"
+          aria-expanded={isExpanded}
+          onClick={handleToggle}
+        >
+          {isExpanded ? (
+            <>
+              <ChevronUp className="h-3.5 w-3.5 shrink-0" />
+              <span>ย่อข้อความ</span>
+            </>
+          ) : (
+            <>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+              <span>อ่านเพิ่มเติม</span>
+            </>
+          )}
+        </button>
+      )}
     </div>
   );
 }

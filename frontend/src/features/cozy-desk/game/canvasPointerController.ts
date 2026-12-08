@@ -22,20 +22,11 @@ import type {
   PlayerSeatId,
   PlayerState,
   RoomZone,
-  RovingAssistantNpcState,
   SofaActivity,
   TaskAssistantId,
   TimeOfDay,
 } from '../types/game';
 import {
-  AGY_APPROACH_RADIUS,
-  AGY_LEAVE_RADIUS,
-  AGY_POS,
-  AGY_STAND_POS,
-  AISTUDIO_APPROACH_RADIUS,
-  AISTUDIO_LEAVE_RADIUS,
-  AISTUDIO_POS,
-  AISTUDIO_STAND_POS,
   BEDROOM_BED_SEAT_POS,
   BEDROOM_BED_STAND_POS,
   CAMERA_BASE_SCALE,
@@ -97,8 +88,6 @@ import { soundEngine } from '../lib/sound';
 import {
   clampCameraCenter,
   getViewportMetrics,
-  isPlayerInsideAgyRadius,
-  isPlayerInsideAiStudioRadius,
   isPlayerInsideMinaRadius,
   viewportToWorld,
   worldToViewportNorm,
@@ -122,8 +111,6 @@ export function createCanvasPointerHandlers(ctx: any) {
     waypointsRef,
     pendingInteractRef,
     clickMarkerRef,
-    agyEngagedRef,
-    aiStudioEngagedRef,
   } = ctx;
 
   // Left-click (or middle-click) and drag anywhere on the canvas to pull/pan the map;
@@ -340,12 +327,7 @@ export function createCanvasPointerHandlers(ctx: any) {
 
     // Allow clicking office stations directly while conversing with Mina
     if (propsRef.current.gameState === 'WORKING') {
-      if (
-        clickedObj?.id === 'pinboard' ||
-        clickedObj?.id === 'drive_table' ||
-        clickedObj?.id === 'antigravity_desk' ||
-        clickedObj?.id === 'ai_studio_desk'
-      ) {
+      if (clickedObj?.id === 'pinboard' || clickedObj?.id === 'drive_table') {
         propsRef.current.onInteract(clickedObj.id);
       }
       return;
@@ -482,34 +464,6 @@ export function createCanvasPointerHandlers(ctx: any) {
       waypointsRef.current = findWalkablePath(player.x, player.y, targetSpot.x, targetSpot.y);
       pendingInteractRef.current = 'mina_desk';
       clickMarkerRef.current = { x: targetSpot.x, y: targetSpot.y, ttl: 35 };
-      return;
-    }
-
-    // Clicking Antigravity station or NPC sprite: open only if inside tight radius, else walk up to AGY_STAND_POS
-    const clickedAgy = Math.hypot(wx - AGY_POS.x, wy - (AGY_POS.y - 8)) <= 24;
-    if (clickedAgy || clickedObj?.id === 'antigravity_desk') {
-      if (isPlayerInsideAgyRadius(player, agyEngagedRef.current)) {
-        propsRef.current.onInteract('antigravity_desk');
-        return;
-      }
-      const path = findWalkablePath(player.x, player.y, AGY_STAND_POS.x, AGY_STAND_POS.y);
-      waypointsRef.current = path;
-      pendingInteractRef.current = 'antigravity_desk';
-      clickMarkerRef.current = { x: AGY_STAND_POS.x, y: AGY_STAND_POS.y, ttl: 35 };
-      return;
-    }
-
-    // Clicking Google AI Studio station or NPC sprite: open only if inside tight radius, else walk up to AISTUDIO_STAND_POS
-    const clickedAiStudio = Math.hypot(wx - AISTUDIO_POS.x, wy - (AISTUDIO_POS.y - 8)) <= 24;
-    if (clickedAiStudio || clickedObj?.id === 'ai_studio_desk') {
-      if (isPlayerInsideAiStudioRadius(player, aiStudioEngagedRef.current)) {
-        propsRef.current.onInteract('ai_studio_desk');
-        return;
-      }
-      const path = findWalkablePath(player.x, player.y, AISTUDIO_STAND_POS.x, AISTUDIO_STAND_POS.y);
-      waypointsRef.current = path;
-      pendingInteractRef.current = 'ai_studio_desk';
-      clickMarkerRef.current = { x: AISTUDIO_STAND_POS.x, y: AISTUDIO_STAND_POS.y, ttl: 35 };
       return;
     }
 

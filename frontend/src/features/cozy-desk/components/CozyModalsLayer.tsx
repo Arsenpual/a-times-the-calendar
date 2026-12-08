@@ -1,6 +1,4 @@
 import type { User } from 'firebase/auth';
-import { AiStudioModal, type CharacterTaskActivityUpdate } from './AiStudioModal';
-import { AntigravityModal } from './AntigravityModal';
 import { DriveTableModal } from './DriveTableModal';
 import { GrandfatherClockScheduleModal } from './GrandfatherClockScheduleModal';
 import { MailboxModal } from './MailboxModal';
@@ -10,15 +8,11 @@ import { SleepQuestModal } from './SleepQuestModal';
 import { TasksPinboardModal } from './TasksPinboardModal';
 import { TvModal } from './TvModal';
 import { soundEngine } from '../lib/sound';
-import { isLocalDevAssistantsEnabled } from '../lib/devAssistantsGate';
 import type {
   ClockDayActivityItem,
   ClockNextActivityCountdown,
 } from '../hooks/useGrandfatherClockActivities';
 import type {
-  AssistantTaskDelivery,
-  CharacterId,
-  CharacterStatusMap,
   CozyReminderBridge,
   DailySleepRecord,
   GoogleTask,
@@ -59,16 +53,7 @@ export interface CozyModalsLayerProps {
   scanAndRunDueMinaTasks: () => Promise<void>;
   isDriveOpen: boolean;
   setIsDriveOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  isAntigravityOpen: boolean;
-  setIsAntigravityOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  characterStatuses: CharacterStatusMap;
-  deliveredChatTaskAgy: AssistantTaskDelivery | null;
-  handleUpdateCharacterActivity: (
-    characterId: CharacterId,
-    activity: CharacterTaskActivityUpdate
-  ) => void;
   showToast: (text: string, speaker?: WorldToast['speaker']) => void;
-  fetchCharacterStatuses: () => Promise<void>;
   saveToDriveRequest: {
     content: string;
     title?: string;
@@ -81,9 +66,6 @@ export interface CozyModalsLayerProps {
       assistantName: string;
     } | null>
   >;
-  isAiStudioOpen: boolean;
-  setIsAiStudioOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  deliveredChatTaskAiStudio: AssistantTaskDelivery | null;
   isMailboxOpen: boolean;
   setIsMailboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
   gmailScopeMissing: boolean;
@@ -151,18 +133,9 @@ export function CozyModalsLayer({
   scanAndRunDueMinaTasks,
   isDriveOpen,
   setIsDriveOpen,
-  isAntigravityOpen,
-  setIsAntigravityOpen,
-  characterStatuses,
-  deliveredChatTaskAgy,
-  handleUpdateCharacterActivity,
   showToast,
-  fetchCharacterStatuses,
   saveToDriveRequest,
   setSaveToDriveRequest,
-  isAiStudioOpen,
-  setIsAiStudioOpen,
-  deliveredChatTaskAiStudio,
   isMailboxOpen,
   setIsMailboxOpen,
   gmailScopeMissing,
@@ -277,50 +250,6 @@ export function CozyModalsLayer({
             setIsDriveOpen(false);
           }}
         />
-      )}
-      {isLocalDevAssistantsEnabled() && (
-        <>
-          <AntigravityModal
-            isOpen={isAntigravityOpen}
-            statusSnapshot={characterStatuses.antigravity}
-            incomingTaskDelivery={deliveredChatTaskAgy}
-            onTaskActivityChange={(activity) =>
-              handleUpdateCharacterActivity('antigravity', activity)
-            }
-            onBackgroundComplete={(taskSummary) => {
-              showToast(`Antigravity ทำงานเสร็จแล้ว: ${taskSummary}`, 'house');
-            }}
-            onRefreshStatus={() => void fetchCharacterStatuses()}
-            onSaveToDrive={(payload) => {
-              soundEngine.playInteract();
-              setSaveToDriveRequest(payload);
-            }}
-            onClose={() => {
-              soundEngine.playInteract();
-              setIsAntigravityOpen(false);
-            }}
-          />
-          <AiStudioModal
-            isOpen={isAiStudioOpen}
-            statusSnapshot={characterStatuses.ai_studio}
-            incomingTaskDelivery={deliveredChatTaskAiStudio}
-            onTaskActivityChange={(activity) =>
-              handleUpdateCharacterActivity('ai_studio', activity)
-            }
-            onBackgroundComplete={(taskSummary) => {
-              showToast(`Google AI Studio ทำงานเสร็จแล้ว: ${taskSummary}`, 'house');
-            }}
-            onRefreshStatus={() => void fetchCharacterStatuses()}
-            onSaveToDrive={(payload) => {
-              soundEngine.playInteract();
-              setSaveToDriveRequest(payload);
-            }}
-            onClose={() => {
-              soundEngine.playInteract();
-              setIsAiStudioOpen(false);
-            }}
-          />
-        </>
       )}
       {isMailboxOpen && (
         <MailboxModal

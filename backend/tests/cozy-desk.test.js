@@ -277,7 +277,7 @@ test("Cozy Desk enforces per-user AI rate limit, daily token quota, and skips fa
 
     // Rate limit user hits the 3-request window limit on the 4th request
     for (let i = 0; i < 3; i += 1) {
-      const r = await fetch(`${srv.baseUrl}/api/cozy-desk/aistudio/chat`, {
+      const r = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-test-user": "spam-user" },
         body: JSON.stringify({
@@ -287,7 +287,7 @@ test("Cozy Desk enforces per-user AI rate limit, daily token quota, and skips fa
       assert.equal(r.status, 200);
       await r.text();
     }
-    const fourthRes = await fetch(`${srv.baseUrl}/api/cozy-desk/aistudio/chat`, {
+    const fourthRes = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-test-user": "spam-user" },
       body: JSON.stringify({
@@ -297,43 +297,6 @@ test("Cozy Desk enforces per-user AI rate limit, daily token quota, and skips fa
     assert.equal(fourthRes.status, 429);
     const fourthBody = await fourthRes.json();
     assert.equal(fourthBody.code, "RATE_LIMIT_EXCEEDED");
-  } finally {
-    await srv.close();
-  }
-});
-
-test("Cozy Desk Google AI Studio chat streams chunks and forwards model and thinkingLevel", async () => {
-  let capturedCall = null;
-  const srv = await createTestServer({
-    generateContentStream: async (params) => {
-      capturedCall = params;
-      return (async function* () {
-        yield { text: "สวัสดีจาก " };
-        yield { text: "Google AI Studio", usageMetadata: { totalTokenCount: 84 } };
-      })();
-    },
-  });
-
-  try {
-    const res = await fetch(`${srv.baseUrl}/api/cozy-desk/aistudio/chat`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-test-user": "studio-user" },
-      body: JSON.stringify({
-        messages: [{ role: "user", content: "ช่วยออกแบบ prompt ให้หน่อย" }],
-        mode: "prompt",
-        model: "gemini-4-hydrogen",
-        thinkingLevel: "HIGH",
-        systemInstruction: "ตอบสั้นกระชับ",
-      }),
-    });
-    assert.equal(res.status, 200);
-    const sseText = await res.text();
-    assert.equal(capturedCall.model, "gemini-4-hydrogen");
-    assert.equal(capturedCall.thinkingLevel, "HIGH");
-    assert.match(sseText, /"type":"chunk","text":"สวัสดีจาก "/);
-    assert.match(sseText, /"type":"chunk","text":"Google AI Studio"/);
-    assert.match(sseText, /"type":"usage","tokensUsed":84/);
-    assert.match(sseText, /"type":"done"/);
   } finally {
     await srv.close();
   }
@@ -1037,7 +1000,7 @@ test("Cozy Desk manual sleep record normalizes time range (22.00 - 06.00) withou
   }
 });
 
-test("cozy-desk: blocks Antigravity/AI Studio on public hosts and enforces Option A developer-only for Mina", async () => {
+test("cozy-desk: removed character endpoints return 404, unsupported assistantId returns 400, and Option A developer-only protects Mina", async () => {
   const srv = await createTestServer({
     env: { GEMINI_API_KEY: "test-key", GEMINI_CHAT_DEVELOPER_UIDS: "dev-user" },
     generateContent: async () => ({
@@ -1057,28 +1020,31 @@ test("cozy-desk: blocks Antigravity/AI Studio on public hosts and enforces Optio
       ...publicHeaders,
       "x-test-user": "dev-user",
     };
+    const localHeaders = {
+      "Content-Type": "application/json",
+      "x-test-user": "local-dev",
+    };
 
-    const agyStatusPublic = await fetch(`${srv.baseUrl}/api/cozy-desk/antigravity/status`, {
-      headers: publicDevHeaders,
-    });
-    assert.equal(agyStatusPublic.status, 403);
-    assert.equal((await agyStatusPublic.json()).code, "LOCAL_DEV_ONLY");
+    for (const headers of [publicDevHeaders, localHeaders]) {
+      const removedStatusRes = await fetch(`${srv.baseUrl}/api/cozy-desk/antigravity/status`, {
+        headers,
+      });
+      assert.equal(removedStatusRes.status, 404);
 
-    const agyChatPublic = await fetch(`${srv.baseUrl}/api/cozy-desk/antigravity/chat`, {
-      method: "POST",
-      headers: publicDevHeaders,
-      body: JSON.stringify({ messages: [{ role: "user", text: "hi" }] }),
-    });
-    assert.equal(agyChatPublic.status, 403);
-    assert.equal((await agyChatPublic.json()).code, "LOCAL_DEV_ONLY");
+      const removedAgyChatRes = await fetch(`${srv.baseUrl}/api/cozy-desk/antigravity/chat`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ messages: [{ role: "user", text: "hi" }] }),
+      });
+      assert.equal(removedAgyChatRes.status, 404);
 
-    const aiStudioPublic = await fetch(`${srv.baseUrl}/api/cozy-desk/aistudio/chat`, {
-      method: "POST",
-      headers: publicDevHeaders,
-      body: JSON.stringify({ messages: [{ role: "user", text: "hi" }] }),
-    });
-    assert.equal(aiStudioPublic.status, 403);
-    assert.equal((await aiStudioPublic.json()).code, "LOCAL_DEV_ONLY");
+      const removedStudioChatRes = await fetch(`${srv.baseUrl}/api/cozy-desk/aistudio/chat`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ messages: [{ role: "user", text: "hi" }] }),
+      });
+      assert.equal(removedStudioChatRes.status, 404);
+    }
 
     const execAgyPublic = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/execute-task`, {
       method: "POST",
@@ -1112,11 +1078,6 @@ test("cozy-desk: blocks Antigravity/AI Studio on public hosts and enforces Optio
       body: JSON.stringify({ assistantId: "mina", title: "Summarize my day" }),
     });
     assert.equal(execMinaDevPublic.status, 200);
-
-    const agyStatusLocal = await fetch(`${srv.baseUrl}/api/cozy-desk/antigravity/status`, {
-      headers: { "x-test-user": "local-dev" },
-    });
-    assert.equal(agyStatusLocal.status, 200);
   } finally {
     await srv.close();
   }

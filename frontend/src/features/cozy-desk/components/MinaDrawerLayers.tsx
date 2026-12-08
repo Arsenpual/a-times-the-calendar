@@ -38,10 +38,6 @@ interface MinaDrawerLayersProps {
   onDownloadDraft: (draft: SavedDraft) => void;
   onDeleteDraft: (id: string) => void;
   onSaveToDrive?: (payload: { content: string; title?: string; assistantName: string }) => void;
-  canUseAiShortcuts?: boolean;
-  onCreateActivity?: () => void;
-  onDailySummary?: () => void;
-  onSelectActivityShortcut?: (text: string) => void;
   onSelectGeneralQuestion: (question: string) => void;
 }
 
@@ -73,10 +69,6 @@ export function MinaDrawerLayers({
   onDownloadDraft,
   onDeleteDraft,
   onSaveToDrive,
-  canUseAiShortcuts = false,
-  onCreateActivity,
-  onDailySummary,
-  onSelectActivityShortcut,
   onSelectGeneralQuestion,
 }: MinaDrawerLayersProps) {
   const [tgInput, setTgInput] = useState('');
@@ -223,8 +215,13 @@ export function MinaDrawerLayers({
               {layer === 'tg' &&
                 telegramConnected &&
                 telegramMessages.map((msg) => {
-                  const isMine = msg.direction === 'incoming' && msg.kind !== 'notification';
-                  const isNotif = msg.kind === 'notification';
+                  const isNotif =
+                    msg.kind === 'notification' ||
+                    (msg.direction !== 'incoming' &&
+                      /^(?:🔔|reminder\/|⚡\s*ข่าวด่วน:|⚠️\s*แจ้งเตือน|🚨\s*แจ้งเตือน)/u.test(
+                        String(msg.text || '').trim()
+                      ));
+                  const isMine = msg.direction === 'incoming' && !isNotif;
                   const isUnread = !isMine && !msg.readAt;
                   const timeStr = formatTelegramTime(msg.createdAt);
                   return (
@@ -334,27 +331,6 @@ export function MinaDrawerLayers({
                 <MinaShortcutsCard
                   compact
                   disabled={isStreaming}
-                  canUseAiShortcuts={canUseAiShortcuts}
-                  onCreateActivity={
-                    onCreateActivity
-                      ? () => {
-                          onCloseLayer();
-                          onCreateActivity();
-                        }
-                      : undefined
-                  }
-                  onDailySummary={
-                    onDailySummary
-                      ? () => {
-                          onCloseLayer();
-                          onDailySummary();
-                        }
-                      : undefined
-                  }
-                  onSelectActivityShortcut={(text) => {
-                    onCloseLayer();
-                    onSelectActivityShortcut?.(text);
-                  }}
                   onSelectQuestion={(question) => {
                     onCloseLayer();
                     onSelectGeneralQuestion(question);

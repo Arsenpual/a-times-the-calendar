@@ -8,12 +8,6 @@ import type {
   SofaActivity,
 } from '../types/game';
 import {
-  AGY_APPROACH_RADIUS,
-  AGY_LEAVE_RADIUS,
-  AGY_POS,
-  AISTUDIO_APPROACH_RADIUS,
-  AISTUDIO_LEAVE_RADIUS,
-  AISTUDIO_POS,
   CAMERA_BASE_SCALE,
   CAMERA_MAX_ZOOM,
   DIVIDER_COL,
@@ -143,8 +137,6 @@ export const INSPECT_HINT_DELAY = 0.35;
 export const INSPECT_REVEAL_DELAY = 2.0;
 
 export const MINA_DESK_INTERACTABLE = INTERACTABLES.find((i) => i.id === 'mina_desk') ?? null;
-export const AGY_DESK_INTERACTABLE = INTERACTABLES.find((i) => i.id === 'antigravity_desk') ?? null;
-export const AISTUDIO_DESK_INTERACTABLE = INTERACTABLES.find((i) => i.id === 'ai_studio_desk') ?? null;
 
 const ALL_SOFA_ACTIVITIES: SofaActivity[] = ['tea', 'newspaper', 'tv_remote'];
 
@@ -200,36 +192,13 @@ export function isPlayerInsideMinaRadius(player: PlayerState, mina: MinaNpcState
   return false;
 }
 
-export function isPlayerInsideAgyRadius(player: PlayerState, isAlreadyEngaged: boolean): boolean {
-  if (getRoomZone(player.x, player.y) !== 'office') return false;
-  const distToAgy = Math.hypot(player.x - AGY_POS.x, player.y - AGY_POS.y);
-  if (distToAgy <= AGY_APPROACH_RADIUS) return true;
-  if (isAlreadyEngaged && distToAgy <= AGY_LEAVE_RADIUS) return true;
-  return false;
-}
-
-export function isPlayerInsideAiStudioRadius(player: PlayerState, isAlreadyEngaged: boolean): boolean {
-  if (getRoomZone(player.x, player.y) !== 'office') return false;
-  const distToStudio = Math.hypot(player.x - AISTUDIO_POS.x, player.y - AISTUDIO_POS.y);
-  if (distToStudio <= AISTUDIO_APPROACH_RADIUS) return true;
-  if (isAlreadyEngaged && distToStudio <= AISTUDIO_LEAVE_RADIUS) return true;
-  return false;
-}
-
 export function getEffectiveNearestInteractable(
   player: PlayerState,
   mina: MinaNpcState,
-  greenCar: GreenCarState,
-  isAgyEngaged = false,
-  isAiStudioEngaged = false
+  greenCar: GreenCarState
 ): InteractableObject | null {
   const staticNearest = findNearestInteractable(player.x, player.y);
-  const filteredStatic =
-    staticNearest?.id === 'mina_desk' ||
-    staticNearest?.id === 'antigravity_desk' ||
-    staticNearest?.id === 'ai_studio_desk'
-      ? null
-      : staticNearest;
+  const filteredStatic = staticNearest?.id === 'mina_desk' ? null : staticNearest;
 
   const canTalkToMina =
     Boolean(MINA_DESK_INTERACTABLE) &&
@@ -243,14 +212,6 @@ export function getEffectiveNearestInteractable(
       label: 'มีน่า (ผู้ช่วย AI)',
       actionLabel: 'คุยงานกับมีน่า',
     };
-  }
-
-  if (AGY_DESK_INTERACTABLE && isPlayerInsideAgyRadius(player, isAgyEngaged)) {
-    return AGY_DESK_INTERACTABLE;
-  }
-
-  if (AISTUDIO_DESK_INTERACTABLE && isPlayerInsideAiStudioRadius(player, isAiStudioEngaged)) {
-    return AISTUDIO_DESK_INTERACTABLE;
   }
 
   const carObj = getGreenCarInteractable(greenCar);

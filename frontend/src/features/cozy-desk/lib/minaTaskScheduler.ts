@@ -13,8 +13,6 @@ export type MinaTaskScheduleStatus =
 
 export const ASSISTANT_DISPLAY_NAMES: Record<TaskAssistantId, string> = {
   mina: 'มีน่า',
-  antigravity: 'Antigravity',
-  ai_studio: 'AI Studio',
 };
 
 export interface ParsedMinaTaskMeta {

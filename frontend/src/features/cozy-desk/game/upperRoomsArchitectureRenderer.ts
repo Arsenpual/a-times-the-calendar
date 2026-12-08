@@ -9,16 +9,10 @@ import type {
   InteractableObject,
   MinaNpcState,
   PlayerState,
-  RovingAssistantNpcState,
   TaskAssistantId,
   TimeOfDay,
 } from '../types/game';
 import {
-  AGY_APPROACH_RADIUS,
-  AGY_POS,
-  AISTUDIO_APPROACH_RADIUS,
-  AISTUDIO_DESK_RECT,
-  AISTUDIO_POS,
   CAMERA_BASE_SCALE,
   CENTER_TABLE_RECT,
   CORE_OFFSET_X,
@@ -657,15 +651,6 @@ export function drawRugs(ctx: CanvasRenderingContext2D) {
   pxRect(ctx, mx, my, mw, mh, '#8C6B4E');
   pxRect(ctx, mx + 3, my + 3, mw - 6, mh - 6, '#A98562');
   pxRect(ctx, mx + 6, my + 6, mw - 12, mh - 12, '#9A7756');
-
-  // Antigravity's sleek slate-indigo developer floor mat in the South-West Tech Zone
-  const ax = 11.15 * TILE;
-  const ay = 9.65 * TILE;
-  const aw = 2.45 * TILE;
-  const ah = 1.9 * TILE;
-  pxRect(ctx, ax, ay, aw, ah, '#2D3548');
-  pxRect(ctx, ax + 3, ay + 3, aw - 6, ah - 6, '#3B465E');
-  pxRect(ctx, ax + 6, ay + 6, aw - 12, ah - 12, '#323C52');
 }
 
 export function drawMinaProximityZone(
@@ -702,81 +687,6 @@ export function drawMinaProximityZone(
   ctx.setLineDash([5, 4]);
   ctx.lineWidth = 1.5;
   ctx.strokeStyle = `rgba(245, 184, 65, ${strokeAlpha.toFixed(3)})`;
-  ctx.stroke();
-  ctx.restore();
-}
-
-export function drawAntigravityProximityZone(
-  ctx: CanvasRenderingContext2D,
-  player: PlayerState,
-  isAntigravityOpen: boolean,
-  tick: number
-) {
-  const dist = Math.hypot(player.x - AGY_POS.x, player.y - AGY_POS.y);
-  const inOffice = getRoomZone(player.x, player.y) === 'office';
-  if (!inOffice) return;
-
-  const isInside = dist <= AGY_APPROACH_RADIUS || isAntigravityOpen;
-  const pulse = 0.04 * Math.sin(tick * 0.08);
-  const strokeAlpha = isInside ? 0.45 + pulse : 0.18;
-  const fillAlpha = isInside ? 0.08 : 0.03;
-
-  ctx.save();
-  // Clip to the expanded 12-column interior office floor so the ring stays cleanly inside walls
-  ctx.beginPath();
-  ctx.rect(
-    (DIVIDER_COL + 1.05) * TILE,
-    2.1 * TILE,
-    (OFFICE_EAST_WALL_COL - DIVIDER_COL - 1.15) * TILE,
-    9.75 * TILE
-  );
-  ctx.clip();
-
-  ctx.beginPath();
-  ctx.arc(AGY_POS.x, AGY_POS.y, AGY_APPROACH_RADIUS, 0, Math.PI * 2);
-  ctx.fillStyle = `rgba(56, 189, 248, ${fillAlpha.toFixed(3)})`;
-  ctx.fill();
-
-  ctx.setLineDash([5, 4]);
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = `rgba(56, 189, 248, ${strokeAlpha.toFixed(3)})`;
-  ctx.stroke();
-  ctx.restore();
-}
-
-export function drawAiStudioProximityZone(
-  ctx: CanvasRenderingContext2D,
-  player: PlayerState,
-  isAiStudioOpen: boolean,
-  tick: number
-) {
-  const dist = Math.hypot(player.x - AISTUDIO_POS.x, player.y - AISTUDIO_POS.y);
-  const inOffice = getRoomZone(player.x, player.y) === 'office';
-  if (!inOffice) return;
-
-  const isInside = dist <= AISTUDIO_APPROACH_RADIUS || isAiStudioOpen;
-  const pulse = 0.04 * Math.sin(tick * 0.08);
-  const strokeAlpha = isInside ? 0.48 + pulse : 0.18;
-  const fillAlpha = isInside ? 0.09 : 0.03;
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(
-    (DIVIDER_COL + 1.05) * TILE,
-    2.1 * TILE,
-    (OFFICE_EAST_WALL_COL - DIVIDER_COL - 1.15) * TILE,
-    9.75 * TILE
-  );
-  ctx.clip();
-
-  ctx.beginPath();
-  ctx.arc(AISTUDIO_POS.x, AISTUDIO_POS.y, AISTUDIO_APPROACH_RADIUS, 0, Math.PI * 2);
-  ctx.fillStyle = `rgba(66, 133, 244, ${fillAlpha.toFixed(3)})`;
-  ctx.fill();
-
-  ctx.setLineDash([5, 4]);
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = `rgba(96, 165, 250, ${strokeAlpha.toFixed(3)})`;
   ctx.stroke();
   ctx.restore();
 }

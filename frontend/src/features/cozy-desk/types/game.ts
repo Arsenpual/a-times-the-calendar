@@ -79,7 +79,7 @@ export interface MinaPinMission {
 
 export type TaskProposalStatus = 'pending' | 'saving' | 'added' | 'cancelled' | 'error';
 
-export type TaskAssistantId = 'mina' | 'antigravity' | 'ai_studio';
+export type TaskAssistantId = 'mina';
 
 export interface AssistantTaskDelivery {
   id: number;
@@ -100,15 +100,6 @@ export interface AssistantDeliveryWalkCommand {
   id: number;
   assistantId: TaskAssistantId;
   bubbleText: string;
-}
-
-export interface RovingAssistantNpcState {
-  x: number;
-  y: number;
-  facing: FacingDirection;
-  isMoving: boolean;
-  walkFrame: number;
-  phase: 'at_desk' | 'walking_to_player' | 'waiting_with_player' | 'walking_back';
 }
 
 export interface ChatTaskProposal {
@@ -192,8 +183,6 @@ export type InteractableId =
   | 'workdesk'
   | 'drive_table'
   | 'mina_desk'
-  | 'antigravity_desk'
-  | 'ai_studio_desk'
   | 'dining_table'
   | 'mailbox'
   | 'sleep_log'
@@ -279,35 +268,16 @@ export interface DailyPlantWateringRecord {
   lastWateredTimeLabel: string; // e.g. "11:15 น."
 }
 
-export type AntigravityMode = 'code' | 'workspace' | 'arch';
-
-export interface AntigravityMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  mode: AntigravityMode;
-  createdAt: number;
-  inspectedFiles?: string[];
-}
-
-export type AiStudioMode = 'prompt' | 'build' | 'schema';
-
-export type AiStudioModelId = 'gemini-4-hydrogen' | 'gemini-3.1-flash-lite';
-
-export type AiStudioThinkingLevel = 'LOW' | 'MEDIUM' | 'HIGH';
-
-export interface AiStudioMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  mode: AiStudioMode;
-  model?: AiStudioModelId;
-  createdAt: number;
-}
-
-export type CharacterId = 'mina' | 'antigravity' | 'ai_studio';
+export type CharacterId = 'mina';
 
 export type CharacterAvailabilityStatus = 'ready' | 'busy' | 'unavailable';
+
+export interface CharacterTaskActivityUpdate {
+  busy: boolean;
+  taskLabel: string | null;
+  errorReason?: string | null;
+  errorCode?: string | null;
+}
 
 export interface CharacterStatusSnapshot {
   id: CharacterId;
@@ -665,7 +635,7 @@ export interface ChatMessage {
   content: string;
   mode: WorkMode;
   createdAt: number;
-  source?: 'ai' | 'knowledge' | 'telegram_notification' | 'system';
+  source?: 'ai' | 'knowledge' | 'system';
   followUpQuestions?: string[];
   taskProposal?: ChatTaskProposal;
   activityDraft?: CozyActivityDraft;

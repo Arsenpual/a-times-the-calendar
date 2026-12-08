@@ -11,16 +11,10 @@ import type {
   PlayerState,
   RoomNotebookRoomId,
   RoomNotebookStatusSummary,
-  RovingAssistantNpcState,
   TaskAssistantId,
   TimeOfDay,
 } from '../types/game';
 import {
-  AGY_APPROACH_RADIUS,
-  AGY_POS,
-  AISTUDIO_APPROACH_RADIUS,
-  AISTUDIO_DESK_RECT,
-  AISTUDIO_POS,
   CAMERA_BASE_SCALE,
   CENTER_TABLE_RECT,
   CORE_OFFSET_X,
@@ -77,8 +71,6 @@ import {
 import { drawRoomNotebookReminderBadges } from './southBadgesAndMailboxRenderer';
 
 import {
-  drawAiStudioProximityZone,
-  drawAntigravityProximityZone,
   drawFireplace,
   drawMinaProximityZone,
   drawPendulumClockAnnouncement,
@@ -98,8 +90,6 @@ import {
 } from './upperRoomsFurnitureRenderer';
 import {
   drawActiveCharacterOverlay,
-  drawAiStudioNpc,
-  drawAntigravityNpc,
   drawMinaNpc,
   drawPlayer,
   drawShoweringPlayerSilhouette,
@@ -109,8 +99,6 @@ import { drawAtmosphereLighting } from './atmosphereLightingRenderer';
 export interface RenderContextState {
   player: PlayerState;
   mina: MinaNpcState;
-  antigravityNpc?: RovingAssistantNpcState;
-  aiStudioNpc?: RovingAssistantNpcState;
   deliveryBubble?: { assistantId: TaskAssistantId; text: string } | null;
   greenCar?: GreenCarState;
   extraPinCount: number;
@@ -125,8 +113,6 @@ export interface RenderContextState {
   isWorking: boolean;
   isTvOn: boolean;
   isDriveOpen: boolean;
-  isAntigravityOpen?: boolean;
-  isAiStudioOpen?: boolean;
   isMailboxOpen?: boolean;
   mailboxUnreadCount?: number;
   mailboxFreshArrival?: boolean;
@@ -308,18 +294,6 @@ export function renderHouseScene(
   drawRugs(ctx);
   ctx.restore();
   drawMinaProximityZone(ctx, state.player, state.isWorking, state.tick);
-  drawAntigravityProximityZone(
-    ctx,
-    state.player,
-    Boolean(state.isAntigravityOpen),
-    state.tick
-  );
-  drawAiStudioProximityZone(
-    ctx,
-    state.player,
-    Boolean(state.isAiStudioOpen),
-    state.tick
-  );
 
   // 2. Architectural Walls across all 6 rooms, side yards & front porch
   const isSleepingInBed =
@@ -445,29 +419,6 @@ export function renderHouseScene(
           Boolean(state.mailboxFreshArrival)
         ),
     },
-    {
-      y: state.antigravityNpc?.y ?? AGY_POS.y,
-      draw: () =>
-        drawAntigravityNpc(
-          ctx,
-          state.player,
-          state.tick,
-          Boolean(state.isAntigravityOpen),
-          state.antigravityNpc
-        ),
-    },
-    {
-      y: state.aiStudioNpc?.y ?? AISTUDIO_POS.y,
-      draw: () =>
-        drawAiStudioNpc(
-          ctx,
-          state.player,
-          state.tick,
-          Boolean(state.isAiStudioOpen),
-          state.characterStatuses?.ai_studio,
-          state.aiStudioNpc
-        ),
-    },
   ];
   if (!minaBehindDesk) {
     drawList.push({
@@ -532,10 +483,7 @@ export function renderHouseScene(
   const hasClockPlate = Boolean(state.clockAnnouncement || state.clockCountdown);
 
   if (state.nearestInteractable && !state.isWorking && !state.isTvOn) {
-    const isCharacterStation =
-      state.nearestInteractable.id === 'mina_desk' ||
-      state.nearestInteractable.id === 'antigravity_desk' ||
-      state.nearestInteractable.id === 'ai_studio_desk';
+    const isCharacterStation = state.nearestInteractable.id === 'mina_desk';
     const suppressLabel = !showInteractPrompt || isCharacterStation || (isNearClock && hasClockPlate);
     const displayItem =
       state.nearestInteractable.id === 'mailbox' && mailboxUnread > 0

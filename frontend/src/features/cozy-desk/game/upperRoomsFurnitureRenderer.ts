@@ -9,16 +9,10 @@ import type {
   InteractableObject,
   MinaNpcState,
   PlayerState,
-  RovingAssistantNpcState,
   TaskAssistantId,
   TimeOfDay,
 } from '../types/game';
 import {
-  AGY_APPROACH_RADIUS,
-  AGY_POS,
-  AISTUDIO_APPROACH_RADIUS,
-  AISTUDIO_DESK_RECT,
-  AISTUDIO_POS,
   CAMERA_BASE_SCALE,
   CENTER_TABLE_RECT,
   CORE_OFFSET_X,
@@ -601,121 +595,8 @@ export function drawOfficeFurniture(
   pxRect(ctx, bx + 5, by + 5, 4, 4, '#FAF6F0'); // Crumpled paper
   pxRect(ctx, bx + 9, by + 8, 3, 3, '#E8DFD3');
 
-  // 5b. South-Wall Office Potted Monstera Plant (positioned neatly between Antigravity & AI Studio, clear of Gym doorway)
+  // 5b. South-Wall Office Potted Monstera Plant (clear of Gym doorway)
   drawPottedPlant(ctx, 14.55 * TILE, 10.85 * TILE, 'monstera');
-
-  // =========================================================================
-  // 6. ANTIGRAVITY LOCALHOST DEV STATION (south-west tech corner of Home Office)
-  // =========================================================================
-  const agx = Math.round(11.15 * TILE);
-  const agy = Math.round(9.75 * TILE);
-  const agw = Math.round(1.48 * TILE); // ~47
-  const agh = Math.round(1.8 * TILE); // ~58
-
-  // Swivel cyber-indigo developer chair at AGY_POS (facing left toward dual monitors)
-  const acX = Math.round(AGY_POS.x - CORE_OFFSET_X);
-  const acY = Math.round(AGY_POS.y);
-  pxRect(ctx, acX - 10, acY + 8, 20, 6, 'rgba(28,20,15,0.26)');
-  pxRect(ctx, acX - 7, acY + 7, 14, 3, '#2D3039');
-  pxRect(ctx, acX - 2, acY + 5, 4, 6, '#1F2229');
-  pxRect(ctx, acX - 8, acY - 3, 16, 11, '#313B5E');
-  pxRect(ctx, acX - 6, acY - 1, 12, 7, '#435282');
-  // Backrest on the RIGHT side (Antigravity faces left toward his localhost terminal desk)
-  pxRect(ctx, acX + 6, acY - 7, 5, 16, '#232B47');
-  pxRect(ctx, acX + 7, acY - 5, 3, 12, '#566BA8');
-
-  // Dark slate & walnut developer terminal desk
-  pxRect(ctx, agx + 2, agy + agh, agw - 4, 5, 'rgba(28,20,15,0.28)');
-  pxRect(ctx, agx, agy, agw, agh, '#252936');
-  pxRect(ctx, agx + 3, agy + 3, agw - 6, agh - 7, '#343A4D');
-  pxRect(ctx, agx + agw - 5, agy + 3, 2, agh - 7, '#4D5775'); // Right edge highlight
-
-  // Mini Localhost Server Tower on top-left corner with blinking activity LEDs
-  pxRect(ctx, agx + 5, agy + 5, 14, 14, '#181B24');
-  pxRect(ctx, agx + 7, agy + 7, 10, 2, '#38BDF8');
-  const srvBlink = Math.floor(tick / 12) % 2 === 0;
-  pxRect(ctx, agx + 7, agy + 11, 3, 2, srvBlink ? '#34D399' : '#10B981');
-  pxRect(ctx, agx + 12, agy + 11, 3, 2, !srvBlink ? '#A78BFA' : '#6366F1');
-  pxRect(ctx, agx + 7, agy + 15, 8, 1, '#475569');
-
-  // Vertical Dual-Screen Dark Mode Terminal Monitor (facing right toward Antigravity)
-  const tmx = agx + 6;
-  const tmy = agy + 22;
-  pxRect(ctx, tmx - 2, tmy + 9, 4, 10, '#1E222D'); // Stand arm
-  pxRect(ctx, tmx, tmy, 12, 27, '#141720'); // Monitor bezel
-  pxRect(ctx, tmx + 2, tmy + 2, 8, 23, '#0F172A'); // Terminal screen
-  const agPulse = Math.floor(tick / 7) % 4;
-  pxRect(ctx, tmx + 3, tmy + 4, 5, 2, '#38BDF8'); // Cyan code line
-  pxRect(ctx, tmx + 3, tmy + 8, 4 + (agPulse % 2), 2, '#A78BFA'); // Violet code line
-  pxRect(ctx, tmx + 3, tmy + 12, 6, 2, '#34D399'); // Emerald localhost status line
-  pxRect(ctx, tmx + 3, tmy + 16, 3 + (agPulse > 1 ? 2 : 0), 2, '#F472B6');
-  pxRect(ctx, tmx + 3, tmy + 20, 5, 2, '#7DD3FC');
-  // Subtle cyan monitor glow onto desk surface
-  pxRect(ctx, tmx + 12, tmy + 2, 4, 23, 'rgba(56, 189, 248, 0.16)');
-
-  // Dark Desk Mat + Compact RGB Mechanical Keyboard & Mouse (right side of desk)
-  pxRect(ctx, agx + 23, agy + 20, 18, 29, '#1E2433');
-  pxRect(ctx, agx + 26, agy + 24, 9, 17, '#12151E');
-  pxRect(ctx, agx + 28, agy + 26, 5, 13, '#CBD5E1');
-  pxRect(ctx, agx + 27, agy + 43, 6, 4, '#94A3B8');
-
-  // Energy Drink / Dark Espresso Tumbler on top-right corner
-  pxRect(ctx, agx + 28, agy + 7, 8, 9, '#1E293B');
-  pxRect(ctx, agx + 29, agy + 6, 6, 2, '#38BDF8');
-
-  // =========================================================================
-  // 7. GOOGLE AI STUDIO PROMPT LAB STATION (south-center bay of Home Office)
-  // =========================================================================
-  const stx = Math.round(AISTUDIO_DESK_RECT.x - CORE_OFFSET_X);
-  const sty = Math.round(AISTUDIO_DESK_RECT.y);
-  const stw = Math.round(AISTUDIO_DESK_RECT.w); // ~82
-  const sth = Math.round(AISTUDIO_DESK_RECT.h); // ~34
-
-  // Ergonomic Cobalt Studio Swivel Chair at AISTUDIO_POS (facing south toward AI Studio workbench)
-  const scX = Math.round(AISTUDIO_POS.x - CORE_OFFSET_X);
-  const scY = Math.round(AISTUDIO_POS.y);
-  pxRect(ctx, scX - 10, scY + 6, 20, 5, 'rgba(20, 24, 38, 0.25)');
-  pxRect(ctx, scX - 7, scY + 4, 14, 3, '#2D3448');
-  pxRect(ctx, scX - 8, scY - 4, 16, 10, '#1D4ED8');
-  pxRect(ctx, scX - 6, scY - 2, 12, 6, '#3B82F6');
-  // Sleek backrest on NORTH side (character sits facing south toward studio screens)
-  pxRect(ctx, scX - 8, scY - 8, 16, 4, '#1E3A8A');
-  pxRect(ctx, scX - 6, scY - 7, 12, 2, '#60A5FA');
-
-  // Sleek Brushed-Slate & Cobalt Lab Desk against south office wall
-  pxRect(ctx, stx + 2, sty + sth - 1, stw - 4, 5, 'rgba(18, 22, 34, 0.3)');
-  pxRect(ctx, stx, sty, stw, sth, '#1C2538');
-  pxRect(ctx, stx + 3, sty + 3, stw - 6, sth - 7, '#273552');
-  pxRect(ctx, stx + 3, sty + 3, stw - 6, 2, '#4285F4'); // Signature Google blue edge trim
-
-  // Compact Keyboard & Prompt Pad on north-center edge (in front of AI Studio character)
-  pxRect(ctx, stx + 26, sty + 5, 28, 7, '#111827');
-  pxRect(ctx, stx + 28, sty + 7, 24, 3, '#DBEAFE');
-  pxRect(ctx, stx + 56, sty + 6, 6, 5, '#93C5FD');
-
-  // Dual Studio Monitor Bar along south edge (angled slightly toward character)
-  pxRect(ctx, stx + 20, sty + 15, 42, 13, '#0F172A');
-  pxRect(ctx, stx + 22, sty + 17, 38, 9, '#172554');
-  const sparkPhase = Math.floor(tick / 10) % 4;
-  pxRect(ctx, stx + 25, sty + 19, 12 + (sparkPhase % 2) * 3, 2, '#60A5FA');
-  pxRect(ctx, stx + 25, sty + 22, 18 - (sparkPhase % 2) * 2, 2, '#93C5FD');
-  pxRect(ctx, stx + 48, sty + 19, 9, 5, sparkPhase % 2 === 0 ? '#38BDF8' : '#818CF8');
-  // Subtle blue screen glow cast north onto desk
-  pxRect(ctx, stx + 22, sty + 12, 38, 3, 'rgba(96, 165, 250, 0.16)');
-
-  // Mini Gemini 4-point Spark Hologram Pedestal on left corner of desk
-  pxRect(ctx, stx + 6, sty + 11, 10, 10, '#111827');
-  pxRect(ctx, stx + 8, sty + 13, 6, 6, '#1E3A8A');
-  const holoColor = Math.floor(tick / 12) % 2 === 0 ? '#93C5FD' : '#60A5FA';
-  pxRect(ctx, stx + 10, sty + 12, 2, 8, holoColor);
-  pxRect(ctx, stx + 7, sty + 15, 8, 2, holoColor);
-  pxRect(ctx, stx + 10, sty + 15, 2, 2, '#EFF6FF');
-
-  // Studio Reference Notebook & Stylus on right corner
-  pxRect(ctx, stx + 65, sty + 12, 12, 14, '#E2E8F0');
-  pxRect(ctx, stx + 67, sty + 14, 8, 2, '#2563EB');
-  pxRect(ctx, stx + 67, sty + 18, 7, 1, '#64748B');
-  pxRect(ctx, stx + 67, sty + 21, 6, 1, '#64748B');
 }
 
 export { drawCenterDriveTable } from './officeDriveTableRenderer';

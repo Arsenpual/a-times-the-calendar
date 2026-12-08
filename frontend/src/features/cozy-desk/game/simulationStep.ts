@@ -1,8 +1,6 @@
 import type {
   GreenCarState,
   PlayerState,
-  RovingAssistantNpcState,
-  TaskAssistantId,
 } from '../types/game';
 import {
   carCollidesWithWorld,
@@ -11,8 +9,6 @@ import {
   SHOWER_STAND_POS,
   TILE,
 } from './houseMap';
-import { findMeetingPathForMina, findWalkablePath } from './pathfinding';
-import { faceToward, MINA_MOVE_SPEED, MINA_SUMMON_SPEED } from './cameraAndProximity';
 import { soundEngine } from '../lib/sound';
 
 export function stepPlayerShowerCycle(
@@ -191,116 +187,5 @@ export function stepGreenCarDriving(
     greenCar.speed *= 0.35;
   } else {
     greenCar.speed = 0;
-  }
-}
-
-export function stepRovingAssistantNpc(
-  assistantId: 'antigravity' | 'ai_studio',
-  npc: RovingAssistantNpcState,
-  player: PlayerState,
-  wpRef: { current: Array<{ x: number; y: number }> },
-  targetRef: { current: { x: number; y: number } | null },
-  repathRef: { current: number },
-  homePos: { x: number; y: number },
-  homeFacing: 'left' | 'down',
-  isChatOpen: boolean,
-  activeDeliveryRef: { current: { id: number; assistantId: TaskAssistantId; bubbleText: string } | null },
-  onAssistantDeliveryArrived: ((commandId: number, assistantId: TaskAssistantId) => void) | undefined,
-  dt: number
-) {
-  if (npc.phase === 'walking_to_player') {
-    if (targetRef.current) {
-      repathRef.current += dt;
-      if (repathRef.current >= 0.3) {
-        repathRef.current = 0;
-        const movedDist = Math.hypot(
-          player.x - targetRef.current.x,
-          player.y - targetRef.current.y
-        );
-        if (movedDist > 28) {
-          wpRef.current = findMeetingPathForMina(npc.x, npc.y, player.x, player.y);
-          targetRef.current = { x: player.x, y: player.y };
-        }
-      }
-    }
-
-    let remainingStep = MINA_SUMMON_SPEED * dt;
-    let moved = false;
-    while (remainingStep > 0 && wpRef.current.length > 0) {
-      const nextWp = wpRef.current[0];
-      const dx = nextWp.x - npc.x;
-      const dy = nextWp.y - npc.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist <= remainingStep + 1.2) {
-        npc.x = nextWp.x;
-        npc.y = nextWp.y;
-        remainingStep = Math.max(0, remainingStep - dist);
-        wpRef.current.shift();
-        moved = true;
-      } else {
-        const vx = dx / dist;
-        const vy = dy / dist;
-        npc.x += vx * remainingStep;
-        npc.y += vy * remainingStep;
-        npc.facing = faceToward(0, 0, vx, vy);
-        remainingStep = 0;
-        moved = true;
-      }
-    }
-
-    if (wpRef.current.length > 0) {
-      npc.isMoving = moved;
-      npc.walkFrame += dt * 9.5;
-    } else {
-      targetRef.current = null;
-      npc.isMoving = false;
-      npc.walkFrame = 0;
-      npc.phase = 'waiting_with_player';
-      npc.facing = faceToward(npc.x, npc.y, player.x, player.y);
-      player.facing = faceToward(player.x, player.y, npc.x, npc.y);
-
-      if (activeDeliveryRef.current?.assistantId === assistantId) {
-        const deliveredCmdId = activeDeliveryRef.current.id;
-        activeDeliveryRef.current = null;
-        onAssistantDeliveryArrived?.(deliveredCmdId, assistantId);
-      }
-    }
-  } else if (npc.phase === 'waiting_with_player') {
-    npc.isMoving = false;
-    npc.walkFrame = 0;
-    npc.facing = faceToward(npc.x, npc.y, player.x, player.y);
-    const playerNearNpc = Math.hypot(player.x - npc.x, player.y - npc.y) <= 72;
-    if (!isChatOpen && !playerNearNpc && activeDeliveryRef.current?.assistantId !== assistantId) {
-      wpRef.current = findWalkablePath(npc.x, npc.y, homePos.x, homePos.y);
-      npc.phase = 'walking_back';
-    }
-  } else if (npc.phase === 'walking_back') {
-    const nextWp = wpRef.current[0];
-    if (nextWp) {
-      const dx = nextWp.x - npc.x;
-      const dy = nextWp.y - npc.y;
-      const dist = Math.hypot(dx, dy);
-      const maxStep = MINA_MOVE_SPEED * dt;
-      if (dist <= maxStep + 1.5) {
-        npc.x = nextWp.x;
-        npc.y = nextWp.y;
-        wpRef.current.shift();
-      } else {
-        const vx = dx / dist;
-        const vy = dy / dist;
-        npc.x += vx * maxStep;
-        npc.y += vy * maxStep;
-        npc.facing = faceToward(0, 0, vx, vy);
-      }
-      npc.isMoving = true;
-      npc.walkFrame += dt * 8.2;
-    } else {
-      npc.x = homePos.x;
-      npc.y = homePos.y;
-      npc.facing = homeFacing;
-      npc.isMoving = false;
-      npc.walkFrame = 0;
-      npc.phase = 'at_desk';
-    }
   }
 }

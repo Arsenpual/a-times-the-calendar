@@ -27,6 +27,7 @@ function startMinuteBucket(date) {
 export function exceedsOverlapLimit(entries, limit = MAX_OVERLAP_STACKS) {
   const edges = [];
   for (const entry of entries) {
+    if (entry?.isAllDay) continue;
     const start = entry?.start instanceof Date ? entry.start.getTime() : NaN;
     const end = entry?.end instanceof Date ? entry.end.getTime() : NaN;
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
@@ -48,6 +49,7 @@ export function introducesOverlapLimitViolation(existingEntries, proposedEntries
   const edges = new Map();
   for (const [entries, key] of [[existingEntries, "before"], [proposedEntries, "after"]]) {
     for (const entry of entries) {
+      if (entry?.isAllDay) continue;
       const start = entry?.start instanceof Date ? entry.start.getTime() : NaN;
       const end = entry?.end instanceof Date ? entry.end.getTime() : NaN;
       if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;

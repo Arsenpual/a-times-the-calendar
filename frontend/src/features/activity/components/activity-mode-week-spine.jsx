@@ -261,10 +261,12 @@ function WeekSpineContent({
 
     const [year, month, dayNum] = String(targetDateStr).split("-").map(Number);
     const targetDate = new Date(year, (month || 1) - 1, dayNum || 1);
+    const hadConflict = Boolean(typeof moved === "object" && moved.hadConflict);
+    const conflictReason = typeof moved === "object" ? (moved.conflictReason || null) : null;
     if (!Number.isNaN(targetDate.getTime())) {
       if (onSelectDayDate) onSelectDayDate(targetDate);
       selectDay(targetDate);
-      if (!isAllDay) {
+      if (!isAllDay && hadConflict) {
         if (viewMode !== "day") onSelectViewMode?.("day");
         const savedActivity = typeof moved === "object" ? moved.activity : null;
         const resolvedId = savedActivity?.id || segment.calendarId;
@@ -300,8 +302,14 @@ function WeekSpineContent({
           durationMin,
           initialStart,
           initialEnd,
+          hadConflict: true,
+          conflictReason,
+          requestedStart: moved.requestedStart instanceof Date ? moved.requestedStart : fallbackStart,
+          requestedEnd: moved.requestedEnd instanceof Date ? moved.requestedEnd : null,
           token: Date.now()
         });
+      } else {
+        setPendingQuickMove(null);
       }
     }
     return moved;

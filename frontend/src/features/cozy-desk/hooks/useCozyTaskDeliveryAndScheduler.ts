@@ -22,11 +22,6 @@ import {
   type GoogleTaskListWithTasks,
 } from '../api/tasksApi';
 import { cozyApiFetch } from '../api/cozyApi';
-import {
-  isAssistantAvailableInCurrentEnv,
-  isLocalDevAssistantsEnabled,
-  LOCAL_DEV_ONLY_MESSAGE,
-} from '../lib/devAssistantsGate';
 
 
 export function useCozyTaskDeliveryAndScheduler(ctx: any) {
@@ -38,10 +33,6 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
     setGameState,
     setAssistantMood,
     showMinaBubble,
-    setDeliveredChatTaskAgy,
-    setIsAntigravityOpen,
-    setDeliveredChatTaskAiStudio,
-    setIsAiStudioOpen,
     inFlightDeliveryRef,
     pendingDeliveriesRef,
     uiBlockersRef,
@@ -52,8 +43,6 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
     isDriveOpen,
     isMailboxOpen,
     isSleepLogOpen,
-    isAntigravityOpen,
-    isAiStudioOpen,
     gameState,
     setMinaSummonCommand,
     youtubeToken,
@@ -128,18 +117,7 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
     }
 
     const next = pendingDeliveriesRef.current[0];
-    const isTargetChatAlreadyOpen =
-      (next.assistantId === 'mina' && ui.gameState === 'WORKING') ||
-      (next.assistantId === 'antigravity' && ui.isAntigravityOpen) ||
-      (next.assistantId === 'ai_studio' && ui.isAiStudioOpen);
-
-    // If a DIFFERENT assistant's chat is currently open, wait until user finishes and closes it
-    const isAnotherChatOpen =
-      !isTargetChatAlreadyOpen &&
-      (ui.gameState === 'WORKING' || ui.isAntigravityOpen || ui.isAiStudioOpen);
-    if (isAnotherChatOpen) {
-      return;
-    }
+    const isTargetChatAlreadyOpen = ui.gameState === 'WORKING';
 
     pendingDeliveriesRef.current.shift();
 
@@ -196,15 +174,13 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
     [deliverTaskToAssistantChat]
   );
 
-  // Resume queued chat deliveries as soon as blocking modals or another assistant chat closes
+  // Resume queued chat deliveries as soon as blocking modals close
   useEffect(() => {
     if (
       !isTvOpen &&
       !isDriveOpen &&
       !isMailboxOpen &&
       !isSleepLogOpen &&
-      !isAntigravityOpen &&
-      !isAiStudioOpen &&
       gameState === 'PLAYING'
     ) {
       dispatchNextDelivery();
@@ -212,8 +188,6 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
   }, [
     dispatchNextDelivery,
     gameState,
-    isAiStudioOpen,
-    isAntigravityOpen,
     isDriveOpen,
     isMailboxOpen,
     isSleepLogOpen,
@@ -221,20 +195,12 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
   ]);
 
   const handleOpenAssistantChatFromPinboard = useCallback(
-    (assistantId: TaskAssistantId) => {
+    (_assistantId?: TaskAssistantId | string) => {
       soundEngine.playInteract();
       setIsPinboardOpen(false);
       setPlayerSeat(null);
-      if (assistantId === 'mina') {
-        setGameState('WORKING');
-        setMinaSummonCommand({ id: Date.now(), mode: 'chat_then_walk' });
-      } else if (!isLocalDevAssistantsEnabled()) {
-        showToast(LOCAL_DEV_ONLY_MESSAGE, 'house');
-      } else if (assistantId === 'antigravity') {
-        setIsAntigravityOpen(true);
-      } else {
-        setIsAiStudioOpen(true);
-      }
+      setGameState('WORKING');
+      setMinaSummonCommand({ id: Date.now(), mode: 'chat_then_walk' });
     },
     []
   );

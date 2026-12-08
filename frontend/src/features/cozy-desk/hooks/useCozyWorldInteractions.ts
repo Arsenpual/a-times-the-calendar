@@ -14,10 +14,6 @@ import type {
 } from '../types/game';
 import { soundEngine } from '../lib/sound';
 import { BOOKSHELF_TIPS } from '../lib/cozyDeskDefaults';
-import {
-  isLocalDevAssistantsEnabled,
-  LOCAL_DEV_ONLY_MESSAGE,
-} from '../lib/devAssistantsGate';
 import { useCozyGoogleAuthActions } from './useCozyGoogleAuthActions';
 
 
@@ -34,10 +30,6 @@ export function useCozyWorldInteractions(ctx: any) {
     setIsSleepLogOpen,
     isMailboxOpen,
     setIsMailboxOpen,
-    isAiStudioOpen,
-    setIsAiStudioOpen,
-    isAntigravityOpen,
-    setIsAntigravityOpen,
     isDriveOpen,
     setIsDriveOpen,
     isPinboardOpen,
@@ -80,7 +72,7 @@ export function useCozyWorldInteractions(ctx: any) {
     hasPolledGmailOnceRef,
   } = ctx;
 
-  // Global Esc shortcut to close Sleep Quest, Mailbox, AI Studio, Antigravity, Drive, Pinboard, TV, help, or stand up from desk
+  // Global Esc shortcut to close Sleep Quest, Mailbox, Drive, Pinboard, TV, help, or stand up from desk
   useEffect(() => {
     if (!isVisible) return;
     const handleEsc = (e: KeyboardEvent) => {
@@ -102,16 +94,6 @@ export function useCozyWorldInteractions(ctx: any) {
       }
       if (isMailboxOpen) {
         setIsMailboxOpen(false);
-        soundEngine.playInteract();
-        return;
-      }
-      if (isAiStudioOpen) {
-        setIsAiStudioOpen(false);
-        soundEngine.playInteract();
-        return;
-      }
-      if (isAntigravityOpen) {
-        setIsAntigravityOpen(false);
         soundEngine.playInteract();
         return;
       }
@@ -159,8 +141,6 @@ export function useCozyWorldInteractions(ctx: any) {
   }, [
     activeNotebookRoom,
     gameState,
-    isAiStudioOpen,
-    isAntigravityOpen,
     isClockScheduleOpen,
     isDriveOpen,
     isMailboxOpen,
@@ -212,24 +192,6 @@ export function useCozyWorldInteractions(ctx: any) {
       }
     },
     [showMinaBubble]
-  );
-
-  const handleAntigravityProximityEvent = useCallback(
-    (event: 'approached' | 'returning') => {
-      if (event === 'approached') {
-        soundEngine.playEnterOffice();
-      }
-    },
-    []
-  );
-
-  const handleAiStudioProximityEvent = useCallback(
-    (event: 'approached' | 'returning') => {
-      if (event === 'approached') {
-        soundEngine.playEnterOffice();
-      }
-    },
-    []
   );
 
   const handleRequestMinaMenu = useCallback((anchor: MinaActionMenuAnchor) => {
@@ -387,28 +349,6 @@ export function useCozyWorldInteractions(ctx: any) {
       if (id === 'drive_table') {
         soundEngine.playInteract();
         setIsDriveOpen(true);
-        return;
-      }
-
-      if (id === 'antigravity_desk') {
-        if (!isLocalDevAssistantsEnabled()) {
-          soundEngine.playInteract();
-          showToast(LOCAL_DEV_ONLY_MESSAGE, 'house');
-          return;
-        }
-        soundEngine.playEnterOffice();
-        setIsAntigravityOpen(true);
-        return;
-      }
-
-      if (id === 'ai_studio_desk') {
-        if (!isLocalDevAssistantsEnabled()) {
-          soundEngine.playInteract();
-          showToast(LOCAL_DEV_ONLY_MESSAGE, 'house');
-          return;
-        }
-        soundEngine.playEnterOffice();
-        setIsAiStudioOpen(true);
         return;
       }
 
@@ -577,7 +517,7 @@ export function useCozyWorldInteractions(ctx: any) {
     hasPolledGmailOnceRef,
   });
 
-  // Scheduled Google Tasks executor across Mina / Antigravity / AI Studio (walks to player & delivers in chat)
+  // Scheduled Google Tasks executor for Mina (walks to player & delivers in chat)
   const [runningMinaTaskIds, setRunningMinaTaskIds] = useState<string[]>([]);
   const [tasksBoardRefreshNonce, setTasksBoardRefreshNonce] = useState(0);
   const runningMinaTaskIdsRef = useRef<Set<string>>(new Set());
@@ -591,8 +531,6 @@ export function useCozyWorldInteractions(ctx: any) {
     isMailboxOpen,
     isSleepLogOpen,
     isNotebookOpen: Boolean(activeNotebookRoom),
-    isAntigravityOpen,
-    isAiStudioOpen,
     isPinboardOpen,
   });
   uiBlockersRef.current = {
@@ -602,8 +540,6 @@ export function useCozyWorldInteractions(ctx: any) {
     isMailboxOpen,
     isSleepLogOpen,
     isNotebookOpen: Boolean(activeNotebookRoom),
-    isAntigravityOpen,
-    isAiStudioOpen,
     isPinboardOpen,
   };
 
@@ -611,8 +547,6 @@ export function useCozyWorldInteractions(ctx: any) {
     handleStartGame,
     handleZoneChange,
     handleMinaProximityEvent,
-    handleAntigravityProximityEvent,
-    handleAiStudioProximityEvent,
     handleRequestMinaMenu,
     handleDismissMinaMenu,
     handleSelectMinaSummonMode,

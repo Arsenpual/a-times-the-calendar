@@ -418,6 +418,8 @@ const autoMoveResult = await autoMoveActions.handleMoveActivityToDay("move-src",
 });
 assert.equal(autoMoveResult?.ok, true);
 assert.equal(autoMoveResult?.activity?.id, "move-src");
+assert.equal(autoMoveResult?.hadConflict, true);
+assert.equal(autoMoveResult?.conflictReason, "same-start-time");
 assert.equal(autoMoveUpdates.length, 1);
 const movedStart = new Date(autoMoveUpdates[0].body.start.dateTime);
 assert.equal(movedStart.getFullYear(), 2027);
@@ -428,6 +430,60 @@ assert.notEqual(
   9 * 60,
   "auto-slot move must shift away from the conflicting start minute on destination day"
 );
+
+// Clean move with no constraint violations returns hadConflict: false so UI skips preview mode.
+const cleanMoveUpdates = [];
+const cleanMoveActions = createActivityCalendarActions({
+  ...common,
+  activities: [
+    { id: "clean-src", summary: "Focus", start: { dateTime: "2027-09-02T09:00:00" }, end: { dateTime: "2027-09-02T10:00:00" } },
+    { id: "dest-other", summary: "Other", start: { dateTime: "2027-09-03T09:30:00" }, end: { dateTime: "2027-09-03T10:30:00" } }
+  ],
+  updateActivity: async (_token, id, body) => {
+    cleanMoveUpdates.push({ id, body });
+    return { id, summary: "Focus", ...body };
+  },
+  syncActivityNotification: async () => {},
+  loadActivities: async () => {},
+  refreshTagSearchIfActive: () => {}
+});
+const cleanMoveResult = await cleanMoveActions.handleMoveActivityToDay("clean-src", "2027-09-03", [], {
+  allowAutoSlotOnConflict: true
+});
+assert.equal(cleanMoveResult?.ok, true);
+assert.equal(cleanMoveResult?.hadConflict, false);
+assert.equal(cleanMoveResult?.conflictReason, null);
+const cleanStart = new Date(cleanMoveUpdates[0].body.start.dateTime);
+assert.equal(cleanStart.getHours() * 60 + cleanStart.getMinutes(), 9 * 60, "clean move keeps exact original clock time");
+
+// Move hitting 3-overlap limit on a destination day fetched remotely reports hadConflict: true + overlap-limit.
+const overlapMoveUpdates = [];
+const overlapMoveActions = createActivityCalendarActions({
+  ...common,
+  activities: [
+    { id: "ov-src", summary: "Workshop", start: { dateTime: "2027-09-02T10:00:00" }, end: { dateTime: "2027-09-02T11:00:00" } }
+  ],
+  fetchActivities: async () => [
+    { id: "r1", summary: "A", start: { dateTime: "2027-09-10T09:30:00" }, end: { dateTime: "2027-09-10T11:30:00" } },
+    { id: "r2", summary: "B", start: { dateTime: "2027-09-10T09:45:00" }, end: { dateTime: "2027-09-10T11:30:00" } },
+    { id: "r3", summary: "C", start: { dateTime: "2027-09-10T10:15:00" }, end: { dateTime: "2027-09-10T11:30:00" } }
+  ],
+  updateActivity: async (_token, id, body) => {
+    overlapMoveUpdates.push({ id, body });
+    return { id, summary: "Workshop", ...body };
+  },
+  syncActivityNotification: async () => {},
+  loadActivities: async () => {},
+  refreshTagSearchIfActive: () => {}
+});
+const overlapMoveResult = await overlapMoveActions.handleMoveActivityToDay("ov-src", "2027-09-10", [], {
+  allowAutoSlotOnConflict: true
+});
+assert.equal(overlapMoveResult?.ok, true);
+assert.equal(overlapMoveResult?.hadConflict, true);
+assert.equal(overlapMoveResult?.conflictReason, "overlap-limit");
+assert.equal(overlapMoveUpdates.length, 1);
+
 
 
 

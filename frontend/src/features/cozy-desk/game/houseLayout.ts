@@ -357,45 +357,11 @@ export const MINA_POS = {
   y: 7.75 * TILE,
 };
 
-// Antigravity Localhost Coding Agent position & player interaction spot (south-west tech zone of Home Office)
-export const AGY_POS = {
-  x: (13.0 + CORE_OFFSET_COLS) * TILE,
-  y: 10.6 * TILE,
-};
-export const AGY_STAND_POS = {
-  x: (13.95 + CORE_OFFSET_COLS) * TILE,
-  y: 10.6 * TILE,
-};
-
-// Google AI Studio Lab Station & character position (south-center bay of expanded Home Office)
-export const AISTUDIO_DESK_RECT: Rect = {
-  x: (15.6 + CORE_OFFSET_COLS) * TILE,
-  y: 10.75 * TILE,
-  w: 2.55 * TILE,
-  h: 1.05 * TILE,
-};
-export const AISTUDIO_POS = {
-  x: (16.88 + CORE_OFFSET_COLS) * TILE,
-  y: 10.38 * TILE,
-};
-export const AISTUDIO_STAND_POS = {
-  x: (16.88 + CORE_OFFSET_COLS) * TILE,
-  y: 9.82 * TILE,
-};
-
 // Tight proximity thresholds around Mina's desk (must be inside radius to access Mina)
 export const MINA_APPROACH_RADIUS = 52;
 export const MINA_LEAVE_RADIUS = 64;
 export const MINA_MAX_ROAM_RADIUS = 40;
 export const MINA_GREET_STOP_DIST = 28;
-
-// Tight proximity thresholds around Antigravity's localhost station
-export const AGY_APPROACH_RADIUS = 52;
-export const AGY_LEAVE_RADIUS = 64;
-
-// Tight proximity thresholds around Google AI Studio's lab station
-export const AISTUDIO_APPROACH_RADIUS = 52;
-export const AISTUDIO_LEAVE_RADIUS = 64;
 
 // Clear walkable route to stand directly in front of the unobstructed north-west Office Pinboard
 export const MINA_AISLE_X = (19.65 + CORE_OFFSET_COLS) * TILE;
@@ -635,8 +601,6 @@ export const COLLIDERS: Rect[] = [
   { x: 21.25 * TILE + CORE_OFFSET_X, y: 6.15 * TILE, w: 1.6 * TILE, h: 3.25 * TILE }, // Mina's AI workstation desk
   { x: 21.45 * TILE + CORE_OFFSET_X, y: 9.55 * TILE, w: 1.4 * TILE, h: 1.4 * TILE }, // Rolling filing cabinet
   { x: 14.55 * TILE + CORE_OFFSET_X, y: 10.85 * TILE, w: 0.8 * TILE, h: 0.9 * TILE }, // Potted monstera plant (shifted clear of Gym doorway)
-  { x: 11.15 * TILE + CORE_OFFSET_X, y: 9.75 * TILE, w: 1.48 * TILE, h: 1.8 * TILE }, // Antigravity localhost terminal desk
-  { ...AISTUDIO_DESK_RECT }, // Google AI Studio Prompt Lab & App Builder desk
 
   // =========================================================================
   // 6. MIDDLE-WEST ROOM: FAMILY BATHROOM & GLASS SHOWER (cols 1..8, rows 14..21 — left of Kitchen, below Master Bedroom)

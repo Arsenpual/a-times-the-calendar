@@ -108,6 +108,7 @@ export function useActivityWorkspace({
     setCalendarAccessToken,
     activities,
     setActivities,
+    archivedActivityIds,
     activityCategoryMap,
     setActivityCategoryMap,
     activityTagMap,

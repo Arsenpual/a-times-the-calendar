@@ -11,7 +11,6 @@ import {
   Maximize2,
   Minimize2,
   MoreHorizontal,
-  Pin,
   RotateCcw,
   Send,
   Trash2,
@@ -37,8 +36,8 @@ import {
 import { MinaShortcutsCard } from './MinaShortcutsCard';
 import {
   ChatTaskProposalCard,
+  CollapsibleAssistantBubble,
   MinaKnowledgeFollowUps,
-  StructuredResponse,
 } from './WorkspaceSubcomponents';
 
 interface WorkspacePanelProps {
@@ -58,7 +57,6 @@ interface WorkspacePanelProps {
   onSendActivityShortcut?: (text: string, commandTone?: string) => void;
   onRunDailySummary?: () => void;
   onCreateActivity?: () => void;
-  canUseAiShortcuts?: boolean;
   onReauthCalendar?: () => void;
   onSendGeneralQuestion: (question: string) => void;
   onRetryLast: () => void;
@@ -98,22 +96,8 @@ const SLASH_COMMANDS = [
   { id: 'general', cmd: '/คำสั่งลัด', label: 'เปิดคำสั่งลัด & คำถามทั่วไป' },
   { id: 'tg', cmd: '/telegram', label: 'เปิดแชท Telegram 2 ทาง' },
   { id: 'drafts', cmd: '/ดราฟต์', label: 'เปิดดราฟต์ที่บันทึกไว้' },
-  { id: 'pin', cmd: '/ปักหมุด', label: 'เปิดกระดานปักหมุด' },
   { id: 'clear', cmd: '/ล้าง', label: 'ล้างประวัติแชท' },
 ] as const;
-
-const MODE_STARTERS: Record<'qa' | 'activity', string[]> = {
-  qa: [
-    'สรุปงานค้างใน Google Tasks ตอนนี้',
-    'เช็คงานที่มีกำหนดส่งวันนี้ใน Google Tasks',
-    'ช่วยจัดลำดับความสำคัญงานค้างให้หน่อย',
-  ],
-  activity: [
-    'พรุ่งนี้ 09:00 ประชุมวางแผนงาน 1 ชั่วโมง',
-    'หาเวลาว่าง 1 ชั่วโมงพรุ่งนี้สำหรับออกกำลังกาย',
-    'ช่วยวางแผนอ่านหนังสือ 2 ชั่วโมง และทำสรุป 1 ชั่วโมง วันพรุ่งนี้',
-  ],
-};
 
 export function WorkspacePanel({
   messages,
@@ -129,10 +113,7 @@ export function WorkspacePanel({
   onGoogleSignIn,
   onChangeWorkMode,
   onSendMessage,
-  onSendActivityShortcut,
-  onRunDailySummary,
   onCreateActivity,
-  canUseAiShortcuts = false,
   onSendGeneralQuestion,
   onRetryLast,
   onClearChat,
@@ -166,7 +147,7 @@ export function WorkspacePanel({
   const [peek, setPeek] = useState<string | null>(null);
 
   const chatRef = useRef<HTMLDivElement | null>(null);
-  const dragYRef = useRef<number | null>(null);
+  const dragStartRef = useRef<{ x: number; y: number } | null>(null);
   const peekTimerRef = useRef<number | null>(null);
   const prevMsgCountRef = useRef(messages.length);
   const levelRef = useRef(level);
@@ -174,7 +155,7 @@ export function WorkspacePanel({
 
   const activeModeKey: 'qa' | 'activity' = workMode === 'activity' ? 'activity' : 'qa';
   const hasConversationMessages = messages.some(
-    (m) => m.role !== 'system' && m.source !== 'telegram_notification' && m.source !== 'system'
+    (m) => m.role !== 'system' && m.source !== 'system'
   );
 
   useEffect(() => {
@@ -186,7 +167,7 @@ export function WorkspacePanel({
       const latest = messages[messages.length - 1];
       if (levelRef.current === 1 && latest && latest.role !== 'user' && latest.content.trim()) {
         const preview = latest.content.replace(/[#*`>\n]+/g, ' ').trim().slice(0, 72);
-        setPeek(`${latest.source === 'telegram_notification' ? 'Telegram: ' : 'มีน่า: '}${preview}`);
+        setPeek(`มีน่า: ${preview}`);
         if (peekTimerRef.current) window.clearTimeout(peekTimerRef.current);
         peekTimerRef.current = window.setTimeout(() => setPeek(null), 5000);
       }
@@ -212,14 +193,18 @@ export function WorkspacePanel({
     setMenuOpen(false);
   };
   const handleDragStart = (e: React.PointerEvent<HTMLDivElement>) => {
-    dragYRef.current = e.clientY;
+    dragStartRef.current = { x: e.clientX, y: e.clientY };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const handleDragEnd = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (dragYRef.current === null) return;
-    const dy = e.clientY - dragYRef.current;
-    dragYRef.current = null;
-    if (dy < -30) stepUp();
+    if (!dragStartRef.current) return;
+    const dx = e.clientX - dragStartRef.current.x;
+    const dy = e.clientY - dragStartRef.current.y;
+    dragStartRef.current = null;
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 30) {
+      if (dx < -30) stepUp();
+      else stepDown();
+    } else if (dy < -30) stepUp();
     else if (dy > 30) stepDown();
     else if (level < 3) stepUp();
     else stepDown();
@@ -238,8 +223,6 @@ export function WorkspacePanel({
       setLayer(null);
     } else if (id === 'tg' || id === 'drafts' || id === 'general') {
       openLayer(id);
-    } else if (id === 'pin') {
-      onOpenPinboard();
     } else if (id === 'clear') {
       if (level === 1) setLevel(2);
       setConfirm('chat');
@@ -367,7 +350,7 @@ export function WorkspacePanel({
             <MoreHorizontal className="h-4 w-4" />
           </button>
           {level === 2 ? (
-            <button type="button" className="czd__ib" onClick={stepUp} title="ขยายเต็ม" aria-label="ขยายเต็ม"><Maximize2 className="h-3.5 w-3.5" /></button>
+            <button type="button" className="czd__ib" onClick={stepUp} title="ขยายกว้างด้านข้าง" aria-label="ขยายกว้างด้านข้าง"><Maximize2 className="h-3.5 w-3.5" /></button>
           ) : (
             <button type="button" className="czd__ib" onClick={stepDown} title="ย่อกลับขนาดกลาง" aria-label="ย่อกลับขนาดกลาง"><Minimize2 className="h-3.5 w-3.5" /></button>
           )}
@@ -379,9 +362,7 @@ export function WorkspacePanel({
       {level > 1 && menuOpen && (
         <div className="czd__menu" role="menu">
           <button type="button" className="czd__mi" onClick={() => openLayer('general')}><BookOpen className="h-3.5 w-3.5 text-[#2F6F6A]" /><span>คำสั่งลัด & คำถามทั่วไป</span></button>
-          {onRunDailySummary && <button type="button" className="czd__mi" disabled={isStreaming} onClick={() => { setMenuOpen(false); onRunDailySummary(); }}><FileText className="h-3.5 w-3.5 text-[#2F6F6A]" /><span>สรุปกิจกรรมวันนี้</span></button>}
           {onCreateActivity && <button type="button" className="czd__mi" onClick={() => { setMenuOpen(false); onCreateActivity(); }}><BookmarkPlus className="h-3.5 w-3.5 text-[#2F6F6A]" /><span>เปิดฟอร์มสร้างกิจกรรม</span></button>}
-          <button type="button" className="czd__mi" onClick={() => { setMenuOpen(false); onOpenPinboard(); }}><Pin className="h-3.5 w-3.5 text-[#D97736]" /><span>เปิดกระดานปักหมุด</span></button>
           <button type="button" className="czd__mi" disabled={isStreaming || !hasConversationMessages} onClick={() => { setMenuOpen(false); onRetryLast(); }}><RotateCcw className="h-3.5 w-3.5" /><span>ลองส่งข้อความล่าสุดใหม่</span></button>
           <button type="button" className="czd__mi czd__mi--danger" disabled={isStreaming || messages.length === 0} onClick={() => { setMenuOpen(false); setConfirm('chat'); }}><Trash2 className="h-3.5 w-3.5" /><span>ล้างประวัติแชท</span></button>
         </div>
@@ -394,35 +375,17 @@ export function WorkspacePanel({
               <div className="space-y-3 py-1">
                 <div className="czd__empty">
                   <div>เริ่มคุยกับมีน่าได้เลยครับ หรือพิมพ์ / เพื่อเลือกคำสั่ง</div>
-                  <div className="czd__chips">
-                    {MODE_STARTERS[activeModeKey].map((starter) => (
-                      <button
-                        key={starter}
-                        type="button"
-                        className="czd__chip"
-                        disabled={isStreaming}
-                        onClick={() => (activeModeKey === 'activity' && onSendActivityShortcut ? onSendActivityShortcut(starter, 'planning') : submitPrompt(starter))}
-                      >
-                        {starter}
-                      </button>
-                    ))}
-                  </div>
                 </div>
                 <MinaShortcutsCard
                   compact
                   disabled={isStreaming}
-                  canUseAiShortcuts={canUseAiShortcuts}
-                  onCreateActivity={onCreateActivity}
-                  onDailySummary={onRunDailySummary}
-                  onSelectActivityShortcut={(text) => (onSendActivityShortcut ? onSendActivityShortcut(text) : submitPrompt(text))}
                   onSelectQuestion={onSendGeneralQuestion}
                 />
               </div>
             )}
 
             {messages.map((msg) => {
-              const isSystemMessage = msg.role === 'system' || msg.source === 'telegram_notification' || msg.source === 'system';
-              const isTelegramNotification = msg.source === 'telegram_notification';
+              const isSystemMessage = msg.role === 'system' || msg.source === 'system';
               const isUser = msg.role === 'user' && !isSystemMessage;
               const isKnowledge = msg.source === 'knowledge';
               const isSaved = savedIds.has(msg.id);
@@ -430,23 +393,28 @@ export function WorkspacePanel({
 
               return (
                 <div key={msg.id} className={`czd__row${isUser ? ' czd__row--user' : ''}`}>
-                  {(isKnowledge || isTelegramNotification) && !isUser && (
+                  {isKnowledge && !isUser && (
                     <div className="czd__meta">
-                      <span className={isTelegramNotification ? 'czd__meta--tg' : 'czd__meta--knowledge'}>
-                        {isTelegramNotification ? 'แจ้งเตือน Telegram' : 'คำถามทั่วไป · ไม่ใช้ AI quota'}
+                      <span className="czd__meta--knowledge">
+                        คำถามทั่วไป · ไม่ใช้ AI quota
                       </span>
                     </div>
                   )}
 
-                  <div className={`czd__bubble${!isUser && isKnowledge ? ' czd__bubble--knowledge' : !isUser && isSystemMessage ? ' czd__bubble--system' : ''}`}>
-                    {isUser || isSystemMessage ? (
-                      <p className="whitespace-pre-wrap">{msg.content}</p>
-                    ) : msg.content ? (
-                      <StructuredResponse content={msg.content} />
-                    ) : (
-                      <span className="czd__typing">มีน่ากำลังพิมพ์…</span>
-                    )}
-                  </div>
+                  {!isUser && !isSystemMessage && msg.content ? (
+                    <CollapsibleAssistantBubble
+                      content={msg.content}
+                      className={`czd__bubble${isKnowledge ? ' czd__bubble--knowledge' : ''}`}
+                    />
+                  ) : (
+                    <div className={`czd__bubble${!isUser && isKnowledge ? ' czd__bubble--knowledge' : !isUser && isSystemMessage ? ' czd__bubble--system' : ''}`}>
+                      {isUser || isSystemMessage ? (
+                        <p className="whitespace-pre-wrap">{msg.content}</p>
+                      ) : (
+                        <span className="czd__typing">มีน่ากำลังพิมพ์…</span>
+                      )}
+                    </div>
+                  )}
 
                   {!isUser && Boolean(msg.followUpQuestions?.length) && !isLastStreaming && (
                     <MinaKnowledgeFollowUps questions={msg.followUpQuestions ?? []} disabled={isStreaming} onSelectQuestion={onSendGeneralQuestion} />
@@ -511,10 +479,6 @@ export function WorkspacePanel({
             onDownloadDraft={handleDownloadDraft}
             onDeleteDraft={onDeleteDraft}
             onSaveToDrive={onSaveToDrive}
-            canUseAiShortcuts={canUseAiShortcuts}
-            onCreateActivity={onCreateActivity}
-            onDailySummary={onRunDailySummary}
-            onSelectActivityShortcut={(text) => (onSendActivityShortcut ? onSendActivityShortcut(text) : submitPrompt(text))}
             onSelectGeneralQuestion={onSendGeneralQuestion}
           />
         </div>
@@ -523,8 +487,6 @@ export function WorkspacePanel({
       {level > 1 && (
         <div className="czd__modes">
           <button type="button" className={`czd__chip${activeModeKey === 'qa' ? ' on' : ''}`} onClick={() => onChangeWorkMode('qa')}>ถาม-ตอบ</button>
-          <button type="button" className={`czd__chip${activeModeKey === 'activity' ? ' on' : ''}`} onClick={() => onChangeWorkMode('activity')}>สร้างกิจกรรม</button>
-          <button type="button" className={`czd__chip${layer === 'general' ? ' on' : ''}`} onClick={() => openLayer('general')}>คำสั่งลัด</button>
         </div>
       )}
 

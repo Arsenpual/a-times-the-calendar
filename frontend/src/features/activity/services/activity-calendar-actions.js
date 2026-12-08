@@ -27,6 +27,7 @@ export function createActivityCalendarActions({
   calendarAccessToken,
   activities,
   setActivities,
+  archivedActivityIds = null,
   activityCategoryMap,
   setActivityCategoryMap,
   activityTagMap,
@@ -35,6 +36,7 @@ export function createActivityCalendarActions({
   setActivitySheetMap = null,
   lockedActivities,
   setLockedActivities,
+  fetchActivities = null,
   getActivity,
   createActivity,
   updateActivity,
@@ -574,25 +576,63 @@ export function createActivityCalendarActions({
     const activity = activities.find((item) => item.id === activityId)
       || activities.find((item) => normalizeActivityId(item.id) === normalizedId);
     if (!activity) return false;
-    let body = buildActivityMoveBody({ activity, dateStr, savedTimeChanges });
-    const existingEntries = overlapEntriesFromActivities(activities);
+    const isAllDay = isAllDayActivity(activity);
+    const preferredBody = buildActivityMoveBody({ activity, dateStr, savedTimeChanges });
+    let body = preferredBody;
+
+    const isArchivedItem = (item) => {
+      if (!archivedActivityIds || !item?.id) return false;
+      if (item.id === activity.id || normalizeActivityId(item.id) === normalizedId) return false;
+      return archivedActivityIds.has(item.id) || archivedActivityIds.has(normalizeActivityId(item.id));
+    };
+
+    let scopeActivities = activities.filter((item) => !isArchivedItem(item));
+    if (!isAllDay && typeof fetchActivities === "function" && typeof dateStr === "string") {
+      const [year, month, dayNum] = dateStr.split("-").map(Number);
+      if (Number.isFinite(year) && Number.isFinite(month) && Number.isFinite(dayNum)) {
+        const rangeStart = new Date(year, month - 1, dayNum - 1, 0, 0, 0, 0);
+        const rangeEnd = new Date(year, month - 1, dayNum + 2, 0, 0, 0, 0);
+        try {
+          const destItems = await fetchActivities(calendarAccessToken, rangeStart, rangeEnd);
+          if (Array.isArray(destItems) && destItems.length > 0) {
+            const byId = new Map(scopeActivities.map((item) => [item.id, item]));
+            for (const destItem of destItems) {
+              if (!destItem?.id || isArchivedItem(destItem)) continue;
+              if (!byId.has(destItem.id)) byId.set(destItem.id, destItem);
+            }
+            scopeActivities = Array.from(byId.values());
+          }
+        } catch (fetchErr) {
+          if (isCalendarAuthExpiredError(fetchErr)) {
+            clearTokenIfExpired(fetchErr);
+            throw fetchErr;
+          }
+          // Fall back gracefully to already-loaded activities if destination fetch fails.
+        }
+      }
+    }
+
+    const existingEntries = overlapEntriesFromActivities(scopeActivities);
     let candidateEntries = activitySaveCandidateEntries({
-      activities,
+      activities: scopeActivities,
       existingId: activity.id,
       activityBody: body
     });
-    let moveViolation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
+    const initialViolation = isAllDay
+      ? null
+      : detectScheduleConstraintViolation(existingEntries, candidateEntries);
+    let moveViolation = initialViolation;
     if (moveViolation && allowAutoSlotOnConflict) {
       const fallbackBody = findAvailableMoveSlotOnDay({
-        activities,
+        activities: scopeActivities,
         activity,
         dateStr,
-        preferredBody: body
+        preferredBody
       });
       if (fallbackBody) {
         body = fallbackBody;
         candidateEntries = activitySaveCandidateEntries({
-          activities,
+          activities: scopeActivities,
           existingId: activity.id,
           activityBody: body
         });
@@ -622,7 +662,14 @@ export function createActivityCalendarActions({
     }
     await loadActivities();
     refreshTagSearchIfActive();
-    return { ok: true, activity: resolvedActivity };
+    return {
+      ok: true,
+      activity: resolvedActivity,
+      hadConflict: Boolean(initialViolation),
+      conflictReason: initialViolation || null,
+      requestedStart: preferredBody?.start?.dateTime ? new Date(preferredBody.start.dateTime) : null,
+      requestedEnd: preferredBody?.end?.dateTime ? new Date(preferredBody.end.dateTime) : null
+    };
   };
 
   const handleQuickUpdateSeries = async (recurringEventId, {

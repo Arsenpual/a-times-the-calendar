@@ -1,5 +1,6 @@
 import { useSessionTaskGuard } from "../../../shared/hooks/use-session-task-guard.js";
 import {
+  fetchActivities as rawFetchActivities,
   getActivity as rawGetActivity,
   createActivity as rawCreateActivity,
   updateActivity as rawUpdateActivity,
@@ -48,6 +49,7 @@ export function useActivityMutations({
   setCalendarAccessToken: rawSetCalendarAccessToken,
   activities,
   setActivities: rawSetActivities,
+  archivedActivityIds = null,
   activityCategoryMap,
   setActivityCategoryMap: rawSetActivityCategoryMap,
   activityTagMap,
@@ -63,6 +65,7 @@ export function useActivityMutations({
 }) {
   const { guardTask, guardCallback } = useSessionTaskGuard();
 
+  const fetchActivities = guardTask(rawFetchActivities);
   const getActivity = guardTask(rawGetActivity);
   const createActivity = guardTask(rawCreateActivity);
   const updateActivity = guardTask(rawUpdateActivity);
@@ -157,6 +160,7 @@ export function useActivityMutations({
     calendarAccessToken,
     activities,
     setActivities,
+    archivedActivityIds,
     activityCategoryMap,
     setActivityCategoryMap,
     activityTagMap,
@@ -165,6 +169,7 @@ export function useActivityMutations({
     setActivitySheetMap,
     lockedActivities,
     setLockedActivities,
+    fetchActivities,
     getActivity,
     createActivity,
     updateActivity,
