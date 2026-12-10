@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from "react";
 import "../styles/mini-timeline-panel.css";
 import { activityDate, formatTime, isSameDay } from "../../../shared/lib/date-utils.js";
 import { getDisplayColor } from "../../../shared/lib/activity-colors.js";
-import { downloadDayTimelineImage } from "../lib/export-day-image.js";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
 
 const WEEKDAY_SHORT = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
@@ -110,7 +109,6 @@ export default function MiniTimelinePanel({ activities = [], categories = [], ac
         </p>
       </div>
       {previewOnly ? <span className="mini-timeline-preview-label">ตัวอย่าง</span> : <div className="day-timeline-header-actions">
-        <button type="button" className="day-timeline-nav" onClick={() => downloadDayTimelineImage({ day: previewDate, activities: dayView.scheduledActivities, allActivities: dayView.visibleActivities, categories: previewCategories, activityCategoryMap: previewCategoryMap })} aria-label="ดาวน์โหลดแผนวันนี้เป็นรูปภาพ" title="ดาวน์โหลดแผนวันนี้เป็นรูปภาพ (PNG)">📷</button>
         <button type="button" className="day-timeline-nav day-timeline-close" onClick={() => onClose?.()} aria-label="กลับไปหน้าสรุปสัปดาห์">✕</button>
       </div>}
     </div>

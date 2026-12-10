@@ -4,8 +4,7 @@
 
 export const PRODUCT_KNOWLEDGE_ROOT_QUESTIONS = [
   "T.i.M.E.S. คืออะไร?",
-  "T.i.M.E.S. มีฟีเจอร์อะไรบ้าง?",
-  "Data Lab คืออะไร?"
+  "T.i.M.E.S. มีฟีเจอร์อะไรบ้าง?"
 ];
 
 export const PRODUCT_KNOWLEDGE_FOLLOW_UPS = {
@@ -16,18 +15,6 @@ export const PRODUCT_KNOWLEDGE_FOLLOW_UPS = {
     "คำสั่งไหนใช้ AI quota?"
   ],
   "ตั้งค่าความชอบของผู้ช่วยอย่างไร?": ["ผู้ช่วยเรียนรู้ความชอบเองไหม?"],
-  "data lab คืออะไร?": [
-    "ส่งออกข้อมูล Data Lab อย่างไร?",
-    "Insight Review ใช้อย่างไร?",
-    "Priority Confidence คืออะไร?",
-    "Weekly Time Pattern คืออะไร?"
-  ],
-  "ส่งออกข้อมูล data lab อย่างไร?": ["Activity Export ต่างจาก report อย่างไร?"],
-  "insight review ใช้อย่างไร?": [
-    "Activity Export ต่างจาก report อย่างไร?",
-    "ใช้ Insight เป็นบริบทผู้ช่วยอย่างไร?"
-  ],
-  "priority confidence คืออะไร?": ["ระบบใช้ Eisenhower Matrix แล้วหรือยัง?"],
   "คำถามทั่วไปใช้ ai ไหม?": ["คำสั่งไหนใช้ AI quota?"],
   "t.i.m.e.s. คืออะไร?": [
     "Activity Mode คืออะไร?",

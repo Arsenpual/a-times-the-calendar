@@ -58,7 +58,7 @@ function SlowOverflowText({ children }) {
   </strong>;
 }
 
-function CycleSummaryContent({ cycle, cycleStart, cycleEnd, summary, loading, error, categories, onSelectWeek, onSelectDay, decorative = false }) {
+function CycleSummaryContent({ cycle, cycleStart, cycleEnd, summary, loading, error, categories, onSelectWeek, onSelectDay }) {
   const lonthTitle = cycle?.lonthId ? `สรุป Lonth ${cycle.lonthId} · ${cycle.dayCount} วัน` : "สรุป Lonth · 4 สัปดาห์";
   return <>
     <p className="summary-label">{lonthTitle}</p>
@@ -74,7 +74,7 @@ function CycleSummaryContent({ cycle, cycleStart, cycleEnd, summary, loading, er
 
       <section className="cycle-summary-weeks" aria-label="สรุปรายสัปดาห์ใน Cycle">
         <p className="summary-breakdown-label">ภาพรวมแต่ละสัปดาห์</p>
-        <div>{summary.weeks.map((week, index) => <button type="button" key={week.start.toISOString()} disabled={decorative} tabIndex={decorative ? -1 : undefined} onClick={() => onSelectWeek?.(week.start)}>
+        <div>{summary.weeks.map((week, index) => <button type="button" key={week.start.toISOString()} onClick={() => onSelectWeek?.(week.start)}>
           <span>สัปดาห์ {index + 1}</span><strong>{week.count}</strong><small>{formatHours(week.minutes)}</small>
         </button>)}</div>
       </section>
@@ -87,7 +87,7 @@ function CycleSummaryContent({ cycle, cycleStart, cycleEnd, summary, loading, er
         </div>)}
       </section>}
 
-      {summary.busiestDay && <button type="button" className="summary-busiest-btn" disabled={decorative} tabIndex={decorative ? -1 : undefined} onClick={() => onSelectDay?.(summary.busiestDay.date)}>
+      {summary.busiestDay && <button type="button" className="summary-busiest-btn" onClick={() => onSelectDay?.(summary.busiestDay.date)}>
         วันยุ่งที่สุด · {summary.busiestDay.date.toLocaleDateString("th-TH", { weekday: "long", day: "numeric", month: "short" })}
         <strong>{summary.busiestDay.count} กิจกรรม</strong><span className="summary-busiest-arrow">→</span>
       </button>}
@@ -155,9 +155,7 @@ export default function CycleSummaryPanel({
   categories = [],
   activityCategoryMap = {},
   onSelectWeek,
-  onSelectDay,
-  glass = false,
-  theme = "light"
+  onSelectDay
 }) {
   const cycle = getYearCycle(anchorDate);
   const cycleStart = cycle.start;
@@ -166,12 +164,5 @@ export default function CycleSummaryPanel({
   const summary = useMemo(() => calculateCycleSummary(cycle, activities, categories, activityCategoryMap), [cycle, activities, categories, activityCategoryMap]);
 
   const content = { cycle, cycleStart, cycleEnd, summary, loading, error, categories, onSelectWeek, onSelectDay };
-  if (!glass) return <aside className="summary-panel cycle-summary-panel"><CycleSummaryContent {...content} /></aside>;
-
-  return <div className="summary-panel-glass-stack">
-    <aside className={`summary-panel cycle-summary-panel summary-panel--glass-wallpaper is-${theme === "dark" ? "light" : "dark"}`} aria-hidden="true">
-      <CycleSummaryContent {...content} decorative />
-    </aside>
-    <aside className="summary-panel cycle-summary-panel summary-panel--glass"><CycleSummaryContent {...content} /></aside>
-  </div>;
+  return <aside className="summary-panel cycle-summary-panel"><CycleSummaryContent {...content} /></aside>;
 }

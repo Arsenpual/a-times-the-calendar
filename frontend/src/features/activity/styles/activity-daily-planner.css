@@ -94,9 +94,6 @@
 
 .daily-planner .daily-planner-event[aria-disabled="true"] { opacity: .6; cursor: not-allowed; }
 
-.daily-planner .day-timeline-nav { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 4px; }
-.day-timeline-aperture { display: block; width: 20px; height: 20px; }
-
 @keyframes plannerArchiveDropPulse {
   0%, 100% {
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--event-color, #16a34a) 28%, transparent), 0 4px 12px color-mix(in srgb, var(--event-color, #16a34a) 22%, transparent);

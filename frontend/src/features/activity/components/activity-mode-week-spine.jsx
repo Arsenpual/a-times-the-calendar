@@ -21,6 +21,8 @@ import ActivityDayView from "./activity-day-view.jsx";
 import WeekViewTabs, { reorderWeekTabKeys, toWeekTabKey } from "./week-view-tabs.jsx";
 import { fromDayTabKey, toDayTabKey } from "./day-view-tabs.jsx";
 import ActivityViewModeSwitch from "./activity-view-mode-switch.jsx";
+import ActivityAppModeSwitch from "./activity-app-mode-switch.jsx";
+import BrandWordmark from "../../../shared/ui/brand-wordmark.jsx";
 import ActivityArchivePanel, { readInitialArchiveWidth } from "./activity-archive-panel.jsx";
 import { useWeekSpineSelection } from "../hooks/use-week-spine-selection.js";
 import { useWeekSpineUiState } from "../hooks/use-week-spine-ui-state.js";
@@ -73,6 +75,7 @@ function WeekSpineContent({
   activities,
   activitiesLoading = false,
   summaryHeader,
+  headerUtilities = null,
   categories,
   activityCategoryMap,
   activityTagMap,
@@ -121,6 +124,8 @@ function WeekSpineContent({
   onFocusOverviewSummary,
   onFocusWeekSummary,
   onSwitchToReminderMode,
+  onSelectAppMode = null,
+  cozyUnreadCount = 0,
   cycleData = { activities: [], loading: false, error: "" },
   weekNamesState = null,
 }) {
@@ -772,9 +777,9 @@ function WeekSpineContent({
 
   return (
     <div className="week-spine-layout">
-      {viewMode === "day" && <ActivitySummaryHero period="day" header={summaryHeader} />}
-      {viewMode === "week" && <ActivitySummaryHero header={summaryHeader} days={weekDays} visibleStart={visibleWeekStart} visibleEnd={visibleWeekEnd} activities={summaryActivities} categories={categories} activityCategoryMap={activityCategoryMap} loading={activitiesLoading} />}
-      {(viewMode === "four-weeks" || viewMode === "month") && <ActivitySummaryHero period={viewMode === "month" ? "month" : "lonth"} header={summaryHeader} visibleStart={viewMode === "month" ? monthCycle.start : cycle.start} visibleEnd={viewMode === "month" ? monthCycle.end : cycle.end} activities={fourWeekActivities} activityCategoryMap={activityCategoryMap} loading={fourWeekLoading} error={fourWeekError} />}
+      {summaryHeader && viewMode === "day" && <ActivitySummaryHero period="day" header={summaryHeader} />}
+      {summaryHeader && viewMode === "week" && <ActivitySummaryHero header={summaryHeader} days={weekDays} visibleStart={visibleWeekStart} visibleEnd={visibleWeekEnd} activities={summaryActivities} categories={categories} activityCategoryMap={activityCategoryMap} loading={activitiesLoading} />}
+      {summaryHeader && (viewMode === "four-weeks" || viewMode === "month") && <ActivitySummaryHero period={viewMode === "month" ? "month" : "lonth"} header={summaryHeader} visibleStart={viewMode === "month" ? monthCycle.start : cycle.start} visibleEnd={viewMode === "month" ? monthCycle.end : cycle.end} activities={fourWeekActivities} activityCategoryMap={activityCategoryMap} loading={fourWeekLoading} error={fourWeekError} />}
       <section className={`week-spine${isSummaryTargetHovered ? " is-summary-target-hovered" : ""}`} aria-label="Activity Week Spine" onClick={focusSummaryFromWeekSpine} onPointerMove={updateSummaryHover} onPointerLeave={() => setIsSummaryTargetHovered(false)}>
         {viewMode === "four-weeks" || viewMode === "month" ? (
           <section
@@ -795,6 +800,9 @@ function WeekSpineContent({
                 onAddActivity={() => onAddActivity?.(isCurrentMonth ? today : activeMonthDate)}
                 viewMode={viewMode}
                 onSelectViewMode={onSelectViewMode}
+                onSelectAppMode={onSelectAppMode}
+                cozyUnreadCount={cozyUnreadCount}
+                headerUtilities={headerUtilities}
                 language={language}
               />
             )}
@@ -810,6 +818,9 @@ function WeekSpineContent({
                 onAddActivity={() => onAddActivity?.(isCurrentLonth ? today : cycle.start)}
                 viewMode={viewMode}
                 onSelectViewMode={onSelectViewMode}
+                onSelectAppMode={onSelectAppMode}
+                cozyUnreadCount={cozyUnreadCount}
+                headerUtilities={headerUtilities}
                 language={language}
               />
             )}
@@ -875,6 +886,9 @@ function WeekSpineContent({
             weekDays={weekDays}
             viewMode={viewMode}
             onSelectViewMode={onSelectViewMode}
+            onSelectAppMode={onSelectAppMode}
+            cozyUnreadCount={cozyUnreadCount}
+            headerUtilities={headerUtilities}
             language={language}
             timedSegments={timelineSegments}
             allDayActivities={visibleAllDayActivities}
@@ -1010,6 +1024,7 @@ function WeekSpineContent({
         )}
       <div className="week-spine-grid-wrap week-spine-list-grid">
         <header className="week-spine-view-header">
+          <BrandWordmark className="app-logo" textOnly monochrome />
           <div className="week-spine-view-heading">
             <div className={`week-spine-view-date-badge${isCurrentWeek ? " is-today" : ""}`}>
               <span className="week-spine-view-badge-kicker">W</span>
@@ -1047,6 +1062,12 @@ function WeekSpineContent({
               <p>{weekRangeText}</p>
             </div>
           </div>
+
+          <ActivityAppModeSwitch
+            mode="activity"
+            onSelectMode={onSelectAppMode}
+            unreadCount={cozyUnreadCount}
+          />
 
           <ActivityViewModeSwitch
             viewMode={viewMode}
@@ -1099,6 +1120,7 @@ function WeekSpineContent({
               </button>
             </div>
           </div>
+          {headerUtilities}
         </header>
         <div
           ref={weekBodyRef}

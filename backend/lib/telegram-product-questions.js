@@ -3,8 +3,7 @@ const { answerTimesQuestion } = require("../skills/activity-creation/times-knowl
 
 const GENERAL_QUESTION_BUTTONS = Object.freeze([
   ["times", "T.i.M.E.S. คืออะไร?"],
-  ["features", "T.i.M.E.S. มีฟีเจอร์อะไรบ้าง?"],
-  ["data-lab", "Data Lab คืออะไร?"]
+  ["features", "T.i.M.E.S. มีฟีเจอร์อะไรบ้าง?"]
 ]);
 
 const PRODUCT_QUESTION_NODES = Object.freeze({
@@ -23,22 +22,6 @@ const PRODUCT_QUESTION_NODES = Object.freeze({
       ["reminder", "🔔 ฟีเจอร์ Reminder Mode"],
       ["connection", "การเชื่อมต่อและการซิงก์"]
     ]
-  },
-  "data-lab": {
-    question: "Data Lab คืออะไร?",
-    buttons: [
-      ["data-lab-export", "ส่งออกข้อมูล Data Lab อย่างไร?"],
-      ["insight-review", "Insight Review ใช้อย่างไร?"],
-      ["general-questions", "← คำถามทั่วไป"]
-    ]
-  },
-  "data-lab-export": {
-    question: "ส่งออกข้อมูล Data Lab อย่างไร?",
-    buttons: [["insight-review", "Insight Review ใช้อย่างไร?"], ["data-lab", "← Data Lab"]]
-  },
-  "insight-review": {
-    question: "Insight Review ใช้อย่างไร?",
-    buttons: [["data-lab-export", "ส่งออกข้อมูล Data Lab อย่างไร?"], ["data-lab", "← Data Lab"]]
   },
   "general-questions": {
     question: "",

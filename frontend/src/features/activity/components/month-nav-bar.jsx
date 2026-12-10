@@ -1,5 +1,7 @@
 import React from "react";
 import ActivityViewModeSwitch from "./activity-view-mode-switch.jsx";
+import ActivityAppModeSwitch from "./activity-app-mode-switch.jsx";
+import BrandWordmark from "../../../shared/ui/brand-wordmark.jsx";
 
 /**
  * Top navigation header for standard Month view:
@@ -16,6 +18,9 @@ export default function MonthNavBar({
   onAddActivity,
   viewMode = "month",
   onSelectViewMode = null,
+  onSelectAppMode = null,
+  cozyUnreadCount = 0,
+  headerUtilities = null,
   language = "th"
 }) {
   const anchor = activeDate instanceof Date ? activeDate : new Date(activeDate || Date.now());
@@ -33,6 +38,7 @@ export default function MonthNavBar({
 
   return (
     <header className="lonth-nav-bar month-nav-bar" aria-label="แถบนำทางรายเดือน">
+      <BrandWordmark className="app-logo" textOnly monochrome />
       <div className="week-spine-view-heading">
         <div className={`week-spine-view-date-badge${isCurrentMonth ? " is-today" : ""}`}>
           <span className="week-spine-view-badge-kicker">M</span>
@@ -55,6 +61,12 @@ export default function MonthNavBar({
           <p>{monthRangeText}</p>
         </div>
       </div>
+
+      <ActivityAppModeSwitch
+        mode="activity"
+        onSelectMode={onSelectAppMode}
+        unreadCount={cozyUnreadCount}
+      />
 
       <ActivityViewModeSwitch
         viewMode={viewMode}
@@ -101,6 +113,7 @@ export default function MonthNavBar({
           )}
         </div>
       </div>
+      {headerUtilities}
     </header>
   );
 }

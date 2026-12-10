@@ -20,6 +20,8 @@ import DayViewSheetPopover, { AttachmentLinkIcon } from "./day-view-sheet-popove
 import DayViewTabs, { fromDayTabKey, reorderDayTabKeys, toDayTabKey } from "./day-view-tabs.jsx";
 import ActivityArchivePanel, { DEFAULT_ARCHIVE_WIDTH } from "./activity-archive-panel.jsx";
 import ActivityViewModeSwitch from "./activity-view-mode-switch.jsx";
+import ActivityAppModeSwitch from "./activity-app-mode-switch.jsx";
+import BrandWordmark from "../../../shared/ui/brand-wordmark.jsx";
 import { mergeActivitySheets } from "../lib/google-sheet-links.js";
 import "../styles/activity-day-view.css";
 
@@ -35,6 +37,9 @@ export default function ActivityDayView({
   weekDays = [],
   viewMode = "day",
   onSelectViewMode = null,
+  onSelectAppMode = null,
+  cozyUnreadCount = 0,
+  headerUtilities = null,
   language = "th",
   timedSegments = [],
   allDayActivities = [],
@@ -688,6 +693,7 @@ export default function ActivityDayView({
   return (
     <div className={`activity-day-view${isResizingArchive ? " is-resizing-archive" : ""}${dragMode ? " is-dragging-event" : ""}${dragMode && dragMode !== "move" ? " is-resizing-event" : ""}${scheduleDrag.activeDrag?.isDetachedToCursor ? " is-detached-drag" : ""}`}>
       <header className="activity-day-view-header">
+        <BrandWordmark className="app-logo" textOnly monochrome />
         <div className="activity-day-view-heading">
           <div className={`activity-day-view-date-badge${isToday ? " is-today" : ""}`}>
             <span className="activity-day-view-date-num">{day.getDate()}</span>
@@ -709,6 +715,12 @@ export default function ActivityDayView({
             <p>{monthYearText}</p>
           </div>
         </div>
+
+        <ActivityAppModeSwitch
+          mode="activity"
+          onSelectMode={onSelectAppMode}
+          unreadCount={cozyUnreadCount}
+        />
 
         <ActivityViewModeSwitch
           viewMode={viewMode}
@@ -781,6 +793,7 @@ export default function ActivityDayView({
             </button>
           </div>
         </div>
+        {headerUtilities}
       </header>
 
       <div

@@ -3,7 +3,7 @@ import { downloadReminderTimelineImage } from "../lib/export-reminder-image.js";
 
 /** Export uses a fresh store snapshot and the same date/type/group filters as the view. */
 export function useReminderExport({
-  getExportReminders, selectedDate, activities, categories,
+  getExportReminders = async () => [], selectedDate, activities, categories,
   activityCategoryMap, groups, activeTypeFilter, activeGroupFilter
 }) {
   const [isExporting, setIsExporting] = useState(false);

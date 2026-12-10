@@ -192,11 +192,11 @@ html[data-theme="dark"] .app-header-reminder-slot .reminder-header-tools {
 
 /* Activity: retain scheduling grids and event colours, unify their frames. */
 .week-spine, .agenda-view, .summary-panel, .timeline-card,
-.week-spine-overview-week, .summary-panel-glass-stack {
+.week-spine-overview-week {
   border-radius: var(--portal-radius);
   border-color: var(--border);
 }
-.week-spine, .agenda-view, .summary-panel:not(.summary-panel--glass):not(.summary-panel--glass-wallpaper), .timeline-card {
+.week-spine, .agenda-view, .summary-panel, .timeline-card {
   background-color: var(--bg-muted);
 }
 .week-spine { box-shadow: 0 1px 2px rgb(0 0 0 / 3%); }
@@ -302,10 +302,7 @@ html[data-theme="dark"] .reminder-app-container .nav-item:not(:disabled):hover {
 .settings-section + .settings-section { border-top: 1px solid var(--border); }
 .settings-section-title { color: var(--blue-dark); letter-spacing: .06em; }
 .settings-row-label { min-width: 0; }
-.settings-lang-switch { display: inline-flex; flex: 0 0 auto; padding: 3px; border: 1px solid var(--border); border-radius: var(--portal-control-radius); background: var(--bg); }
-.settings-lang-option { min-height: 30px; padding: 5px 8px; border: 0; background: transparent; color: var(--text-secondary); font: inherit; font-size: 12px; cursor: pointer; }
-.settings-lang-option.is-active { background: var(--blue-tint); color: var(--blue-dark); font-weight: 600; }
-.settings-lang-switch, .settings-lang-option, .settings-color-input,
+.settings-color-input,
 .modal-field input, .modal-field select, .modal-field textarea { border-radius: var(--portal-control-radius); }
 .modal-box .modal-field :is(input, select, textarea) {
   background: var(--bg);

@@ -19,6 +19,9 @@ import { usePushNotifications } from "../features/notifications/hooks/use-push-n
 import { useTelegramConnection } from "../features/notifications/hooks/use-telegram-connection.js";
 import { useTelegramWebChat } from "../features/notifications/hooks/use-telegram-web-chat.js";
 import AppHeader from "./components/app-header.jsx";
+import HeaderRightUtilities from "./components/header-right-utilities.jsx";
+import BrandWordmark from "../shared/ui/brand-wordmark.jsx";
+import ActivityAppModeSwitch from "../features/activity/components/activity-app-mode-switch.jsx";
 import CalendarConnectionOverlays from "../features/calendar-connection/components/calendar-connection-overlays.jsx";
 import ActivityAuthState from "./components/activity-auth-state.jsx";
 import FirestoreQuotaBanner from "./components/firestore-quota-banner.jsx";
@@ -111,8 +114,7 @@ export default function AccountApp({ auth }) {
   const announcement = useAnnouncementMessage(firebaseUser);
   const {
     reminderTimelineColors, setReminderTimelineColors,
-    nowIndicatorResetSeconds, setNowIndicatorResetSeconds,
-    summaryPanelGlassEnabled, setSummaryPanelGlassEnabled
+    nowIndicatorResetSeconds, setNowIndicatorResetSeconds
   } = useDisplayPreferences();
 
   const {
@@ -232,8 +234,6 @@ export default function AccountApp({ auth }) {
   }, [error, setError, setAuthError]);
 
   const {
-    assistantInsight,
-    setAssistantInsight,
     saveActivityWithAssistantLearning,
     cozyActivityAssistantBridge
   } = useCozyActivityBridge({
@@ -303,20 +303,66 @@ export default function AccountApp({ auth }) {
         setSettingsOpen={setSettingsOpen}
         handleLogout={handleLogout}
         hideViewSwitch={headerInSummary}
+        hideLogo={headerInSummary}
+        hideModeNav={headerInSummary}
         onSelectMode={(nextMode) => setMode(nextMode)}
         unreadCount={telegramChat.unreadCount}
-        onSyncGoogleCalendar={handleManualCalendarSync}
-        googleCalendarSyncing={loading}
       />
+  );
+
+  const headerRightUtilities = (
+    <HeaderRightUtilities
+      firebaseUser={firebaseUser}
+      tagSearchTerms={tagSearchTerms}
+      setTagSearchTerms={setTagSearchTerms}
+      tagSearchDraft={tagSearchDraft}
+      setTagSearchDraft={setTagSearchDraft}
+      accountMenuRef={accountMenuRef}
+      accountMenuOpen={accountMenuOpen}
+      setAccountMenuOpen={setAccountMenuOpen}
+      setSettingsOpen={setSettingsOpen}
+      handleLogout={handleLogout}
+    />
   );
 
   return (
     <div className={`app app--${mode}${isActivityReading ? " is-reading" : ""}`}>
       {!headerInSummary && mode !== "cozy" && (
         mode === "reminder" ? (
-          <section className="activity-summary-hero is-day" aria-label="ส่วนหัว Reminder">
-            <div className="activity-summary-hero-header">{appHeader}</div>
-          </section>
+          firebaseUser && (
+            <header className="week-spine-view-header reminder-unified-header" aria-label="ส่วนหัว Reminder">
+              <BrandWordmark className="app-logo" textOnly monochrome />
+              <div className="week-spine-view-heading">
+                <div className="week-spine-view-date-badge is-today">
+                  <span className="week-spine-view-badge-kicker">R</span>
+                  <span className="week-spine-view-date-num">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9m4 12h4" />
+                    </svg>
+                  </span>
+                </div>
+                <div className="week-spine-view-date-meta">
+                  <div className="week-spine-view-date-title-row">
+                    <h2>Reminder</h2>
+                  </div>
+                  <p>การแจ้งเตือนและไทม์ไลน์</p>
+                </div>
+              </div>
+              <ActivityAppModeSwitch
+                mode="reminder"
+                onSelectMode={(nextMode) => setMode(nextMode)}
+                unreadCount={telegramChat.unreadCount}
+              />
+              <HeaderRightUtilities
+                firebaseUser={firebaseUser}
+                accountMenuRef={accountMenuRef}
+                accountMenuOpen={accountMenuOpen}
+                setAccountMenuOpen={setAccountMenuOpen}
+                setSettingsOpen={setSettingsOpen}
+                handleLogout={handleLogout}
+              />
+            </header>
+          )
         ) : appHeader
       )}
 
@@ -460,7 +506,8 @@ export default function AccountApp({ auth }) {
                   />
                 ) : (
                   <ActivityModeWeekSpine
-                    summaryHeader={headerInSummary ? appHeader : null}
+                    summaryHeader={null}
+                    headerUtilities={headerRightUtilities}
                     weekNamesState={weekNamesState}
                     anchorDate={cursorDate}
                     activities={visibleActivities}
@@ -540,6 +587,8 @@ export default function AccountApp({ auth }) {
                     onFocusOverviewSummary={focusCycleSummary}
                     onFocusWeekSummary={focusWeeklySummary}
                     onSwitchToReminderMode={() => setMode("reminder")}
+                    onSelectAppMode={(nextMode) => setMode(nextMode)}
+                    cozyUnreadCount={telegramChat.unreadCount}
                     cycleData={cycleData}
                   />
                 )}
@@ -575,6 +624,8 @@ export default function AccountApp({ auth }) {
         onEditSeries={handleEditSeries}
         onDeleteSeries={handleDeleteSeries}
         onSwitchToReminderMode={() => setMode("reminder")}
+        onSyncGoogleCalendar={handleManualCalendarSync}
+        googleCalendarSyncing={loading}
         onClose={closeModal}
       />
 
@@ -591,8 +642,6 @@ export default function AccountApp({ auth }) {
         onReminderTimelineColorsChange={setReminderTimelineColors}
         nowIndicatorResetSeconds={nowIndicatorResetSeconds}
         onNowIndicatorResetSecondsChange={setNowIndicatorResetSeconds}
-        summaryPanelGlassEnabled={summaryPanelGlassEnabled}
-        onSummaryPanelGlassChange={setSummaryPanelGlassEnabled}
         assistantPreferences={assistantPreferences.values}
         assistantPreferenceCandidates={assistantPreferences.candidates}
         assistantPreferencesLoading={assistantPreferences.loading}
@@ -604,8 +653,6 @@ export default function AccountApp({ auth }) {
           const disconnected = await handleDisconnectCalendar();
           if (disconnected) window.location.reload();
         }}
-        assistantInsight={assistantInsight}
-        onAssistantInsightChange={setAssistantInsight}
       />
 
     </div>

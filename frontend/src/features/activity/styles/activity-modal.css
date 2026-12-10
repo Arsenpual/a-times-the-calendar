@@ -141,133 +141,6 @@
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
-.settings-data-lab-section {
-  border-top: 1px solid var(--divider);
-}
-
-.settings-data-lab-window {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.settings-data-lab-window label {
-  display: grid;
-  gap: 4px;
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-
-.settings-data-lab-window input {
-  min-width: 0;
-  min-height: 32px;
-  border: 1px solid var(--divider);
-  border-radius: 7px;
-  padding: 3px 6px;
-  color: var(--text);
-  background: var(--surface);
-  font: inherit;
-}
-
-.settings-data-lab-download {
-  width: 100%;
-  min-height: 34px;
-  margin-top: 10px;
-  border: 1px solid color-mix(in srgb, var(--accent) 62%, var(--border));
-  border-radius: 7px;
-  background: var(--surface);
-  color: var(--accent);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.settings-data-lab-download:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-}
-
-.settings-data-lab-download:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.settings-data-lab-status {
-  margin: 7px 0 0;
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-
-.settings-data-lab-import {
-  display: grid;
-  gap: 7px;
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-
-.settings-data-lab-import input {
-  width: 100%;
-  color: var(--text);
-  font: inherit;
-  font-size: 12px;
-}
-
-.settings-data-lab-insight {
-  margin-top: 10px;
-  border-top: 1px solid var(--divider);
-  padding-top: 10px;
-}
-
-.settings-data-lab-insight-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  color: var(--text);
-  font-size: 13px;
-}
-
-.settings-data-lab-insight-header button {
-  border: 0;
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.settings-data-lab-insight dl {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 7px 14px;
-  margin: 9px 0 0;
-}
-
-.settings-data-lab-insight dl div {
-  min-width: 0;
-}
-
-.settings-data-lab-insight dt {
-  color: var(--text-secondary);
-  font-size: 11px;
-}
-
-.settings-data-lab-insight dd {
-  margin: 2px 0 0;
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.settings-data-lab-assistant-context {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 10px;
-  color: var(--text-secondary);
-  font-size: 12px;
-  line-height: 1.35;
-}
-
 .settings-assistant-preference {
   padding: 10px 0;
   border-top: 1px solid var(--divider);
@@ -525,6 +398,48 @@ html[data-theme="dark"] .aah-modal-root {
 
 .aah-modal-root button {
   font-family: inherit;
+}
+
+.aah-modal-root .header-google-calendar-sync-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--aah-line);
+  border-radius: 999px;
+  background: var(--aah-subtle);
+  color: var(--aah-ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+
+.aah-modal-root .header-google-calendar-sync-btn img {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.aah-modal-root .header-google-calendar-sync-btn:hover:not(:disabled) {
+  background: var(--aah-bg);
+  border-color: var(--aah-accent);
+}
+
+.aah-modal-root .header-google-calendar-sync-btn:focus-visible {
+  outline: 2px solid var(--aah-accent);
+  outline-offset: 2px;
+}
+
+.aah-modal-root .header-google-calendar-sync-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
 }
 
 .aah-veil {

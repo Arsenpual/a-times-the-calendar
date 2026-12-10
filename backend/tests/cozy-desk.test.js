@@ -1535,20 +1535,20 @@ test("Cozy Desk Mina chat reuses MR.Zettascale keyword detection without calling
     };
 
     // 1. Exact/reviewed keyword question works on localhost with 0 Gemini calls
-    const dataLabRes = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/chat`, {
+    const knowledgeRes = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-test-user": "alice" },
       body: JSON.stringify({
-        messages: [{ role: "user", content: "Data Lab คืออะไร" }],
+        messages: [{ role: "user", content: "คำถามทั่วไปใช้ AI ไหม" }],
         mode: "qa",
       }),
     });
-    assert.equal(dataLabRes.status, 200);
-    const dataLabSse = await dataLabRes.text();
-    assert.match(dataLabSse, /"type":"meta","source":"knowledge","matchedQuestion":"Data Lab คืออะไร\?"/);
-    assert.match(dataLabSse, /เครื่องมือ Python/);
-    assert.match(dataLabSse, /"type":"usage","tokensUsed":0/);
-    assert.match(dataLabSse, /"type":"done"/);
+    assert.equal(knowledgeRes.status, 200);
+    const knowledgeSse = await knowledgeRes.text();
+    assert.match(knowledgeSse, /"type":"meta","source":"knowledge","matchedQuestion":"คำถามทั่วไปใช้ AI ไหม\?"/);
+    assert.match(knowledgeSse, /ฐานความรู้ของ backend/);
+    assert.match(knowledgeSse, /"type":"usage","tokensUsed":0/);
+    assert.match(knowledgeSse, /"type":"done"/);
     assert.equal(geminiCalls, 0);
     assert.equal(globalClaimCalls, 0);
 
@@ -1598,7 +1598,7 @@ test("Cozy Desk Mina chat reuses MR.Zettascale keyword detection without calling
     assert.equal(geminiCalls, 2);
 
     // 5. Public host (both keyword and free-form prompts) is strictly blocked with MINA_LOCALHOST_ONLY
-    for (const content of ["Data Lab คืออะไร", "ช่วยเขียนอีเมลลางานให้หน่อย"]) {
+    for (const content of ["คำถามทั่วไปใช้ AI ไหม", "ช่วยเขียนอีเมลลางานให้หน่อย"]) {
       const blockedRes = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/chat`, {
         method: "POST",
         headers: publicHeaders,

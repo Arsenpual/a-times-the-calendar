@@ -1,0 +1,152 @@
+import React, { useRef, useState } from "react";
+import "../styles/header-right-utilities.css";
+
+export default function HeaderRightUtilities({
+  firebaseUser,
+  tagSearchTerms = [],
+  setTagSearchTerms,
+  tagSearchDraft = "",
+  setTagSearchDraft,
+  accountMenuRef,
+  accountMenuOpen,
+  setAccountMenuOpen,
+  setSettingsOpen,
+  handleLogout,
+}) {
+  const [searchExpanded, setSearchExpanded] = useState(false);
+  const inputRef = useRef(null);
+  const isSearchExpanded = searchExpanded || tagSearchTerms.length > 0 || Boolean(tagSearchDraft);
+
+  if (!firebaseUser) return null;
+
+  const openSearch = () => {
+    setSearchExpanded(true);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+
+  return (
+    <div className="header-right-utilities">
+      {setTagSearchTerms && setTagSearchDraft && (
+        <div
+          className={`tag-search-wrap${isSearchExpanded ? " is-expanded" : " is-collapsed"}`}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget) && tagSearchTerms.length === 0 && !tagSearchDraft) {
+              setSearchExpanded(false);
+            }
+          }}
+        >
+          {!isSearchExpanded ? (
+            <button
+              type="button"
+              className="tag-search-trigger"
+              onClick={openSearch}
+              aria-label="ค้นหากิจกรรมด้วย tag"
+              title="ค้นหาด้วย tag"
+            >
+              <svg className="tag-search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <circle cx="10.5" cy="10.5" r="6.5" />
+                <path d="m16 16 4.5 4.5" />
+              </svg>
+            </button>
+          ) : (
+            <>
+              <svg className="tag-search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <circle cx="10.5" cy="10.5" r="6.5" />
+                <path d="m16 16 4.5 4.5" />
+              </svg>
+              {tagSearchTerms.map((term) => (
+                <span key={term} className="tag-search-chip">
+                  #{term}
+                  <button
+                    type="button"
+                    className="tag-search-chip-remove"
+                    onClick={() => setTagSearchTerms((prev) => prev.filter((t) => t !== term))}
+                    aria-label={`ลบคำค้นหา ${term}`}
+                  >
+                    ✕
+                  </button>
+                </span>
+              ))}
+              <input
+                ref={inputRef}
+                type="text"
+                className="tag-search-input"
+                autoFocus
+                placeholder={tagSearchTerms.length === 0 ? "ค้นหา tag..." : "เพิ่ม tag..."}
+                value={tagSearchDraft}
+                onChange={(e) => setTagSearchDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === ",") {
+                    e.preventDefault();
+                    const trimmed = tagSearchDraft.trim();
+                    setTagSearchDraft("");
+                    if (!trimmed) return;
+                    setTagSearchTerms((prev) =>
+                      prev.some((t) => t.toLowerCase() === trimmed.toLowerCase()) ? prev : [...prev, trimmed]
+                    );
+                  } else if (e.key === "Backspace" && tagSearchDraft === "" && tagSearchTerms.length > 0) {
+                    setTagSearchTerms((prev) => prev.slice(0, -1));
+                  } else if (e.key === "Escape" && tagSearchTerms.length === 0 && !tagSearchDraft) {
+                    setSearchExpanded(false);
+                  }
+                }}
+                aria-label="ค้นหากิจกรรมด้วย tag — พิมพ์แล้วกด Enter เพื่อค้นหาได้หลาย tag พร้อมกัน"
+              />
+              {(tagSearchTerms.length > 0 || tagSearchDraft) && (
+                <button
+                  type="button"
+                  className="tag-search-clear"
+                  onClick={() => {
+                    setTagSearchTerms([]);
+                    setTagSearchDraft("");
+                    setSearchExpanded(false);
+                  }}
+                  aria-label="ล้างคำค้นหาทั้งหมด"
+                >
+                  ✕
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      <div className="account-menu-wrap" ref={accountMenuRef}>
+        <button
+          type="button"
+          className="account-menu-trigger"
+          onClick={() => setAccountMenuOpen((open) => !open)}
+          aria-label="เปิดเมนูบัญชีผู้ใช้"
+          aria-expanded={accountMenuOpen}
+          aria-haspopup="menu"
+        >
+          {firebaseUser.photoURL
+            ? <img src={firebaseUser.photoURL} alt="" referrerPolicy="no-referrer" />
+            : <span className="account-menu-avatar-fallback" aria-hidden="true">{(firebaseUser.displayName || firebaseUser.email || "U").trim().charAt(0).toUpperCase()}</span>}
+        </button>
+        {accountMenuOpen && (
+          <div className="account-menu" role="menu">
+            <div className="account-menu-identity">
+              {firebaseUser.photoURL
+                ? <img src={firebaseUser.photoURL} alt="" referrerPolicy="no-referrer" />
+                : <span className="account-menu-avatar-fallback" aria-hidden="true">{(firebaseUser.displayName || firebaseUser.email || "U").trim().charAt(0).toUpperCase()}</span>}
+              <div>
+                {firebaseUser.displayName && <strong>{firebaseUser.displayName}</strong>}
+                <span>{firebaseUser.email || "ไม่พบอีเมลบัญชี"}</span>
+              </div>
+            </div>
+            <div className="account-menu-actions">
+              <button type="button" role="menuitem" className="account-settings-button" onClick={() => { setSettingsOpen(true); setAccountMenuOpen(false); }}>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a8 8 0 0 0 0-3l1.5-1.2-1.5-2.6-1.8.6a8 8 0 0 0-2.6-1.5L14.7 4h-3l-.3 1.8a8 8 0 0 0-2.6 1.5L7 6.7 5.5 9.3 7 10.5a8 8 0 0 0 0 3l-1.5 1.2L7 17.3l1.8-.6a8 8 0 0 0 2.6 1.5l.3 1.8h3l.3-1.8a8 8 0 0 0 2.6-1.5l1.8.6 1.5-2.6z"/></svg>
+                <span>การตั้งค่า</span>
+              </button>
+              <button type="button" role="menuitem" className="is-danger" onClick={() => { setAccountMenuOpen(false); handleLogout(); }}>
+                ออกจากระบบ
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

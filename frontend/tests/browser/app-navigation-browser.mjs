@@ -17,11 +17,6 @@ try {
 
 
   await page.goto(server.resolvedUrls.local[0] + "tests/fixtures/app-navigation.html");
-  await page.evaluate(() => {
-    localStorage.removeItem("times-summary-panel-glass");
-    localStorage.setItem("times-weekly-summary-glass", "true");
-  });
-  await page.reload();
   await page.waitForFunction(() => Boolean(window.fixture));
   await page.evaluate(() => {
     const check = (ok, message) => { if (!ok) throw new Error(message); };
@@ -29,11 +24,6 @@ try {
     const f = () => window.fixture;
     const arrow = () => document.dispatchEvent(new KeyboardEvent("keydown", {key:"ArrowRight", bubbles:true}));
     check(f().app.mode === "activity" && !f().app.settingsOpen, "defaults");
-    check(f().preferences.summaryPanelGlassEnabled === true, "legacy glass preference");
-    run(() => {
-      f().preferences.setSummaryPanelGlassEnabled(false);
-    });
-    check(localStorage.getItem("times-summary-panel-glass") === "false", "glass persisted");
     run(() => f().nav.selectWeek(new Date(2026, 8, 6)));
     const start = f().nav.cursorDate.getTime();
     run(arrow);
@@ -63,26 +53,16 @@ try {
     theme: window.fixture.preferences.theme,
     color: window.fixture.preferences.reminderTimelineColors.nowIndicator,
     mode: window.fixture.app.mode,
-    settings: window.fixture.app.settingsOpen,
-    glass: window.fixture.preferences.summaryPanelGlassEnabled
-  })), {theme:"dark",color:"#123456",mode:"activity",settings:false,glass:false});
+    settings: window.fixture.app.settingsOpen
+  })), {theme:"dark",color:"#123456",mode:"activity",settings:false});
   await page.addInitScript(() => {
     Storage.prototype.getItem = () => { throw new Error("Storage disabled"); };
     Storage.prototype.setItem = () => { throw new Error("Storage disabled"); };
   });
   await page.reload();
   await page.waitForFunction(() => Boolean(window.fixture));
-  assert.deepEqual(await page.evaluate(() => ({
-    glass: window.fixture.preferences.summaryPanelGlassEnabled
-  })), {glass:false});
-  await page.evaluate(() => window.fixture.flushSync(() => {
-    window.fixture.preferences.setSummaryPanelGlassEnabled(true);
-  }));
-  assert.deepEqual(await page.evaluate(() => ({
-    glass: window.fixture.preferences.summaryPanelGlassEnabled
-  })), {glass:true});
   assert.deepEqual(errors, []);
-  console.log("PASS: mode shortcuts, theme/color/glass persistence, legacy migration and unavailable storage");
+  console.log("PASS: mode shortcuts, theme/color persistence and unavailable storage");
 
 } finally {
   await browser.close();

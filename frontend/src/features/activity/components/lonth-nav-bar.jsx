@@ -1,6 +1,8 @@
 import React, { useMemo } from "react";
 import { findLonthByDate, formatLonthRange } from "../../../shared/lib/date-utils.js";
 import ActivityViewModeSwitch from "./activity-view-mode-switch.jsx";
+import ActivityAppModeSwitch from "./activity-app-mode-switch.jsx";
+import BrandWordmark from "../../../shared/ui/brand-wordmark.jsx";
 
 /**
  * Top navigation header for Lonth view (TIMES-CAL-001):
@@ -17,6 +19,9 @@ export default function LonthNavBar({
   onAddActivity,
   viewMode = "four-weeks",
   onSelectViewMode = null,
+  onSelectAppMode = null,
+  cozyUnreadCount = 0,
+  headerUtilities = null,
   language = "th"
 }) {
   const safeDate = activeDate instanceof Date && !Number.isNaN(activeDate.getTime()) ? activeDate : new Date();
@@ -29,6 +34,7 @@ export default function LonthNavBar({
 
   return (
     <header className="lonth-nav-bar lonth-view-header" aria-label="แถบนำทาง Lonth">
+      <BrandWordmark className="app-logo" textOnly monochrome />
       <div className="week-spine-view-heading">
         <div className={`week-spine-view-date-badge${isCurrentLonth ? " is-today" : ""}`}>
           <span className="week-spine-view-badge-kicker">L</span>
@@ -51,6 +57,12 @@ export default function LonthNavBar({
           <p>{rangeLabel} · {activeLonth.dayCount} วัน</p>
         </div>
       </div>
+
+      <ActivityAppModeSwitch
+        mode="activity"
+        onSelectMode={onSelectAppMode}
+        unreadCount={cozyUnreadCount}
+      />
 
       <ActivityViewModeSwitch
         viewMode={viewMode}
@@ -97,6 +109,7 @@ export default function LonthNavBar({
           )}
         </div>
       </div>
+      {headerUtilities}
     </header>
   );
 }

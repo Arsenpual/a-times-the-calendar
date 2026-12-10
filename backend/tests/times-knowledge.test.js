@@ -7,14 +7,12 @@ const { TOPICS, answerTimesQuestion } = require("../skills/activity-creation/tim
 
 test("reviewed answers match their exact questions and reference existing implementations", () => {
   const reviewed = TOPICS.filter((topic) => topic.question);
-  assert.equal(reviewed.length, 16);
+  assert.equal(reviewed.length, 8);
   for (const topic of reviewed) {
     assert.equal(answerTimesQuestion(topic.question), topic.answer);
     for (const source of topic.sources) assert.ok(existsSync(resolve(__dirname, "../..", source)), source);
   }
   assert.match(answerTimesQuestion("คำสั่งไหนใช้ AI quota?"), /ไม่เรียก Gemini/);
-  assert.match(answerTimesQuestion("Activity Export ต่างจาก report อย่างไร?"), /เปลี่ยนชื่อไฟล์/);
-  assert.match(answerTimesQuestion("ระบบใช้ Eisenhower Matrix แล้วหรือยัง?"), /ยังไม่จัด/);
   assert.equal(answerTimesQuestion("ช่วยแบ่งงานทำรายงาน 3 ชั่วโมงพรุ่งนี้"), null);
 });
 

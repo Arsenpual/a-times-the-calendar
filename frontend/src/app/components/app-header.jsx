@@ -1,6 +1,12 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import BrandWordmark from "../../shared/ui/brand-wordmark.jsx";
 import WeekNameField from "../../features/activity/components/week-name-field.jsx";
+
+const HEADER_MODES = [
+  { id: "activity", label: "Activity" },
+  { id: "reminder", label: "Reminder" },
+  { id: "cozy", label: "Cozy Desk" },
+];
 
 function ModeNavIcon({ name }) {
   const paths = {
@@ -43,13 +49,43 @@ export default function AppHeader({
   setSettingsOpen,
   handleLogout,
   hideViewSwitch = false,
+  hideLogo = false,
+  hideModeNav = false,
   onSelectMode = null,
   unreadCount = 0,
-  onSyncGoogleCalendar = null,
-  googleCalendarSyncing = false,
 }) {
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
+  const modeMenuRef = useRef(null);
+  const modeTriggerRef = useRef(null);
+
+  useEffect(() => {
+    if (!modeMenuOpen) return undefined;
+    const handlePointerDown = (event) => {
+      if (modeMenuRef.current && !modeMenuRef.current.contains(event.target)) {
+        setModeMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setModeMenuOpen(false);
+        modeTriggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [modeMenuOpen]);
+
+  useEffect(() => {
+    setModeMenuOpen(false);
+  }, [mode]);
+
   const isLonthView = mode === "activity" && (weekSpineViewMode === "four-weeks" || weekSpineViewMode === "lonth");
   const isCompactCalendarHeader = isLonthView || (mode === "activity" && weekSpineViewMode === "month");
+  const activeModeOption = HEADER_MODES.find((item) => item.id === mode) || HEADER_MODES[0];
   return (
     <>
 {firebaseUser && (
@@ -60,11 +96,79 @@ export default function AppHeader({
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
               </button>
             )}
-            <BrandWordmark className="app-logo" textOnly />
+            {!hideLogo && <BrandWordmark className="app-logo" textOnly monochrome />}
             {mode === "cozy" && <span className="header-feature-title">Cozy Desk</span>}
           </div>
 
-          {(mode === "activity" || mode === "reminder") && onSelectMode && (
+          {mode === "activity" && onSelectMode && !hideModeNav && (
+            <div
+              ref={modeMenuRef}
+              className={`header-mode-nav header-mode-nav--dropdown${modeMenuOpen ? " is-open" : ""}`}
+            >
+              <button
+                ref={modeTriggerRef}
+                type="button"
+                className="header-mode-dropdown-trigger"
+                aria-haspopup="listbox"
+                aria-expanded={modeMenuOpen}
+                aria-label={`สลับโหมดหลัก: ${activeModeOption.label}${unreadCount > 0 ? ` (Cozy Desk มี ${unreadCount} ข้อความที่ยังไม่อ่าน)` : ""}`}
+                onClick={() => setModeMenuOpen((open) => !open)}
+              >
+                <span className="header-mode-nav-icon"><ModeNavIcon name={activeModeOption.id} /></span>
+                <span>{activeModeOption.label}</span>
+                {unreadCount > 0 && (
+                  <span className="header-mode-nav-unread" aria-hidden="true">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
+                <svg className="header-mode-dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+              {modeMenuOpen && (
+                <div
+                  className="header-mode-dropdown-menu"
+                  role="listbox"
+                  aria-label="สลับโหมดหลัก"
+                >
+                  {HEADER_MODES.map((option) => {
+                    const isActive = mode === option.id;
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        role="option"
+                        aria-selected={isActive}
+                        aria-label={option.id === "cozy" && unreadCount > 0 ? `Cozy Desk มี ${unreadCount} ข้อความที่ยังไม่อ่าน` : undefined}
+                        className={`header-mode-dropdown-option${isActive ? " is-active" : ""}`}
+                        onClick={() => {
+                          onSelectMode(option.id);
+                          setModeMenuOpen(false);
+                        }}
+                      >
+                        <span className="header-mode-dropdown-option-main">
+                          <span className="header-mode-nav-icon"><ModeNavIcon name={option.id} /></span>
+                          <span>{option.label}</span>
+                          {option.id === "cozy" && unreadCount > 0 && (
+                            <span className="header-mode-nav-unread" aria-hidden="true">
+                              {unreadCount > 99 ? "99+" : unreadCount}
+                            </span>
+                          )}
+                        </span>
+                        {isActive && (
+                          <svg className="header-mode-dropdown-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="m5 12 5 5L20 7" />
+                          </svg>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {mode === "reminder" && onSelectMode && (
             <nav className="header-mode-nav" aria-label="สลับโหมดหลัก">
               <button
                 type="button"
@@ -171,20 +275,6 @@ export default function AppHeader({
                     </button>
                   )}
                 </div>
-                {onSyncGoogleCalendar && (
-                  <button
-                    type="button"
-                    className="header-google-calendar-sync-btn"
-                    onClick={onSyncGoogleCalendar}
-                    disabled={googleCalendarSyncing}
-                    aria-busy={googleCalendarSyncing}
-                    aria-label={googleCalendarSyncing ? "กำลังซิงค์ Google Calendar" : "ซิงค์ Google Calendar"}
-                    title="ดึงกิจกรรมสัปดาห์นี้"
-                  >
-                    <img src={`${import.meta.env.BASE_URL}logo/google-calendar.svg`} alt="" />
-                    <span>{googleCalendarSyncing ? "กำลังซิงค์" : "Sync"}</span>
-                  </button>
-                )}
               </>
             ) : null}
             <div className="account-menu-wrap" ref={accountMenuRef}>

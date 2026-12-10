@@ -1,8 +1,6 @@
 import AssistantPreferenceCandidate from "./assistant-preference-candidate.jsx";
-import DataLabExport from "./data-lab-export.jsx";
-import DataLabInsights from "./data-lab-insights.jsx";
 import React, { useEffect, useState } from "react";
-import { useLanguage, SUPPORTED_LANGUAGES } from "../../../shared/i18n/i18n.jsx";
+import { useLanguage } from "../../../shared/i18n/i18n.jsx";
 import { ASSISTANT_PREFERENCE_FIELDS } from "../../../shared/config/assistant-preference-fields.js";
 import {
   DEFAULT_NOW_INDICATOR_RESET_SECONDS,
@@ -80,8 +78,6 @@ export default function SettingsDrawer({
   onReminderTimelineColorsChange,
   nowIndicatorResetSeconds = DEFAULT_NOW_INDICATOR_RESET_SECONDS,
   onNowIndicatorResetSecondsChange,
-  summaryPanelGlassEnabled = false,
-  onSummaryPanelGlassChange,
   assistantPreferences = {},
   assistantPreferenceCandidates = {},
   assistantPreferencesLoading = false,
@@ -89,11 +85,9 @@ export default function SettingsDrawer({
   onDeleteAssistantPreference,
   onDismissAssistantPreferenceCandidate,
   calendarConnected = false,
-  onDisconnectCalendar,
-  assistantInsight,
-  onAssistantInsightChange
+  onDisconnectCalendar
 }) {
-  const { language, setLanguage, t } = useLanguage();
+  const { t } = useLanguage();
   const [resetSecondsDraft, setResetSecondsDraft] = useState(String(nowIndicatorResetSeconds));
   useEffect(() => { setResetSecondsDraft(String(nowIndicatorResetSeconds)); }, [nowIndicatorResetSeconds]);
   // Escape ปิด drawer ได้ — เหมือน pattern เดียวกับ ActivityModal
@@ -144,52 +138,6 @@ export default function SettingsDrawer({
               <button type="button" className="settings-assistant-action" aria-pressed={firestoreQuotaTestActive} onClick={onTestFirestoreQuota}>{firestoreQuotaTestActive ? "ปิด" : "เปิด"}</button>
             </div>}
           </section>}
-
-          <section className="settings-section">
-            <h3 className="settings-section-title">{t("settings.display")}</h3>
-            <div className="settings-row">
-              <div className="settings-row-label">
-                <span className="settings-row-title">{t("settings.summaryPanelGlass")}</span>
-                <span className="settings-row-desc">{t("settings.summaryPanelGlassDesc")}</span>
-              </div>
-              <button
-                type="button"
-                className={`settings-toggle${summaryPanelGlassEnabled ? " is-on" : ""}`}
-                role="switch"
-                aria-checked={summaryPanelGlassEnabled}
-                aria-label={t("settings.summaryPanelGlass")}
-                onClick={() => onSummaryPanelGlassChange?.(!summaryPanelGlassEnabled)}
-              >
-                <span className="settings-toggle-knob" />
-              </button>
-            </div>
-
-            {/* ภาษา: segmented control สองปุ่มแทน toggle เดี่ยวแบบ dark mode
-                — เพราะนี่ไม่ใช่ binary on/off แต่เป็นการ "เลือกหนึ่งจาก N
-                ตัวเลือก" ซึ่งขยายรองรับภาษาที่ 3 ในอนาคตได้ง่ายกว่าแค่สลับ
-                true/false (ดู SUPPORTED_LANGUAGES ใน i18n.jsx) */}
-            <div className="settings-row">
-              <div className="settings-row-label">
-                <span className="settings-row-title">{t("settings.language")}</span>
-                <span className="settings-row-desc">{t("settings.languageDesc")}</span>
-              </div>
-              <div className="settings-lang-switch" role="radiogroup" aria-label={t("settings.language")}>
-                {SUPPORTED_LANGUAGES.map((lang) => (
-                  <button
-                    key={lang}
-                    type="button"
-                    className={`settings-lang-option${language === lang ? " is-active" : ""}`}
-                    role="radio"
-                    aria-checked={language === lang}
-                    onClick={() => setLanguage(lang)}
-                  >
-                    {t(lang === "th" ? "settings.languageTh" : "settings.languageEn")}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-          </section>
 
           <section className="settings-section">
             <h3 className="settings-section-title">Timeline Reminder</h3>
@@ -275,9 +223,6 @@ export default function SettingsDrawer({
               </button>
             )}
           </section>
-
-          <DataLabExport calendarConnected={calendarConnected} />
-          <DataLabInsights assistantInsight={assistantInsight} onAssistantInsightChange={onAssistantInsightChange} />
         </div>
       </div>
     </div>

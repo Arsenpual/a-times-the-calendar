@@ -1,6 +1,4 @@
 import { createPortal } from "react-dom";
-import { downloadDayTimelineImage } from "../lib/export-day-image.js";
-import { activityDate, isSameDay } from "../../../shared/lib/date-utils.js";
 import PlannerTimeActions from "./planner-time-actions.jsx";
 import { usePlannerDrag } from "../hooks/use-planner-drag.js";
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -189,7 +187,6 @@ export default function ActivityDailyPlanner({ id, embedded = false, timeChanges
       {all.length === 0 && <small>ยังไม่มีกิจกรรมในวันนี้</small>}
       <button type="button" onClick={() => onAddActivity?.(day)}>+ เพิ่มกิจกรรม</button>
       <PlannerTimeActions changes={timeChanges} />
-      <button type="button" className="day-timeline-nav" onClick={() => downloadDayTimelineImage({ day, activities: activities.filter(activity => { const start = activityDate(activity.start); const end = activityDate(activity.end); if (!start) return false; if (activity.start?.date) { const next = new Date(day); next.setDate(next.getDate() + 1); return start < next && end > day; } return isSameDay(start, day); }), allActivities: activities, categories, activityCategoryMap })} aria-label="ดาวน์โหลดแผนวันนี้เป็นรูปภาพ" title="ดาวน์โหลดแผนวันนี้เป็นรูปภาพ (PNG)"><svg className="day-timeline-aperture" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M14.31 8 20.05 17.94M9.69 8h11.48M7.38 12l5.74-9.94M9.69 16 3.95 6.06M14.31 16H2.83M16.62 12l-5.74 9.94"/></svg></button>
       {!embedded && (
         <button type="button" className="daily-planner-normal-view" onClick={onClose} aria-label={`กลับสู่มุมมองปกติ ${dateLabel}`} title="กลับสู่มุมมองปกติ"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M7 9h10M7 12h10M7 15h7" /></svg></button>
       )}

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { toDateInputValue } from "../../shared/lib/date-utils.js";
 import { fetchActivities } from "../../shared/api/google-calendar.js";
 import {
@@ -16,7 +16,7 @@ import { fetchDailySummary } from "../../features/activity/api/summary.js";
 /**
  * Owns the bridge between Activity Mode / Google Calendar saves and Mina's
  * workspace in Cozy Desk (activity drafting, planning, Calendar queries,
- * daily summary chat, preference learning, and Data Lab insight context).
+ * daily summary chat, and preference learning).
  */
 export function useCozyActivityBridge({
   calendarAccessToken,
@@ -32,8 +32,6 @@ export function useCozyActivityBridge({
   handleSaveActivityPlan,
   handleReauthCalendar
 }) {
-  const [assistantInsight, setAssistantInsight] = useState(null);
-
   const saveActivityWithAssistantLearning = useCallback(async (payload) => {
     const saved = await handleSaveActivity(payload);
     const corrections = collectPreferenceCorrections(payload);
@@ -122,7 +120,6 @@ export function useCozyActivityBridge({
         categories: categories.map((category) => category.name),
         userTags,
         assistantPreferences: assistantPreferences.values,
-        ...(assistantInsight?.assistantContext ? { insightContext: assistantInsight.assistantContext } : {}),
         scheduleContext: buildAssistantScheduleContext(
           calendarActivities.length > 0 ? calendarActivities : visibleActivities,
           lockedActivities,
@@ -138,7 +135,6 @@ export function useCozyActivityBridge({
     reauthCalendar: handleReauthCalendar
   }), [
     activityTagMap,
-    assistantInsight,
     assistantPreferences.values,
     calendarActivities,
     categories,
@@ -152,8 +148,6 @@ export function useCozyActivityBridge({
   ]);
 
   return {
-    assistantInsight,
-    setAssistantInsight,
     saveActivityWithAssistantLearning,
     cozyActivityAssistantBridge
   };

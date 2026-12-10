@@ -163,6 +163,8 @@ export default function ActivityModal({
   onEditSeries = null,
   onDeleteSeries = null,
   onSwitchToReminderMode,
+  onSyncGoogleCalendar = null,
+  googleCalendarSyncing = false,
   onClose
 }) {
   const isEditing = Boolean(initialActivity);
@@ -1235,6 +1237,20 @@ export default function ActivityModal({
             <button type="button" className="aah-link" onClick={() => setViewMode("full")}>
               ⤢ ขยาย + ไทม์ไลน์
             </button>
+            {onSyncGoogleCalendar && (
+              <button
+                type="button"
+                className="header-google-calendar-sync-btn"
+                onClick={onSyncGoogleCalendar}
+                disabled={googleCalendarSyncing}
+                aria-busy={googleCalendarSyncing}
+                aria-label={googleCalendarSyncing ? "กำลังซิงค์ Google Calendar" : "ซิงค์ Google Calendar"}
+                title="ดึงกิจกรรมสัปดาห์นี้"
+              >
+                <img src={`${import.meta.env.BASE_URL}logo/google-calendar.svg`} alt="" />
+                <span>{googleCalendarSyncing ? "กำลังซิงค์" : "Sync"}</span>
+              </button>
+            )}
             {isEditing && (
               <button
                 type="button"
@@ -1324,6 +1340,20 @@ export default function ActivityModal({
               )}
             </div>
             <div className="aah-dhead-actions">
+              {onSyncGoogleCalendar && (
+                <button
+                  type="button"
+                  className="header-google-calendar-sync-btn"
+                  onClick={onSyncGoogleCalendar}
+                  disabled={googleCalendarSyncing}
+                  aria-busy={googleCalendarSyncing}
+                  aria-label={googleCalendarSyncing ? "กำลังซิงค์ Google Calendar" : "ซิงค์ Google Calendar"}
+                  title="ดึงกิจกรรมสัปดาห์นี้"
+                >
+                  <img src={`${import.meta.env.BASE_URL}logo/google-calendar.svg`} alt="" />
+                  <span>{googleCalendarSyncing ? "กำลังซิงค์" : "Sync"}</span>
+                </button>
+              )}
               <button type="button" className="aah-link" onClick={() => setViewMode("pop")}>
                 ⤡ ย่อ
               </button>

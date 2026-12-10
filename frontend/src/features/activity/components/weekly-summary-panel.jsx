@@ -76,7 +76,7 @@ function CategoryPieChart({ byCategory, categories }) {
   );
 }
 
-function WeeklySummaryContent({ summary, loading, error, categories, onOpenBusiestDay, decorative = false }) {
+function WeeklySummaryContent({ summary, loading, error, categories, onOpenBusiestDay }) {
   return <>
     <p className="summary-label">สรุปสัปดาห์นี้</p>
 
@@ -103,7 +103,7 @@ function WeeklySummaryContent({ summary, loading, error, categories, onOpenBusie
 
       {summary.busiestDay && <div>
         <p className="summary-breakdown-label">วันที่ยุ่งที่สุด</p>
-        <button className="summary-busiest-btn" onClick={onOpenBusiestDay} disabled={decorative} tabIndex={decorative ? -1 : undefined}>
+        <button className="summary-busiest-btn" onClick={onOpenBusiestDay}>
           {WEEKDAY_FULL[summary.busiestDay.day] || summary.busiestDay.day} — {summary.busiestDay.count} กิจกรรม
           <span className="summary-busiest-arrow">→</span>
         </button>
@@ -128,9 +128,7 @@ export default function WeeklySummaryPanel({
   loading,
   error,
   onSelectDay,
-  categories,
-  glass = false,
-  theme = "light"
+  categories
 }) {
   const [weekStart] = getYearWeekRange(anchorDate);
 
@@ -142,14 +140,5 @@ export default function WeeklySummaryPanel({
   };
 
   const content = { summary, loading, error, categories, onOpenBusiestDay: openBusiestDay };
-  if (!glass) return <aside className="summary-panel"><WeeklySummaryContent {...content} /></aside>;
-
-  return <div className="summary-panel-glass-stack">
-    <aside className={`summary-panel summary-panel--glass-wallpaper is-${theme === "dark" ? "light" : "dark"}`} aria-hidden="true">
-      <WeeklySummaryContent {...content} decorative />
-    </aside>
-    <aside className="summary-panel summary-panel--glass">
-      <WeeklySummaryContent {...content} />
-    </aside>
-  </div>;
+  return <aside className="summary-panel"><WeeklySummaryContent {...content} /></aside>;
 }

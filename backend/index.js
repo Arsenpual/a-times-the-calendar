@@ -22,7 +22,6 @@ const { telegramFetch } = require("./lib/telegram-fetch.js");
 const announcementRouter = require("./routes/announcement.js");
 const aiActivityDraftRouter = require("./routes/ai-activity-draft.js");
 const assistantPreferencesRouter = require("./routes/assistant-preferences.js");
-const { createDataLabExportRouter } = require("./routes/data-lab-export.js");
 const cozyDeskRouter = require("./routes/cozy-desk.js");
 const { firestoreQuotaExhaustedPayload } = require("./lib/firestore-quota.js");
 const { startStartupTask } = require("./lib/startup-task.js");
@@ -133,27 +132,6 @@ const mutationLimiter = rateLimit({
   }
 });
 
-const dataLabLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 20,
-  standardHeaders: true,
-  legacyHeaders: false,
-  keyGenerator: (req) => req.userId || req.ip || "anonymous",
-  validate: false,
-  skip: (req) => isLocalhostRequest(req),
-  handler: (req, res, _next, options) => {
-    const resetAt = req.rateLimit?.resetTime?.getTime?.() || Date.now() + options.windowMs;
-    const retryAfterSeconds = Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));
-    res.set("Retry-After", String(retryAfterSeconds));
-    res.status(options.statusCode).json({
-      code: "RATE_LIMIT_EXCEEDED",
-      error: "ส่งออกข้อมูล Data Lab ถี่เกินไป กรุณารอสักครู่แล้วลองใหม่",
-      retryAfterSeconds,
-      retryAfterAt: new Date(resetAt).toISOString()
-    });
-  }
-});
-
 const telegramActionLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 45,
@@ -204,7 +182,6 @@ app.use("/api/calendar-auth", requireAuth, mutationLimiter, calendarAuthRouter);
 app.use("/api/calendar", requireAuth, mutationLimiter, calendarRouter);
 app.use("/api/announcement", requireAuth, announcementRouter);
 app.use("/api/assistant-preferences", requireAuth, mutationLimiter, assistantPreferencesRouter);
-app.use("/api/data-lab", requireAuth, dataLabLimiter, createDataLabExportRouter());
 app.use("/api/cozy-desk", requireAuth, cozyDeskRouter);
 // Gemini is used only to propose a draft. The client still confirms before
 // saving anything to Google Calendar.

@@ -194,6 +194,102 @@
   outline: 2px solid var(--today);
   outline-offset: 2px;
 }
+.app-header .header-mode-nav--dropdown {
+  position: relative;
+  z-index: 40;
+}
+.app-header .header-mode-dropdown-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px 13px 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--header-control);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+.app-header .header-mode-dropdown-trigger:hover {
+  background: var(--hover);
+}
+.app-header .header-mode-nav--dropdown.is-open .header-mode-dropdown-trigger,
+.app-header .header-mode-dropdown-trigger:focus-visible {
+  outline: none;
+  border-color: var(--today);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--today) 28%, transparent);
+}
+.app-header .header-mode-dropdown-chevron {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  transition: transform 160ms ease;
+}
+.app-header .header-mode-nav--dropdown.is-open .header-mode-dropdown-chevron {
+  transform: rotate(180deg);
+}
+.app-header .header-mode-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 176px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.app-header .header-mode-dropdown-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.app-header .header-mode-dropdown-option-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.app-header .header-mode-dropdown-option:hover,
+.app-header .header-mode-dropdown-option:focus-visible {
+  outline: none;
+  background: var(--hover);
+}
+.app-header .header-mode-dropdown-option.is-active {
+  background: var(--header-selected);
+  color: #fff;
+  font-weight: 700;
+}
+.app-header .header-mode-dropdown-check {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
 .app-header .btn { min-height: 48px; padding: 8px 16px; border-radius: 999px; font-weight: 500; white-space: nowrap; }
 .app-header .btn-outline { background: transparent; }
 .app-header .btn-outline:hover { background: var(--header-control); }
