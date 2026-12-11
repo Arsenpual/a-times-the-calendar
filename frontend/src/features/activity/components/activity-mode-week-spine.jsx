@@ -1153,6 +1153,9 @@ function WeekSpineContent({
             activitySheetMap={activitySheetMap}
             onSetActivitySheets={onSetActivitySheets}
             onSetActivityLocation={onSetActivityLocation}
+            onQuickRenameActivity={onQuickRenameActivity}
+            onDeleteActivity={onDeleteActivity}
+            onDeleteSeries={onDeleteSeries}
             isSelectionMode={isSelectionMode}
             selectedActivityIds={selectedActivityIds}
             timelineFullscreen={timelineFullscreen}

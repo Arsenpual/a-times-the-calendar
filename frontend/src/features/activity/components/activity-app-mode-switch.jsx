@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React from "react";
 import "../styles/activity-view-mode-switch.css";
 
 const APP_MODES = [
@@ -14,7 +14,7 @@ function ModeIcon({ name }) {
     cozy: <><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1z" /></>,
   };
   return (
-    <svg className="activity-view-mode-trigger-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg className="activity-view-mode-trigger-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {paths[name]}
     </svg>
   );
@@ -26,99 +26,39 @@ export default function ActivityAppModeSwitch({
   unreadCount = 0,
   className = ""
 }) {
-  const [open, setOpen] = useState(false);
-  const containerRef = useRef(null);
-  const triggerRef = useRef(null);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const handlePointerDown = (event) => {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
-        setOpen(false);
-      }
-    };
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [open]);
-
   if (!onSelectMode) return null;
-  const activeOption = APP_MODES.find((option) => option.id === mode) || APP_MODES[0];
 
   return (
     <div
-      ref={containerRef}
-      className={`activity-view-mode-switch activity-app-mode-switch${open ? " is-open" : ""}${className ? ` ${className}` : ""}`}
+      className={`activity-view-mode-switch activity-app-mode-switch${className ? ` ${className}` : ""}`}
+      role="group"
+      aria-label="สลับโหมดหลัก"
     >
-      <button
-        ref={triggerRef}
-        type="button"
-        className="activity-view-mode-trigger"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={`สลับโหมดหลัก: ${activeOption.label}${unreadCount > 0 ? ` (Cozy Desk มี ${unreadCount} ข้อความที่ยังไม่อ่าน)` : ""}`}
-        onClick={() => setOpen((prev) => !prev)}
-      >
-        <ModeIcon name={activeOption.id} />
-        <span>{activeOption.label}</span>
-        {unreadCount > 0 && (
-          <span className="activity-app-mode-unread" aria-hidden="true">
-            {unreadCount > 99 ? "99+" : unreadCount}
-          </span>
-        )}
-        <svg className="activity-view-mode-trigger-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="m6 9 6 6 6-6" />
-        </svg>
-      </button>
-      {open && (
-        <div
-          className="activity-view-mode-menu"
-          role="listbox"
-          aria-label="สลับโหมดหลัก"
-        >
-          {APP_MODES.map((option) => {
-            const isActive = mode === option.id;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                role="option"
-                aria-selected={isActive}
-                aria-label={option.id === "cozy" && unreadCount > 0 ? `Cozy Desk มี ${unreadCount} ข้อความที่ยังไม่อ่าน` : undefined}
-                className={`activity-view-mode-option${isActive ? " is-active" : ""}`}
-                onClick={() => {
-                  onSelectMode(option.id);
-                  setOpen(false);
-                }}
-              >
-                <span className="activity-app-mode-option-main">
-                  <ModeIcon name={option.id} />
-                  <span>{option.label}</span>
-                  {option.id === "cozy" && unreadCount > 0 && (
-                    <span className="activity-app-mode-unread" aria-hidden="true">
-                      {unreadCount > 99 ? "99+" : unreadCount}
-                    </span>
-                  )}
-                </span>
-                {isActive && (
-                  <svg className="activity-view-mode-option-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="m5 12 5 5L20 7" />
-                  </svg>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {APP_MODES.map((option) => {
+        const isActive = mode === option.id;
+        const hasUnread = option.id === "cozy" && unreadCount > 0;
+        const labelText = hasUnread
+          ? `${option.label} (มี ${unreadCount} ข้อความที่ยังไม่อ่าน)`
+          : option.label;
+        return (
+          <button
+            key={option.id}
+            type="button"
+            className={`activity-app-mode-switch-btn${isActive ? " is-active" : ""}`}
+            aria-pressed={isActive}
+            aria-label={labelText}
+            title={labelText}
+            onClick={() => onSelectMode(option.id)}
+          >
+            <ModeIcon name={option.id} />
+            {hasUnread && (
+              <span className="activity-app-mode-unread" aria-hidden="true">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }

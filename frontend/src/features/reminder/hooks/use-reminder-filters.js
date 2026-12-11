@@ -2,7 +2,7 @@ import { useState } from "react";
 import { localDateKey, reminderSlotsOnDate } from "../lib/reminder-date-view.js";
 
 // One filter state feeds both the list and timeline.
-export function useReminderFilters(reminders) {
+export function useReminderFilters(reminders, { tagSearchTerms = [], tagSearchDraft = "", groups = [] } = {}) {
   // Explicit names keep the two primary date filters distinguishable from
   // the status/type/group filters used by the rest of Reminder Mode.
   const [reminderDateFilter, setReminderDateFilter] = useState("all");
@@ -43,8 +43,26 @@ export function useReminderFilters(reminders) {
     if (reminderListFilter === "unscheduled") return !Number.isFinite(reminder.nextDueAt);
     return true;
   });
+  const effectiveTagTerms = [...tagSearchTerms, tagSearchDraft.trim()]
+    .map((term) => String(term).replace(/^#/, "").trim().toLowerCase())
+    .filter(Boolean);
+  const groupNameById = new Map(groups.map((group) => [group.id, String(group.name || "").toLowerCase()]));
+  const filterByTagSearch = (list) => {
+    if (effectiveTagTerms.length === 0) return list;
+    return list.filter((reminder) => {
+      const tags = Array.isArray(reminder.tags) ? reminder.tags.join(" ") : "";
+      const haystack = [
+        reminder.title || "",
+        reminder.note || "",
+        reminder.eventName || "",
+        tags,
+        groupNameById.get(reminder.groupId) || ""
+      ].join(" ").toLowerCase();
+      return effectiveTagTerms.some((term) => haystack.includes(term));
+    });
+  };
   const isReminderOnSelectedDate = (reminder) => reminderSlotsOnDate(reminder, selectedDate).length > 0;
-  const applyFilters = (list) => filterByListMode(filterByGroup(filterByType(list))).filter((r) => reminderDateFilter === "all" || isReminderOnSelectedDate(r));
+  const applyFilters = (list) => filterByTagSearch(filterByListMode(filterByGroup(filterByType(list)))).filter((r) => reminderDateFilter === "all" || isReminderOnSelectedDate(r));
   const sortByDueTime = (list) => [...list].sort((left, right) => {
     const leftAt = Number.isFinite(left.nextDueAt) ? left.nextDueAt : Number.POSITIVE_INFINITY;
     const rightAt = Number.isFinite(right.nextDueAt) ? right.nextDueAt : Number.POSITIVE_INFINITY;

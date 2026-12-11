@@ -310,6 +310,10 @@ export default function AccountApp({ auth }) {
       />
   );
 
+  const [reminderHeaderActionsEl, setReminderHeaderActionsEl] = useState(null);
+  const [reminderTagSearchTerms, setReminderTagSearchTerms] = useState([]);
+  const [reminderTagSearchDraft, setReminderTagSearchDraft] = useState("");
+
   const headerRightUtilities = (
     <HeaderRightUtilities
       firebaseUser={firebaseUser}
@@ -353,8 +357,13 @@ export default function AccountApp({ auth }) {
                 onSelectMode={(nextMode) => setMode(nextMode)}
                 unreadCount={telegramChat.unreadCount}
               />
+              <div className="week-spine-view-actions" ref={setReminderHeaderActionsEl} />
               <HeaderRightUtilities
                 firebaseUser={firebaseUser}
+                tagSearchTerms={reminderTagSearchTerms}
+                setTagSearchTerms={setReminderTagSearchTerms}
+                tagSearchDraft={reminderTagSearchDraft}
+                setTagSearchDraft={setReminderTagSearchDraft}
                 accountMenuRef={accountMenuRef}
                 accountMenuOpen={accountMenuOpen}
                 setAccountMenuOpen={setAccountMenuOpen}
@@ -423,6 +432,9 @@ export default function AccountApp({ auth }) {
               telegramIntegration={telegramIntegration}
               telegramChat={reminderTelegramChat}
               isPushEnabled={isPushEnabled}
+              headerActionTarget={reminderHeaderActionsEl}
+              tagSearchTerms={reminderTagSearchTerms}
+              tagSearchDraft={reminderTagSearchDraft}
               ActivityPopupComponent={ActivityPopup}
               onCozyReminderBridgeChange={setCozyReminderBridge}
             />

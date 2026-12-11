@@ -98,8 +98,10 @@ export function useDayViewScheduleDrag({
   canvasRef = null,
   bodyRef = null,
   archivePanelRef = null,
+  trashZoneRef = null,
   archiveItemCount = 0,
   onArchiveActivity = null,
+  onTrashActivity = null,
   onSaveTimes,
   onShowWarning
 }) {
@@ -143,10 +145,42 @@ export function useDayViewScheduleDrag({
     let latestStartMin = origStartMin;
     let latestEndMin = origEndMin;
     let latestOverArchive = false;
+    let latestInTrashZone = false;
+    let latestOverTrash = false;
     let latestArchiveIndex = 0;
     let lastClientX = startX;
     let lastClientY = startY;
     let autoScrollRaf = null;
+
+    const getTrashColumnRect = () => {
+      const rect = trashZoneRef?.current?.getBoundingClientRect?.();
+      if (rect && rect.width > 0 && rect.height > 0) return rect;
+      const bodyRect = bodyRef?.current?.getBoundingClientRect?.();
+      if (!bodyRect || bodyRect.width <= 0) return null;
+      return {
+        left: bodyRect.left,
+        right: bodyRect.left + 120,
+        top: bodyRect.top,
+        bottom: bodyRect.bottom,
+        width: 120,
+        height: bodyRect.height
+      };
+    };
+
+    const isPointInTrashZone = (clientX, clientY) => {
+      if (mode !== "move" || !onTrashActivity) return false;
+      const rect = getTrashColumnRect();
+      if (!rect) return false;
+      return clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom;
+    };
+
+    const isPointOverFarLeftTrash = (clientX, clientY) => {
+      if (mode !== "move" || !onTrashActivity) return false;
+      const rect = getTrashColumnRect();
+      if (!rect) return false;
+      const farLeftThreshold = rect.left + Math.min(76, Math.max(48, rect.width * 0.34));
+      return clientX <= farLeftThreshold && clientY >= rect.top && clientY <= rect.bottom;
+    };
 
     const isPointOverArchive = (clientX, clientY) => {
       if (mode !== "move" || !onArchiveActivity) return false;
@@ -200,7 +234,9 @@ export function useDayViewScheduleDrag({
     const updateFromPointer = (clientX, clientY) => {
       const scrollDelta = (gridScrollRef?.current?.scrollTop || 0) - startScrollTop;
       const dy = (clientY - startY) + scrollDelta;
-      latestOverArchive = isPointOverArchive(clientX, clientY);
+      latestInTrashZone = isPointInTrashZone(clientX, clientY);
+      latestOverTrash = latestInTrashZone && isPointOverFarLeftTrash(clientX, clientY);
+      latestOverArchive = latestInTrashZone ? false : isPointOverArchive(clientX, clientY);
       if (latestOverArchive) {
         latestArchiveIndex = computeArchiveInsertIndex(clientX, clientY);
       }
@@ -235,7 +271,7 @@ export function useDayViewScheduleDrag({
 
       const nextStart = dateFromMinute(dayStart, latestStartMin);
       const nextEnd = dateFromMinute(dayStart, latestEndMin);
-      const violation = latestOverArchive ? null : buildCandidateCheck(nextStart, nextEnd);
+      const violation = (latestOverArchive || latestInTrashZone) ? null : buildCandidateCheck(nextStart, nextEnd);
 
       setActiveDrag({
         id: entry.calendarId,
@@ -243,6 +279,7 @@ export function useDayViewScheduleDrag({
         color: entry.color?.border || "#16a34a",
         origStart: entry.start,
         origEnd: entry.end,
+        isRecurring: Boolean(entry.source?.recurringEventId),
         mode,
         start: nextStart,
         end: nextEnd,
@@ -252,8 +289,10 @@ export function useDayViewScheduleDrag({
         clientY,
         dragCardWidth,
         dragCardHeight,
-        isDetachedToCursor: mode === "move" && latestOverArchive,
+        isDetachedToCursor: mode === "move" && (latestOverArchive || latestInTrashZone),
         isOverArchive: latestOverArchive,
+        isInTrashZone: latestInTrashZone,
+        isOverTrash: latestOverTrash,
         archiveInsertIndex: latestArchiveIndex,
         isConflicting: Boolean(violation)
       });
@@ -261,7 +300,7 @@ export function useDayViewScheduleDrag({
 
     const runAutoScroll = () => {
       autoScrollRaf = null;
-      if (!moved || latestOverArchive) return;
+      if (!moved || latestOverArchive || latestInTrashZone) return;
       const scroller = gridScrollRef?.current;
       if (!scroller) return;
       const rect = scroller.getBoundingClientRect();
@@ -281,7 +320,7 @@ export function useDayViewScheduleDrag({
     };
 
     const ensureAutoScroll = () => {
-      if (autoScrollRaf !== null || !moved || latestOverArchive) return;
+      if (autoScrollRaf !== null || !moved || latestOverArchive || latestInTrashZone) return;
       const scroller = gridScrollRef?.current;
       if (!scroller) return;
       const rect = scroller.getBoundingClientRect();
@@ -319,6 +358,22 @@ export function useDayViewScheduleDrag({
       justDraggedRef.current = true;
       window.setTimeout(() => { justDraggedRef.current = false; }, 120);
 
+      if (latestOverTrash) {
+        setDraftTimes((current) => {
+          if (!current.has(entry.calendarId)) return current;
+          const next = new Map(current);
+          next.delete(entry.calendarId);
+          return next;
+        });
+        onTrashActivity?.(entry);
+        return;
+      }
+
+      if (latestInTrashZone) {
+        // Released inside the left column but not at the far-left edge: cancel safely without deleting.
+        return;
+      }
+
       if (latestOverArchive) {
         setDraftTimes((current) => {
           if (!current.has(entry.calendarId)) return current;
@@ -352,7 +407,7 @@ export function useDayViewScheduleDrag({
     window.addEventListener("pointermove", handlePointerMove);
     window.addEventListener("pointerup", handlePointerUp);
     window.addEventListener("pointercancel", handlePointerCancel);
-  }, [dayStart, hourHeight, snapMinutes, resizeSnapMinutes, dayTimedEntries, draftTimes, gridScrollRef, canvasRef, bodyRef, archivePanelRef, archiveItemCount, onArchiveActivity, onShowWarning]);
+  }, [dayStart, hourHeight, snapMinutes, resizeSnapMinutes, dayTimedEntries, draftTimes, gridScrollRef, canvasRef, bodyRef, archivePanelRef, trashZoneRef, archiveItemCount, onArchiveActivity, onTrashActivity, onShowWarning]);
 
   const discardDraft = useCallback((calendarId) => {
     setDraftTimes((current) => {
@@ -362,6 +417,44 @@ export function useDayViewScheduleDrag({
       return next;
     });
   }, []);
+
+  const stageDraftTime = useCallback((entry, nextStart, nextEnd) => {
+    if (!entry || entry.isLocked) {
+      onShowWarning?.("กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนแก้ไข");
+      return false;
+    }
+    if (!(nextStart instanceof Date) || !(nextEnd instanceof Date)) return false;
+    const durationMin = Math.round((nextEnd.getTime() - nextStart.getTime()) / 60000);
+    if (!Number.isFinite(durationMin) || durationMin < MIN_DURATION_MIN) {
+      onShowWarning?.(`เวลาสิ้นสุดต้องมากกว่าเวลาเริ่มอย่างน้อย ${MIN_DURATION_MIN} นาที`);
+      return false;
+    }
+    const origStartMs = (entry.origStart || entry.start)?.getTime?.();
+    const origEndMs = (entry.origEnd || entry.end)?.getTime?.();
+    if (nextStart.getTime() === origStartMs && nextEnd.getTime() === origEndMs) {
+      discardDraft(entry.calendarId);
+      return true;
+    }
+    const existingEntries = dayTimedEntries.map((item) => ({
+      id: item.calendarId,
+      title: item.title,
+      start: item.origStart || item.start,
+      end: item.origEnd || item.end
+    }));
+    const candidateEntries = existingEntries.map((item) => (
+      item.id === entry.calendarId ? { ...item, start: nextStart, end: nextEnd } : item
+    ));
+    const violation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
+    if (violation) {
+      onShowWarning?.(formatScheduleConstraintError(violation, "วางชั่วคราวได้แต่บันทึกไม่ได้"));
+    }
+    setDraftTimes((current) => {
+      const next = new Map(current);
+      next.set(entry.calendarId, { start: nextStart, end: nextEnd });
+      return next;
+    });
+    return true;
+  }, [dayTimedEntries, discardDraft, onShowWarning]);
 
   const saveDraft = useCallback(async (calendarId) => {
     const draft = draftTimes.get(calendarId);
@@ -417,6 +510,7 @@ export function useDayViewScheduleDrag({
     savingIds,
     justDraggedRef,
     startDrag,
+    stageDraftTime,
     saveDraft,
     discardDraft
   };

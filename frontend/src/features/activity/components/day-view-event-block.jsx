@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { formatTime } from "../../../shared/lib/date-utils.js";
 import { durationLabel } from "../lib/daily-planner-layout.js";
 import { attachmentLinkServiceLabel, detectAttachmentLinkType } from "../lib/google-sheet-links.js";
@@ -6,9 +6,26 @@ import { parseActivityLocation } from "../lib/activity-location.js";
 import { AttachmentLinkIcon, LinkAttachIcon } from "./day-view-sheet-popover.jsx";
 import DayViewLocationCard, { LocationPinIcon } from "./day-view-location-popover.jsx";
 
+function toTimeInputValue(date, isEndAtMidnight = false) {
+  if (isEndAtMidnight) return "23:59";
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return "09:00";
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+function parseTimeInputToDate(dayStart, timeStr, { allowMidnightEnd = false } = {}) {
+  const match = String(timeStr || "").trim().match(/^(\d{2}):(\d{2})$/);
+  if (!match || !(dayStart instanceof Date)) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
+  const totalMin = allowMidnightEnd && hours === 0 && minutes === 0 ? 1440 : hours * 60 + minutes;
+  return new Date(dayStart.getTime() + totalMin * 60000);
+}
+
 export default function DayViewEventBlock({
   entry,
   placement,
+  dayStart,
   hourHeight,
   language,
   isSelected,
@@ -23,6 +40,8 @@ export default function DayViewEventBlock({
   onOpen,
   onContextMenu,
   onStartDrag,
+  onStageDraftTime = null,
+  onInlineRename = null,
   onSaveDraft,
   onDiscardDraft,
   onOpenSheetAttach,
@@ -44,11 +63,36 @@ export default function DayViewEventBlock({
   onLinkDrop = null
 }) {
   const [shimmerKey, setShimmerKey] = useState(0);
+  const [isEditingTime, setIsEditingTime] = useState(false);
+  const [startTimeDraft, setStartTimeDraft] = useState("");
+  const [endTimeDraft, setEndTimeDraft] = useState("");
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState("");
+  const [isRenaming, setIsRenaming] = useState(false);
+  const titleInputRef = useRef(null);
+  const startTimeInputRef = useRef(null);
   const triggerLockShimmer = () => {
     if (entry.isLocked) {
       setShimmerKey((current) => current + 1);
     }
   };
+  useEffect(() => {
+    if (entry.isLocked) {
+      setIsEditingTime(false);
+      setIsEditingTitle(false);
+    }
+  }, [entry.isLocked]);
+  useEffect(() => {
+    if (isEditingTitle) {
+      titleInputRef.current?.focus();
+      titleInputRef.current?.select();
+    }
+  }, [isEditingTitle]);
+  useEffect(() => {
+    if (isEditingTime) {
+      startTimeInputRef.current?.focus();
+    }
+  }, [isEditingTime]);
   const visibleCols = Math.max(placement.visibleCols || Math.max(placement.columns || 1, 1), 1);
   const baseColWidth = 100 / visibleCols;
   const colSpan = Math.min(visibleCols - placement.stackIndex, Math.max(1, placement.span || 1));
@@ -57,7 +101,86 @@ export default function DayViewEventBlock({
   const topPx = (entry.startMin / 60) * hourHeight;
   const heightPx = Math.max(24, ((entry.endMin - entry.startMin) / 60) * hourHeight - 2);
   const isCompact = heightPx < 44;
-  const canDrag = !entry.isLocked && !entry.source?.isOnboardingSample && !isLocationEditorOpen;
+  const isInlineEditing = isEditingTime || isEditingTitle || isLocationEditorOpen;
+  const canDrag = !entry.isLocked && !entry.source?.isOnboardingSample && !isInlineEditing;
+  const canInlineEditTime =
+    Boolean(onStageDraftTime) &&
+    !entry.isLocked &&
+    !entry.source?.isOnboardingSample &&
+    !entry.continuesFromPreviousDay &&
+    !entry.continuesIntoNextDay;
+  const canInlineRename =
+    Boolean(onInlineRename) &&
+    !entry.isLocked &&
+    !entry.isStagedArchive &&
+    !entry.isStagedDuplicate &&
+    !entry.source?.isOnboardingSample;
+
+  const openInlineTimeEditor = (event) => {
+    event.stopPropagation();
+    if (entry.isLocked) {
+      triggerLockShimmer();
+      return;
+    }
+    if (!canInlineEditTime) return;
+    setIsEditingTitle(false);
+    setStartTimeDraft(toTimeInputValue(entry.start, false));
+    setEndTimeDraft(toTimeInputValue(entry.end, entry.endMin >= 1440));
+    setIsEditingTime(true);
+  };
+
+  const commitInlineTimeEdit = (event) => {
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
+    if (entry.isLocked || !canInlineEditTime) {
+      setIsEditingTime(false);
+      return;
+    }
+    const baseDay = dayStart || (() => {
+      const d = new Date(entry.start);
+      d.setHours(0, 0, 0, 0);
+      return d;
+    })();
+    const nextStart = parseTimeInputToDate(baseDay, startTimeDraft, { allowMidnightEnd: false });
+    const nextEnd = parseTimeInputToDate(baseDay, endTimeDraft, { allowMidnightEnd: true });
+    if (!nextStart || !nextEnd) return;
+    const ok = onStageDraftTime?.(entry, nextStart, nextEnd);
+    if (ok !== false) {
+      setIsEditingTime(false);
+    }
+  };
+
+  const openInlineTitleEditor = (event) => {
+    event.stopPropagation();
+    if (entry.isLocked) {
+      triggerLockShimmer();
+      return;
+    }
+    if (!canInlineRename || isRenaming) return;
+    setIsEditingTime(false);
+    setTitleDraft(entry.title || "");
+    setIsEditingTitle(true);
+  };
+
+  const commitInlineRename = async () => {
+    if (!isEditingTitle || isRenaming) return;
+    if (entry.isLocked) {
+      setIsEditingTitle(false);
+      return;
+    }
+    const trimmed = titleDraft.trim();
+    if (!trimmed || trimmed === (entry.title || "").trim()) {
+      setIsEditingTitle(false);
+      return;
+    }
+    setIsRenaming(true);
+    try {
+      await onInlineRename?.(entry, trimmed);
+    } finally {
+      setIsRenaming(false);
+      setIsEditingTitle(false);
+    }
+  };
   const sheets = Array.isArray(entry.sheets) ? entry.sheets : [];
   const parsedLocation = parseActivityLocation(entry.location);
   const canAttachSheet =
@@ -112,14 +235,14 @@ export default function DayViewEventBlock({
     <div
       role="button"
       tabIndex={0}
-      className={`activity-day-view-event${isCompact && !isLocationEditorOpen ? " is-compact" : ""}${showEmbeddedMap ? " has-embedded-map" : ""}${isLocationEditorOpen ? " is-location-editing" : ""}${entry.isLocked ? " is-locked" : ""}${isSelected ? " is-series-selected" : ""}${isDirty ? " is-dirty" : ""}${isDragging ? " is-dragging" : ""}${isDragOrigin ? " is-drag-origin" : ""}${isStagingOverflow ? " is-staging-overflow" : ""}${isConflicting ? " is-conflicting" : ""}${isQuickMoveTarget ? " is-quick-move-ready" : ""}${canDrag ? " is-draggable" : ""}${canDropLink ? " is-link-drop-ready" : ""}${isLinkDropHover ? " is-link-drop-hover" : ""}${isLinkDropInvalid ? " is-link-drop-invalid" : ""}`}
+      className={`activity-day-view-event${isCompact && !isLocationEditorOpen && !isEditingTime ? " is-compact" : ""}${showEmbeddedMap ? " has-embedded-map" : ""}${isLocationEditorOpen ? " is-location-editing" : ""}${isEditingTime || isEditingTitle ? " is-inline-editing" : ""}${entry.isLocked ? " is-locked" : ""}${isSelected ? " is-series-selected" : ""}${isDirty ? " is-dirty" : ""}${isDragging ? " is-dragging" : ""}${isDragOrigin ? " is-drag-origin" : ""}${isStagingOverflow ? " is-staging-overflow" : ""}${isConflicting ? " is-conflicting" : ""}${isQuickMoveTarget ? " is-quick-move-ready" : ""}${canDrag ? " is-draggable" : ""}${canDropLink ? " is-link-drop-ready" : ""}${isLinkDropHover ? " is-link-drop-hover" : ""}${isLinkDropInvalid ? " is-link-drop-invalid" : ""}`}
       style={{
         top: `${topPx}px`,
         height: isLocationEditorOpen ? "auto" : `${heightPx}px`,
         minHeight: isLocationEditorOpen ? `${heightPx}px` : undefined,
         left: `calc(${leftPct}% + 4px)`,
         width: `calc(${colWidth}% - 8px)`,
-        zIndex: isLocationEditorOpen ? 40 : isDragging || isLinkDropHover ? 20 : isDirty ? 12 + placement.stackIndex : 2 + placement.stackIndex,
+        zIndex: isInlineEditing ? 40 : isDragging || isLinkDropHover ? 20 : isDirty ? 12 + placement.stackIndex : 2 + placement.stackIndex,
         "--block-color": entry.color.border
       }}
       onPointerDown={(event) => {
@@ -169,8 +292,79 @@ export default function DayViewEventBlock({
       )}
 
       <span className="activity-day-view-event-time">
-        <span>{formatTime(entry.start, language)} – {formatTime(entry.end, language)}</span>
-        {isDirty ? (
+        {isEditingTime ? (
+          <form
+            className="activity-day-view-inline-time-form"
+            onSubmit={commitInlineTimeEdit}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <input
+              ref={startTimeInputRef}
+              type="time"
+              className="activity-day-view-inline-time-input"
+              value={startTimeDraft}
+              onChange={(event) => setStartTimeDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.stopPropagation();
+                  setIsEditingTime(false);
+                }
+              }}
+              aria-label="เวลาเริ่ม"
+            />
+            <span className="activity-day-view-inline-time-sep" aria-hidden="true">–</span>
+            <input
+              type="time"
+              className="activity-day-view-inline-time-input"
+              value={endTimeDraft}
+              onChange={(event) => setEndTimeDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.stopPropagation();
+                  setIsEditingTime(false);
+                }
+              }}
+              aria-label="เวลาสิ้นสุด"
+            />
+            <button
+              type="submit"
+              className="activity-day-view-inline-time-apply"
+              aria-label="ยืนยันเวลาใหม่ (รอบันทึก)"
+              title="ยืนยันเวลาใหม่ (เข้าสถานะรอบันทึก)"
+            >
+              ✓
+            </button>
+            <button
+              type="button"
+              className="activity-day-view-inline-time-cancel"
+              onClick={(event) => {
+                event.stopPropagation();
+                setIsEditingTime(false);
+              }}
+              aria-label="ยกเลิกการแก้เวลา"
+              title="ยกเลิก"
+            >
+              ✕
+            </button>
+          </form>
+        ) : (
+          <span
+            className={`activity-day-view-event-time-text${canInlineEditTime ? " is-editable" : ""}`}
+            onPointerDown={canInlineEditTime ? (event) => event.stopPropagation() : undefined}
+            onClick={canInlineEditTime ? openInlineTimeEditor : undefined}
+            title={
+              entry.isLocked
+                ? "กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนแก้ไขเวลา"
+                : canInlineEditTime
+                  ? "คลิกเพื่อแก้ไขเวลา (จะเข้าสถานะรอบันทึก)"
+                  : undefined
+            }
+          >
+            {formatTime(entry.start, language)} – {formatTime(entry.end, language)}
+          </span>
+        )}
+        {isEditingTime ? null : isDirty ? (
           <span className="activity-day-view-event-draft-actions">
             <button
               type="button"
@@ -247,12 +441,48 @@ export default function DayViewEventBlock({
             ⚠ พื้นที่เสริม · บันทึกไม่ได้
           </span>
         )}
-        <strong className="activity-day-view-event-title">
-          {entry.isLocked ? "🔒 " : ""}
-          {entry.continuesFromPreviousDay ? "↳ " : ""}
-          {entry.title}
-          {entry.continuesIntoNextDay ? " ↳" : ""}
-        </strong>
+        {isEditingTitle ? (
+          <input
+            ref={titleInputRef}
+            type="text"
+            className="activity-day-view-event-title-input"
+            value={titleDraft}
+            disabled={isRenaming}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
+            onChange={(event) => setTitleDraft(event.target.value)}
+            onBlur={commitInlineRename}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+              if (event.key === "Enter") {
+                event.preventDefault();
+                commitInlineRename();
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                setIsEditingTitle(false);
+              }
+            }}
+            aria-label={entry.source?.recurringEventId ? "เปลี่ยนชื่อกิจกรรมเฉพาะครั้งนี้" : "เปลี่ยนชื่อกิจกรรม"}
+          />
+        ) : (
+          <strong
+            className={`activity-day-view-event-title${canInlineRename ? " is-editable" : ""}`}
+            onPointerDown={canInlineRename ? (event) => event.stopPropagation() : undefined}
+            onClick={canInlineRename ? openInlineTitleEditor : undefined}
+            title={
+              entry.isLocked
+                ? "กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนเปลี่ยนชื่อ"
+                : canInlineRename
+                  ? (entry.source?.recurringEventId ? "คลิกเพื่อเปลี่ยนชื่อ (เฉพาะครั้งนี้)" : "คลิกเพื่อเปลี่ยนชื่อ")
+                  : undefined
+            }
+          >
+            {entry.isLocked ? "🔒 " : ""}
+            {entry.continuesFromPreviousDay ? "↳ " : ""}
+            {entry.title}
+            {entry.continuesIntoNextDay ? " ↳" : ""}
+          </strong>
+        )}
         {(sheets.length > 0 || showInlineLinkPreview) && (
           <span className={`activity-day-view-event-sheets${showInlineLinkPreview ? " is-receiving-link" : ""}`}>
             {visibleSheets.map((sheet) => {

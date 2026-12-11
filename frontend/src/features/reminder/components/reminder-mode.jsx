@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useReminderMenus } from "../hooks/use-reminder-menus.js";
 import { useReminderCalendar } from "../hooks/use-reminder-calendar.js";
 import { useDueReminders } from "../hooks/use-due-reminders.js";
@@ -48,6 +49,9 @@ export default function ReminderDashboard({
   telegramIntegration,
   telegramChat,
   isPushEnabled = false,
+  headerActionTarget = null,
+  tagSearchTerms = [],
+  tagSearchDraft = "",
   ActivityPopupComponent = null,
   onCozyReminderBridgeChange = null
 }) {
@@ -108,7 +112,7 @@ export default function ReminderDashboard({
   // ทีละ tab แบบ mockup "completed" ยังเป็น placeholder เฉยๆ (รอ field
   // completedAt จริงจากเฟส 4) กด disabled ไว้ก่อน
   // สถานะของรายการที่กำลังแสดง ไม่ใช่ "active" ของ UI ทั่วไป.
-  const { reminderDateFilter, setReminderDateFilter, selectedDateKey, selectedDate, selectDate, todayReminderCount, reminderStatusTab, setReminderStatusTab, reminderTimeSort, setReminderTimeSort, reminderListFilter, setReminderListFilter, activeTypeFilter, setActiveTypeFilter, activeGroupFilter, setActiveGroupFilter, toggleTypeFilter, toggleGroupFilter, enabledReminders, pausedReminders, completedReminders, visibleEnabledReminders, visiblePausedReminders, visibleCompletedReminders } = useReminderFilters(remindersForDisplay);
+  const { reminderDateFilter, setReminderDateFilter, selectedDateKey, selectedDate, selectDate, todayReminderCount, reminderStatusTab, setReminderStatusTab, reminderTimeSort, setReminderTimeSort, reminderListFilter, setReminderListFilter, activeTypeFilter, setActiveTypeFilter, activeGroupFilter, setActiveGroupFilter, toggleTypeFilter, toggleGroupFilter, enabledReminders, pausedReminders, completedReminders, visibleEnabledReminders, visiblePausedReminders, visibleCompletedReminders } = useReminderFilters(remindersForDisplay, { tagSearchTerms, tagSearchDraft, groups });
 
   const reminderCalendar = useReminderCalendar({
     userId: firebaseUser?.uid, calendarAccessToken, selectedDateKey,
@@ -303,6 +307,16 @@ export default function ReminderDashboard({
     >
 
       {headerTarget !== undefined && topbarNode}
+      {headerActionTarget && isVisible && createPortal(
+        <button
+          type="button"
+          className={`add-reminder-btn ${isComposerOpen ? "is-open" : ""}`}
+          onClick={toggleComposer}
+        >
+          <span className="add-reminder-btn-icon">+</span> {isComposerOpen ? t("reminder.closeForm") : t("reminder.addReminder")}
+        </button>,
+        headerActionTarget
+      )}
 
       {TelegramConnectionToast && <TelegramConnectionToast telegramConnection={telegramConnection} onClose={dismissTelegramStatus} />}
 
@@ -377,6 +391,7 @@ export default function ReminderDashboard({
           onReminderListFilterChange={setReminderListFilter}
           isComposerOpen={isComposerOpen}
           onToggleComposer={toggleComposer}
+          hideAddButton={Boolean(headerActionTarget)}
           composerProps={{
             draft, setDraft, editingId, preview: composerPreview, cardRef: composerCardRef,
             onSubmit: submitReminderForm, onCancel: cancelEditing,

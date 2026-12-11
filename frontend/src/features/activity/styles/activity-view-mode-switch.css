@@ -159,3 +159,124 @@ html[data-theme="dark"] .activity-view-mode-option:hover,
 html[data-theme="dark"] .activity-view-mode-option:focus-visible {
   background: #1e2d45;
 }
+
+/* 3-gang tactile symbol-only app mode switch (light-switch style) */
+.activity-view-mode-switch.activity-app-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 34px;
+  padding: 3px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1px solid #d5deeb;
+  background: #e9eef6;
+  box-shadow: inset 0 1px 2px rgba(15, 26, 46, 0.08);
+}
+
+.activity-app-mode-switch-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #5b677c;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 100ms ease;
+}
+
+.activity-app-mode-switch-btn .activity-view-mode-trigger-icon {
+  width: 15px;
+  height: 15px;
+  color: currentColor;
+}
+
+.activity-app-mode-switch-btn:hover {
+  background: rgba(15, 23, 42, 0.07);
+  color: #141923;
+}
+
+.activity-app-mode-switch-btn:active {
+  transform: scale(0.95);
+}
+
+.activity-app-mode-switch-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--today, #2d4fe8) 40%, transparent);
+}
+
+/* Light mode: active switch key is dark (opposite of light background) */
+.activity-app-mode-switch-btn.is-active {
+  background: #181c24;
+  border-color: #0f131a;
+  color: #ffffff;
+  box-shadow:
+    0 1px 3px rgba(15, 23, 42, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.activity-app-mode-switch-btn.is-active:hover {
+  background: #222732;
+  color: #ffffff;
+}
+
+.activity-app-mode-switch-btn .activity-app-mode-unread {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  font-size: 9px;
+  pointer-events: none;
+}
+
+/* Dark mode (global, 1-day dark view, 7-day dark view): active switch key is white */
+html[data-theme="dark"] .activity-view-mode-switch.activity-app-mode-switch,
+.activity-day-view.is-dark .activity-view-mode-switch.activity-app-mode-switch,
+.week-spine-list-grid.is-dark .activity-view-mode-switch.activity-app-mode-switch {
+  background: #14171c;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+html[data-theme="dark"] .activity-app-mode-switch-btn,
+.activity-day-view.is-dark .activity-app-mode-switch-btn,
+.week-spine-list-grid.is-dark .activity-app-mode-switch-btn {
+  color: #8f99a8;
+}
+
+html[data-theme="dark"] .activity-app-mode-switch-btn:hover,
+.activity-day-view.is-dark .activity-app-mode-switch-btn:hover,
+.week-spine-list-grid.is-dark .activity-app-mode-switch-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e5e9f0;
+}
+
+html[data-theme="dark"] .activity-app-mode-switch-btn.is-active,
+.activity-day-view.is-dark .activity-app-mode-switch-btn.is-active,
+.week-spine-list-grid.is-dark .activity-app-mode-switch-btn.is-active {
+  background: #f8fafc;
+  border-color: #ffffff;
+  color: #14171c;
+  box-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 #ffffff;
+}
+
+html[data-theme="dark"] .activity-app-mode-switch-btn.is-active:hover,
+.activity-day-view.is-dark .activity-app-mode-switch-btn.is-active:hover,
+.week-spine-list-grid.is-dark .activity-app-mode-switch-btn.is-active:hover {
+  background: #ffffff;
+  color: #0f1217;
+}

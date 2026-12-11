@@ -6,7 +6,7 @@ export default function ReminderListPanel({
   activeTypeFilter, activeGroupFilter, onClearTypeFilter, onClearGroupFilter,
   enabledReminders, pausedReminders, completedReminders,
   visibleEnabledReminders, visiblePausedReminders, visibleCompletedReminders,
-  statusTab, statusTabs, onStatusTabChange, isComposerOpen, onToggleComposer,
+  statusTab, statusTabs, onStatusTabChange, isComposerOpen, onToggleComposer, hideAddButton = false,
   reminderTimeSort, onReminderTimeSortChange, reminderListFilter, onReminderListFilterChange,
   composerProps, renderReminder, describeActiveFilters, toolbarControls = null
 }) {
@@ -36,7 +36,7 @@ export default function ReminderListPanel({
       </div>
       <div className="main-panel-toolbar-actions">
         {toolbarControls}
-        <button type="button" className={`add-reminder-btn ${isComposerOpen ? "is-open" : ""}`} onClick={onToggleComposer}><span className="add-reminder-btn-icon">+</span> {isComposerOpen ? t("reminder.closeForm") : t("reminder.addReminder")}</button>
+        {!hideAddButton && <button type="button" className={`add-reminder-btn ${isComposerOpen ? "is-open" : ""}`} onClick={onToggleComposer}><span className="add-reminder-btn-icon">+</span> {isComposerOpen ? t("reminder.closeForm") : t("reminder.addReminder")}</button>}
       </div>
     </div>
     <div className="tab-bar" role="tablist">
