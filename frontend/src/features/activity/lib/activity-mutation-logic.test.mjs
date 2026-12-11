@@ -72,11 +72,14 @@ assert.equal(logic.buildActivityDuplicateBody({
 }), null, "all-day activities must not be duplicatable");
 
 // Same-day duplicate slot search: late-night event searches backward on the same day, never jumps to next day.
+const localIso = (year, monthIndex, day, hours, minutes = 0) =>
+  new Date(year, monthIndex, day, hours, minutes, 0, 0).toISOString();
+
 const lateEvent = {
   id: "late",
   summary: "Late Work",
-  start: { dateTime: "2027-09-02T23:00:00+07:00" },
-  end: { dateTime: "2027-09-03T00:00:00+07:00" }
+  start: { dateTime: localIso(2027, 8, 2, 23, 0) },
+  end: { dateTime: localIso(2027, 8, 3, 0, 0) }
 };
 const lateSlot = logic.findNextAvailableDuplicateSlot({ activities: [lateEvent], activity: lateEvent });
 assert.ok(lateSlot, "late-night activity should find an earlier slot on the same day");
@@ -88,14 +91,14 @@ assert.equal(
 
 // Full-day blocked (3 concurrent 24h events) must return null rather than jumping to next day.
 const fullDayBlockers = [
-  { id: "f1", start: { dateTime: "2027-09-02T00:00:00+07:00" }, end: { dateTime: "2027-09-03T00:00:00+07:00" } },
-  { id: "f2", start: { dateTime: "2027-09-02T00:15:00+07:00" }, end: { dateTime: "2027-09-03T00:00:00+07:00" } },
-  { id: "f3", start: { dateTime: "2027-09-02T00:30:00+07:00" }, end: { dateTime: "2027-09-03T00:00:00+07:00" } }
+  { id: "f1", start: { dateTime: localIso(2027, 8, 2, 0, 0) }, end: { dateTime: localIso(2027, 8, 3, 0, 0) } },
+  { id: "f2", start: { dateTime: localIso(2027, 8, 2, 0, 15) }, end: { dateTime: localIso(2027, 8, 3, 0, 0) } },
+  { id: "f3", start: { dateTime: localIso(2027, 8, 2, 0, 30) }, end: { dateTime: localIso(2027, 8, 3, 0, 0) } }
 ];
 const blockedTarget = {
   id: "f4",
-  start: { dateTime: "2027-09-02T10:00:00+07:00" },
-  end: { dateTime: "2027-09-02T11:00:00+07:00" }
+  start: { dateTime: localIso(2027, 8, 2, 10, 0) },
+  end: { dateTime: localIso(2027, 8, 2, 11, 0) }
 };
 assert.equal(
   logic.findNextAvailableDuplicateSlot({ activities: fullDayBlockers, activity: blockedTarget }),
