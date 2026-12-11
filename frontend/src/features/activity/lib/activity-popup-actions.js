@@ -21,6 +21,7 @@ export function createActivityPopupActions({
   const isBusy = busyAction !== null;
   const canMutate = !locked && !restrictedToLock && !isBusy;
   const canUseFullMenu = !restrictedToLock;
+  const isAllDay = Boolean(activity?.start?.date && !activity?.start?.dateTime);
 
   return [
     {
@@ -48,9 +49,9 @@ export function createActivityPopupActions({
       group: "frequent",
       label: busyAction === "duplicate" ? "กำลังทำ..." : "ทำสำเนา",
       icon: "⧉",
-      visible: canUseFullMenu,
+      visible: canUseFullMenu && !isAllDay,
       disabled: locked || isBusy,
-      title: "ทำสำเนากิจกรรมนี้ในวันเดียวกัน",
+      title: locked ? "ปลดล็อกก่อนทำสำเนา" : "ทำสำเนากิจกรรมนี้ในวันเดียวกัน",
       execute: handlers.duplicate
     },
     {

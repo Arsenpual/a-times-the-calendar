@@ -132,9 +132,10 @@ try {
   const movedDesign = tuesday.locator('.daily-planner-event').filter({ hasText: 'Design' });
   assert.match(await movedDesign.getAttribute('title'), /11:00–13:00/);
   assert.equal(await page.evaluate(() => window.phase1.calls.filter(c => c.type === 'save').length), savesBefore);
-  await monday.getByRole('button', { name: 'บันทึก', exact: true }).click();
+  assert.equal(await monday.getByRole('button', { name: 'บันทึก', exact: true }).isDisabled(), true, 'source day no longer owns moved draft');
+  await tuesday.getByRole('button', { name: 'บันทึก', exact: true }).click();
   assert.equal(await page.evaluate(() => window.phase1.calls.filter(c => c.type === 'save').length), savesBefore + 1);
-  assert.equal(await monday.getByRole('button', { name: '↶ ย้อนกลับ', exact: true }).isDisabled(), true);
+  assert.equal(await tuesday.getByRole('button', { name: '↶ ย้อนกลับ', exact: true }).isDisabled(), true);
   // Escape cancels the next gesture.
   const movedBox = await movedDesign.boundingBox();
   await page.mouse.move(movedBox.x + movedBox.width / 2, movedBox.y + 14);
@@ -150,11 +151,12 @@ try {
   assert.equal(await allDay.count(), 0);
   assert.equal(await tuesday.locator('.daily-planner-event.is-all-day').count(), 1);
   await page.evaluate(() => { window.phase1.failSave = true; });
-  await monday.getByRole('button', { name: 'บันทึก', exact: true }).click();
+  assert.equal(await monday.getByRole('button', { name: 'บันทึก', exact: true }).isDisabled(), true, 'source day does not own moved all-day draft');
+  await tuesday.getByRole('button', { name: 'บันทึก', exact: true }).click();
   await page.getByRole('alert').filter({ hasText: 'บันทึกการปรับเวลาไม่สำเร็จ' }).waitFor();
-  assert.equal(await monday.getByRole('button', { name: 'บันทึก', exact: true }).isEnabled(), true);
+  assert.equal(await tuesday.getByRole('button', { name: 'บันทึก', exact: true }).isEnabled(), true);
   await page.evaluate(() => { window.phase1.failSave = false; });
-  await monday.getByRole('button', { name: 'บันทึก', exact: true }).click();
+  await tuesday.getByRole('button', { name: 'บันทึก', exact: true }).click();
   assert.equal(await tuesday.locator('.daily-planner-event.is-all-day').count(), 1, 'saved event preserves all-day type');
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });

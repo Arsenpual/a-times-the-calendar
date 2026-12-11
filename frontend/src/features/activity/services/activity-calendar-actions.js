@@ -128,7 +128,8 @@ export function createActivityCalendarActions({
     sheets,
     existingId,
     knownUpdated,
-    resetSeriesExceptions = false
+    resetSeriesExceptions = false,
+    skipReload = false
   }) => {
     if (!calendarAccessToken) return false;
 
@@ -234,11 +235,21 @@ export function createActivityCalendarActions({
       }
     }
 
+    if (savedActivity?.id && typeof setActivities === "function") {
+      setActivities((previous) => {
+        const exists = previous.some((item) => item.id === savedActivity.id);
+        return exists
+          ? previous.map((item) => (item.id === savedActivity.id ? savedActivity : item))
+          : [...previous, savedActivity];
+      });
+    }
     if (conflictDetected) {
       setError(`กิจกรรม "${activityBody.summary}" ถูกแก้ไขที่อื่นหลังจากเปิดฟอร์มนี้ — บันทึกทับข้อมูลล่าสุดแล้ว`);
     }
-    await loadActivities();
-    refreshTagSearchIfActive();
+    if (!skipReload) {
+      await loadActivities({ silent: true });
+      refreshTagSearchIfActive();
+    }
     return savedActivity;
   };
 
@@ -292,7 +303,7 @@ export function createActivityCalendarActions({
     return { created, failed, warnings };
   };
 
-  const handleSaveTimes = async (changes, { allowLockedDrafts = false } = {}) => {
+  const handleSaveTimes = async (changes, { allowLockedDrafts = false, skipReload = false } = {}) => {
     if (!calendarAccessToken) return false;
     if (changes.length === 0) return true;
     const changesById = new Map(changes.map((change) => [change.id, change]));
@@ -305,7 +316,7 @@ export function createActivityCalendarActions({
       }),
       ...changes
         .filter((change) => !existingIds.has(change.id))
-        .map((change) => ({ id: change.id, start: change.start, end: change.end, isAllDay: false }))
+        .map((change) => ({ id: change.id, start: change.start, end: change.end, isAllDay: Boolean(change.isAllDay) }))
     ];
     const timeViolation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
     if (timeViolation) {
@@ -328,36 +339,72 @@ export function createActivityCalendarActions({
       }));
     }
     const failures = [];
+    const savedEntries = [];
     let anySkippedLocked = false;
     let anyConflicts = false;
     let tokenExpired = false;
-    for (const { id, start, end } of changes) {
-      const normalizedId = normalizeActivityId(id);
+    const eligibleChanges = [];
+    for (const change of changes) {
+      const normalizedId = normalizeActivityId(change.id);
       if (lockedActivities[normalizedId] && !allowLockedDrafts) {
         anySkippedLocked = true;
         continue;
       }
+      eligibleChanges.push(change);
+    }
+    await Promise.all(eligibleChanges.map(async ({ id, start, end, isAllDay }) => {
       const conflict = await checkConflict(id);
       if (conflict) anyConflicts = true;
       try {
+        const baseActivity = activities.find(item => item.id === id)
+          || (isAllDay ? { start: { date: "" }, end: { date: "" } } : {});
+        const draftTimes = applyTimeDraft(baseActivity, { start, end });
         const savedActivity = await updateActivity(calendarAccessToken, id, {
-          start: applyTimeDraft(activities.find(item => item.id === id) || {}, { start, end }).start,
-          end: applyTimeDraft(activities.find(item => item.id === id) || {}, { start, end }).end
+          start: draftTimes.start,
+          end: draftTimes.end
         });
+        if (savedActivity?.id) savedEntries.push({ originalId: id, savedActivity });
         syncActivityNotification(savedActivity).catch((error) => setError(`อัปเดตเวลาแล้ว แต่ตั้งการแจ้งเตือนไม่สำเร็จ: ${error.message}`));
       } catch (error) {
         failures.push(`${id}: ${error.message}`);
         if (isCalendarAuthExpiredError(error)) {
           tokenExpired = true;
-          break;
         }
       }
-    }
+    }));
     if (tokenExpired) {
       if (previousActivities) setActivities(previousActivities);
       setCalendarAccessToken(null);
       setError("สิทธิ์เข้าถึง Google Calendar หมดอายุระหว่างบันทึก — กรุณายืนยันตัวตนอีกครั้งแล้วลองอีกครั้ง");
       return false;
+    }
+    if (savedEntries.length > 0 && typeof setActivities === "function") {
+      const replacedOriginalIds = new Set(savedEntries.map((entry) => entry.originalId));
+      const savedByOriginalId = new Map(savedEntries.map((entry) => [entry.originalId, entry.savedActivity]));
+      const savedById = new Map(savedEntries.map((entry) => [entry.savedActivity.id, entry.savedActivity]));
+      setActivities((previous) => {
+        const seen = new Set();
+        const updated = [];
+        for (const item of previous) {
+          const replacement = savedByOriginalId.get(item.id) || savedById.get(item.id);
+          if (replacement) {
+            if (!seen.has(replacement.id)) {
+              seen.add(replacement.id);
+              updated.push(replacement);
+            }
+            continue;
+          }
+          if (replacedOriginalIds.has(item.id)) continue;
+          updated.push(item);
+        }
+        for (const { savedActivity } of savedEntries) {
+          if (!seen.has(savedActivity.id)) {
+            seen.add(savedActivity.id);
+            updated.push(savedActivity);
+          }
+        }
+        return updated;
+      });
     }
     if (failures.length > 0) {
       setError(`ปรับเวลาบางกิจกรรมไม่สำเร็จ — ${failures.join(", ")}`);
@@ -368,8 +415,10 @@ export function createActivityCalendarActions({
     } else if (anyConflicts) {
       setError("บางกิจกรรมถูกแก้ไขที่อื่นหลังจากโหลดข้อมูลล่าสุด — บันทึกทับข้อมูลนั้นแล้ว");
     }
-    await loadActivities();
-    refreshTagSearchIfActive();
+    if (!skipReload) {
+      await loadActivities({ silent: true });
+      refreshTagSearchIfActive();
+    }
     return failures.length === 0 && !anySkippedLocked;
   };
 
@@ -512,16 +561,44 @@ export function createActivityCalendarActions({
     refreshTagSearchIfActive();
   };
 
-  const handleDuplicateActivity = async (activity, timeOverride = null) => {
-    if (!calendarAccessToken) return;
-    const effectiveTimeOverride = timeOverride || findNextAvailableDuplicateSlot({ activities, activity });
+  const handleDuplicateActivity = async (activity, timeOverride = null, options = {}) => {
+    if (!calendarAccessToken) return null;
+    const normalizedSourceId = activity?.id ? normalizeActivityId(activity.id) : null;
+    if (normalizedSourceId && lockedActivities[normalizedSourceId]) {
+      const message = "กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนทำสำเนา";
+      setError(message);
+      throw new Error(message);
+    }
+    if (isAllDayActivity(activity)) {
+      const message = "ไม่รองรับการทำสำเนากิจกรรมทั้งวัน";
+      setError(message);
+      throw new Error(message);
+    }
+    const baseActivities = Array.isArray(options?.referenceActivities) ? options.referenceActivities : activities;
+    const scopeActivities = archivedActivityIds
+      ? baseActivities.filter((item) => !item?.id || (!archivedActivityIds.has(item.id) && !archivedActivityIds.has(normalizeActivityId(item.id))))
+      : baseActivities;
+    const effectiveTimeOverride = timeOverride || findNextAvailableDuplicateSlot({ activities: scopeActivities, activity });
+    if (!effectiveTimeOverride) {
+      const message = "ทำสำเนาไม่ได้: วันนี้ไม่มีช่วงเวลาว่างที่สามารถวางสำเนาได้";
+      setError(message);
+      throw new Error(message);
+    }
+    const summary = typeof options?.summaryOverride === "string" && options.summaryOverride.trim()
+      ? options.summaryOverride.trim()
+      : nextActivityCopySummary(scopeActivities, activity.summary);
     const body = buildActivityDuplicateBody({
       activity,
-      summary: nextActivityCopySummary(activities, activity.summary),
+      summary,
       timeOverride: effectiveTimeOverride
     });
-    const existingEntries = overlapEntriesFromActivities(activities);
-    const candidateEntries = activitySaveCandidateEntries({ activities, existingId: null, activityBody: body });
+    if (!body) {
+      const message = "ไม่รองรับการทำสำเนากิจกรรมทั้งวัน";
+      setError(message);
+      throw new Error(message);
+    }
+    const existingEntries = overlapEntriesFromActivities(scopeActivities);
+    const candidateEntries = activitySaveCandidateEntries({ activities: scopeActivities, existingId: null, activityBody: body });
     const duplicateViolation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
     if (duplicateViolation) {
       const message = formatScheduleConstraintError(duplicateViolation, "ทำสำเนาไม่ได้");
@@ -539,7 +616,7 @@ export function createActivityCalendarActions({
     if (created?.id) {
       syncActivityNotification(created).catch((error) => setError(`ทำสำเนาสำเร็จ แต่ตั้งการแจ้งเตือนไม่สำเร็จ: ${error.message}`));
     }
-    const existingCategoryId = activityCategoryMap[normalizeActivityId(activity.id)] || null;
+    const existingCategoryId = activityCategoryMap[normalizedSourceId] || null;
     if (normalizedCreatedId && existingCategoryId) {
       setActivityCategoryMap((previous) => ({ ...previous, [normalizedCreatedId]: existingCategoryId }));
       try {
@@ -548,7 +625,7 @@ export function createActivityCalendarActions({
         setError(`ทำสำเนากิจกรรมสำเร็จ แต่บันทึกหมวดหมู่ของสำเนาไม่สำเร็จ: ${error.message}`);
       }
     }
-    const existingTags = activityTagMap[normalizeActivityId(activity.id)] || [];
+    const existingTags = activityTagMap[normalizedSourceId] || [];
     if (normalizedCreatedId && existingTags.length > 0) {
       setActivityTagMap((previous) => ({ ...previous, [normalizedCreatedId]: existingTags }));
       try {
@@ -557,8 +634,16 @@ export function createActivityCalendarActions({
         setError(`ทำสำเนากิจกรรมสำเร็จ แต่บันทึก tag ของสำเนาไม่สำเร็จ: ${error.message}`);
       }
     }
-    await loadActivities();
-    refreshTagSearchIfActive();
+    if (created?.id && typeof setActivities === "function") {
+      setActivities((previous) => (
+        previous.some((item) => item.id === created.id) ? previous : [...previous, created]
+      ));
+    }
+    if (!options?.skipReload) {
+      await loadActivities({ silent: true });
+      refreshTagSearchIfActive();
+    }
+    return created || null;
   };
 
   const handleMoveActivityToDay = async (

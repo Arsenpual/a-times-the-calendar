@@ -182,7 +182,7 @@ export function minutesFromDayStart(date, day) {
  *
  * @param {Array<{id: string, startMin: number, endMin: number}>} entries
  */
-export function layoutOverlaps(entries) {
+export function layoutOverlaps(entries, { maxVisibleCols = MAX_OVERLAP_STACKS } = {}) {
   const validEntries = [];
   for (const entry of entries || []) {
     if (!entry || entry.id == null) continue;
@@ -240,7 +240,8 @@ export function layoutOverlaps(entries) {
       assigned.set(entry.id, col);
     }
     const totalColumns = columns.length;
-    const visibleCols = Math.min(totalColumns, MAX_OVERLAP_STACKS);
+    const effectiveMaxVisible = Math.max(1, Number.isFinite(maxVisibleCols) ? maxVisibleCols : MAX_OVERLAP_STACKS);
+    const visibleCols = Math.min(totalColumns, effectiveMaxVisible);
     const longestDuration = Math.max(...cluster.map((entry) => entry.endMin - entry.startMin));
     for (const entry of cluster) {
       const column = assigned.get(entry.id);
@@ -277,15 +278,16 @@ export function layoutOverlaps(entries) {
       }
       const titleBelow = titleStart + TITLE_CLEARANCE_MINUTES > entry.endMin;
       const titleOffsetMinutes = titleBelow ? null : titleStart - entry.startMin;
-      const hiddenCount = column === MAX_OVERLAP_STACKS - 1
-        ? cluster.filter((candidate) => assigned.get(candidate.id) >= MAX_OVERLAP_STACKS).length
+      const hiddenCount = column === effectiveMaxVisible - 1
+        ? cluster.filter((candidate) => assigned.get(candidate.id) >= effectiveMaxVisible).length
         : 0;
       layout[entry.id] = {
         column,
         columns: totalColumns,
+        visibleCols,
         span,
-        stackIndex: Math.min(column, MAX_OVERLAP_STACKS - 1),
-        hidden: column >= MAX_OVERLAP_STACKS,
+        stackIndex: Math.min(column, effectiveMaxVisible - 1),
+        hidden: column >= effectiveMaxVisible,
         hiddenCount,
         // Shorter blocks sit visually on top. `titleOffsetMinutes` lets the
         // rendered label move out of a covered part of the long card.

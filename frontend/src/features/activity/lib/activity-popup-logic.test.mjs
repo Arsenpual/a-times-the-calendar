@@ -42,5 +42,13 @@ const lockedActions = createActivityPopupActions({
 });
 assert.ok(lockedActions.some((action) => action.id === "unlock" && action.group === "frequent"));
 assert.ok(lockedActions.find((action) => action.id === "edit")?.disabled);
+assert.ok(lockedActions.find((action) => action.id === "duplicate")?.disabled);
+
+const allDayActions = createActivityPopupActions({
+  activity: { start: { date: "2027-09-02" }, end: { date: "2027-09-03" } },
+  locked: false, isRecurring: false, restrictedToLock: false,
+  busyAction: null, lockFeedback: null, handlers
+});
+assert.equal(allDayActions.some((action) => action.id === "duplicate"), false, "all-day activities must hide duplicate action");
 
 console.log("PASS: Activity popup formatting, back navigation and series warning threshold");

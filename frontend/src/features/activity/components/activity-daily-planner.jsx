@@ -66,7 +66,7 @@ function PlannerEventBar({ item, isAligned, isConflicting, timeText, isDisabled,
         width: `${(item.endMinute - item.startMinute) / 1440 * 100}%`,
         "--event-color": item.color.border,
       }}
-      onContextMenu={event => onContextMenu?.(event, item)}
+      onContextMenu={item.source?.isStagedDuplicate ? undefined : (event => onContextMenu?.(event, item))}
       onPointerDown={event => onPointerDown(event, item)}
       onClick={() => onClick(item)}
       title={`${item.title} · ${timeText} (${durationText})`}
@@ -120,7 +120,7 @@ export default function ActivityDailyPlanner({ id, embedded = false, timeChanges
   }, [archiveDropPreview, baseLanes]);
   const displayLanes = previewLaneIndex === baseLanes.length ? [...baseLanes, []] : baseLanes;
   return <section id={id} className="daily-planner" aria-label={`รายละเอียดวัน ${dateLabel}`}>
-    {loading && <p role="status">กำลังโหลดกิจกรรม…</p>}
+    {loading && all.length === 0 && <p role="status">กำลังโหลดกิจกรรม…</p>}
     <div className="daily-planner-axis" aria-hidden="true">{Array.from({ length: 23 }, (_, index) => { const hour = index + 1; return <span key={hour} style={{ left: `${hour / 24 * 100}%` }}>{minuteLabel(hour * 60)}</span>; })}</div>
     <div data-day={day.toISOString()} className="daily-planner-lanes" aria-label="เส้นเวลา 00:00 ถึง 24:00">
       {nowIndicator && (

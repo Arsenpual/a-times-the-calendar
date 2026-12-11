@@ -78,11 +78,11 @@ export function useCalendarData({ calendarAccessToken, setCalendarAccessToken, f
     return () => { cancelled = true; };
   }, [uid, setError]);
 
-  const loadActivities = useCallback(async () => {
+  const loadActivities = useCallback(async ({ silent = false } = {}) => {
     if (!uid || !calendarAccessToken) return;
     const version = ++loadVersion.current;
     const isCurrent = () => currentScope.current === scope && loadVersion.current === version;
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const weekStart = new Date(startOfWeek);
@@ -106,7 +106,7 @@ export function useCalendarData({ calendarAccessToken, setCalendarAccessToken, f
       }
       throw e;
     } finally {
-      if (isCurrent()) setLoading(false);
+      if (!silent && isCurrent()) setLoading(false);
     }
   }, [uid, calendarAccessToken, startOfWeek, endOfWeek, scope, setError, setCalendarAccessToken]);
 

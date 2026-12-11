@@ -25,6 +25,17 @@ import BrandWordmark from "../../../shared/ui/brand-wordmark.jsx";
 import { mergeActivitySheets } from "../lib/google-sheet-links.js";
 import "../styles/activity-day-view.css";
 
+const DAY_VIEW_THEME_STORAGE_KEY = "times-activity-day-view-theme";
+
+function readInitialDayViewTheme() {
+  if (typeof window === "undefined") return "light";
+  try {
+    return window.localStorage.getItem(DAY_VIEW_THEME_STORAGE_KEY) === "dark" ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
+
 function minutesInDay(date, dayStart) {
   return Math.max(0, Math.min(1440, Math.round((date.getTime() - dayStart.getTime()) / 60000)));
 }
@@ -68,7 +79,9 @@ export default function ActivityDayView({
   onClearPendingQuickMove = null,
   savingStagedDuplicateIds = null,
   onSaveStagedDuplicate = null,
-  onDiscardStagedDuplicate = null
+  onDiscardStagedDuplicate = null,
+  theme: controlledTheme = null,
+  onToggleTheme = null
 }) {
   const gridScrollRef = useRef(null);
   const canvasRef = useRef(null);
@@ -114,6 +127,24 @@ export default function ActivityDayView({
   const setArchiveWidth = archivePanelState ? archivePanelState.setWidth : setLocalArchiveWidth;
   const [isResizingArchive, setIsResizingArchive] = useState(false);
   const [sheetPopover, setSheetPopover] = useState(null);
+  const [localDayViewTheme, setLocalDayViewTheme] = useState(readInitialDayViewTheme);
+  const dayViewTheme = controlledTheme ?? localDayViewTheme;
+  const isDarkTheme = dayViewTheme === "dark";
+  const handleToggleDayViewTheme = () => {
+    if (onToggleTheme) {
+      onToggleTheme();
+      return;
+    }
+    setLocalDayViewTheme((current) => {
+      const next = current === "dark" ? "light" : "dark";
+      try {
+        window.localStorage.setItem(DAY_VIEW_THEME_STORAGE_KEY, next);
+      } catch {
+        // Ignore storage errors in restricted contexts.
+      }
+      return next;
+    });
+  };
   const [nowMs, setNowMs] = useState(() => Date.now());
   const activeZoom = DAY_VIEW_ZOOM_SCALES[zoomIndex] || DAY_VIEW_ZOOM_SCALES[0];
   const hourHeight = getHourHeightForZoom(zoomIndex);
@@ -376,7 +407,17 @@ export default function ActivityDayView({
         }
       : null;
   const activeTimelinePreview = activeQuickMovePreview || activeTimelineMovePreview || activeArchiveDropPreview;
-  const overlapLayout = useMemo(() => layoutOverlaps(dayTimedEntries), [dayTimedEntries]);
+  const hasStagedDuplicates = useMemo(
+    () => dayTimedEntries.some((entry) => entry.isStagedDuplicate),
+    [dayTimedEntries]
+  );
+  const maxVisibleOverlapCols = hasStagedDuplicates
+    ? Math.max(3, dayTimedEntries.length)
+    : 3;
+  const overlapLayout = useMemo(
+    () => layoutOverlaps(dayTimedEntries, { maxVisibleCols: maxVisibleOverlapCols }),
+    [dayTimedEntries, maxVisibleOverlapCols]
+  );
   const previewBaseEntries = useMemo(() => {
     if (!activeTimelinePreview) return dayTimedEntries;
     if (!activeTimelinePreview.excludedEntryId && !activeTimelinePreview.excludedNormalizedId) {
@@ -400,7 +441,7 @@ export default function ActivityDayView({
   }, [previewBaseEntries, activeTimelinePreview]);
   const previewOverlapLayout = useMemo(() => {
     if (!activeTimelinePreview) return overlapLayout;
-    if (isPreviewOverflowConflict) return layoutOverlaps(previewBaseEntries);
+    if (isPreviewOverflowConflict) return layoutOverlaps(previewBaseEntries, { maxVisibleCols: maxVisibleOverlapCols });
     return layoutOverlaps([
       ...previewBaseEntries,
       {
@@ -411,13 +452,15 @@ export default function ActivityDayView({
         endMin: activeTimelinePreview.endMinute,
         title: activeTimelinePreview.title
       }
-    ]);
-  }, [previewBaseEntries, overlapLayout, activeTimelinePreview, isPreviewOverflowConflict]);
+    ], { maxVisibleCols: maxVisibleOverlapCols });
+  }, [previewBaseEntries, overlapLayout, activeTimelinePreview, isPreviewOverflowConflict, maxVisibleOverlapCols]);
   const maxOverlapCols = useMemo(() => {
     let maxCols = 1;
     for (const layoutMap of [overlapLayout, previewOverlapLayout]) {
       for (const placement of Object.values(layoutMap)) {
-        if (!placement.hidden) maxCols = Math.max(maxCols, Math.min(placement.columns || 1, 3));
+        if (!placement.hidden) {
+          maxCols = Math.max(maxCols, placement.visibleCols || Math.min(placement.columns || 1, 3));
+        }
       }
     }
     return maxCols;
@@ -522,21 +565,40 @@ export default function ActivityDayView({
     if (isStagedDuplicateId(calendarId)) {
       const stagedEntry = dayTimedEntries.find((entry) => entry.calendarId === calendarId);
       if (!stagedEntry) return false;
-      const existingEntries = dayTimedEntries
-        .filter((entry) => entry.calendarId !== calendarId)
+      const draft = scheduleDrag.draftTimes.get(calendarId) || null;
+      const rawSourceStart = stagedEntry.source?.start?.dateTime ? new Date(stagedEntry.source.start.dateTime) : null;
+      const rawSourceEnd = stagedEntry.source?.end?.dateTime ? new Date(stagedEntry.source.end.dateTime) : null;
+      let saveStart = stagedEntry.start;
+      let saveEnd = stagedEntry.end;
+      if (!draft && rawSourceStart && rawSourceEnd && rawSourceEnd > rawSourceStart) {
+        saveStart = rawSourceStart;
+        saveEnd = rawSourceEnd;
+      } else if (
+        draft &&
+        stagedEntry.continuesIntoNextDay &&
+        rawSourceStart &&
+        rawSourceEnd &&
+        rawSourceEnd > rawSourceStart &&
+        (draft.end.getTime() - draft.start.getTime()) === (stagedEntry.origEnd.getTime() - stagedEntry.origStart.getTime())
+      ) {
+        saveStart = draft.start;
+        saveEnd = new Date(draft.start.getTime() + (rawSourceEnd.getTime() - rawSourceStart.getTime()));
+      }
+      const existingEntries = baseTimedEntries
+        .filter((entry) => entry.calendarId !== calendarId && !entry.isStagedDuplicate && !entry.isStagedArchive)
         .map((entry) => ({
           id: entry.calendarId,
           title: entry.title,
-          start: entry.start,
-          end: entry.end
+          start: entry.origStart,
+          end: entry.origEnd
         }));
       const candidateEntries = [
         ...existingEntries,
         {
           id: calendarId,
           title: stagedEntry.title,
-          start: stagedEntry.start,
-          end: stagedEntry.end
+          start: saveStart,
+          end: saveEnd
         }
       ];
       const violation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
@@ -545,8 +607,8 @@ export default function ActivityDayView({
         return false;
       }
       const saved = await onSaveStagedDuplicate?.(calendarId, {
-        start: stagedEntry.start,
-        end: stagedEntry.end
+        start: saveStart,
+        end: saveEnd
       });
       if (saved) scheduleDrag.discardDraft(calendarId);
       return Boolean(saved);
@@ -691,7 +753,10 @@ export default function ActivityDayView({
   );
 
   return (
-    <div className={`activity-day-view${isResizingArchive ? " is-resizing-archive" : ""}${dragMode ? " is-dragging-event" : ""}${dragMode && dragMode !== "move" ? " is-resizing-event" : ""}${scheduleDrag.activeDrag?.isDetachedToCursor ? " is-detached-drag" : ""}`}>
+    <div
+      className={`activity-day-view${isDarkTheme ? " is-dark" : ""}${isResizingArchive ? " is-resizing-archive" : ""}${dragMode ? " is-dragging-event" : ""}${dragMode && dragMode !== "move" ? " is-resizing-event" : ""}${scheduleDrag.activeDrag?.isDetachedToCursor ? " is-detached-drag" : ""}`}
+      data-day-view-theme={dayViewTheme}
+    >
       <header className="activity-day-view-header">
         <BrandWordmark className="app-logo" textOnly monochrome />
         <div className="activity-day-view-heading">
@@ -782,6 +847,25 @@ export default function ActivityDayView({
               title="วันถัดไป"
             >
               ›
+            </button>
+            <button
+              type="button"
+              className={`activity-day-view-theme-toggle${isDarkTheme ? " is-dark" : ""}`}
+              onClick={handleToggleDayViewTheme}
+              aria-pressed={isDarkTheme}
+              aria-label={isDarkTheme ? "สลับเป็นโหมดสว่าง (มุมมอง 1 วัน)" : "สลับเป็นโหมดมืด (มุมมอง 1 วัน)"}
+              title={isDarkTheme ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
+            >
+              {isDarkTheme ? (
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2.5v2.2M12 19.3v2.2M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2.5 12h2.2M19.3 12h2.2M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M20.2 14.3A8.2 8.2 0 0 1 9.7 3.8a8.2 8.2 0 1 0 10.5 10.5Z" />
+                </svg>
+              )}
             </button>
             <button
               type="button"

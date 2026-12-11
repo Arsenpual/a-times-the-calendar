@@ -11,7 +11,34 @@ export function isStagedDuplicateId(id) {
   return typeof id === "string" && id.startsWith(STAGED_DUPLICATE_PREFIX);
 }
 
-// Draft history belongs to the planner where a gesture began, including cross-day moves.
+const stripIdsFromMap = (map, idSet) => {
+  if (!map || map.size === 0) return map;
+  let changed = false;
+  for (const id of idSet) {
+    if (map.has(id)) { changed = true; break; }
+  }
+  if (!changed) return map;
+  const copy = new Map(map);
+  for (const id of idSet) copy.delete(id);
+  return copy;
+};
+
+const stripIdsFromDayState = (state, idSet) => {
+  if (!state) return { state, changed: false };
+  const hadPending = [...idSet].some((id) => state.pending?.has(id));
+  const hadPast = (state.past || []).some((map) => [...idSet].some((id) => map?.has(id)));
+  const hadFuture = (state.future || []).some((map) => [...idSet].some((id) => map?.has(id)));
+  if (!hadPending && !hadPast && !hadFuture) return { state, changed: false };
+  const pending = stripIdsFromMap(state.pending, idSet);
+  const past = pending.size === 0 && !hadPending ? (state.past || []).map((map) => stripIdsFromMap(map, idSet)).filter((map) => map.size > 0) : [];
+  const future = pending.size === 0 && !hadPending ? (state.future || []).map((map) => stripIdsFromMap(map, idSet)).filter((map) => map.size > 0) : [];
+  if (pending.size === 0 && past.length === 0 && future.length === 0) {
+    return { state: null, changed: true };
+  }
+  return { state: { pending, past, future }, changed: true };
+};
+
+// Draft history belongs to the destination planner where an activity is placed.
 export function useWeekSpineTimeChanges({ activities = [], onSaveTimes, onError, onDraftIdsRemoved = null }) {
   const [states, setStates] = useState({});
   const statesRef = useRef(states);
@@ -37,15 +64,22 @@ export function useWeekSpineTimeChanges({ activities = [], onSaveTimes, onError,
       pendingTimeChanges: state.pending,
       undoTimeChangeHistory: state.past, redoTimeChangeHistory: state.future,
       isSavingTimeChanges: Boolean(saving[day]),
-      queueTimeChanges: changes => {
-        // A single activity can have one owner: move its draft to this planner.
-        for (const change of changes) for (const [otherDay, other] of Object.entries(statesRef.current)) {
-          if (otherDay !== day && other.pending.has(change.id)) {
-            const pending = new Map(other.pending); pending.delete(change.id);
-            statesRef.current = { ...statesRef.current, [otherDay]: { pending, past: [], future: [] } };
-          }
+      queueTimeChanges: (changes, targetDayKey = day) => {
+        const ownerDay = targetDayKey || day;
+        const movedIds = new Set(changes.map((change) => change.id));
+        // A single activity can have one owner: cleanly remove its draft and history from all other days.
+        const nextStates = { ...statesRef.current };
+        let cleaned = false;
+        for (const [otherDay, other] of Object.entries(nextStates)) {
+          if (otherDay === ownerDay) continue;
+          const result = stripIdsFromDayState(other, movedIds);
+          if (!result.changed) continue;
+          cleaned = true;
+          if (result.state) nextStates[otherDay] = result.state;
+          else delete nextStates[otherDay];
         }
-        dispatch(day, { type: "queue", changes });
+        if (cleaned) statesRef.current = nextStates;
+        dispatch(ownerDay, { type: "queue", changes });
       },
       undoTimeChange: () => { if (!savingRef.current.has(day)) dispatch(day, { type: "undo" }); },
       redoTimeChange: () => { if (!savingRef.current.has(day)) dispatch(day, { type: "redo" }); },
@@ -83,23 +117,14 @@ export function useWeekSpineTimeChanges({ activities = [], onSaveTimes, onError,
     };
   };
   const removeDraftId = (targetId) => {
+    const idSet = new Set([targetId]);
     let changed = false;
     const nextStates = { ...statesRef.current };
     for (const [dayKey, state] of Object.entries(nextStates)) {
-      if (!state?.pending?.has(targetId)) continue;
-      const pending = new Map(state.pending);
-      pending.delete(targetId);
-      const cleanMap = (map) => {
-        if (!map?.has(targetId)) return map;
-        const copy = new Map(map);
-        copy.delete(targetId);
-        return copy;
-      };
-      nextStates[dayKey] = {
-        pending,
-        past: (state.past || []).map(cleanMap),
-        future: (state.future || []).map(cleanMap)
-      };
+      const result = stripIdsFromDayState(state, idSet);
+      if (!result.changed) continue;
+      if (result.state) nextStates[dayKey] = result.state;
+      else delete nextStates[dayKey];
       changed = true;
     }
     if (changed) {

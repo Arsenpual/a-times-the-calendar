@@ -39,6 +39,19 @@ import {
   overlapEntriesFromActivities
 } from "../lib/activity-mutation-logic.js";
 
+const MAX_PERSISTED_PLANNER_WEEKS = 2;
+const EMPTY_PLANNER_DAYS = new Set();
+const ACTIVITY_VIEW_THEME_STORAGE_KEY = "times-activity-day-view-theme";
+
+function readInitialActivityViewTheme() {
+  if (typeof window === "undefined") return "light";
+  try {
+    return window.localStorage.getItem(ACTIVITY_VIEW_THEME_STORAGE_KEY) === "dark" ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
+
 function PlannerGuideBridges({ draft }) {
   const [lines, setLines] = useState([]);
   useLayoutEffect(() => {
@@ -133,6 +146,7 @@ function WeekSpineContent({
   const [defaultWeekStart, defaultWeekEnd] = getYearWeekRange(anchorDate);
   const weekStart = weekRangeOverride?.start instanceof Date ? weekRangeOverride.start : defaultWeekStart;
   const weekEnd = weekRangeOverride?.end instanceof Date ? weekRangeOverride.end : defaultWeekEnd;
+  const activeWeekTabKey = toWeekTabKey(weekStart);
   const visibleYearStart = useMemo(() => new Date(anchorDate.getFullYear(), 0, 1), [anchorDate.getFullYear()]);
   const visibleYearEnd = useMemo(() => new Date(anchorDate.getFullYear(), 11, 31, 23, 59, 59, 999), [anchorDate.getFullYear()]);
   const visibleWeekStart = weekStart < visibleYearStart ? visibleYearStart : weekStart;
@@ -194,6 +208,19 @@ function WeekSpineContent({
   const timelineRef = useRef(null);
   const weekBodyRef = useRef(null);
   const [timelineFullscreen, setTimelineFullscreen] = useState(false);
+  const [activityViewTheme, setActivityViewTheme] = useState(readInitialActivityViewTheme);
+  const isDarkActivityTheme = activityViewTheme === "dark";
+  const handleToggleActivityViewTheme = () => {
+    setActivityViewTheme((current) => {
+      const next = current === "dark" ? "light" : "dark";
+      try {
+        window.localStorage.setItem(ACTIVITY_VIEW_THEME_STORAGE_KEY, next);
+      } catch {
+        // Ignore storage errors in restricted contexts.
+      }
+      return next;
+    });
+  };
   const [isArchiveOpen, setIsArchiveOpen] = useState(true);
   const [archiveWidth, setArchiveWidth] = useState(() => readInitialArchiveWidth("times-day-view-archive-width"));
   const [archiveActiveTab, setArchiveActiveTab] = useState("activities");
@@ -258,14 +285,116 @@ function WeekSpineContent({
         referenceStart: segment.start
       });
     }
+    const [year, month, dayNum] = String(targetDateStr).split("-").map(Number);
+    const targetDate = new Date(year, (month || 1) - 1, dayNum || 1);
+    if (Number.isNaN(targetDate.getTime())) return false;
+
     const isAllDay = Boolean(segment.source?.start?.date && !segment.source?.start?.dateTime);
+
+    if (viewMode === "week") {
+      const normalizedId = normalizeActivityId(segment.calendarId);
+      if (lockedActivities?.[normalizedId]) {
+        showInteractionWarning("กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนย้ายวัน");
+        return false;
+      }
+      const origStart = activityDate(segment.source?.start) || (segment.start instanceof Date ? new Date(segment.start) : null);
+      const origEnd = activityDate(segment.source?.end) || (segment.end instanceof Date ? new Date(segment.end) : null);
+      if (!origStart || !origEnd || Number.isNaN(origStart.getTime()) || Number.isNaN(origEnd.getTime())) return false;
+      if (isSameDay(origStart, targetDate)) {
+        showInteractionWarning("กรุณาเลือกวันอื่นที่ไม่ใช่วันปัจจุบันของกิจกรรม");
+        return false;
+      }
+
+      const dayDiff = Math.round(
+        (Date.UTC(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate()) -
+          Date.UTC(origStart.getFullYear(), origStart.getMonth(), origStart.getDate())) /
+          86400000
+      );
+      const nextStart = new Date(origStart);
+      nextStart.setDate(nextStart.getDate() + dayDiff);
+      const nextEnd = new Date(origEnd);
+      nextEnd.setDate(nextEnd.getDate() + dayDiff);
+
+      const targetDayKey = targetDate.toISOString();
+      const targetWeekTabKey = toWeekTabKey(targetDate);
+      const isOtherWeek = targetWeekTabKey !== activeWeekTabKey;
+
+      if (isStagedDuplicateId(segment.calendarId)) {
+        setStagedDuplicates((current) => {
+          const existing = current.get(segment.calendarId);
+          if (!existing) return current;
+          const next = new Map(current);
+          next.set(segment.calendarId, {
+            ...existing,
+            start: { dateTime: nextStart.toISOString() },
+            end: { dateTime: nextEnd.toISOString() }
+          });
+          return next;
+        });
+      } else if (segment.source) {
+        setStagedMovedActivities((current) => {
+          const next = new Map(current);
+          next.set(segment.calendarId, {
+            activity: segment.source,
+            categoryId: effectiveCategoryMap[normalizedId] || null,
+            tags: effectiveTagMap?.[normalizedId] || []
+          });
+          return next;
+        });
+      }
+      clearSelection();
+      setContextMenu(null);
+
+      if (!isOtherWeek && !isAllDay) {
+        const existingEntries = overlapEntriesFromActivities(summaryActivities);
+        const candidateEntries = existingEntries.map((entry) => (
+          entry.id === segment.calendarId ? { ...entry, start: nextStart, end: nextEnd } : entry
+        ));
+        const violation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
+        if (violation) {
+          showInteractionWarning(formatScheduleConstraintError(violation, "วางชั่วคราวได้แต่บันทึกไม่ได้"));
+        }
+      }
+
+      timeChanges.forDay(targetDayKey).queueTimeChanges([
+        { id: segment.calendarId, start: nextStart, end: nextEnd, isAllDay }
+      ]);
+
+      if (isOtherWeek) {
+        updateOpenPlannerDays(targetWeekTabKey, (current) => {
+          if (current.has(targetDayKey)) return current;
+          const next = new Set(current);
+          next.add(targetDayKey);
+          return next;
+        });
+        pendingScrollPlannerDayRef.current = targetDayKey;
+        setOpenWeekTabKeys((current) => (current.includes(targetWeekTabKey) ? current : [...current, targetWeekTabKey]));
+        if (onOpenOverviewWeekView) {
+          onOpenOverviewWeekView(targetDate);
+        } else if (onSelectDayDate) {
+          onSelectDayDate(targetDate);
+        }
+        selectDay(targetDate);
+      } else {
+        selectDay(targetDate);
+        updateOpenPlannerDays(activeWeekTabKey, (current) => {
+          if (current.has(targetDayKey)) return current;
+          const next = new Set(current);
+          next.add(targetDayKey);
+          return next;
+        });
+        requestAnimationFrame(() => {
+          document.getElementById(`daily-drawer-${targetDayKey}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        });
+      }
+      return true;
+    }
+
     const moved = await onMoveActivityToDay?.(segment.calendarId, targetDateStr, [], {
       allowAutoSlotOnConflict: !isAllDay
     });
     if (moved === false || !moved) return false;
 
-    const [year, month, dayNum] = String(targetDateStr).split("-").map(Number);
-    const targetDate = new Date(year, (month || 1) - 1, dayNum || 1);
     const hadConflict = Boolean(typeof moved === "object" && moved.hadConflict);
     const conflictReason = typeof moved === "object" ? (moved.conflictReason || null) : null;
     if (!Number.isNaN(targetDate.getTime())) {
@@ -368,8 +497,50 @@ function WeekSpineContent({
     } catch { showInteractionWarning("ไม่สามารถเปิดเต็มจอได้ในขณะนี้"); }
   };
   const [summaryDrag, setSummaryDrag] = useState(null);
-  const [openPlannerDays, setOpenPlannerDays] = useState(() => new Set());
-  useEffect(() => { setOpenPlannerDays(new Set()); }, [weekDays, viewMode]);
+  const [openPlannerDaysByWeek, setOpenPlannerDaysByWeek] = useState(() => new Map());
+  const pendingScrollPlannerDayRef = useRef(null);
+  const updateOpenPlannerDays = (targetWeekKey, updater) => {
+    setOpenPlannerDaysByWeek((current) => {
+      const prevSet = current.get(targetWeekKey) || new Set();
+      const nextSet = typeof updater === "function" ? updater(prevSet) : updater;
+      const nextMap = new Map(current);
+      nextMap.delete(targetWeekKey);
+      if (nextSet && nextSet.size > 0) {
+        nextMap.set(targetWeekKey, nextSet);
+      }
+      while (nextMap.size > MAX_PERSISTED_PLANNER_WEEKS) {
+        const oldestKey = nextMap.keys().next().value;
+        nextMap.delete(oldestKey);
+      }
+      return nextMap;
+    });
+  };
+  const setOpenPlannerDays = (updater) => updateOpenPlannerDays(activeWeekTabKey, updater);
+  const openPlannerDays = useMemo(
+    () => openPlannerDaysByWeek.get(activeWeekTabKey) || EMPTY_PLANNER_DAYS,
+    [openPlannerDaysByWeek, activeWeekTabKey]
+  );
+  useEffect(() => {
+    setOpenPlannerDaysByWeek((current) => {
+      if (!current.has(activeWeekTabKey)) return current;
+      const keys = [...current.keys()];
+      if (keys[keys.length - 1] === activeWeekTabKey) return current;
+      const nextMap = new Map(current);
+      const existing = nextMap.get(activeWeekTabKey);
+      nextMap.delete(activeWeekTabKey);
+      nextMap.set(activeWeekTabKey, existing);
+      return nextMap;
+    });
+  }, [activeWeekTabKey]);
+  useEffect(() => {
+    const pendingDayKey = pendingScrollPlannerDayRef.current;
+    if (pendingDayKey && viewMode === "week" && weekDays.some((day) => day.toISOString() === pendingDayKey)) {
+      pendingScrollPlannerDayRef.current = null;
+      requestAnimationFrame(() => {
+        document.getElementById(`daily-drawer-${pendingDayKey}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+    }
+  }, [weekDays, viewMode]);
   const togglePlanner = dayKey => {
     clearSelection();
     setContextMenu(null);
@@ -394,27 +565,53 @@ function WeekSpineContent({
   });
   const { activities: fourWeekActivities, loading: fourWeekLoading, error: fourWeekError } = cycleData;
   const [stagedDuplicates, setStagedDuplicates] = useState(() => new Map());
+  const [stagedMovedActivities, setStagedMovedActivities] = useState(() => new Map());
   const [savingStagedDuplicateIds, setSavingStagedDuplicateIds] = useState(() => new Set());
-  const effectiveActivities = useMemo(
-    () => (stagedDuplicates.size > 0 ? [...activities, ...stagedDuplicates.values()] : activities),
-    [activities, stagedDuplicates]
-  );
+  const effectiveActivities = useMemo(() => {
+    if (stagedDuplicates.size === 0 && stagedMovedActivities.size === 0) return activities;
+    const existingIds = new Set(activities.map((item) => item.id));
+    const extraMoved = [];
+    for (const [id, entry] of stagedMovedActivities.entries()) {
+      if (!existingIds.has(id) && entry?.activity) extraMoved.push(entry.activity);
+    }
+    return [...activities, ...extraMoved, ...stagedDuplicates.values()];
+  }, [activities, stagedDuplicates, stagedMovedActivities]);
   const effectiveCategoryMap = useMemo(() => {
-    if (stagedDuplicates.size === 0) return activityCategoryMap;
+    if (stagedDuplicates.size === 0 && stagedMovedActivities.size === 0) return activityCategoryMap;
     const next = { ...activityCategoryMap };
+    for (const [id, entry] of stagedMovedActivities.entries()) {
+      const normId = normalizeActivityId(id);
+      if (entry?.categoryId && !next[normId]) next[normId] = entry.categoryId;
+    }
     for (const dup of stagedDuplicates.values()) {
       if (dup.categoryId) next[dup.id] = dup.categoryId;
     }
     return next;
-  }, [activityCategoryMap, stagedDuplicates]);
+  }, [activityCategoryMap, stagedDuplicates, stagedMovedActivities]);
   const effectiveTagMap = useMemo(() => {
-    if (stagedDuplicates.size === 0) return activityTagMap;
+    if (stagedDuplicates.size === 0 && stagedMovedActivities.size === 0) return activityTagMap;
     const next = { ...(activityTagMap || {}) };
+    for (const [id, entry] of stagedMovedActivities.entries()) {
+      const normId = normalizeActivityId(id);
+      if (entry?.tags?.length && !next[normId]?.length) next[normId] = entry.tags;
+    }
     for (const dup of stagedDuplicates.values()) {
       if (dup.tags?.length) next[dup.id] = dup.tags;
     }
     return next;
-  }, [activityTagMap, stagedDuplicates]);
+  }, [activityTagMap, stagedDuplicates, stagedMovedActivities]);
+
+  const discardStagedMovedActivities = (ids) => {
+    if (!ids?.length) return;
+    setStagedMovedActivities((current) => {
+      let changed = false;
+      const next = new Map(current);
+      for (const id of ids) {
+        if (next.delete(id)) changed = true;
+      }
+      return changed ? next : current;
+    });
+  };
 
   const discardStagedDuplicate = (draftId) => {
     setStagedDuplicates((current) => {
@@ -425,7 +622,7 @@ function WeekSpineContent({
     });
   };
 
-  const saveStagedDuplicate = async (draftId, overrideTimes = null) => {
+  const saveStagedDuplicate = async (draftId, overrideTimes = null, options = {}) => {
     const dup = stagedDuplicates.get(draftId);
     if (!dup || savingStagedDuplicateIds.has(draftId)) return false;
     if (!dup.isStagedArchive && !onDuplicateActivity) {
@@ -438,14 +635,17 @@ function WeekSpineContent({
         const latestItem = activityArchive.find((entry) => entry.archiveId === dup.archiveId) || dup.archiveItem;
         const nextStart = overrideTimes?.start || activityDate(dup.start);
         const nextEnd = overrideTimes?.end || activityDate(dup.end);
-        const ok = await restoreArchivedActivity({
+        const saved = await restoreArchivedActivity({
           ...latestItem,
           start: nextStart.toISOString(),
           end: nextEnd.toISOString()
+        }, {
+          focusTimeline: false,
+          skipReload: Boolean(options?.skipReload)
         });
-        if (ok === false) return false;
+        if (!saved) return false;
         discardStagedDuplicate(draftId);
-        return true;
+        return saved;
       }
       const timeOverride = overrideTimes?.start && overrideTimes?.end
         ? {
@@ -453,9 +653,13 @@ function WeekSpineContent({
           end: { dateTime: overrideTimes.end.toISOString() }
         }
         : { start: dup.start, end: dup.end };
-      await onDuplicateActivity(dup.sourceActivity, timeOverride);
+      const created = await onDuplicateActivity(dup.sourceActivity, timeOverride, {
+        summaryOverride: dup.summary,
+        referenceActivities: options?.referenceActivities,
+        skipReload: Boolean(options?.skipReload)
+      });
       discardStagedDuplicate(draftId);
-      return true;
+      return created || true;
     } catch (error) {
       showInteractionWarning(error?.message || "บันทึกกิจกรรมไม่สำเร็จ");
       return false;
@@ -472,13 +676,50 @@ function WeekSpineContent({
   const handleSaveWeekTimes = async (changes, options) => {
     const duplicateChanges = changes.filter((change) => isStagedDuplicateId(change.id));
     const regularChanges = changes.filter((change) => !isStagedDuplicateId(change.id));
-    for (const change of duplicateChanges) {
-      const ok = await saveStagedDuplicate(change.id, { start: change.start, end: change.end });
-      if (!ok) return false;
-    }
     if (regularChanges.length > 0) {
       if (!onSaveTimes) return false;
-      return onSaveTimes(regularChanges, options);
+      const savedRegular = await onSaveTimes(regularChanges, {
+        ...options,
+        skipReload: duplicateChanges.length > 0
+      });
+      if (savedRegular === false) return false;
+      discardStagedMovedActivities(regularChanges.map((change) => change.id));
+    }
+    if (duplicateChanges.length > 0) {
+      const regularById = new Map(regularChanges.map((change) => [change.id, change]));
+      let runningActivities = activities.map((item) => {
+        const moved = regularById.get(item.id);
+        if (!moved) return item;
+        return {
+          ...item,
+          start: { dateTime: moved.start.toISOString() },
+          end: { dateTime: moved.end.toISOString() }
+        };
+      });
+      for (let i = 0; i < duplicateChanges.length; i += 1) {
+        const change = duplicateChanges[i];
+        const dup = stagedDuplicates.get(change.id);
+        const saved = await saveStagedDuplicate(
+          change.id,
+          { start: change.start, end: change.end },
+          {
+            referenceActivities: runningActivities,
+            skipReload: i < duplicateChanges.length - 1
+          }
+        );
+        if (!saved) return false;
+        runningActivities = [
+          ...runningActivities,
+          saved && typeof saved === "object"
+            ? saved
+            : {
+                id: change.id,
+                summary: dup?.summary || "",
+                start: { dateTime: change.start.toISOString() },
+                end: { dateTime: change.end.toISOString() }
+              }
+        ];
+      }
     }
     return true;
   };
@@ -491,17 +732,27 @@ function WeekSpineContent({
       for (const id of removedIds) {
         if (isStagedDuplicateId(id)) discardStagedDuplicate(id);
       }
+      discardStagedMovedActivities(removedIds);
     }
   });
 
   const stageDuplicateActivity = (sourceActivity) => {
     if (!sourceActivity) return;
+    if (sourceActivity.isStagedDuplicate || isStagedDuplicateId(sourceActivity.id)) return;
     const isAllDay = Boolean(sourceActivity.start?.date && !sourceActivity.start?.dateTime);
+    if (isAllDay) {
+      showInteractionWarning("ไม่รองรับการทำสำเนากิจกรรมทั้งวัน");
+      return;
+    }
+    const normalizedSourceId = normalizeActivityId(sourceActivity.id);
+    if (lockedActivities?.[normalizedSourceId]) {
+      showInteractionWarning("กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนทำสำเนา");
+      return;
+    }
     const nextStart = sourceActivity.start;
     const nextEnd = sourceActivity.end;
     const start = activityDate(nextStart);
     const end = activityDate(nextEnd);
-    const normalizedSourceId = normalizeActivityId(sourceActivity.id);
     const draftId = `duplicate-draft:${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const stagedItem = {
       id: draftId,
@@ -518,9 +769,7 @@ function WeekSpineContent({
       next.set(draftId, stagedItem);
       return next;
     });
-    if (!isAllDay) {
-      showInteractionWarning("คัดลอกกิจกรรมไว้ที่เวลาเริ่มเดียวกันแล้ว (รอบันทึก) — กรุณาเลื่อนเวลาเริ่มก่อนบันทึก");
-    }
+    showInteractionWarning("คัดลอกกิจกรรมไว้ที่เวลาเริ่มเดียวกันแล้ว (รอบันทึก) — กรุณาเลื่อนเวลาเริ่มก่อนบันทึก");
     if (viewMode !== "day" && start && end) {
       const dayMidnight = new Date(start.getFullYear(), start.getMonth(), start.getDate());
       const dayKey = dayMidnight.toISOString();
@@ -665,7 +914,6 @@ function WeekSpineContent({
   const weekNumber = weekOfYear(weekStart);
   const isCurrentWeek = today >= visibleWeekStart && today <= visibleWeekEnd;
   const currentWeekTabKey = toWeekTabKey(today);
-  const activeWeekTabKey = toWeekTabKey(weekStart);
   const [openWeekTabKeys, setOpenWeekTabKeys] = useState(() => (
     activeWeekTabKey === currentWeekTabKey ? [currentWeekTabKey] : [currentWeekTabKey, activeWeekTabKey]
   ));
@@ -693,6 +941,12 @@ function WeekSpineContent({
     const next = openWeekTabKeys.filter((item) => item !== key);
     if (next.length === openWeekTabKeys.length) return;
     setOpenWeekTabKeys(next);
+    setOpenPlannerDaysByWeek((current) => {
+      if (!current.has(key)) return current;
+      const nextMap = new Map(current);
+      nextMap.delete(key);
+      return nextMap;
+    });
     if (key === activeWeekTabKey) {
       const fallbackKey = next[Math.min(idx, next.length - 1)] || next[0];
       if (fallbackKey) navigateToWeekTabKey(fallbackKey);
@@ -950,6 +1204,8 @@ function WeekSpineContent({
             archivePanelState={archivePanelState}
             pendingQuickMove={pendingQuickMove}
             onClearPendingQuickMove={() => setPendingQuickMove(null)}
+            theme={activityViewTheme}
+            onToggleTheme={handleToggleActivityViewTheme}
           />
           {contextMenu && liveContextSegment && <ActivityPopup
             activity={liveContextSegment.source}
@@ -1022,7 +1278,10 @@ function WeekSpineContent({
             </div>
           </PopupLayerItem>
         )}
-      <div className="week-spine-grid-wrap week-spine-list-grid">
+      <div
+        className={`week-spine-grid-wrap week-spine-list-grid${isDarkActivityTheme ? " is-dark" : ""}`}
+        data-week-view-theme={activityViewTheme}
+      >
         <header className="week-spine-view-header">
           <BrandWordmark className="app-logo" textOnly monochrome />
           <div className="week-spine-view-heading">
@@ -1109,6 +1368,25 @@ function WeekSpineContent({
                 title="สัปดาห์ถัดไป"
               >
                 ›
+              </button>
+              <button
+                type="button"
+                className={`activity-day-view-theme-toggle${isDarkActivityTheme ? " is-dark" : ""}`}
+                onClick={handleToggleActivityViewTheme}
+                aria-pressed={isDarkActivityTheme}
+                aria-label={isDarkActivityTheme ? "สลับเป็นโหมดสว่าง (มุมมอง 7 วัน)" : "สลับเป็นโหมดมืด (มุมมอง 7 วัน)"}
+                title={isDarkActivityTheme ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
+              >
+                {isDarkActivityTheme ? (
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2.5v2.2M12 19.3v2.2M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2.5 12h2.2M19.3 12h2.2M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56" />
+                  </svg>
+                ) : (
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M20.2 14.3A8.2 8.2 0 0 1 9.7 3.8a8.2 8.2 0 1 0 10.5 10.5Z" />
+                  </svg>
+                )}
               </button>
               <button
                 type="button"
@@ -1227,22 +1505,41 @@ function WeekSpineContent({
                 const start = activityDate(activity.source.start), end = activityDate(activity.source.end);
                 const days = Math.round((Date.UTC(day.getFullYear(), day.getMonth(), day.getDate()) - Date.UTC(sourceDay.getFullYear(), sourceDay.getMonth(), sourceDay.getDate())) / 86400000);
                 start.setDate(start.getDate() + days); end.setDate(end.getDate() + days);
-                if (timeChanges.pendingTimeChanges.has(activity.calendarId)) {
-                  showInteractionWarning("กิจกรรมนี้มีการปรับเวลาที่ยังไม่ได้บันทึก กรุณาบันทึกหรือย้อนกลับใน planner ก่อนย้าย");
-                } else if (onSaveTimes) {
+                if (!activity.isAllDay) {
                   const existingEntries = overlapEntriesFromActivities(summaryActivities);
                   const candidateEntries = existingEntries.map((entry) => (
                     entry.id === activity.calendarId ? { ...entry, start, end } : entry
                   ));
                   const dropViolation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
                   if (dropViolation) {
-                    showInteractionWarning(formatScheduleConstraintError(dropViolation, "ย้ายกิจกรรมไม่ได้"));
-                  } else {
-                    Promise.resolve(onSaveTimes([{ id: activity.calendarId, start, end }])).then(saved => {
-                      if (saved === false) showInteractionWarning("ย้ายกิจกรรมไม่สำเร็จ กรุณาลองอีกครั้ง");
-                    }).catch(error => showInteractionWarning(error?.message || "ย้ายกิจกรรมไม่สำเร็จ"));
+                    showInteractionWarning(formatScheduleConstraintError(dropViolation, "วางชั่วคราวได้แต่บันทึกไม่ได้"));
                   }
-                } else showInteractionWarning("ไม่พบคำสั่งบันทึกกิจกรรม");
+                }
+                if (isStagedDuplicateId(activity.calendarId)) {
+                  setStagedDuplicates((current) => {
+                    const existing = current.get(activity.calendarId);
+                    if (!existing) return current;
+                    const next = new Map(current);
+                    next.set(activity.calendarId, {
+                      ...existing,
+                      start: { dateTime: start.toISOString() },
+                      end: { dateTime: end.toISOString() }
+                    });
+                    return next;
+                  });
+                }
+                clearSelection();
+                setContextMenu(null);
+                timeChanges.forDay(dayKey).queueTimeChanges([
+                  { id: activity.calendarId, start, end, isAllDay: Boolean(activity.isAllDay) }
+                ]);
+                setOpenPlannerDays((current) => {
+                  if (current.has(dayKey)) return current;
+                  const next = new Set(current);
+                  next.add(dayKey);
+                  return next;
+                });
+                selectDay(day);
               }
               setSummaryDrag(null);
             }} className={`week-spine-day${((summaryDrag && +summaryDrag.sourceDay !== +day) || weekArchiveDrag) && !isOutsideVisibleYear ? " is-summary-drop-target" : ""}${day.getDay() === 0 || day.getDay() === 6 ? " is-weekend" : ""}${isOutsideVisibleYear ? " is-outside-year" : ""}${isSelected ? " is-selected" : ""}${isToday ? " is-today" : ""}`} key={day.toISOString()}>

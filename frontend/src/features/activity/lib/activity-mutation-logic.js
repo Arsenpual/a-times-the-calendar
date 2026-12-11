@@ -59,14 +59,34 @@ export function findNextAvailableDuplicateSlot({ activities, activity, limit = M
   if (!(originalStart instanceof Date) || !(originalEnd instanceof Date)) return null;
   const durationMs = originalEnd.getTime() - originalStart.getTime();
   if (!(durationMs > 0)) return null;
+
+  const dayStartMs = new Date(
+    originalStart.getFullYear(),
+    originalStart.getMonth(),
+    originalStart.getDate(),
+    0,
+    0,
+    0,
+    0
+  ).getTime();
+  const dayEndMs = new Date(
+    originalStart.getFullYear(),
+    originalStart.getMonth(),
+    originalStart.getDate() + 1,
+    0,
+    0,
+    0,
+    0
+  ).getTime();
+  if (durationMs > dayEndMs - dayStartMs) return null;
+
   const existingEntries = overlapEntriesFromActivities(activities);
   const stepMs = SNAP_MINUTES * 60000;
-  const maxSteps = Math.ceil((7 * 24 * 60) / SNAP_MINUTES);
-  // Start right after the original activity ends so the copy never shares its start time.
-  const firstCandidateMs = originalEnd.getTime();
-  for (let step = 0; step <= maxSteps; step += 1) {
-    const start = new Date(firstCandidateMs + step * stepMs);
-    const end = new Date(start.getTime() + durationMs);
+  const trySlot = (startMs) => {
+    const endMs = startMs + durationMs;
+    if (startMs < dayStartMs || endMs > dayEndMs) return null;
+    const start = new Date(startMs);
+    const end = new Date(endMs);
     const candidate = { id: "duplicate-activity", start, end, isAllDay: false };
     if (!detectScheduleConstraintViolation(existingEntries, [...existingEntries, candidate], limit)) {
       return {
@@ -74,6 +94,18 @@ export function findNextAvailableDuplicateSlot({ activities, activity, limit = M
         end: { dateTime: end.toISOString() }
       };
     }
+    return null;
+  };
+
+  // First search forward on the same day starting right after the original activity ends.
+  for (let startMs = originalEnd.getTime(); startMs + durationMs <= dayEndMs; startMs += stepMs) {
+    const slot = trySlot(startMs);
+    if (slot) return slot;
+  }
+  // If no forward slot is available on the same day, search backward before the original start.
+  for (let startMs = originalStart.getTime() - stepMs; startMs >= dayStartMs; startMs -= stepMs) {
+    const slot = trySlot(startMs);
+    if (slot) return slot;
   }
   return null;
 }
@@ -95,12 +127,11 @@ export function nextActivityCopySummary(activities, originalSummary) {
 }
 
 export function buildActivityDuplicateBody({ activity, summary, timeOverride = null }) {
-  const isAllDay = Boolean(activity?.start?.date && !activity?.start?.dateTime);
-  const safeTimeOverride = isAllDay && timeOverride?.start?.dateTime ? null : timeOverride;
+  if (isAllDayShape(activity)) return null;
   return {
     summary,
-    start: safeTimeOverride?.start || activity.start,
-    end: safeTimeOverride?.end || activity.end
+    start: timeOverride?.start || activity.start,
+    end: timeOverride?.end || activity.end
   };
 }
 

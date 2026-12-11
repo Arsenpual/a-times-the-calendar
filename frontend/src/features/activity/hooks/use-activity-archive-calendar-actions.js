@@ -29,7 +29,7 @@ export function useActivityArchiveCalendarActions({ archiveState, activityCatego
       showInteractionWarning(error?.message || "เก็บกิจกรรมเข้าคลังไม่สำเร็จ");
     }
   };
-  const restoreArchivedActivity = async (item) => {
+  const restoreArchivedActivity = async (item, { focusTimeline = true, skipReload = false } = {}) => {
     const session = archiveSessionRef.current;
     if (!session?.active) return false;
     if (!item.start || !item.end) {
@@ -42,7 +42,7 @@ export function useActivityArchiveCalendarActions({ archiveState, activityCatego
       return false;
     }
     try {
-      const saved = await onRestoreArchivedActivity?.({ calendarId: null, title: item.title, start, end, categoryId: item.categoryId || null, tags: item.tags || [] });
+      const saved = await onRestoreArchivedActivity?.({ calendarId: null, title: item.title, start, end, categoryId: item.categoryId || null, tags: item.tags || [], skipReload });
       if (!session.active) return false;
       if (!saved) throw new Error("ส่งกิจกรรมไป Timeline ไม่สำเร็จ");
       const restoredId = saved?.id || item.calendarId;
@@ -50,9 +50,11 @@ export function useActivityArchiveCalendarActions({ archiveState, activityCatego
       pendingArchiveDeletesRef.current.add(item.archiveId);
       pendingArchiveWritesRef.current.delete(item.archiveId);
       setActivityArchive((current) => current.filter((archived) => archived.archiveId !== item.archiveId));
-      onFocusArchiveTimeline?.(start);
-      requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector(".week-spine-timeline-surface")?.scrollIntoView({ behavior: "smooth", block: "center" })));
-      return true;
+      if (focusTimeline) {
+        onFocusArchiveTimeline?.(start);
+        requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector(".week-spine-timeline-surface")?.scrollIntoView({ behavior: "smooth", block: "center" })));
+      }
+      return saved;
     } catch (error) { showInteractionWarning(error?.message || "ส่งกิจกรรมไป Timeline ไม่สำเร็จ"); return false; }
   };
   return { archiveActivity, restoreArchivedActivity };

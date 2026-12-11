@@ -397,6 +397,47 @@ assert.equal(dupCreated[0].summary, "Deep Work (copy)");
 assert.equal(new Date(dupCreated[0].start.dateTime).getTime(), new Date("2027-10-05T10:30:00Z").getTime());
 assert.equal(new Date(dupCreated[0].end.dateTime).getTime(), new Date("2027-10-05T12:00:00Z").getTime());
 
+// Duplicate must reject locked activities and all-day activities.
+const lockedDupActions = createActivityCalendarActions({
+  ...common,
+  activities: [dupOriginal],
+  lockedActivities: { "day-orig": true },
+  createActivity: async (_token, body) => ({ id: "should-not-create", ...body }),
+  syncActivityNotification: async () => {},
+  assignActivityCategory: async () => {},
+  setActivityTags: async () => {},
+  loadActivities: async () => {},
+  refreshTagSearchIfActive: () => {}
+});
+await assert.rejects(
+  lockedDupActions.handleDuplicateActivity(dupOriginal),
+  /ถูกล็อก/,
+  "locked activities must not be duplicatable"
+);
+await assert.rejects(
+  dupActions.handleDuplicateActivity({
+    id: "all-day-orig",
+    summary: "Holiday",
+    start: { date: "2027-10-05" },
+    end: { date: "2027-10-06" }
+  }),
+  /ทั้งวัน/,
+  "all-day activities must not be duplicatable"
+);
+
+// Batch duplicate supports summaryOverride and referenceActivities (avoiding stale closure collisions/naming).
+const batchDupCreated = await dupActions.handleDuplicateActivity(
+  dupOriginal,
+  { start: dupOriginal.start, end: dupOriginal.end },
+  {
+    summaryOverride: "Deep Work (copy 2)",
+    referenceActivities: [
+      { ...dupOriginal, start: { dateTime: "2027-10-05T12:00:00Z" }, end: { dateTime: "2027-10-05T13:30:00Z" } }
+    ]
+  }
+);
+assert.equal(batchDupCreated?.summary, "Deep Work (copy 2)", "summaryOverride must be preserved");
+
 // Move-to-day with allowAutoSlotOnConflict auto-picks a conflict-free slot on the destination day and returns the saved activity.
 const autoMoveUpdates = [];
 const autoMoveActions = createActivityCalendarActions({

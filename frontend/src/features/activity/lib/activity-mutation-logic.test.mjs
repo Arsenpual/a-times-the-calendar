@@ -4,7 +4,8 @@ import {
   formatScheduleConstraintError,
   introducesOverlapLimitViolation,
   introducesSameStartTimeViolation,
-  isReminderModeSuggestedError
+  isReminderModeSuggestedError,
+  layoutOverlaps
 } from "../../../shared/lib/timeline-layout.js";
 import * as logic from "./activity-mutation-logic.js";
 
@@ -64,15 +65,54 @@ assert.deepEqual(logic.buildActivityMoveBody({ activity: allDay, dateStr: "2027-
   start: { date: "2027-10-31" },
   end: { date: "2027-11-02" }
 });
-assert.deepEqual(logic.buildActivityDuplicateBody({
+assert.equal(logic.buildActivityDuplicateBody({
   activity: allDay,
   summary: "All day (copy)",
   timeOverride: { start: { dateTime: "2027-10-01T09:00:00Z" }, end: { dateTime: "2027-10-01T10:00:00Z" } }
-}), {
-  summary: "All day (copy)",
-  start: allDay.start,
-  end: allDay.end
-});
+}), null, "all-day activities must not be duplicatable");
+
+// Same-day duplicate slot search: late-night event searches backward on the same day, never jumps to next day.
+const lateEvent = {
+  id: "late",
+  summary: "Late Work",
+  start: { dateTime: "2027-09-02T23:00:00+07:00" },
+  end: { dateTime: "2027-09-03T00:00:00+07:00" }
+};
+const lateSlot = logic.findNextAvailableDuplicateSlot({ activities: [lateEvent], activity: lateEvent });
+assert.ok(lateSlot, "late-night activity should find an earlier slot on the same day");
+assert.equal(
+  new Date(lateSlot.start.dateTime).getDate(),
+  new Date(lateEvent.start.dateTime).getDate(),
+  "duplicate slot must stay on the same day"
+);
+
+// Full-day blocked (3 concurrent 24h events) must return null rather than jumping to next day.
+const fullDayBlockers = [
+  { id: "f1", start: { dateTime: "2027-09-02T00:00:00+07:00" }, end: { dateTime: "2027-09-03T00:00:00+07:00" } },
+  { id: "f2", start: { dateTime: "2027-09-02T00:15:00+07:00" }, end: { dateTime: "2027-09-03T00:00:00+07:00" } },
+  { id: "f3", start: { dateTime: "2027-09-02T00:30:00+07:00" }, end: { dateTime: "2027-09-03T00:00:00+07:00" } }
+];
+const blockedTarget = {
+  id: "f4",
+  start: { dateTime: "2027-09-02T10:00:00+07:00" },
+  end: { dateTime: "2027-09-02T11:00:00+07:00" }
+};
+assert.equal(
+  logic.findNextAvailableDuplicateSlot({ activities: fullDayBlockers, activity: blockedTarget }),
+  null,
+  "full day must return null instead of jumping to another day"
+);
+
+// layoutOverlaps with maxVisibleCols >= 4 keeps a 4th staged duplicate visible in Day View.
+const fourOverlap = [
+  { id: "e1", startMin: 600, endMin: 720 },
+  { id: "e2", startMin: 615, endMin: 720 },
+  { id: "e3", startMin: 630, endMin: 720 },
+  { id: "duplicate-draft:1", startMin: 600, endMin: 720 }
+];
+const expandedLayout = layoutOverlaps(fourOverlap, { maxVisibleCols: 4 });
+assert.equal(Object.values(expandedLayout).every((p) => !p.hidden), true, "all 4 entries must stay visible when maxVisibleCols is 4");
+assert.equal(expandedLayout["duplicate-draft:1"].visibleCols, 4);
 
 const timed = activities[0];
 const movedTimed = logic.buildActivityMoveBody({ activity: timed, dateStr: "2027-09-10" });

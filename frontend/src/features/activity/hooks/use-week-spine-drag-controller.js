@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { activityDate, toDateInputValue } from "../../../shared/lib/date-utils.js";
 
 const DAY_START_MINUTES = 0;
@@ -29,7 +28,6 @@ export function useWeekSpineDragController({
   queueTimeChanges,
   onAddActivity,
   onEditActivity,
-  onDuplicateActivity,
   onMoveActivityToDay,
   showInteractionWarning
 }) {
@@ -53,69 +51,6 @@ export function useWeekSpineDragController({
     const raw = DAY_START_MINUTES + ratio * DAY_END_MINUTES;
     return Math.min(DAY_END_MINUTES - SNAP_MINUTES, Math.max(DAY_START_MINUTES, Math.round(raw / SNAP_MINUTES) * SNAP_MINUTES));
   };
-
-  useEffect(() => {
-    if (!dragged?.isDuplicatePlacement) return undefined;
-    const updatePlacement = (event) => {
-      const track = trackAtPointer(event);
-      const day = dayForTrack(track);
-      if (!track || !day) return;
-      if (dragged.source?.start?.date && !dragged.source?.start?.dateTime) {
-        setDragged((current) => current?.isDuplicatePlacement ? { ...current, day } : current);
-        return;
-      }
-      const pointerMinutes = snapPointerToMinutes(event, track);
-      setDragged((current) => {
-        if (!current?.isDuplicatePlacement) return current;
-        const startMinutes = Math.max(DAY_START_MINUTES, Math.min(DAY_END_MINUTES - current.durationMinutes, pointerMinutes - current.pointerOffsetMinutes));
-        return { ...current, day, startMinutes, endMinutes: startMinutes + current.durationMinutes };
-      });
-    };
-    const placePlacement = (event) => {
-      if (event.button !== 0) return;
-      const track = trackAtPointer(event);
-      const day = dayForTrack(track);
-      if (!track || !day) return;
-      event.preventDefault();
-      event.stopPropagation();
-      const isAllDaySource = Boolean(dragged.source?.start?.date && !dragged.source?.start?.dateTime);
-      if (isAllDaySource) {
-        const sourceStart = activityDate(dragged.source.start);
-        const sourceEnd = activityDate(dragged.source.end);
-        const durationDays = Math.max(1, Math.round((sourceEnd - sourceStart) / 86400000));
-        const startDay = new Date(day);
-        startDay.setHours(0, 0, 0, 0);
-        const endDay = new Date(startDay);
-        endDay.setDate(endDay.getDate() + durationDays);
-        setDragged(null);
-        onDuplicateActivity?.(dragged.source, {
-          start: { date: toDateInputValue(startDay) },
-          end: { date: toDateInputValue(endDay) }
-        }).catch((error) => showInteractionWarning(error?.message || "ทำสำเนากิจกรรมไม่สำเร็จ"));
-        return;
-      }
-      const pointerMinutes = snapPointerToMinutes(event, track);
-      const startMinutes = Math.max(DAY_START_MINUTES, Math.min(DAY_END_MINUTES - dragged.durationMinutes, pointerMinutes - dragged.pointerOffsetMinutes));
-      const start = dateAtMinutes(day, startMinutes);
-      const end = dateAtMinutes(day, startMinutes + dragged.durationMinutes);
-      setDragged(null);
-      onDuplicateActivity?.(dragged.source, {
-        start: { dateTime: start.toISOString() },
-        end: { dateTime: end.toISOString() }
-      }).catch((error) => showInteractionWarning(error?.message || "ทำสำเนากิจกรรมไม่สำเร็จ"));
-    };
-    const cancelPlacement = (event) => {
-      if (event.key === "Escape") setDragged(null);
-    };
-    window.addEventListener("pointermove", updatePlacement);
-    window.addEventListener("pointerdown", placePlacement, true);
-    window.addEventListener("keydown", cancelPlacement);
-    return () => {
-      window.removeEventListener("pointermove", updatePlacement);
-      window.removeEventListener("pointerdown", placePlacement, true);
-      window.removeEventListener("keydown", cancelPlacement);
-    };
-  }, [dragged, onDuplicateActivity, weekDays]);
 
   const beginDraft = (event, day) => {
     if (event.button !== 0 || event.target !== event.currentTarget) return;
@@ -189,29 +124,8 @@ export function useWeekSpineDragController({
     });
   };
 
-  const beginDuplicatePlacement = (activity) => {
-    const start = activityDate(activity?.start);
-    const end = activityDate(activity?.end);
-    if (!start || !end || end <= start) return;
-    const day = new Date(start);
-    day.setHours(0, 0, 0, 0);
-    const durationMinutes = Math.max(SNAP_MINUTES, Math.round((end - start) / 60000));
-    setDragged({
-      type: "move",
-      isDuplicatePlacement: true,
-      pointerId: null,
-      calendarId: null,
-      source: activity,
-      day,
-      startMinutes: minutesSinceDayStart(start, day),
-      endMinutes: minutesSinceDayStart(end, day),
-      durationMinutes,
-      pointerOffsetMinutes: Math.round((durationMinutes / 2) / SNAP_MINUTES) * SNAP_MINUTES
-    });
-  };
-
   const updateExistingDrag = (event) => {
-    if (!dragged || dragged.isDuplicatePlacement || (dragged.pointerId !== null && event.pointerId !== dragged.pointerId)) return;
+    if (!dragged || (dragged.pointerId !== null && event.pointerId !== dragged.pointerId)) return;
     if (dragStartedAt.current && (Math.abs(event.clientX - dragStartedAt.current.x) > 3 || Math.abs(event.clientY - dragStartedAt.current.y) > 3)) {
       shouldSuppressBlockClick.current = true;
     }
@@ -308,7 +222,6 @@ export function useWeekSpineDragController({
     finishDraft,
     beginExistingDrag,
     beginAllDayDrag,
-    beginDuplicatePlacement,
     updateExistingDrag,
     finishExistingDrag
   };

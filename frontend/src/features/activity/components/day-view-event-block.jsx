@@ -41,7 +41,7 @@ export default function DayViewEventBlock({
       setShimmerKey((current) => current + 1);
     }
   };
-  const visibleCols = Math.min(Math.max(placement.columns, 1), 3);
+  const visibleCols = Math.max(placement.visibleCols || Math.min(Math.max(placement.columns, 1), 3), 1);
   const baseColWidth = 100 / visibleCols;
   const colSpan = Math.min(visibleCols - placement.stackIndex, Math.max(1, placement.span || 1));
   const colWidth = baseColWidth * colSpan;

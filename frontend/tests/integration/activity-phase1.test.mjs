@@ -60,7 +60,7 @@ await act(async () => { saveGate.resolve(); await saving; });
 assert.equal(history.pendingTimeChanges.size, 1);
 assert.equal(history.pendingTimeChanges.get('a').start.getHours(), 15);
 saveGate = null; saveResult = false;
-await act(async () => { history.forDay(day2).queueTimeChanges(changes(18)); });
+await act(async () => { history.forDay(day1).queueTimeChanges(changes(18), day2); });
 assert.equal(history.forDay(day1).pendingTimeChanges.has('a'), false);
 assert.equal(history.forDay(day2).pendingTimeChanges.get('a').start.getHours(), 18);
 assert.equal(await history.forDay(day2).savePendingTimeChanges(), false);

@@ -541,7 +541,7 @@ export default function AccountApp({ auth }) {
                     onSelectDay={openDay}
                     onEditActivity={openEditActivity}
                     onSaveTimes={handleSaveTimes}
-                    onRestoreArchivedActivity={async ({ calendarId, title, start, end, categoryId, tags }) => handleSaveActivity({
+                    onRestoreArchivedActivity={async ({ calendarId, title, start, end, categoryId, tags, skipReload = false }) => handleSaveActivity({
                       activityBody: {
                         summary: title,
                         start: { dateTime: start.toISOString() },
@@ -549,7 +549,8 @@ export default function AccountApp({ auth }) {
                       },
                       categoryId,
                       tags,
-                      existingId: calendarId || undefined
+                      existingId: calendarId || undefined,
+                      skipReload
                     })}
                     lockedActivities={lockedActivities}
                     onAssignCategory={handleAssignCategory}
