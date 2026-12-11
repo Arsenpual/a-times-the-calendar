@@ -452,6 +452,11 @@
   box-shadow: 0 0 8px rgb(217 48 37 / 55%);
 }
 
+.activity-day-view-archive-drop-guide.is-staging-slot {
+  background: #d97706;
+  box-shadow: 0 0 8px rgb(217 119 6 / 45%);
+}
+
 .activity-day-view-event.is-archive-drop-preview {
   pointer-events: none;
   border: 2px dashed var(--block-color, #1c1b18);
@@ -482,6 +487,13 @@
   background: color-mix(in srgb, #d93025 10%, #fff5f5);
 }
 
+.activity-day-view-event.is-archive-drop-preview.is-staging-slot {
+  --block-color: #d97706;
+  border: 2px dashed #d97706;
+  outline: none;
+  background: color-mix(in srgb, #f59e0b 12%, #fffbeb);
+}
+
 .activity-day-view-archive-preview-badge {
   flex: 0 0 auto;
   padding: 1px 6px;
@@ -496,6 +508,10 @@
 
 .activity-day-view-event.is-archive-drop-preview.is-conflicting .activity-day-view-archive-preview-badge {
   color: #b91c1c;
+}
+
+.activity-day-view-event.is-archive-drop-preview.is-staging-slot .activity-day-view-archive-preview-badge {
+  color: #b45309;
 }
 
 .activity-day-view-all-day {
@@ -1110,7 +1126,7 @@
     width 260ms cubic-bezier(0.2, 0.9, 0.2, 1);
 }
 
-.activity-day-view-event:hover {
+.activity-day-view-event:not(.has-embedded-map):not(.is-location-editing):hover {
   filter: brightness(0.97);
   box-shadow: 0 3px 10px rgb(15 26 46 / 12%);
 }
@@ -1343,6 +1359,45 @@
   outline-offset: 1px;
 }
 
+.activity-day-view-event.is-staging-overflow {
+  outline: 2px dashed #d97706;
+  outline-offset: 1px;
+  border-color: #d97706;
+  background: color-mix(in srgb, #f59e0b 14%, #fffbeb);
+}
+
+.activity-day-view-event.is-staging-overflow .activity-day-view-event-save:disabled {
+  background: #d97706;
+  color: #ffffff;
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.activity-day-view-staging-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, #d97706 42%, transparent);
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.activity-day-view-event.is-compact .activity-day-view-staging-badge {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  font-size: 9.5px;
+}
+
 .activity-day-view-event.is-conflicting {
   outline: 2px solid #d93025;
   border-color: #d93025;
@@ -1560,6 +1615,614 @@
   text-overflow: ellipsis;
   color: var(--text-secondary, #566174);
   font-size: 11px;
+}
+
+.activity-day-view-event-time-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.activity-day-view-location-icon {
+  flex: 0 0 auto;
+  display: inline-block;
+}
+
+.activity-day-view-event-location-btn {
+  position: relative;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  height: 18px;
+  min-width: 20px;
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, var(--text-secondary, #566174) 28%, transparent);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 86%);
+  color: var(--text-primary, #1f2937);
+  font: 700 10px/1 inherit;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease, background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.activity-day-view-event:hover .activity-day-view-event-location-btn,
+.activity-day-view-event:focus-within .activity-day-view-event-location-btn,
+.activity-day-view-event-location-btn.has-location {
+  opacity: 1;
+}
+
+.activity-day-view-event-location-btn.has-location {
+  border-color: color-mix(in srgb, #e11d48 38%, transparent);
+  color: #be123c;
+}
+
+.activity-day-view-event-location-btn:hover {
+  background: #fff1f2;
+  border-color: #e11d48;
+  color: #be123c;
+}
+
+/* Embedded Interactive GPS / Location Map + Inline Editor inside Day View event cards */
+.activity-day-view-event.is-location-editing {
+  overflow: visible;
+  cursor: default;
+  filter: none !important;
+  box-shadow: 0 10px 26px rgb(15 26 46 / 18%);
+}
+
+.activity-day-view-event.is-location-editing:hover,
+.activity-day-view-event:has(.activity-day-view-event-map-wrap:hover):hover,
+.activity-day-view.is-dark .activity-day-view-event.is-location-editing:hover,
+.activity-day-view.is-dark .activity-day-view-event:has(.activity-day-view-event-map-wrap:hover):hover {
+  filter: none;
+}
+
+.activity-day-view-event.is-location-editing .activity-day-view-event-body {
+  overflow: visible;
+}
+
+.activity-day-view-event-map-wrap {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  align-self: center;
+  width: 100%;
+  max-width: 400px;
+  min-height: 76px;
+  max-height: 240px;
+  margin-top: 4px;
+  border: 1px solid color-mix(in srgb, var(--block-color, #16a34a) 32%, var(--dv-border, #ece9e1));
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--dv-surface, #ffffff);
+  box-shadow: 0 1px 4px rgb(15 26 46 / 10%);
+  cursor: default;
+}
+
+.activity-day-view-event-map-wrap.is-editing {
+  flex: 0 0 auto;
+  max-height: none;
+  box-shadow: 0 6px 18px rgb(15 26 46 / 14%);
+}
+
+.activity-day-view-imap {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 58px;
+  overflow: hidden;
+  background: #e9e6dc;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.activity-day-view-event-map-wrap.is-editing .activity-day-view-imap {
+  flex: 0 0 auto;
+  height: 132px;
+}
+
+.activity-day-view-imap.is-panning {
+  cursor: grabbing;
+}
+
+.activity-day-view-imap.is-dragging-pin {
+  cursor: grabbing;
+}
+
+.activity-day-view-imap-tiles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.activity-day-view-imap-tiles img {
+  position: absolute;
+  width: 256px;
+  height: 256px;
+  max-width: none;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.activity-day-view-imap-pin {
+  position: absolute;
+  z-index: 4;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: translate(-50%, -100%);
+  cursor: grab;
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 32%));
+  transition: transform 90ms ease;
+}
+
+.activity-day-view-imap-pin.is-dragging {
+  cursor: grabbing;
+  transform: translate(-50%, -108%) scale(1.1);
+}
+
+.activity-day-view-imap-pin svg {
+  display: block;
+  pointer-events: none;
+}
+
+.activity-day-view-imap-controls {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.activity-day-view-imap-controls button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgb(28 27 24 / 18%);
+  border-radius: 5px;
+  background: rgb(255 255 255 / 92%);
+  color: #1c1b18;
+  font: 700 13px/1 inherit;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 16%);
+  transition: background-color 110ms ease;
+}
+
+.activity-day-view-imap-controls button:hover:not(:disabled) {
+  background: #ffffff;
+}
+
+.activity-day-view-imap-controls button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.activity-day-view-map-quick-remove {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 7;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid rgb(28 27 24 / 18%);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 92%);
+  color: #57534e;
+  font: 700 13px/1 inherit;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 16%);
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.88);
+  transition: opacity 130ms ease, transform 130ms ease, background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.activity-day-view-event-map-wrap:hover .activity-day-view-map-quick-remove,
+.activity-day-view-map-quick-remove:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: scale(1);
+}
+
+.activity-day-view-map-quick-remove:hover:not(:disabled) {
+  background: #fef2f2;
+  border-color: #ef4444;
+  color: #dc2626;
+}
+
+.activity-day-view-map-quick-remove:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.activity-day-view-imap-attrib {
+  position: absolute;
+  left: 5px;
+  bottom: 4px;
+  z-index: 5;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 78%);
+  color: #57534e;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.25;
+  pointer-events: none;
+}
+
+.activity-day-view-map-inline-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.activity-day-view-map-save-btn {
+  height: 18px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 999px;
+  background: #0f9d58;
+  color: #ffffff;
+  font: 700 10px/1 inherit;
+  cursor: pointer;
+}
+
+.activity-day-view-map-save-btn:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+.activity-day-view-map-cancel-btn {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--dv-border-strong, #dcd8cd);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary, #706c64);
+  font: 700 10px/1 inherit;
+  cursor: pointer;
+}
+
+.activity-day-view-location-inline-editor {
+  padding: 5px 6px;
+  border-top: 1px solid var(--dv-border, #ece9e1);
+  background: var(--dv-surface, #ffffff);
+  color: var(--text-primary, #1c1b18);
+}
+
+.activity-day-view-location-compact-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.activity-day-view-location-compact-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.activity-day-view-location-compact-input {
+  flex: 1 1 0%;
+  min-width: 0;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--dv-border-strong, #dcd8cd);
+  border-radius: 5px;
+  background: var(--dv-bg, #fbfaf7);
+  color: var(--text-primary, #1c1b18);
+  font: inherit;
+  font-size: 11px;
+}
+
+.activity-day-view-location-compact-input:focus {
+  outline: 1.5px solid color-mix(in srgb, #0f9d58 45%, transparent);
+  border-color: #0f9d58;
+}
+
+.activity-day-view-location-search-btn {
+  flex: 0 0 auto;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--dv-border-strong, #dcd8cd);
+  border-radius: 5px;
+  background: var(--dv-surface-subtle, #f5f3ed);
+  color: var(--text-primary, #1c1b18);
+  font: 600 10.5px/1 inherit;
+  cursor: pointer;
+}
+
+.activity-day-view-location-search-btn:hover:not(:disabled) {
+  background: var(--dv-hover, #f1efe8);
+}
+
+.activity-day-view-location-search-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.activity-day-view-location-compact-row .activity-day-view-location-gps-btn {
+  flex: 0 0 auto;
+  height: 24px;
+  padding: 0 6px;
+  gap: 3px;
+  border-radius: 5px;
+  font-size: 10.5px;
+}
+
+.activity-day-view-location-close-btn {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary, #706c64);
+  font: 700 11px/1 inherit;
+  cursor: pointer;
+}
+
+.activity-day-view-location-close-btn:hover {
+  background: var(--dv-hover, #f1efe8);
+  color: var(--text-primary, #1c1b18);
+}
+
+.activity-day-view-location-compact-row .activity-day-view-location-remove-btn {
+  flex: 0 0 auto;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 5px;
+  font-size: 10.5px;
+}
+
+.activity-day-view-location-save-btn {
+  flex: 0 0 auto;
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 5px;
+  background: #0f9d58;
+  color: #ffffff;
+  font: 700 10.5px/1 inherit;
+  cursor: pointer;
+}
+
+.activity-day-view-location-save-btn:hover:not(:disabled) {
+  filter: brightness(0.93);
+}
+
+.activity-day-view-location-save-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.activity-day-view-location-locked-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.activity-day-view-event-map-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  border-top: 1px solid var(--dv-border, #ece9e1);
+  background: rgb(255 255 255 / 94%);
+  font-size: 10px;
+  line-height: 1.25;
+}
+
+.activity-day-view-event-map-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  color: var(--text-primary, #1c1b18);
+  font-weight: 600;
+}
+
+.activity-day-view-event-map-label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-day-view-event-map-label .activity-day-view-location-icon {
+  color: #e11d48;
+}
+
+.activity-day-view-event-map-open {
+  flex: 0 0 auto;
+  color: #1d4ed8;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.activity-day-view-event-map-open:hover {
+  text-decoration: underline;
+}
+
+.activity-day-view-event-location-pill {
+  position: relative;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  min-width: 0;
+  width: fit-content;
+  height: 19px;
+  margin-top: 2px;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, #e11d48 32%, transparent);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 90%);
+  color: #be123c;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.activity-day-view-event-location-pill span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-day-view-event-location-pill:hover {
+  background: #fff1f2;
+  border-color: #e11d48;
+}
+
+.activity-day-view-event.is-compact .activity-day-view-event-location-pill {
+  height: 17px;
+  max-width: 132px;
+  margin-top: 0;
+  margin-left: 4px;
+  padding: 0 5px;
+  font-size: 10px;
+}
+
+/* GPS / Location Popover */
+.activity-day-view-location-popover {
+  width: 326px;
+}
+
+.activity-day-view-location-preview {
+  margin-bottom: 10px;
+  border: 1px solid var(--dv-border, #ece9e1);
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--dv-surface-subtle, #f5f3ed);
+}
+
+.activity-day-view-location-preview iframe {
+  display: block;
+  width: 100%;
+  height: 132px;
+  border: 0;
+}
+
+.activity-day-view-location-preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-top: 1px solid var(--dv-border, #ece9e1);
+  background: var(--dv-surface, #ffffff);
+  font-size: 11px;
+}
+
+.activity-day-view-location-preview-bar span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.activity-day-view-location-preview-bar a {
+  flex: 0 0 auto;
+  color: #1d4ed8;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.activity-day-view-location-preview-bar a:hover {
+  text-decoration: underline;
+}
+
+.activity-day-view-location-gps-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, #e11d48 35%, transparent);
+  border-radius: 7px;
+  background: #fff1f2;
+  color: #be123c;
+  font: 700 11.5px/1 inherit;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.activity-day-view-location-gps-btn:hover:not(:disabled) {
+  background: #ffe4e6;
+  border-color: #e11d48;
+}
+
+.activity-day-view-location-gps-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.activity-day-view-location-vault-note {
+  margin: 0;
+  color: var(--text-secondary, #706c64);
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+
+.activity-day-view-location-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.activity-day-view-location-actions .activity-day-view-sheet-popover-submit {
+  flex: 1 1 auto;
+}
+
+.activity-day-view-location-remove-btn {
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid color-mix(in srgb, #dc2626 35%, transparent);
+  border-radius: 8px;
+  background: transparent;
+  color: #dc2626;
+  font: 700 12px/1 inherit;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.activity-day-view-location-remove-btn:hover:not(:disabled) {
+  background: #fef2f2;
+  border-color: #dc2626;
 }
 
 .activity-day-view-sheet-icon {
@@ -2252,18 +2915,6 @@
 .activity-day-view-sheet-popover-submit:disabled {
   opacity: 0.55;
   cursor: not-allowed;
-}
-
-.activity-day-view-overflow-badge {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  padding: 1px 5px;
-  border-radius: 999px;
-  background: rgb(15 26 46 / 75%);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 700;
 }
 
 /* Left agenda sidebar */
@@ -4261,7 +4912,7 @@
   box-shadow: 0 1px 3px rgb(0 0 0 / 32%);
 }
 
-.activity-day-view.is-dark .activity-day-view-event:hover {
+.activity-day-view.is-dark .activity-day-view-event:not(.has-embedded-map):not(.is-location-editing):hover {
   filter: brightness(1.08);
   box-shadow: 0 4px 14px rgb(0 0 0 / 44%);
 }
@@ -4327,6 +4978,12 @@
   background: color-mix(in srgb, #ef4444 18%, #261818);
 }
 
+.activity-day-view.is-dark .activity-day-view-event.is-archive-drop-preview.is-staging-slot {
+  --block-color: #f59e0b;
+  border-color: #f59e0b;
+  background: color-mix(in srgb, #f59e0b 18%, #241f14);
+}
+
 .activity-day-view.is-dark .activity-day-view-archive-preview-badge {
   background: rgb(27 26 23 / 88%);
   color: var(--text-primary);
@@ -4334,6 +4991,22 @@
 
 .activity-day-view.is-dark .activity-day-view-event.is-archive-drop-preview.is-conflicting .activity-day-view-archive-preview-badge {
   color: #fca5a5;
+}
+
+.activity-day-view.is-dark .activity-day-view-event.is-archive-drop-preview.is-staging-slot .activity-day-view-archive-preview-badge {
+  color: #fcd34d;
+}
+
+.activity-day-view.is-dark .activity-day-view-event.is-staging-overflow {
+  outline-color: #f59e0b;
+  border-color: #f59e0b;
+  background: color-mix(in srgb, #f59e0b 18%, #241f14);
+}
+
+.activity-day-view.is-dark .activity-day-view-staging-badge {
+  border-color: color-mix(in srgb, #f59e0b 48%, transparent);
+  background: color-mix(in srgb, #f59e0b 24%, #1b1a17);
+  color: #fde68a;
 }
 
 .activity-day-view.is-dark .activity-day-view-event-save {
@@ -4360,11 +5033,6 @@
 .activity-day-view.is-dark .activity-day-view-event-link-drop-badge.is-invalid {
   background: #ef4444;
   color: #ffffff;
-}
-
-.activity-day-view.is-dark .activity-day-view-overflow-badge {
-  background: rgb(242 239 233 / 88%);
-  color: #161512;
 }
 
 /* Attachment Link Chips on Event Blocks */
@@ -4576,4 +5244,135 @@
 
 .activity-day-view.is-dark .activity-link-drag-ghost-text small {
   color: var(--text-secondary);
+}
+
+/* GPS / Location Button, Embedded Map & Popover (Dark Mode) */
+.activity-day-view.is-dark .activity-day-view-event-location-btn {
+  border-color: rgb(242 239 233 / 20%);
+  background: rgb(27 26 23 / 84%);
+  color: var(--text-primary);
+}
+
+.activity-day-view.is-dark .activity-day-view-event-location-btn.has-location {
+  border-color: color-mix(in srgb, #fb7185 45%, transparent);
+  color: #fda4af;
+}
+
+.activity-day-view.is-dark .activity-day-view-event-location-btn:hover {
+  background: color-mix(in srgb, #e11d48 22%, #1b1a17);
+  border-color: #fb7185;
+  color: #fda4af;
+}
+
+.activity-day-view.is-dark .activity-day-view-event-map-wrap {
+  border-color: color-mix(in srgb, var(--block-color, #16a34a) 38%, #3d3a33);
+  background: #141311;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 40%);
+}
+
+.activity-day-view.is-dark .activity-day-view-event-map-footer {
+  border-top-color: var(--dv-border);
+  background: rgb(27 26 23 / 94%);
+}
+
+.activity-day-view.is-dark .activity-day-view-event-map-label {
+  color: var(--text-primary);
+}
+
+.activity-day-view.is-dark .activity-day-view-event-map-label .activity-day-view-location-icon {
+  color: #fb7185;
+}
+
+.activity-day-view.is-dark .activity-day-view-event-map-open,
+.activity-day-view.is-dark .activity-day-view-location-preview-bar a {
+  color: #93c5fd;
+}
+
+.activity-day-view.is-dark .activity-day-view-event-location-pill {
+  border-color: color-mix(in srgb, #fb7185 42%, transparent);
+  background: rgb(27 26 23 / 88%);
+  color: #fda4af;
+}
+
+.activity-day-view.is-dark .activity-day-view-event-location-pill:hover {
+  background: color-mix(in srgb, #e11d48 22%, #1b1a17);
+  border-color: #fb7185;
+}
+
+.activity-day-view.is-dark .activity-day-view-location-preview {
+  border-color: var(--dv-border-strong);
+  background: var(--dv-bg);
+}
+
+.activity-day-view.is-dark .activity-day-view-location-preview-bar {
+  border-top-color: var(--dv-border);
+  background: var(--dv-surface-subtle);
+  color: var(--text-primary);
+}
+
+.activity-day-view.is-dark .activity-day-view-location-gps-btn {
+  border-color: color-mix(in srgb, #fb7185 44%, transparent);
+  background: color-mix(in srgb, #e11d48 18%, var(--dv-surface-subtle));
+  color: #fda4af;
+}
+
+.activity-day-view.is-dark .activity-day-view-location-gps-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, #e11d48 28%, var(--dv-surface-subtle));
+  border-color: #fb7185;
+}
+
+.activity-day-view.is-dark .activity-day-view-location-remove-btn {
+  border-color: color-mix(in srgb, #f87171 42%, transparent);
+  color: #fca5a5;
+}
+
+.activity-day-view.is-dark .activity-day-view-location-remove-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, #ef4444 20%, var(--dv-surface-subtle));
+  border-color: #f87171;
+}
+
+.activity-day-view.is-dark .activity-day-view-imap {
+  background: #e9e6dc;
+}
+
+.activity-day-view.is-dark .activity-day-view-imap-controls button {
+  border-color: rgb(28 27 24 / 18%);
+  background: rgb(255 255 255 / 92%);
+  color: #1c1b18;
+}
+
+.activity-day-view.is-dark .activity-day-view-imap-controls button:hover:not(:disabled) {
+  background: #ffffff;
+}
+
+.activity-day-view.is-dark .activity-day-view-imap-attrib {
+  background: rgb(255 255 255 / 78%);
+  color: #57534e;
+}
+
+.activity-day-view.is-dark .activity-day-view-location-inline-editor {
+  border-top-color: var(--dv-border);
+  background: var(--dv-surface-elevated);
+  color: var(--text-primary);
+}
+
+.activity-day-view.is-dark .activity-day-view-location-compact-input {
+  border-color: var(--dv-border-strong);
+  background: var(--dv-bg);
+  color: var(--text-primary);
+}
+
+.activity-day-view.is-dark .activity-day-view-location-close-btn:hover {
+  background: var(--dv-hover);
+  color: var(--text-primary);
+}
+
+.activity-day-view.is-dark .activity-day-view-location-search-btn {
+  border-color: var(--dv-border-strong);
+  background: var(--dv-surface-subtle);
+  color: var(--text-primary);
+}
+
+.activity-day-view.is-dark .activity-day-view-location-search-btn:hover:not(:disabled) {
+  background: var(--dv-hover);
 }

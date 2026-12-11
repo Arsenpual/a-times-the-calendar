@@ -7,6 +7,7 @@
 
 export const SNAP_MINUTES = 15;
 export const MAX_OVERLAP_STACKS = 3;
+export const MAX_STAGING_OVERLAP_STACKS = MAX_OVERLAP_STACKS + 1;
 export const REMINDER_MODE_RECOMMENDATION =
   "หากต้องการตารางเวลาที่มีรายละเอียดซับซ้อนขึ้น แนะนำให้ไปใช้ Reminder Mode เพื่อช่วยแบ่งเบาภาระได้ครับ";
 const TITLE_CLEARANCE_MINUTES = 30;
@@ -171,7 +172,9 @@ export function minutesFromDayStart(date, day) {
  * timeline move preview, and archive drag preview).
  *
  * Invariants:
- *  1. Maximum 3 visible concurrent layers (`MAX_OVERLAP_STACKS = 3`).
+ *  1. Saveable overlap limit is 3 concurrent layers (`MAX_OVERLAP_STACKS = 3`),
+ *     plus 1 extra staging column (`MAX_STAGING_OVERLAP_STACKS = 4`, i.e. 3+1)
+ *     for temporary rearrangement without hiding entries into a "+N" badge.
  *  2. Whenever two entries overlap in time, the longer-duration entry is
  *     always placed strictly to the right (`col(shorter) < col(longer)`).
  *  3. No two time-overlapping visible entries ever intersect horizontally.
@@ -182,7 +185,7 @@ export function minutesFromDayStart(date, day) {
  *
  * @param {Array<{id: string, startMin: number, endMin: number}>} entries
  */
-export function layoutOverlaps(entries, { maxVisibleCols = MAX_OVERLAP_STACKS } = {}) {
+export function layoutOverlaps(entries, { maxVisibleCols = Infinity } = {}) {
   const validEntries = [];
   for (const entry of entries || []) {
     if (!entry || entry.id == null) continue;
@@ -240,7 +243,9 @@ export function layoutOverlaps(entries, { maxVisibleCols = MAX_OVERLAP_STACKS } 
       assigned.set(entry.id, col);
     }
     const totalColumns = columns.length;
-    const effectiveMaxVisible = Math.max(1, Number.isFinite(maxVisibleCols) ? maxVisibleCols : MAX_OVERLAP_STACKS);
+    const effectiveMaxVisible = Number.isFinite(maxVisibleCols)
+      ? Math.max(1, maxVisibleCols)
+      : totalColumns;
     const visibleCols = Math.min(totalColumns, effectiveMaxVisible);
     const longestDuration = Math.max(...cluster.map((entry) => entry.endMin - entry.startMin));
     for (const entry of cluster) {
@@ -278,17 +283,15 @@ export function layoutOverlaps(entries, { maxVisibleCols = MAX_OVERLAP_STACKS } 
       }
       const titleBelow = titleStart + TITLE_CLEARANCE_MINUTES > entry.endMin;
       const titleOffsetMinutes = titleBelow ? null : titleStart - entry.startMin;
-      const hiddenCount = column === effectiveMaxVisible - 1
-        ? cluster.filter((candidate) => assigned.get(candidate.id) >= effectiveMaxVisible).length
-        : 0;
       layout[entry.id] = {
         column,
         columns: totalColumns,
         visibleCols,
         span,
-        stackIndex: Math.min(column, effectiveMaxVisible - 1),
-        hidden: column >= effectiveMaxVisible,
-        hiddenCount,
+        stackIndex: Math.min(column, Math.max(0, visibleCols - 1)),
+        hidden: false,
+        hiddenCount: 0,
+        isStagingColumn: column >= MAX_OVERLAP_STACKS,
         // Shorter blocks sit visually on top. `titleOffsetMinutes` lets the
         // rendered label move out of a covered part of the long card.
         stackZ: Math.round(longestDuration - duration) + 1,

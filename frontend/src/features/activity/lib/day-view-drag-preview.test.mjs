@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { exceedsOverlapLimit, layoutOverlaps } from "../../../shared/lib/timeline-layout.js";
+import {
+  MAX_OVERLAP_STACKS,
+  MAX_STAGING_OVERLAP_STACKS,
+  exceedsOverlapLimit,
+  layoutOverlaps
+} from "../../../shared/lib/timeline-layout.js";
 import {
   clampMinute,
   isPointInRect,
@@ -272,12 +277,21 @@ test("overlap rules: max 3 layers, longer duration always on the right, and zero
     }
   }
 
-  // 2) Adding a 4th overlapping preview (even shorter than existing 3 events) triggers exceedsOverlapLimit
+  // 2) Adding a 4th overlapping preview (3+1 staging rule):
+  //    - Exceeds save limit (MAX_OVERLAP_STACKS = 3) so saving is blocked
+  //    - Stays within staging workspace limit (MAX_STAGING_OVERLAP_STACKS = 4)
+  //    - All 4 entries remain visible (no "+N" hiding), and the 4th column is marked isStagingColumn
   const withFourthShortPreview = [
     ...items,
     { id: "fourthShortPreview", startMin: 590, endMin: 605, start: mkDate(590), end: mkDate(605) }
   ];
-  assert.equal(exceedsOverlapLimit(withFourthShortPreview), true);
+  assert.equal(exceedsOverlapLimit(withFourthShortPreview, MAX_OVERLAP_STACKS), true);
+  assert.equal(exceedsOverlapLimit(withFourthShortPreview, MAX_STAGING_OVERLAP_STACKS), false);
+  const fourColLayout = layoutOverlaps(withFourthShortPreview);
+  assert.equal(Object.values(fourColLayout).every((p) => p.hidden === false && p.hiddenCount === 0), true);
+  assert.equal(fourColLayout.lockedLong.column, 3);
+  assert.equal(fourColLayout.lockedLong.isStagingColumn, true);
+  assert.equal(fourColLayout.fourthShortPreview.isStagingColumn, false);
 });
 
 test("layoutOverlaps invariants: deterministic order, NaN resilience, zero overlap, and longer always right", () => {

@@ -517,6 +517,26 @@ export default function AccountApp({ auth }) {
                     activityTagMap={activityTagMap}
                     activitySheetMap={activitySheetMap}
                     onSetActivitySheets={handleSetActivitySheets}
+                    onSetActivityLocation={async (activity, nextLocation) => {
+                      if (!activity?.id) return false;
+                      const normalizedId = normalizeActivityId(activity.id);
+                      const trimmed = String(nextLocation || "").trim();
+                      const body = {
+                        summary: activity.summary || "",
+                        start: activity.start,
+                        end: activity.end,
+                        location: trimmed
+                      };
+                      if (activity.description) body.description = activity.description;
+                      await handleSaveActivity({
+                        activityBody: body,
+                        categoryId: activityCategoryMap[normalizedId] || null,
+                        tags: activityTagMap[normalizedId] || [],
+                        sheets: activitySheetMap[normalizedId] || [],
+                        existingId: activity.id
+                      });
+                      return true;
+                    }}
                     onSetActivityTags={handleSetActivityTags}
                     onQuickRenameActivity={async (activity, nextTitle) => {
                       const trimmed = String(nextTitle || "").trim();
@@ -528,6 +548,7 @@ export default function AccountApp({ auth }) {
                         end: activity.end
                       };
                       if (activity.description) body.description = activity.description;
+                      if (activity.location) body.location = activity.location;
                       await handleSaveActivity({
                         activityBody: body,
                         categoryId: activityCategoryMap[normalizedId] || null,

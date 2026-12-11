@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { formatTime, isSameDay } from "../../../shared/lib/date-utils.js";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
 import {
+  MAX_OVERLAP_STACKS,
+  MAX_STAGING_OVERLAP_STACKS,
   detectScheduleConstraintViolation,
   exceedsOverlapLimit,
   formatScheduleConstraintError,
@@ -59,6 +61,7 @@ export default function ActivityDayView({
   activityTagMap = {},
   activitySheetMap = {},
   onSetActivitySheets = null,
+  onSetActivityLocation = null,
   isSelectionMode = false,
   selectedActivityIds,
   timelineFullscreen = false,
@@ -127,6 +130,7 @@ export default function ActivityDayView({
   const setArchiveWidth = archivePanelState ? archivePanelState.setWidth : setLocalArchiveWidth;
   const [isResizingArchive, setIsResizingArchive] = useState(false);
   const [sheetPopover, setSheetPopover] = useState(null);
+  const [editingLocationCalendarId, setEditingLocationCalendarId] = useState(null);
   const [localDayViewTheme, setLocalDayViewTheme] = useState(readInitialDayViewTheme);
   const dayViewTheme = controlledTheme ?? localDayViewTheme;
   const isDarkTheme = dayViewTheme === "dark";
@@ -223,7 +227,8 @@ export default function ActivityDayView({
           origEnd: segment.end,
           categoryName: category?.name || null,
           tags,
-          sheets
+          sheets,
+          location: typeof segment.source?.location === "string" ? segment.source.location : ""
         };
       });
 
@@ -407,16 +412,9 @@ export default function ActivityDayView({
         }
       : null;
   const activeTimelinePreview = activeQuickMovePreview || activeTimelineMovePreview || activeArchiveDropPreview;
-  const hasStagedDuplicates = useMemo(
-    () => dayTimedEntries.some((entry) => entry.isStagedDuplicate),
-    [dayTimedEntries]
-  );
-  const maxVisibleOverlapCols = hasStagedDuplicates
-    ? Math.max(3, dayTimedEntries.length)
-    : 3;
   const overlapLayout = useMemo(
-    () => layoutOverlaps(dayTimedEntries, { maxVisibleCols: maxVisibleOverlapCols }),
-    [dayTimedEntries, maxVisibleOverlapCols]
+    () => layoutOverlaps(dayTimedEntries),
+    [dayTimedEntries]
   );
   const previewBaseEntries = useMemo(() => {
     if (!activeTimelinePreview) return dayTimedEntries;
@@ -429,7 +427,7 @@ export default function ActivityDayView({
         normalizeActivityId(entry.calendarId) !== activeTimelinePreview.excludedNormalizedId)
     ));
   }, [dayTimedEntries, activeTimelinePreview]);
-  const isPreviewOverflowConflict = useMemo(() => {
+  const isPreviewBeyondStaging = useMemo(() => {
     if (!activeTimelinePreview) return false;
     return exceedsOverlapLimit([
       ...previewBaseEntries,
@@ -437,11 +435,21 @@ export default function ActivityDayView({
         start: activeTimelinePreview.start,
         end: activeTimelinePreview.end
       }
-    ]);
+    ], MAX_STAGING_OVERLAP_STACKS);
   }, [previewBaseEntries, activeTimelinePreview]);
+  const isPreviewInStagingSlot = useMemo(() => {
+    if (!activeTimelinePreview || isPreviewBeyondStaging) return false;
+    return exceedsOverlapLimit([
+      ...previewBaseEntries,
+      {
+        start: activeTimelinePreview.start,
+        end: activeTimelinePreview.end
+      }
+    ], MAX_OVERLAP_STACKS);
+  }, [previewBaseEntries, activeTimelinePreview, isPreviewBeyondStaging]);
   const previewOverlapLayout = useMemo(() => {
     if (!activeTimelinePreview) return overlapLayout;
-    if (isPreviewOverflowConflict) return layoutOverlaps(previewBaseEntries, { maxVisibleCols: maxVisibleOverlapCols });
+    if (isPreviewBeyondStaging) return layoutOverlaps(previewBaseEntries);
     return layoutOverlaps([
       ...previewBaseEntries,
       {
@@ -452,19 +460,29 @@ export default function ActivityDayView({
         endMin: activeTimelinePreview.endMinute,
         title: activeTimelinePreview.title
       }
-    ], { maxVisibleCols: maxVisibleOverlapCols });
-  }, [previewBaseEntries, overlapLayout, activeTimelinePreview, isPreviewOverflowConflict, maxVisibleOverlapCols]);
+    ]);
+  }, [previewBaseEntries, overlapLayout, activeTimelinePreview, isPreviewBeyondStaging]);
   const maxOverlapCols = useMemo(() => {
     let maxCols = 1;
     for (const layoutMap of [overlapLayout, previewOverlapLayout]) {
       for (const placement of Object.values(layoutMap)) {
-        if (!placement.hidden) {
-          maxCols = Math.max(maxCols, placement.visibleCols || Math.min(placement.columns || 1, 3));
-        }
+        maxCols = Math.max(maxCols, placement.visibleCols || placement.columns || 1);
       }
     }
     return maxCols;
   }, [overlapLayout, previewOverlapLayout]);
+  const overlapOverLimitCalendarIds = useMemo(() => {
+    const ids = new Set();
+    for (const entry of dayTimedEntries) {
+      const concurrent = dayTimedEntries.filter(
+        (other) => other.endMin > entry.startMin && other.startMin < entry.endMin
+      );
+      if (exceedsOverlapLimit(concurrent, MAX_OVERLAP_STACKS)) {
+        ids.add(entry.calendarId);
+      }
+    }
+    return ids;
+  }, [dayTimedEntries]);
   const gridMinWidth = maxOverlapCols > 1 ? `max(100%, ${58 + maxOverlapCols * 220}px)` : "100%";
   dayTimedEntriesRef.current = dayTimedEntries;
   const conflictingCalendarIds = useMemo(() => {
@@ -673,6 +691,7 @@ export default function ActivityDayView({
 
   const handleOpenSheetAttach = (event, entry) => {
     const rect = event?.currentTarget?.getBoundingClientRect?.();
+    setEditingLocationCalendarId(null);
     setSheetPopover((current) => (
       current?.calendarId === entry.calendarId
         ? null
@@ -682,6 +701,13 @@ export default function ActivityDayView({
               ? { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right }
               : { top: 120, bottom: 140, left: 240, right: 260 }
           }
+    ));
+  };
+
+  const handleToggleLocationEditor = (_event, entry) => {
+    setSheetPopover(null);
+    setEditingLocationCalendarId((current) => (
+      current === entry.calendarId ? null : entry.calendarId
     ));
   };
 
@@ -700,14 +726,16 @@ export default function ActivityDayView({
       ((activeTimelinePreview.endMinute - activeTimelinePreview.startMinute) / 60) * hourHeight - 2
     );
     const previewPlacement = previewOverlapLayout[TIMELINE_DROP_PREVIEW_ID] || {
-      column: 0,
-      columns: isPreviewOverflowConflict ? 3 : 1,
+      column: isPreviewBeyondStaging ? MAX_STAGING_OVERLAP_STACKS - 1 : 0,
+      columns: isPreviewBeyondStaging ? MAX_STAGING_OVERLAP_STACKS : 1,
+      visibleCols: isPreviewBeyondStaging ? MAX_STAGING_OVERLAP_STACKS : 1,
       span: 1,
-      stackIndex: isPreviewOverflowConflict ? 2 : 0,
-      hidden: isPreviewOverflowConflict
+      stackIndex: isPreviewBeyondStaging ? MAX_STAGING_OVERLAP_STACKS - 1 : 0,
+      isStagingColumn: isPreviewBeyondStaging
     };
-    const isOverflowConflict = Boolean(isPreviewOverflowConflict || previewPlacement.hidden);
-    const visibleCols = Math.min(Math.max(previewPlacement.columns || 1, 1), 3);
+    const isOverflowConflict = Boolean(isPreviewBeyondStaging);
+    const isStagingSlot = Boolean(!isOverflowConflict && (isPreviewInStagingSlot || previewPlacement.isStagingColumn));
+    const visibleCols = Math.max(previewPlacement.visibleCols || previewPlacement.columns || 1, 1);
     const stackIndex = isOverflowConflict ? visibleCols - 1 : (previewPlacement.stackIndex || 0);
     const colSpan = isOverflowConflict
       ? 1
@@ -720,10 +748,11 @@ export default function ActivityDayView({
       heightPx,
       isCompact: heightPx < 44,
       isOverflowConflict,
+      isStagingSlot,
       colWidth,
       leftPct
     };
-  }, [activeTimelinePreview, hourHeight, previewOverlapLayout, isPreviewOverflowConflict]);
+  }, [activeTimelinePreview, hourHeight, previewOverlapLayout, isPreviewBeyondStaging, isPreviewInStagingSlot]);
 
   const activeTimelinePointer = activeTimelineMovePreview
     ? { x: scheduleDrag.activeDrag?.clientX, y: scheduleDrag.activeDrag?.clientY }
@@ -1113,13 +1142,16 @@ export default function ActivityDayView({
                   const placement = activeLayoutMap[entry.id] || {
                     column: 0,
                     columns: 1,
+                    visibleCols: 1,
                     stackIndex: 0,
-                    hidden: false,
-                    hiddenCount: 0,
+                    isStagingColumn: false,
                     stackZ: 1
                   };
-                  if (placement.hidden) return null;
                   const isDirty = Boolean(entry.isStagedArchive || entry.isStagedDuplicate || scheduleDrag.draftTimes.has(entry.calendarId));
+                  const isInStagingArea = Boolean(
+                    placement.isStagingColumn ||
+                    (isDirty && overlapOverLimitCalendarIds.has(entry.calendarId))
+                  );
                   const isResizeDraggingThis = Boolean(
                     scheduleDrag.activeDrag?.id === entry.calendarId && scheduleDrag.activeDrag?.mode !== "move"
                   );
@@ -1141,6 +1173,7 @@ export default function ActivityDayView({
                       isDragging={isResizeDraggingThis}
                       isDragOrigin={isMoveDraggingThis}
                       dragMode={scheduleDrag.activeDrag?.id === entry.calendarId ? scheduleDrag.activeDrag.mode : null}
+                      isStagingOverflow={isInStagingArea}
                       isConflicting={Boolean(
                         (isResizeDraggingThis && scheduleDrag.activeDrag?.isConflicting) ||
                         (isDirty && conflictingCalendarIds.has(entry.calendarId))
@@ -1153,6 +1186,13 @@ export default function ActivityDayView({
                       onSaveDraft={handleSaveEventDraft}
                       onDiscardDraft={handleDiscardEventDraft}
                       onOpenSheetAttach={onSetActivitySheets ? handleOpenSheetAttach : undefined}
+                      onOpenLocationAttach={onSetActivityLocation ? handleToggleLocationEditor : undefined}
+                      isLocationEditorOpen={editingLocationCalendarId === entry.calendarId}
+                      isDarkTheme={isDarkTheme}
+                      onCloseLocationEditor={() => setEditingLocationCalendarId(null)}
+                      onSaveLocation={onSetActivityLocation ? (targetEntry, nextLocation) => (
+                        onSetActivityLocation(targetEntry.source, nextLocation)
+                      ) : undefined}
                       onRemoveSheet={onSetActivitySheets ? linkDrag.handleRemoveSheetFromEntry : undefined}
                       onStartSheetDragToVault={onSetActivitySheets ? linkDrag.handleEventSheetDragStart : undefined}
                       onEndSheetDragToVault={linkDrag.handleEventSheetDragEnd}
@@ -1221,6 +1261,7 @@ export default function ActivityDayView({
                     heightPx,
                     isCompact,
                     isOverflowConflict,
+                    isStagingSlot,
                     colWidth,
                     leftPct
                   } = timelinePreviewMetrics;
@@ -1236,19 +1277,21 @@ export default function ActivityDayView({
                   const previewBadgeText = isSameStartConflict
                     ? "⚠ ห้ามเริ่มพร้อมกัน"
                     : isOverflowConflict
-                      ? "⚠ ซ้อนเกิน 3 กิจกรรม"
-                      : preview.isQuickMove
-                        ? (quickMove.isPointerPressed ? "ปล่อยเพื่อวาง · บันทึกทันที" : "คลิกวาง · บันทึกทันที")
-                        : "รอบันทึก";
+                      ? "⚠ เกินพื้นที่ 3+1"
+                      : isStagingSlot
+                        ? "⚠ พื้นที่เสริม · บันทึกไม่ได้"
+                        : preview.isQuickMove
+                          ? (quickMove.isPointerPressed ? "ปล่อยเพื่อวาง · บันทึกทันที" : "คลิกวาง · บันทึกทันที")
+                          : "รอบันทึก";
                   return (
                     <>
                       <div
-                        className={`activity-day-view-archive-drop-guide${isPreviewConflicting ? " is-conflicting" : ""}`}
+                        className={`activity-day-view-archive-drop-guide${isPreviewConflicting ? " is-conflicting" : isStagingSlot ? " is-staging-slot" : ""}`}
                         style={{ top: `${topPx}px` }}
                         aria-hidden="true"
                       />
                       <div
-                        className={`activity-day-view-event is-archive-drop-preview${isCompact ? " is-compact" : ""}${isPreviewConflicting ? " is-conflicting" : ""}`}
+                        className={`activity-day-view-event is-archive-drop-preview${isCompact ? " is-compact" : ""}${isPreviewConflicting ? " is-conflicting" : isStagingSlot ? " is-staging-slot" : ""}`}
                         style={{
                           top: `${topPx}px`,
                           height: `${heightPx}px`,
