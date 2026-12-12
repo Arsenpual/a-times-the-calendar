@@ -67,7 +67,7 @@ export function createActivityCalendarActions({
   const persistCreatedActivityMetadata = async (savedActivity, categoryId, tags, sheets) => {
     if (!savedActivity?.id) return;
     try {
-      await syncActivityNotification(savedActivity);
+      await syncActivityNotification(savedActivity, categoryId);
     } catch (error) {
       setError(`บันทึกกิจกรรมสำเร็จ แต่ตั้งการแจ้งเตือนไม่สำเร็จ: ${error.message}`);
     }

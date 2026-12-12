@@ -210,24 +210,218 @@ export function fallbackTileUrl(z, x, y) {
   return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${y}/${wrappedX}`;
 }
 
-/** Resolves a free-text place name into coordinates via OpenStreetMap Nominatim. */
-export async function geocodePlaceName(query) {
-  const text = String(query || "").trim();
-  if (!text) return null;
-  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(text)}`;
-  const res = await fetch(url, {
-    headers: { Accept: "application/json" }
+const ONLINE_OR_GENERIC_LOCATION_PATTERNS = [
+  /^https?:\/\//i,
+  /\b(?:zoom\.us|meet\.google\.com|teams\.microsoft\.com|webex\.com|discord\.gg|line\.me)\b/i,
+  /^(?:zoom|google\s*meet|gmeet|ms\s*teams|microsoft\s*teams|teams|webex|discord|skype|facetime|line(?:\s*(?:call|meeting|vdo))?|slack(?:\s*huddle)?|gather|online|virtual|remote|wfh|work\s*from\s*home|ออนไลน์|ประชุมออนไลน์|โทร|โทรศัพท์|บ้าน|ที่บ้าน|ออฟฟิศ|ที่ทำงาน|home|office)(?:\s*[\d#:\-./()]+)?$/i,
+  /^(?:ห้อง(?:ประชุม|ทำงาน|เรียน|นอน)?|meeting\s*room|conference\s*room|room|ชั้น|floor|fl\.?)\s*[\wก-๙\-./#]*$/i
+];
+
+/**
+ * Returns true for online meeting labels, URLs, or generic indoor rooms that
+ * should not be auto-geocoded against OpenStreetMap Nominatim.
+ */
+export function isLikelyOnlineOrNonGeographicLocation(rawQuery) {
+  const text = String(rawQuery || "").trim().replace(/\s+/g, " ");
+  if (text.length < 2) return true;
+  return ONLINE_OR_GENERIC_LOCATION_PATTERNS.some((pattern) => pattern.test(text));
+}
+
+const GEOCODE_CACHE_LIMIT = 200;
+const NOMINATIM_MIN_INTERVAL_MS = 1100;
+const NOMINATIM_RATE_LIMIT_COOLDOWN_MS = 60_000;
+
+const geocodeCache = new Map();
+const geocodeInFlight = new Map();
+let geocodeQueueTail = Promise.resolve();
+let lastNominatimRequestAt = 0;
+let nominatimBlockedUntil = 0;
+
+function normalizeGeocodeCacheKey(query) {
+  return String(query || "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function setGeocodeCacheEntry(key, value) {
+  if (geocodeCache.has(key)) {
+    geocodeCache.delete(key);
+  } else if (geocodeCache.size >= GEOCODE_CACHE_LIMIT) {
+    const oldestKey = geocodeCache.keys().next().value;
+    if (oldestKey !== undefined) geocodeCache.delete(oldestKey);
+  }
+  geocodeCache.set(key, value);
+}
+
+function waitForDelay(ms, signal) {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error("Aborted"));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener?.("abort", onAbort);
+      resolve();
+    }, ms);
+    function onAbort() {
+      clearTimeout(timer);
+      reject(new Error("Aborted"));
+    }
+    signal?.addEventListener?.("abort", onAbort, { once: true });
   });
-  if (!res.ok) return null;
-  const results = await res.json();
-  const first = Array.isArray(results) ? results[0] : null;
-  if (!first) return null;
-  const lat = Number(first.lat);
-  const lng = Number(first.lon);
-  if (!isValidLatLng(lat, lng)) return null;
-  return {
-    lat,
-    lng,
-    displayName: typeof first.display_name === "string" ? first.display_name.split(",")[0].trim() : text
+}
+
+function enqueueNominatimTask(task, { minIntervalMs = NOMINATIM_MIN_INTERVAL_MS, signal } = {}) {
+  const run = async () => {
+    if (signal?.aborted) throw new Error("Aborted");
+    const waitMs = Math.max(0, lastNominatimRequestAt + minIntervalMs - Date.now());
+    if (waitMs > 0) {
+      await waitForDelay(waitMs, signal);
+    }
+    if (signal?.aborted) throw new Error("Aborted");
+    lastNominatimRequestAt = Date.now();
+    return task();
   };
+
+  const resultPromise = geocodeQueueTail.then(run, run);
+  geocodeQueueTail = resultPromise.catch(() => {});
+  return resultPromise;
+}
+
+export function __resetGeocodeStateForTest() {
+  geocodeCache.clear();
+  geocodeInFlight.clear();
+  geocodeQueueTail = Promise.resolve();
+  lastNominatimRequestAt = 0;
+  nominatimBlockedUntil = 0;
+}
+
+function attachAbortSubscriber(entry, signal) {
+  if (!signal) {
+    entry.subscribers += 1;
+    return entry.promise;
+  }
+  if (signal.aborted) return Promise.reject(new Error("Aborted"));
+
+  entry.subscribers += 1;
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      entry.subscribers -= 1;
+      if (entry.subscribers <= 0) {
+        entry.internalController?.abort();
+      }
+      reject(new Error("Aborted"));
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    entry.promise.then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (err) => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener("abort", onAbort);
+        reject(err);
+      }
+    );
+  });
+}
+
+/**
+ * Resolves a free-text place name into coordinates via OpenStreetMap Nominatim,
+ * with in-memory caching, in-flight deduplication, 1 req/s serial throttling,
+ * abort support, and 429 cooldown protection.
+ */
+export async function geocodePlaceName(query, options = {}) {
+  const text = String(query || "").trim().replace(/\s+/g, " ");
+  if (!text) return null;
+
+  const {
+    background = false,
+    signal,
+    fetchImpl = fetch,
+    minIntervalMs = NOMINATIM_MIN_INTERVAL_MS
+  } = options;
+
+  if (signal?.aborted) {
+    throw new Error("Aborted");
+  }
+
+  if (background && isLikelyOnlineOrNonGeographicLocation(text)) {
+    return null;
+  }
+
+  const cacheKey = normalizeGeocodeCacheKey(text);
+  if (geocodeCache.has(cacheKey)) {
+    return geocodeCache.get(cacheKey);
+  }
+
+  if (Date.now() < nominatimBlockedUntil) {
+    if (background) return null;
+    throw new Error("Nominatim rate limited");
+  }
+
+  const existingEntry = geocodeInFlight.get(cacheKey);
+  if (existingEntry) {
+    return attachAbortSubscriber(existingEntry, signal);
+  }
+
+  const internalController = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const entry = {
+    internalController,
+    subscribers: 0,
+    promise: null
+  };
+
+  entry.promise = enqueueNominatimTask(async () => {
+    if (Date.now() < nominatimBlockedUntil) {
+      if (background) return null;
+      throw new Error("Nominatim rate limited");
+    }
+
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(text)}`;
+    const res = await fetchImpl(url, {
+      headers: { Accept: "application/json" },
+      signal: internalController?.signal
+    });
+
+    if (res.status === 429 || res.status === 503) {
+      nominatimBlockedUntil = Date.now() + NOMINATIM_RATE_LIMIT_COOLDOWN_MS;
+      if (background) return null;
+      throw new Error(`Nominatim HTTP ${res.status}`);
+    }
+
+    if (!res.ok) return null;
+    const results = await res.json();
+    const first = Array.isArray(results) ? results[0] : null;
+    if (!first) {
+      setGeocodeCacheEntry(cacheKey, null);
+      return null;
+    }
+    const lat = Number(first.lat);
+    const lng = Number(first.lon);
+    if (!isValidLatLng(lat, lng)) {
+      setGeocodeCacheEntry(cacheKey, null);
+      return null;
+    }
+    const resolved = {
+      lat,
+      lng,
+      displayName: typeof first.display_name === "string" ? first.display_name.split(",")[0].trim() : text
+    };
+    setGeocodeCacheEntry(cacheKey, resolved);
+    return resolved;
+  }, { minIntervalMs, signal: internalController?.signal }).finally(() => {
+    if (geocodeInFlight.get(cacheKey) === entry) {
+      geocodeInFlight.delete(cacheKey);
+    }
+  });
+
+  geocodeInFlight.set(cacheKey, entry);
+  return attachAbortSubscriber(entry, signal);
 }

@@ -10,7 +10,6 @@ const unitTests = [
   "tests/integration/app-mode-boundaries.test.mjs",
   "tests/integration/cycle-data.test.mjs",
   "tests/integration/fetch-activities-pagination.test.mjs",
-  "tests/integration/event-anchor-session.test.mjs",
   "tests/integration/loading-performance.test.mjs",
   "tests/integration/reminder-phase2.test.mjs",
   "tests/integration/reminder-sync.test.mjs",

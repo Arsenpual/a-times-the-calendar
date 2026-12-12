@@ -203,68 +203,6 @@ html[data-theme="dark"] .reminder-app-container .reminder-card.reminder-card--on
   font-variant-numeric: tabular-nums;
 }
 
-.reminder-once-buffer {
-  background: var(--ro-box-bg);
-  border-radius: 5px;
-  padding: 2px 5px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-}
-
-.reminder-once-buffer.is-idle {
-  opacity: 0.55;
-  transition: opacity 0.15s ease;
-}
-
-.reminder-card--once:hover .reminder-once-buffer.is-idle,
-.reminder-card--once:focus-within .reminder-once-buffer.is-idle {
-  opacity: 0.9;
-}
-
-.reminder-once-buffer-left {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  min-width: 0;
-  color: var(--ro-text-secondary);
-}
-
-.reminder-once-buffer-text {
-  font-size: 8.5px;
-  line-height: 1.2;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.reminder-once-buffer-close {
-  background: none;
-  border: none;
-  padding: 0;
-  color: var(--ro-text-muted);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.15s ease, color 0.15s ease;
-}
-
-.reminder-card--once:hover .reminder-once-buffer-close,
-.reminder-card--once:focus-within .reminder-once-buffer-close {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.reminder-once-buffer-close:hover {
-  color: var(--g-red, #ea4335);
-}
-
 .reminder-once-dhm {
   display: flex;
   gap: 3px;

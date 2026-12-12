@@ -577,6 +577,38 @@
   flex: 0 0 auto;
   flex-wrap: nowrap;
 }
+.reminder-unified-header .reminder-date-picker,
+.reminder-unified-header .timeline-toggle-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--border, #e3e8f0);
+  border-radius: 8px;
+  background: var(--bg, #ffffff);
+  color: var(--text-secondary, #566174);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.reminder-unified-header .reminder-date-picker:hover,
+.reminder-unified-header .timeline-toggle-btn:hover {
+  border-color: var(--today, #2d4fe8);
+  color: var(--today, #2d4fe8);
+  background: var(--bg-muted, #f4f7fb);
+}
+.reminder-unified-header .reminder-date-picker.is-active,
+.reminder-unified-header .timeline-toggle-btn.is-active {
+  border-color: var(--today, #2d4fe8);
+  background: color-mix(in srgb, var(--today, #2d4fe8) 12%, var(--bg, #ffffff));
+  color: var(--today, #2d4fe8);
+}
 .reminder-unified-header .add-reminder-btn {
   display: inline-flex;
   align-items: center;
@@ -657,6 +689,24 @@ html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header
   background: #2a2d28;
   border-color: #3c403a;
   color: #f2f1ed;
+}
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .reminder-date-picker,
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .timeline-toggle-btn {
+  background: #2a2d28;
+  border-color: #3c403a;
+  color: #a6a69e;
+}
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .reminder-date-picker:hover,
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .timeline-toggle-btn:hover {
+  background: #353932;
+  border-color: #f2f1ed;
+  color: #f2f1ed;
+}
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .reminder-date-picker.is-active,
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .timeline-toggle-btn.is-active {
+  background: #f2f1ed;
+  border-color: #f2f1ed;
+  color: #1e201d;
 }
 html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .week-spine-view-step-group button {
   background: #2a2d28;

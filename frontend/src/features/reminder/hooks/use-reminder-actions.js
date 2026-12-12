@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { REMINDER_TYPE, advanceEventAnchorSchedule, computeNextDueAt, initializeEventAnchorSchedule } from "../lib/reminder-due-logic.js";
+import { REMINDER_TYPE, computeNextDueAt } from "../lib/reminder-due-logic.js";
 import { logReminderEvent } from "../lib/reminder-telemetry.js";
 
 /** Runtime commands for a reminder card. UI components only invoke these actions. */
@@ -58,78 +58,9 @@ export function useReminderActions({ updateReminders, onWarning }) {
       const reenabled = { ...reminder, enabled: true, completedAt: null };
       return reminder.type === REMINDER_TYPE.INTERVAL
         ? { ...reenabled, nextDueAt: null }
-        : { ...reenabled, ...initializeEventAnchorSchedule(reenabled, Date.now()) };
+        : { ...reenabled, nextDueAt: computeNextDueAt(reenabled, Date.now()) };
     }));
   }, [onWarning, updateReminders]);
-
-  const dismissEventAnchorBuffer = useCallback((reminderId, phase) => {
-    const now = Date.now();
-    updateReminders((previous) => previous.map((reminder) => {
-      if (reminder.id !== reminderId) return reminder;
-      if (phase === "countdown") {
-        const primaryAt = Number.isFinite(reminder.eventAnchorPrimaryDueAt)
-          ? reminder.eventAnchorPrimaryDueAt
-          : reminder.nextDueAt;
-        if (!Number.isFinite(primaryAt)) return reminder;
-        return {
-          ...reminder,
-          eventAnchorDismissedCountdownAt: primaryAt,
-          ...(reminder.eventAnchorNotificationPhase === "countdown"
-            ? { eventAnchorNotificationPhase: "main", nextDueAt: primaryAt }
-            : {})
-        };
-      }
-      if (phase === "stopwatch") {
-        const primaryAt = Number.isFinite(reminder.eventAnchorStartedAt)
-          ? reminder.eventAnchorStartedAt
-          : (Number.isFinite(reminder.nextDueAt) && reminder.nextDueAt <= now ? reminder.nextDueAt : null);
-        const nextSchedule = reminder.eventAnchorNotificationPhase === "stopwatch"
-          ? advanceEventAnchorSchedule(reminder, now)
-          : {};
-        return {
-          ...reminder,
-          ...(Number.isFinite(primaryAt) ? { eventAnchorDismissedStopwatchAt: primaryAt } : {}),
-          ...nextSchedule
-        };
-      }
-      return reminder;
-    }));
-  }, [updateReminders]);
-
-  const removeEventAnchorBuffer = useCallback((reminderId, phase) => {
-    const now = Date.now();
-    updateReminders((previous) => previous.map((reminder) => {
-      if (reminder.id !== reminderId) return reminder;
-      if (phase === "countdown") {
-        const updated = {
-          ...reminder,
-          eventAnchorCountdownMinutes: null,
-          eventAnchorCountdownTitle: null,
-          eventAnchorDismissedCountdownAt: null
-        };
-        if (updated.enabled && !updated.completedAt) {
-          return { ...updated, ...initializeEventAnchorSchedule(updated, now) };
-        }
-        return updated;
-      }
-      if (phase === "stopwatch") {
-        const updated = {
-          ...reminder,
-          eventAnchorStopwatchMinutes: null,
-          eventAnchorStopwatchTitle: null,
-          eventAnchorDismissedStopwatchAt: null
-        };
-        if (reminder.eventAnchorNotificationPhase === "stopwatch") {
-          return { ...updated, ...advanceEventAnchorSchedule(updated, now) };
-        }
-        if (updated.enabled && !updated.completedAt) {
-          return { ...updated, ...initializeEventAnchorSchedule(updated, now) };
-        }
-        return updated;
-      }
-      return reminder;
-    }));
-  }, [updateReminders]);
 
   const toggleWeeklyDay = useCallback((reminderId, dayValue) => {
     const now = Date.now();
@@ -142,9 +73,9 @@ export function useReminderActions({ updateReminders, onWarning }) {
         ? currentDays.filter((day) => day !== dayValue)
         : [...currentDays, dayValue].sort((a, b) => a - b);
       const updated = { ...reminder, days: nextDays };
-      return { ...updated, ...initializeEventAnchorSchedule(updated, now) };
+      return { ...updated, nextDueAt: computeNextDueAt(updated, now) };
     }));
   }, [updateReminders]);
 
-  return { triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, toggleReminder, dismissEventAnchorBuffer, removeEventAnchorBuffer, toggleWeeklyDay };
+  return { triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, toggleReminder, toggleWeeklyDay };
 }

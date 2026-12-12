@@ -95,6 +95,10 @@ test("Phase 5 / SEC-17: security headers omit X-Powered-By and enforce nosniff, 
     assert.equal(res.headers.get("x-frame-options"), "DENY");
     assert.equal(res.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
     assert.equal(res.headers.get("cross-origin-opener-policy"), "same-origin-allow-popups");
+    assert.equal(
+      res.headers.get("permissions-policy"),
+      "camera=(), microphone=(), geolocation=(self), payment=()"
+    );
     assert.match(res.headers.get("strict-transport-security") || "", /max-age=31536000/);
   });
 });

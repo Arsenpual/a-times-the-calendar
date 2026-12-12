@@ -19,7 +19,8 @@ function splitDigitalElapsed(elapsedMs) {
   const millis = clamped % 1000;
   return {
     hms: `${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)}`,
-    ms: `.${pad3(millis)}`
+    ms: `.${pad3(millis)}`,
+    isTripleHour: hours >= 100
   };
 }
 
@@ -65,7 +66,7 @@ export default function ReminderStopwatchCard({
     ? { label: "active", tone: "next" }
     : { label: "paused", tone: "paused" };
 
-  const { hms, ms } = splitDigitalElapsed(elapsedMs);
+  const { hms, ms, isTripleHour } = splitDigitalElapsed(elapsedMs);
   const handleEditTrigger = () => onStartEdit(sourceReminder);
 
   return (
@@ -100,7 +101,7 @@ export default function ReminderStopwatchCard({
         title="คลิกเพื่อแก้ไข Reminder"
       >
         <div className="reminder-countdown-screen">
-          <div className="reminder-countdown-digits" aria-label={`จับเวลาแล้ว ${hms}${ms}`}>
+          <div className={`reminder-countdown-digits${isTripleHour ? " is-triple-hour" : ""}`} aria-label={`จับเวลาแล้ว ${hms}${ms}`}>
             <span className="reminder-countdown-hms">{hms}</span>
             <span className="reminder-countdown-ms">{ms}</span>
           </div>

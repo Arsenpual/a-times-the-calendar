@@ -284,7 +284,7 @@ export default function AppHeader({
                 className={`btn-icon header-reminder-theme-toggle${reminderDarkMode ? " is-active" : ""}`}
                 onClick={onToggleReminderDarkMode}
                 aria-pressed={reminderDarkMode}
-                title={reminderDarkMode ? "สลับ Reminder Mode เป็นโหมดสว่าง" : "สลับ Reminder Mode เป็นโหมดมืด"}
+                title={reminderDarkMode ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
                 aria-label={reminderDarkMode ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
               >
                 {reminderDarkMode ? "☀️" : "🌙"}

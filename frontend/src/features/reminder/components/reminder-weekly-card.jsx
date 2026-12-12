@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { BookText, Calendar, Hourglass, MoreVertical, Timer, X } from "lucide-react";
+import { BookText, Calendar, MoreVertical } from "lucide-react";
 import { getCozyReminderRoom } from "../lib/reminder-config.js";
 import { getUpcomingDueAt } from "../lib/reminder-upcoming-time.js";
 
@@ -13,30 +13,9 @@ const THAI_WEEKDAY_THIS = [
   "เสาร์นี้"
 ];
 
-function formatBufferDuration(minutes) {
-  if (minutes % 60 === 0) return `${minutes / 60} ชม.`;
-  return `${minutes} นาที`;
-}
-
-function formatBufferClock(totalSeconds) {
-  const safeSeconds = Math.max(0, Math.floor(totalSeconds));
-  const hh = Math.floor(safeSeconds / 3600);
-  const mm = Math.floor((safeSeconds % 3600) / 60);
-  const ss = safeSeconds % 60;
-  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`;
-}
-
 function formatHHMM(timestamp) {
   const date = new Date(timestamp);
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-}
-
-function isSameLocalDay(firstTimestamp, secondTimestamp) {
-  const first = new Date(firstTimestamp);
-  const second = new Date(secondTimestamp);
-  return first.getFullYear() === second.getFullYear() &&
-    first.getMonth() === second.getMonth() &&
-    first.getDate() === second.getDate();
 }
 
 function formatWeeklyDayPrefix(targetMs, nowMs) {
@@ -64,17 +43,16 @@ function formatRelativeDuration(remainingMs) {
   return `อีก ${mins} นาที`;
 }
 
-function getWeeklyStatus(reminder, nowTick, hasRunningBuffer) {
+function getWeeklyStatus(reminder, nowTick) {
   if (reminder.completedAt) return { label: "done", tone: "done" };
   if (!reminder.enabled) return { label: "paused", tone: "paused" };
-  if (hasRunningBuffer) return { label: "active", tone: "active" };
   if (Number.isFinite(reminder.nextDueAt) && reminder.nextDueAt <= nowTick) {
     return { label: "due", tone: "due" };
   }
   return { label: "waiting", tone: "waiting" };
 }
 
-/** Square dual-buffer card layout specifically for Weekly reminders. */
+/** Compact square card layout specifically for Weekly reminders. */
 export default function ReminderWeeklyCard({
   reminder,
   nowTick,
@@ -89,29 +67,13 @@ export default function ReminderWeeklyCard({
   onToggleWeeklyDay,
   onToggleMenu,
   onCloseMenu,
-  onDelete,
-  onDismissEventAnchorBuffer,
-  onRemoveEventAnchorBuffer
+  onDelete
 }) {
-  const sourceReminder = reminder.sourceReminder || reminder;
   const group = reminder.groupId ? groups.find((item) => item.id === reminder.groupId) : null;
   const cozyRoom = getCozyReminderRoom(reminder.cozyRoom);
   const isMenuOpen = cardMenu?.id === reminder.id;
-  const activeEventAnchorSessions = reminder.activeEventAnchorSessions || [];
-  const countdownSession = activeEventAnchorSessions.find((session) => session.eventAnchorPhase === "countdown");
-  const stopwatchSession = activeEventAnchorSessions.find((session) => session.eventAnchorPhase === "stopwatch");
 
-  const countdownMinutes = Number(sourceReminder.eventAnchorCountdownMinutes);
-  const stopwatchMinutes = Number(sourceReminder.eventAnchorStopwatchMinutes);
-  const hasCountdownBuffer = countdownMinutes > 0;
-  const hasStopwatchBuffer = stopwatchMinutes > 0;
-
-  const lastPrimaryAt = Number(sourceReminder.eventAnchorStartedAt);
-  const isCurrentBufferDay = Number.isFinite(lastPrimaryAt) && isSameLocalDay(lastPrimaryAt, nowTick);
-  const countdownCompleted = hasCountdownBuffer && !countdownSession && isCurrentBufferDay && nowTick >= lastPrimaryAt;
-  const stopwatchCompleted = hasStopwatchBuffer && !stopwatchSession && isCurrentBufferDay && nowTick >= lastPrimaryAt + stopwatchMinutes * 60_000;
-
-  const status = getWeeklyStatus(reminder, nowTick, activeEventAnchorSessions.length > 0);
+  const status = getWeeklyStatus(reminder, nowTick);
   const isSnoozed = reminder.snoozedUntil === reminder.nextDueAt &&
     Number.isFinite(reminder.snoozedUntil) &&
     reminder.snoozedUntil > nowTick;
@@ -132,22 +94,7 @@ export default function ReminderWeeklyCard({
     countdownLabel = `${formatWeeklyDayPrefix(upcomingDueAt, nowTick)} · ${formatRelativeDuration(upcomingDueAt - nowTick)}`;
   }
 
-  const beforeBufferTitle = sourceReminder.eventAnchorCountdownTitle?.trim() || "ก่อน";
-  const afterBufferTitle = sourceReminder.eventAnchorStopwatchTitle?.trim() || "หลัง";
-
-  const beforeBufferText = countdownSession
-    ? `${beforeBufferTitle} · ${formatBufferClock(Math.ceil((countdownSession.nextDueAt - nowTick) / 1000))}`
-    : countdownCompleted
-      ? `${beforeBufferTitle} · เสร็จแล้ว`
-      : `${beforeBufferTitle} · ${formatBufferDuration(countdownMinutes)}`;
-
-  const afterBufferText = stopwatchSession
-    ? `${afterBufferTitle} · ${formatBufferClock(Math.floor((nowTick - stopwatchSession.startedAt) / 1000))}`
-    : stopwatchCompleted
-      ? `${afterBufferTitle} · เสร็จแล้ว`
-      : `${afterBufferTitle} · ${formatBufferDuration(stopwatchMinutes)}`;
-
-  const handleEditTrigger = () => onStartEdit(sourceReminder);
+  const handleEditTrigger = () => onStartEdit(reminder);
 
   return (
     <div
@@ -195,58 +142,6 @@ export default function ReminderWeeklyCard({
         {countdownLabel && <span className="reminder-weekly-countdown">{countdownLabel}</span>}
       </div>
 
-      {hasCountdownBuffer && (
-        <div
-          className={`reminder-weekly-buffer${countdownSession ? "" : " is-idle"}`}
-          title={`${beforeBufferTitle} · ก่อน ${formatBufferDuration(countdownMinutes)}`}
-        >
-          <div className="reminder-weekly-buffer-left">
-            <span className={`reminder-weekly-buffer-icon${countdownSession && reminder.enabled ? " is-pulsing" : ""}`}>
-              <Hourglass size={10} aria-hidden="true" />
-            </span>
-            <span className="reminder-weekly-buffer-text">{beforeBufferText}</span>
-          </div>
-          <button
-            type="button"
-            className="reminder-weekly-buffer-close"
-            aria-label={`ลบบัฟเฟอร์ ${beforeBufferTitle}`}
-            title={`ลบบัฟเฟอร์ ${beforeBufferTitle}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              (onRemoveEventAnchorBuffer || onDismissEventAnchorBuffer)?.(sourceReminder.id, "countdown");
-            }}
-          >
-            <X size={10} aria-hidden="true" />
-          </button>
-        </div>
-      )}
-
-      {hasStopwatchBuffer && (
-        <div
-          className={`reminder-weekly-buffer${stopwatchSession ? "" : " is-idle"}`}
-          title={`${afterBufferTitle} · หลัง ${formatBufferDuration(stopwatchMinutes)}`}
-        >
-          <div className="reminder-weekly-buffer-left">
-            <span className={`reminder-weekly-buffer-icon${stopwatchSession && reminder.enabled ? " is-pulsing" : ""}`}>
-              <Timer size={10} aria-hidden="true" />
-            </span>
-            <span className="reminder-weekly-buffer-text">{afterBufferText}</span>
-          </div>
-          <button
-            type="button"
-            className="reminder-weekly-buffer-close"
-            aria-label={`ลบบัฟเฟอร์ ${afterBufferTitle}`}
-            title={`ลบบัฟเฟอร์ ${afterBufferTitle}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              (onRemoveEventAnchorBuffer || onDismissEventAnchorBuffer)?.(sourceReminder.id, "stopwatch");
-            }}
-          >
-            <X size={10} aria-hidden="true" />
-          </button>
-        </div>
-      )}
-
       {cozyRoom && (
         <div className="reminder-weekly-cozy" title={`แจ้งเตือนบนสมุดบันทึกใน${cozyRoom.label}`}>
           <BookText size={10} aria-hidden="true" />
@@ -265,7 +160,7 @@ export default function ReminderWeeklyCard({
               aria-pressed={isSelected}
               onClick={(event) => {
                 event.stopPropagation();
-                onToggleWeeklyDay?.(sourceReminder.id, day.value);
+                onToggleWeeklyDay?.(reminder.id, day.value);
               }}
             >
               {t(day.labelKey)}

@@ -25,7 +25,7 @@ export const TYPE_FILTER_OPTIONS = [
 ];
 
 // Event-anchored remains available only for existing records so old data can
-// still be read and edited. New reminders use notification buffers instead.
+// still be read and edited.
 export const LEGACY_EVENT_ANCHORED_OPTION = { type: REMINDER_TYPE.EVENT_ANCHORED, labelKey: "reminder.type.event-anchored" };
 export const REMINDER_DISPLAY_TYPE_OPTIONS = [...TYPE_FILTER_OPTIONS, LEGACY_EVENT_ANCHORED_OPTION];
 export const REMINDER_COMPOSER_TYPE_OPTIONS = TYPE_FILTER_OPTIONS;

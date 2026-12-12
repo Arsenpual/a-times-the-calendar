@@ -1,15 +1,30 @@
 import { SNOOZE_OPTIONS_MINUTES } from "../lib/reminder-config.js";
+import { formatReminderNotificationText } from "../lib/reminder-notification-format.js";
 import { PopupLayerItem } from "../../../shared/ui/popup-layer.jsx";
-export default function ReminderAlerts({ t, cardMenu, snoozeMenuForId, closeAllMenus, dueReminders, toggleSnoozeMenu, scheduleNext, closeSnoozeMenu, markCompleted }) {
-return (<>
+
+export default function ReminderAlerts({
+  t,
+  groups = [],
+  cardMenu,
+  snoozeMenuForId,
+  closeAllMenus,
+  dueReminders = [],
+  intervalNotifications = [],
+  onDismissIntervalNotification,
+  toggleSnoozeMenu,
+  scheduleNext,
+  closeSnoozeMenu,
+  markCompleted
+}) {
+  return (<>
       {(cardMenu || snoozeMenuForId) && (
         <div className="dropdown-backdrop" onClick={closeAllMenus} />
       )}
 
-      {/* Alert Banner */}
+      {/* Alert Banner (actionable due reminders) */}
       {dueReminders.length > 0 && (
         <PopupLayerItem id="due-reminders" region="top-left" priority={85} className="reminder-popup-surface"><div className="due-alert-banner" role="alert">
-          <span>🔔 {t("reminder.due", { titles: dueReminders.map((r) => r.title).join(", ") })}</span>
+          <span className="due-alert-standard-text">🔔 {dueReminders.map((r) => formatReminderNotificationText(r, groups)).join(", ")}</span>
           <div className="due-alert-actions">
             {dueReminders.map((r) => (
               <span key={r.id} className="due-alert-item-actions">
@@ -47,6 +62,30 @@ return (<>
         </div></PopupLayerItem>
       )}
 
-
-</>);
+      {/* Standard interval reminder notifications (consistent across AI Studio, localhost, and public app) */}
+      {intervalNotifications.map((notification) => (
+        <PopupLayerItem
+          key={notification.id}
+          id={notification.id}
+          region="top-left"
+          priority={84}
+          className="reminder-popup-surface"
+        >
+          <div className="due-alert-banner due-alert-banner--standard" role="alert">
+            <span className="due-alert-standard-text">🔔 {notification.text}</span>
+            {onDismissIntervalNotification && (
+              <div className="due-alert-actions">
+                <button
+                  type="button"
+                  className="btn-snooze"
+                  onClick={() => onDismissIntervalNotification(notification.id)}
+                >
+                  รับทราบ
+                </button>
+              </div>
+            )}
+          </div>
+        </PopupLayerItem>
+      ))}
+  </>);
 }

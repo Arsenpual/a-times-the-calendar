@@ -28,7 +28,6 @@ export const PRODUCT_KNOWLEDGE_FOLLOW_UPS = {
   ],
   "reminder mode คืออะไร?": [
     "Reminder มีประเภทอะไรบ้าง?",
-    "Buffer ของ Reminder ทำงานอย่างไร?",
     "โควต้าการแจ้งเตือนทำงานอย่างไร?"
   ],
   "การซิงก์ข้อมูลและ google calendar ทำงานอย่างไร?": [
@@ -49,7 +48,6 @@ export const PRODUCT_KNOWLEDGE_FOLLOW_UPS = {
   ],
   "ฟีเจอร์ reminder และการแจ้งเตือนมีอะไรบ้าง?": [
     "Reminder มีประเภทอะไรบ้าง?",
-    "Buffer ของ Reminder ทำงานอย่างไร?",
     "Telegram แจ้งเตือนแยกตามอุปกรณ์อย่างไร?"
   ],
   "ฟีเจอร์การเชื่อมต่อและการตั้งค่ามีอะไรบ้าง?": [

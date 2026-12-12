@@ -1552,19 +1552,19 @@ test("Cozy Desk Mina chat reuses MR.Zettascale keyword detection without calling
     assert.equal(geminiCalls, 0);
     assert.equal(globalClaimCalls, 0);
 
-    // 2. General keyword match ("buffer ของ reminder") also bypasses Gemini on localhost
-    const bufferRes = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/chat`, {
+    // 2. General keyword match ("reminder มีประเภท") also bypasses Gemini on localhost
+    const reminderTypesRes = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-test-user": "alice" },
       body: JSON.stringify({
-        messages: [{ role: "user", content: "buffer ของ reminder ทำงานยังไง" }],
+        messages: [{ role: "user", content: "reminder มีประเภทอะไรบ้าง" }],
         mode: "qa",
       }),
     });
-    assert.equal(bufferRes.status, 200);
-    const bufferSse = await bufferRes.text();
-    assert.match(bufferSse, /"type":"meta","source":"knowledge"/);
-    assert.match(bufferSse, /Countdown/);
+    assert.equal(reminderTypesRes.status, 200);
+    const reminderTypesSse = await reminderTypesRes.text();
+    assert.match(reminderTypesSse, /"type":"meta","source":"knowledge"/);
+    assert.match(reminderTypesSse, /Countdown/);
     assert.equal(geminiCalls, 0);
 
     // 3. Sleep-log question containing "ข้อมูล" must NOT be hijacked by broad FAQ keyword

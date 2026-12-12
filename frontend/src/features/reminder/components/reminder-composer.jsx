@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { REMINDER_TYPE, supportsEventAnchorSession } from "../lib/reminder-due-logic.js";
+import { REMINDER_TYPE } from "../lib/reminder-due-logic.js";
 import { COZY_REMINDER_ROOMS } from "../lib/reminder-config.js";
 import { useLanguage } from "../../../shared/i18n/i18n.jsx";
 
@@ -76,14 +76,12 @@ export default function ReminderComposer({
   const [pickingType, setPickingType] = useState(false);
   const [quotaExpanded, setQuotaExpanded] = useState(false);
   const [cozyBoxOpen, setCozyBoxOpen] = useState(false);
-  const [colorBoxOpen, setColorBoxOpen] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setPickingType(!editingId && !draft.title.trim());
     setQuotaExpanded(false);
     setCozyBoxOpen(Boolean(draft.cozyRoom));
-    setColorBoxOpen(false);
   }, [open, editingId]);
 
   if (!open) return null;
@@ -97,7 +95,7 @@ export default function ReminderComposer({
   const isFullQuota = totalQuota === quota.limit;
   const isNearQuota = !isOverQuota && !isFullQuota && totalQuota >= quota.limit * 0.9;
   const countdownNum = Number(draft.countdownMinutes);
-  const countdownInvalid = draft.type === REMINDER_TYPE.COUNTDOWN && !(countdownNum >= 1 && countdownNum <= 1440);
+  const countdownInvalid = draft.type === REMINDER_TYPE.COUNTDOWN && !(countdownNum >= 1 && countdownNum <= 59999);
   const canSave = !pickingType && Boolean(draft.title.trim()) && !countdownInvalid;
   const summaryText = preview.fields.map((f) => `${f.label}: ${f.value}`).join(" · ");
   const times = draft.times || [draft.time];
@@ -105,7 +103,6 @@ export default function ReminderComposer({
   const pickPreset = (preset) => {
     update(preset.patch);
     setCozyBoxOpen(false);
-    setColorBoxOpen(false);
     setPickingType(false);
   };
 
@@ -389,13 +386,13 @@ export default function ReminderComposer({
                       className={`arc__in arc__in--num${countdownInvalid ? " arc__in--bad" : ""}`}
                       type="number"
                       min="1"
-                      max="1440"
+                      max="59999"
                       value={draft.countdownMinutes}
                       onChange={(event) => update({ countdownMinutes: event.target.value })}
                       aria-label={t("reminder.durationMinutes")}
                     />
                     <span>นาที</span>
-                    {countdownInvalid && <span className="arc__err">ต้องอยู่ระหว่าง 1–1,440 นาที</span>}
+                    {countdownInvalid && <span className="arc__err">ต้องอยู่ระหว่าง 1–59,999 นาที (สูงสุด 999 ชม.)</span>}
                   </div>
                 )}
 
@@ -408,28 +405,11 @@ export default function ReminderComposer({
                 {summaryText && <div className="arc__result" aria-live="polite">→ {summaryText}</div>}
               </div>
 
-              {(draft.type === REMINDER_TYPE.WEEKLY || supportsEventAnchorSession(draft.type)) && (
+              {draft.type === REMINDER_TYPE.WEEKLY && !cozyBoxOpen && !draft.cozyRoom && (
                 <div className="arc__addrow">
-                  {draft.type === REMINDER_TYPE.WEEKLY && !cozyBoxOpen && !draft.cozyRoom && (
-                    <button type="button" className="arc__addchip" onClick={() => setCozyBoxOpen(true)}>
-                      + ผูกสมุดบันทึก Cozy Desk
-                    </button>
-                  )}
-                  {supportsEventAnchorSession(draft.type) && !draft.eventAnchorCountdownEnabled && (
-                    <button type="button" className="arc__addchip" onClick={() => update({ eventAnchorCountdownEnabled: true })}>
-                      + {t("reminder.eventAnchorCountdown")}
-                    </button>
-                  )}
-                  {supportsEventAnchorSession(draft.type) && !draft.eventAnchorStopwatchEnabled && (
-                    <button type="button" className="arc__addchip" onClick={() => update({ eventAnchorStopwatchEnabled: true })}>
-                      + {t("reminder.eventAnchorStopwatch")}
-                    </button>
-                  )}
-                  {supportsEventAnchorSession(draft.type) && !colorBoxOpen && (
-                    <button type="button" className="arc__addchip" onClick={() => setColorBoxOpen(true)}>
-                      + {t("reminder.timelineColor")}
-                    </button>
-                  )}
+                  <button type="button" className="arc__addchip" onClick={() => setCozyBoxOpen(true)}>
+                    + ผูกสมุดบันทึก Cozy Desk
+                  </button>
                 </div>
               )}
 
@@ -451,80 +431,12 @@ export default function ReminderComposer({
                 </div>
               )}
 
-              {supportsEventAnchorSession(draft.type) && draft.eventAnchorCountdownEnabled && (
-                <div className="arc__sub-box">
-                  <div className="arc__sub-head">
-                    <span>{t("reminder.eventAnchorCountdown")}</span>
-                    <button type="button" onClick={() => update({ eventAnchorCountdownEnabled: false })} aria-label="ปิด Countdown">✕</button>
-                  </div>
-                  <div className="arc__line">
-                    <input
-                      className="arc__in"
-                      style={{ flex: 1 }}
-                      placeholder="ชื่อ Countdown (ไม่บังคับ)"
-                      value={draft.eventAnchorCountdownTitle}
-                      onChange={(event) => update({ eventAnchorCountdownTitle: event.target.value })}
-                    />
-                    <input
-                      className="arc__in arc__in--num"
-                      type="number"
-                      min="1"
-                      max={draft.eventAnchorCountdownUnit === "hours" ? 24 : 1440}
-                      value={draft.eventAnchorCountdownAmount}
-                      onChange={(event) => update({ eventAnchorCountdownAmount: event.target.value })}
-                    />
-                    <select
-                      className="arc__in"
-                      value={draft.eventAnchorCountdownUnit}
-                      onChange={(event) => update({ eventAnchorCountdownUnit: event.target.value })}
-                    >
-                      <option value="minutes">{t("reminder.minutes")}</option>
-                      <option value="hours">{t("reminder.hours")}</option>
-                    </select>
-                  </div>
-                </div>
-              )}
-
-              {supportsEventAnchorSession(draft.type) && draft.eventAnchorStopwatchEnabled && (
-                <div className="arc__sub-box">
-                  <div className="arc__sub-head">
-                    <span>{t("reminder.eventAnchorStopwatch")}</span>
-                    <button type="button" onClick={() => update({ eventAnchorStopwatchEnabled: false })} aria-label="ปิด Stopwatch">✕</button>
-                  </div>
-                  <div className="arc__line">
-                    <input
-                      className="arc__in"
-                      style={{ flex: 1 }}
-                      placeholder="ชื่อ Stopwatch (ไม่บังคับ)"
-                      value={draft.eventAnchorStopwatchTitle}
-                      onChange={(event) => update({ eventAnchorStopwatchTitle: event.target.value })}
-                    />
-                    <input
-                      className="arc__in arc__in--num"
-                      type="number"
-                      min="1"
-                      max={draft.eventAnchorStopwatchUnit === "hours" ? 24 : 1440}
-                      value={draft.eventAnchorStopwatchAmount}
-                      onChange={(event) => update({ eventAnchorStopwatchAmount: event.target.value })}
-                    />
-                    <select
-                      className="arc__in"
-                      value={draft.eventAnchorStopwatchUnit}
-                      onChange={(event) => update({ eventAnchorStopwatchUnit: event.target.value })}
-                    >
-                      <option value="minutes">{t("reminder.minutes")}</option>
-                      <option value="hours">{t("reminder.hours")}</option>
-                    </select>
-                  </div>
-                </div>
-              )}
-
-              {(colorBoxOpen || draft.type === REMINDER_TYPE.COUNTDOWN || draft.type === REMINDER_TYPE.STOPWATCH) && (
+              {(draft.type === REMINDER_TYPE.COUNTDOWN || draft.type === REMINDER_TYPE.STOPWATCH) && (
                 <ColorSubBox
                   draft={draft}
                   setDraft={setDraft}
                   options={lineColorOptions}
-                  onClose={draft.type !== REMINDER_TYPE.COUNTDOWN && draft.type !== REMINDER_TYPE.STOPWATCH ? () => setColorBoxOpen(false) : null}
+                  onClose={null}
                 />
               )}
             </>

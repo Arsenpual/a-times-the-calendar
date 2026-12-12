@@ -1,7 +1,6 @@
 import { applyReminderTypeFields, buildReminderBase } from "../lib/reminder-composer-payload.js";
-import { REMINDER_TYPE, initializeEventAnchorSchedule } from "../lib/reminder-due-logic.js";
+import { REMINDER_TYPE, computeNextDueAt } from "../lib/reminder-due-logic.js";
 import { logReminderEvent } from "../lib/reminder-telemetry.js";
-import { findEventBufferOverlap } from "../lib/event-buffer-overlap.js";
 
 function toLocalDateInputValue(ms) {
   const d = new Date(ms);
@@ -51,19 +50,10 @@ export function useReminderComposerActions({
 
     applyReminderTypeFields(newReminder, { draft, editingId, existingReminder, defaultLineColor: DEFAULT_LINE_COLOR });
 
-    const bufferOverlap = findEventBufferOverlap(newReminder, reminders);
-    if (bufferOverlap) {
-      const target = bufferOverlap.sameReminder ? "เวลาอื่นของ Reminder เดียวกัน" : `Reminder “${bufferOverlap.conflict.title}”`;
-      alert(`ช่วงเวลา Countdown / Stopwatch ทับซ้อนกับ ${target}\nกรุณาลดระยะ buffer หรือปรับเวลา Reminder ก่อนบันทึก`);
-      return;
-    }
-
     const scheduleNow = Date.now();
-    if (newReminder.type === REMINDER_TYPE.INTERVAL) {
-      newReminder.nextDueAt = null;
-    } else {
-      Object.assign(newReminder, initializeEventAnchorSchedule(newReminder, scheduleNow));
-    }
+    newReminder.nextDueAt = newReminder.type === REMINDER_TYPE.INTERVAL
+      ? null
+      : computeNextDueAt(newReminder, scheduleNow);
 
     if (
       editingId &&
@@ -89,7 +79,7 @@ export function useReminderComposerActions({
   };
 
   const deleteReminder = (reminderId) => {
-    updateReminders((prev) => prev.filter((r) => r.id !== reminderId && r.sourceReminderId !== reminderId));
+    updateReminders((prev) => prev.filter((r) => r.id !== reminderId));
     if (editingId === reminderId) {
       setEditingId(null);
       setDraft(createBlankDraft());
@@ -128,14 +118,6 @@ export function useReminderComposerActions({
       eventName: reminder.eventName || "",
       afterAmount: String(reminder.afterAmount || 2),
       afterUnit: reminder.afterUnit || "hours",
-      eventAnchorCountdownEnabled: Number.isFinite(reminder.eventAnchorCountdownMinutes ?? reminder.notificationBufferBeforeMinutes),
-      eventAnchorCountdownAmount: String(reminder.eventAnchorCountdownMinutes ?? reminder.notificationBufferBeforeMinutes ?? 10),
-      eventAnchorCountdownUnit: "minutes",
-      eventAnchorCountdownTitle: reminder.eventAnchorCountdownTitle || "",
-      eventAnchorStopwatchEnabled: Number.isFinite(reminder.eventAnchorStopwatchMinutes ?? reminder.notificationBufferAfterMinutes),
-      eventAnchorStopwatchAmount: String(reminder.eventAnchorStopwatchMinutes ?? reminder.notificationBufferAfterMinutes ?? 10),
-      eventAnchorStopwatchUnit: "minutes",
-      eventAnchorStopwatchTitle: reminder.eventAnchorStopwatchTitle || "",
       routineSteps: (reminder.steps || []).join(", "),
       lineColor: reminder.lineColor || DEFAULT_LINE_COLOR,
       groupId: reminder.groupId ?? null,

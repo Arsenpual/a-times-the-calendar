@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useLanguage } from "../../../shared/i18n/i18n.jsx";
 const GROUP_COLOR_PALETTE = ["#4285f4", "#34a853", "#ea4335", "#f9ab00", "#a142f4", "#00bcd4", "#e91e63", "#8d6e63"];
-export default function ReminderSidebar({ reminders, groups, groupsError, addGroup, handleDeleteGroup, activeTypeFilter, setActiveTypeFilter, activeGroupFilter, setActiveGroupFilter, toggleGroupFilter, toggleTypeFilter, typeFilterOptions, reminderDateFilter, setReminderDateFilter, selectedDateKey, selectDate, todayReminderCount }) {
+export default function ReminderSidebar({ reminders, groups, groupsError, addGroup, handleDeleteGroup, activeTypeFilter, setActiveTypeFilter, activeGroupFilter, setActiveGroupFilter, toggleGroupFilter, toggleTypeFilter, typeFilterOptions, reminderDateFilter, setReminderDateFilter, todayReminderCount }) {
 const { t } = useLanguage();
   const [isAddingGroup, setIsAddingGroup] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
@@ -41,22 +41,6 @@ return (
               <span>{t("reminder.today")}</span>
               <span className="nav-item-count" aria-hidden="true">{todayReminderCount}</span>
             </button>
-            <label className="nav-item reminder-date-picker">
-              <span>📅 {selectedDateKey}</span>
-              <input
-                type="date"
-                aria-label="เลือกวันที่ / Select date"
-                value={selectedDateKey}
-                onChange={(event) => selectDate(event.target.value)}
-                onClick={(event) => {
-                  try {
-                    event.currentTarget.showPicker?.();
-                  } catch {
-                    // Cross-origin iframes block programmatic showPicker(); native calendar indicator still opens on click.
-                  }
-                }}
-              />
-            </label>
           </div>
 
           <div>

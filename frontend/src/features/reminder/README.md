@@ -18,18 +18,6 @@ Phase 2 แยก state, actions และ JSX จาก reminder-mode.jsx ค�
 - styles/reminder-mode.css: CSS manifest ซึ่ง import foundation, topbar/Telegram, sidebar, timeline, list/cards และ composer/responsive ตามลำดับเดิม
 - styles/reminder-material.css: Material foundation ที่ component import ก่อน reminder-mode.css ตามเดิม
 
-## Event-anchored session
-
-Event-anchored ไม่ใช่ตัวเลือกสำหรับสร้าง Reminder ใหม่แล้ว แต่เป็น session เสริมสำหรับ Reminder ที่มีเวลาตายตัว: `weekly` และ `once-at`.
-
-- ก่อนเวลาหลัก: สร้าง Countdown ชั่วคราว; หลังเวลาหลัก: สร้าง Stopwatch ชั่วคราว
-- แต่ละช่วงตั้งนาทีหรือชั่วโมงได้ (1–1,440 นาที); ปิดทั้งคู่คือไม่มี session เสริม
-- ตั้งชื่อ Countdown และ Stopwatch ชั่วคราวแยกจากชื่อ Reminder หลักได้; เก็บ config ใน document หลัก ไม่สร้าง reminder ลูก
-- Firebase Function เก็บ `eventAnchorStartedAt` เมื่อ Reminder หลักถึงเวลา; browser ใช้ค่านั้นสร้าง Stopwatch ที่มองเห็นได้จนหมด buffer
-- Event-anchored เดิมยังอ่าน/แก้ไขได้เพื่อไม่ให้ข้อมูลเก่าหาย แต่ไม่มีในตัวเลือกตอนสร้างใหม่
-
-`interval`, `routine`, `countdown` และ `stopwatch` ยังไม่รองรับ session: ไม่มี due event หลักที่เหมาะกับ lifecycle นี้
-
 ## ขอบเขตความรับผิดชอบ
 Components ส่ง action กลับไปยัง hooks โดยไม่เขียนฐานข้อมูลเอง การคำนวณ due หลักยังอยู่ใน reminder-due-logic.js และระบบเดิม ส่วน formatter ใช้แสดงผลเท่านั้น
 ปุ่มปิด Telegram เรียก dismissTelegramStatus จาก hook เพื่อปิดข้อความและหยุดตรวจลิงก์ตามพฤติกรรมเดิม

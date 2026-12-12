@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { Hourglass, MoreVertical, Timer, X } from "lucide-react";
+import { MoreVertical } from "lucide-react";
 
 const THAI_MONTHS_SHORT = [
   "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
@@ -9,19 +9,6 @@ const THAI_MONTHS_SHORT = [
 const THAI_WEEKDAYS = [
   "อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"
 ];
-
-function formatBufferDuration(minutes) {
-  if (minutes % 60 === 0) return `${minutes / 60} ชม.`;
-  return `${minutes} นาที`;
-}
-
-function formatBufferClock(totalSeconds) {
-  const safeSeconds = Math.max(0, Math.floor(totalSeconds));
-  const hh = Math.floor(safeSeconds / 3600);
-  const mm = Math.floor((safeSeconds % 3600) / 60);
-  const ss = safeSeconds % 60;
-  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`;
-}
 
 function formatHHMM(timestamp) {
   const date = new Date(timestamp);
@@ -40,10 +27,9 @@ function splitRemainingDHM(remainingMs) {
   };
 }
 
-function getOnceStatus(reminder, targetMs, nowTick, hasRunningBuffer) {
+function getOnceStatus(reminder, targetMs, nowTick) {
   if (reminder.completedAt) return { label: "completed", tone: "completed" };
   if (!reminder.enabled) return { label: "paused", tone: "paused" };
-  if (hasRunningBuffer) return { label: "active", tone: "active" };
   if (Number.isFinite(targetMs) && targetMs <= nowTick) return { label: "due", tone: "due" };
   return { label: "waiting", tone: "waiting" };
 }
@@ -61,22 +47,11 @@ export default function ReminderOnceCard({
   onToggleMenu,
   onCloseMenu,
   onMarkCompleted,
-  onDelete,
-  onDismissEventAnchorBuffer,
-  onRemoveEventAnchorBuffer
+  onDelete
 }) {
-  const sourceReminder = reminder.sourceReminder || reminder;
   const group = reminder.groupId ? groups.find((item) => item.id === reminder.groupId) : null;
   const isMenuOpen = cardMenu?.id === reminder.id;
   const isCompleted = Boolean(reminder.completedAt);
-  const activeEventAnchorSessions = reminder.activeEventAnchorSessions || [];
-  const countdownSession = activeEventAnchorSessions.find((session) => session.eventAnchorPhase === "countdown");
-  const stopwatchSession = activeEventAnchorSessions.find((session) => session.eventAnchorPhase === "stopwatch");
-
-  const countdownMinutes = Number(sourceReminder.eventAnchorCountdownMinutes);
-  const stopwatchMinutes = Number(sourceReminder.eventAnchorStopwatchMinutes);
-  const hasCountdownBuffer = !isCompleted && countdownMinutes > 0;
-  const hasStopwatchBuffer = !isCompleted && stopwatchMinutes > 0;
 
   const isSnoozed = reminder.snoozedUntil === reminder.nextDueAt &&
     Number.isFinite(reminder.snoozedUntil) &&
@@ -91,21 +66,12 @@ export default function ReminderOnceCard({
   const weekdayLabel = targetDate ? THAI_WEEKDAYS[targetDate.getDay()] : "";
   const timeLabel = targetDate ? `${formatHHMM(targetMs)} น.` : "--:--";
 
-  const status = getOnceStatus(reminder, targetMs, nowTick, activeEventAnchorSessions.length > 0);
+  const status = getOnceStatus(reminder, targetMs, nowTick);
   const remainingMs = !isCompleted && Number.isFinite(targetMs) ? targetMs - nowTick : null;
   const showCountdown = !isCompleted && remainingMs !== null && remainingMs > 0;
   const dhm = showCountdown ? splitRemainingDHM(remainingMs) : null;
 
-  const beforeBufferTitle = sourceReminder.eventAnchorCountdownTitle?.trim() || "ก่อน";
-  const afterBufferTitle = sourceReminder.eventAnchorStopwatchTitle?.trim() || "หลัง";
-  const beforeBufferText = countdownSession
-    ? `${beforeBufferTitle} · ${formatBufferClock(Math.ceil((countdownSession.nextDueAt - nowTick) / 1000))}`
-    : `${beforeBufferTitle} · ${formatBufferDuration(countdownMinutes)}`;
-  const afterBufferText = stopwatchSession
-    ? `${afterBufferTitle} · ${formatBufferClock(Math.floor((nowTick - stopwatchSession.startedAt) / 1000))}`
-    : `${afterBufferTitle} · ${formatBufferDuration(stopwatchMinutes)}`;
-
-  const handleEditTrigger = () => onStartEdit(sourceReminder);
+  const handleEditTrigger = () => onStartEdit(reminder);
 
   return (
     <div
@@ -148,48 +114,6 @@ export default function ReminderOnceCard({
           <span className="reminder-once-title" title={reminder.title}>{reminder.title}</span>
           <span className="reminder-once-time">{timeLabel}</span>
         </div>
-
-        {hasCountdownBuffer && (
-          <div className={`reminder-once-buffer${countdownSession ? "" : " is-idle"}`}>
-            <div className="reminder-once-buffer-left">
-              <Hourglass size={9} aria-hidden="true" />
-              <span className="reminder-once-buffer-text">{beforeBufferText}</span>
-            </div>
-            <button
-              type="button"
-              className="reminder-once-buffer-close"
-              aria-label={`ลบบัฟเฟอร์ ${beforeBufferTitle}`}
-              title={`ลบบัฟเฟอร์ ${beforeBufferTitle}`}
-              onClick={(event) => {
-                event.stopPropagation();
-                (onRemoveEventAnchorBuffer || onDismissEventAnchorBuffer)?.(sourceReminder.id, "countdown");
-              }}
-            >
-              <X size={9} aria-hidden="true" />
-            </button>
-          </div>
-        )}
-
-        {hasStopwatchBuffer && (
-          <div className={`reminder-once-buffer${stopwatchSession ? "" : " is-idle"}`}>
-            <div className="reminder-once-buffer-left">
-              <Timer size={9} aria-hidden="true" />
-              <span className="reminder-once-buffer-text">{afterBufferText}</span>
-            </div>
-            <button
-              type="button"
-              className="reminder-once-buffer-close"
-              aria-label={`ลบบัฟเฟอร์ ${afterBufferTitle}`}
-              title={`ลบบัฟเฟอร์ ${afterBufferTitle}`}
-              onClick={(event) => {
-                event.stopPropagation();
-                (onRemoveEventAnchorBuffer || onDismissEventAnchorBuffer)?.(sourceReminder.id, "stopwatch");
-              }}
-            >
-              <X size={9} aria-hidden="true" />
-            </button>
-          </div>
-        )}
 
         {dhm && (
           <div className="reminder-once-dhm" aria-label={`เหลืออีก ${dhm.days} วัน ${dhm.hours} ชั่วโมง ${dhm.minutes} นาที`}>

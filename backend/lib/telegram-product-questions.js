@@ -54,7 +54,6 @@ const PRODUCT_QUESTION_NODES = Object.freeze({
   reminder: {
     question: "reminder มีประเภท",
     buttons: [
-      ["buffer", "Buffer ทำงานอย่างไร"],
       ["notifications", "การแจ้งเตือนและโควต้า"],
       ["features", "← ฟีเจอร์ทั้งหมด"]
     ]
@@ -91,13 +90,9 @@ const PRODUCT_QUESTION_NODES = Object.freeze({
     question: "category กับ tag",
     buttons: [["activity", "← Activity Mode"], ["week-spine", "Week Spine และ Cycle"], ["features", "ฟีเจอร์ทั้งหมด"]]
   },
-  buffer: {
-    question: "buffer ของ reminder",
-    buttons: [["notifications", "การแจ้งเตือนและโควต้า"], ["reminder", "← Reminder Mode"], ["features", "ฟีเจอร์ทั้งหมด"]]
-  },
   notifications: {
     question: "โควต้าการแจ้งเตือน",
-    buttons: [["telegram", "Telegram แจ้งเตือน"], ["buffer", "Buffer ทำงานอย่างไร"], ["reminder", "← Reminder Mode"]]
+    buttons: [["telegram", "Telegram แจ้งเตือน"], ["reminder", "← Reminder Mode"]]
   }
 });
 
@@ -123,7 +118,7 @@ function productNodeForText(text) {
   const normalized = String(text || "").toLowerCase();
   if (/ฟีเจอร์|ทำอะไรได้บ้าง|ความสามารถ/.test(normalized)) return "features";
   if (/activity|กิจกรรม|week spine|cycle/.test(normalized)) return "activity";
-  if (/reminder|buffer|countdown|stopwatch/.test(normalized)) return "reminder";
+  if (/reminder|countdown|stopwatch/.test(normalized)) return "reminder";
   if (/google|calendar|ปฏิทิน/.test(normalized)) return "calendar";
   if (/telegram|แจ้งเตือน|notification|noti/.test(normalized)) return "telegram";
   if (/sync|ซิงก์|firestore|firebase/.test(normalized)) return "sync";

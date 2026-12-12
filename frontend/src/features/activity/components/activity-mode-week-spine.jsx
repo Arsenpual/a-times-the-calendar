@@ -142,6 +142,8 @@ function WeekSpineContent({
   cozyUnreadCount = 0,
   cycleData = { activities: [], loading: false, error: "" },
   weekNamesState = null,
+  darkMode,
+  onToggleDarkMode = null,
 }) {
   const { language } = useLanguage();
   const [defaultWeekStart, defaultWeekEnd] = getYearWeekRange(anchorDate);
@@ -209,10 +211,15 @@ function WeekSpineContent({
   const timelineRef = useRef(null);
   const weekBodyRef = useRef(null);
   const [timelineFullscreen, setTimelineFullscreen] = useState(false);
-  const [activityViewTheme, setActivityViewTheme] = useState(readInitialActivityViewTheme);
+  const [localActivityViewTheme, setLocalActivityViewTheme] = useState(readInitialActivityViewTheme);
+  const activityViewTheme = typeof darkMode === "boolean" ? (darkMode ? "dark" : "light") : localActivityViewTheme;
   const isDarkActivityTheme = activityViewTheme === "dark";
   const handleToggleActivityViewTheme = () => {
-    setActivityViewTheme((current) => {
+    if (onToggleDarkMode) {
+      onToggleDarkMode();
+      return;
+    }
+    setLocalActivityViewTheme((current) => {
       const next = current === "dark" ? "light" : "dark";
       try {
         window.localStorage.setItem(ACTIVITY_VIEW_THEME_STORAGE_KEY, next);
@@ -1059,6 +1066,8 @@ function WeekSpineContent({
                 cozyUnreadCount={cozyUnreadCount}
                 headerUtilities={headerUtilities}
                 language={language}
+                isDarkTheme={isDarkActivityTheme}
+                onToggleTheme={handleToggleActivityViewTheme}
               />
             )}
             {viewMode === "four-weeks" && (
@@ -1077,6 +1086,8 @@ function WeekSpineContent({
                 cozyUnreadCount={cozyUnreadCount}
                 headerUtilities={headerUtilities}
                 language={language}
+                isDarkTheme={isDarkActivityTheme}
+                onToggleTheme={handleToggleActivityViewTheme}
               />
             )}
             {fourWeekLoading ? <p className="week-spine-overview-state">{viewMode === "month" ? "กำลังโหลดกิจกรรมรายเดือน…" : "กำลังโหลดกิจกรรม 4 สัปดาห์…"}</p>
@@ -1379,7 +1390,7 @@ function WeekSpineContent({
                 className={`activity-day-view-theme-toggle${isDarkActivityTheme ? " is-dark" : ""}`}
                 onClick={handleToggleActivityViewTheme}
                 aria-pressed={isDarkActivityTheme}
-                aria-label={isDarkActivityTheme ? "สลับเป็นโหมดสว่าง (มุมมอง 7 วัน)" : "สลับเป็นโหมดมืด (มุมมอง 7 วัน)"}
+                aria-label={isDarkActivityTheme ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
                 title={isDarkActivityTheme ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
               >
                 {isDarkActivityTheme ? (

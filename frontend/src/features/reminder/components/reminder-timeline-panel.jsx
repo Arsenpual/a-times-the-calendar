@@ -27,7 +27,8 @@ export default function ReminderTimelinePanel({
   zoomMultiplier, showZoomIndicator, timelineViewportRef, tapeScrollRef, onTapeScroll, onUserInteraction,
   timelineTrackMinWidth, spacerHeight, timelineRows, runningReminderSpans,
   calendarTimelineBlocks, onEditActivity, onOpenActivityMenu,
-  timelineWidth = DEFAULT_TIMELINE_WIDTH, onWidthChange, onClose, bodyRef
+  timelineWidth = DEFAULT_TIMELINE_WIDTH, onWidthChange,
+  isExporting = false, onExport, onClose, bodyRef
 }) {
   const [isResizing, setIsResizing] = useState(false);
   const [isClosingByDrag, setIsClosingByDrag] = useState(false);
@@ -128,7 +129,21 @@ export default function ReminderTimelinePanel({
       <div className="tape-scroll-container" ref={tapeScrollRef} onScroll={onTapeScroll || onUserInteraction} onWheel={(event) => { if (event.ctrlKey || event.metaKey) return; onUserInteraction?.(event); }} onTouchMove={onUserInteraction} onPointerDown={onUserInteraction}>
         <div className="tape-track-wrapper" style={{ minWidth: `max(100%, ${timelineTrackMinWidth}px)` }}>
           <div className="tape-spacer tape-spacer-top" style={{ height: `${spacerHeight}px` }}>
-            <span className="tape-spacer-measure" aria-hidden="true">ด้านบน · {timelineWidth} × {spacerHeight} px</span>
+            <div className="tape-spacer-center">
+              <span className="tape-spacer-measure" aria-hidden="true">ด้านบน · {timelineWidth} × {spacerHeight} px</span>
+              {onExport && (
+                <button
+                  type="button"
+                  className="timeline-export-btn tape-spacer-export-btn"
+                  title="บันทึกภาพ timeline reminder"
+                  disabled={isExporting}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={onExport}
+                >
+                  ⇩ <span>{isExporting ? "…" : "PNG"}</span>
+                </button>
+              )}
+            </div>
           </div>
           {timelineRows}
           <div className="running-reminder-layer" aria-label="Timer และ Stopwatch ที่กำลังทำงาน">
@@ -139,7 +154,21 @@ export default function ReminderTimelinePanel({
           </div>
           <div className="tape-spacer tape-spacer-bottom" style={{ height: `${spacerHeight}px` }}>
             <span className="time-label time-label-end" aria-hidden="true">24:00</span>
-            <span className="tape-spacer-measure" aria-hidden="true">ด้านล่าง · {timelineWidth} × {spacerHeight} px</span>
+            <div className="tape-spacer-center">
+              <span className="tape-spacer-measure" aria-hidden="true">ด้านล่าง · {timelineWidth} × {spacerHeight} px</span>
+              {onExport && (
+                <button
+                  type="button"
+                  className="timeline-export-btn tape-spacer-export-btn"
+                  title="บันทึกภาพ timeline reminder"
+                  disabled={isExporting}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={onExport}
+                >
+                  ⇩ <span>{isExporting ? "…" : "PNG"}</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>

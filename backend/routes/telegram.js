@@ -838,24 +838,31 @@ router.post("/test", async (req, res, next) => {
 router.post("/notify", async (req, res, next) => {
   let deliveryClaim = null;
   try {
-    // Telegram is an optional delivery channel. A local development setup
-    // commonly omits its production-only bot secret, which must not turn an
-    // otherwise successful Activity/Reminder action into a backend error.
-    if (!process.env.TELEGRAM_BOT_TOKEN) return res.json({ sent: false, unavailable: true });
-    const data = (await telegramAuthDoc(req.userId).get()).data();
-    if (!data?.chatId) return res.json({ sent: false });
     const title = String(req.body?.title || "Reminder").slice(0, 500);
     const notificationKind = ["activity", "interval"].includes(req.body?.notificationKind)
       ? req.body.notificationKind
       : "reminder";
-    deliveryClaim = await claimDelivery(req.userId, req.body?.notificationKey, notificationKind, title);
-    if (deliveryClaim.status === "deduplicated") return res.json({ sent: false, deduplicated: true });
-    if (deliveryClaim.status === "limited") {
-      return res.json({ sent: false, rateLimited: true, limit: DAILY_NOTIFICATION_LIMIT, remaining: 0, dayKey: deliveryClaim.dayKey });
-    }
+    const normalizedActivityTitle = title.trim().replace(/^🔔\s*ถึงเวลาของกิจกรรม:\s*/u, "").replace(/^activity\/+/i, "") || "Activity";
+    const normalizedReminderTitle = title.trim().replace(/^reminder\/+/i, "") || "Reminder";
     const notificationText = notificationKind === "activity"
-      ? `🔔 ถึงเวลาของกิจกรรม: ${title}`
-      : `reminder/${title}`;
+      ? `activity/${normalizedActivityTitle}`
+      : `reminder/${normalizedReminderTitle}`;
+    // Telegram is an optional delivery channel. A local development setup
+    // commonly omits its production-only bot secret, which must not turn an
+    // otherwise successful Activity/Reminder action into a backend error.
+    if (!process.env.TELEGRAM_BOT_TOKEN) return res.json({ sent: false, unavailable: true, notificationText });
+    const data = (await telegramAuthDoc(req.userId).get()).data();
+    if (!data?.chatId) return res.json({ sent: false, notificationText });
+    deliveryClaim = await claimDelivery(
+      req.userId,
+      req.body?.notificationKey,
+      notificationKind,
+      notificationKind === "activity" ? normalizedActivityTitle : normalizedReminderTitle
+    );
+    if (deliveryClaim.status === "deduplicated") return res.json({ sent: false, deduplicated: true, notificationText });
+    if (deliveryClaim.status === "limited") {
+      return res.json({ sent: false, rateLimited: true, limit: DAILY_NOTIFICATION_LIMIT, remaining: 0, dayKey: deliveryClaim.dayKey, notificationText });
+    }
     const sentMessage = await sendTelegram(data.chatId, notificationText);
     // Mirror successful deliveries into the web chat. This makes
     // MR.Zettascale the single readable notification history instead of
@@ -866,7 +873,7 @@ router.post("/notify", async (req, res, next) => {
       telegramMessageId: sentMessage?.message_id,
       kind: "notification"
     });
-    res.json({ sent: true, limit: DAILY_NOTIFICATION_LIMIT, remaining: deliveryClaim.remaining, dayKey: deliveryClaim.dayKey });
+    res.json({ sent: true, notificationText, limit: DAILY_NOTIFICATION_LIMIT, remaining: deliveryClaim.remaining, dayKey: deliveryClaim.dayKey });
   } catch (error) {
     // Allow a later retry if Telegram itself failed after this process won
     // the claim. Do not leave a permanent "sent" marker for a failed send.

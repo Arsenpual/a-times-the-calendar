@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import {
+  __resetGeocodeStateForTest,
   clampMapZoom,
   extractCoordsFromInput,
+  geocodePlaceName,
+  isLikelyOnlineOrNonGeographicLocation,
   latLngToWorldPixel,
   normalizeActivityLocationInput,
   osmTileUrl,
@@ -65,4 +68,73 @@ assert.ok(Math.abs(roundTrip.lng - 100.53471) < 1e-6);
 assert.equal(osmTileUrl(2, -1, 1), "https://tile.openstreetmap.org/2/3/1.png");
 assert.equal(osmTileUrl(2, 1, -1), null);
 
-console.log("PASS: Activity GPS location parser and map embed URL builder");
+// 7. Non-geographic / online meeting filter
+for (const skip of ["Zoom", "Google Meet", "ประชุมออนไลน์", "ห้องประชุม 2", "https://meet.google.com/abc-defg-hij", "WFH", "ออฟฟิศ"]) {
+  assert.equal(isLikelyOnlineOrNonGeographicLocation(skip), true, `expected skip for ${skip}`);
+}
+for (const keep of ["สยามพารากอน", "CentralWorld Bangkok", "HomePro รัชดา", "Room 111 Cafe เชียงใหม่"]) {
+  assert.equal(isLikelyOnlineOrNonGeographicLocation(keep), false, `expected geographic for ${keep}`);
+}
+
+// 8. Geocode cache, in-flight deduplication, serial throttling, abort, and 429 cooldown
+__resetGeocodeStateForTest();
+let fetchCount = 0;
+const fetchTimestamps = [];
+const mockFetch = async () => {
+  fetchCount += 1;
+  fetchTimestamps.push(Date.now());
+  return {
+    ok: true,
+    status: 200,
+    json: async () => [{ lat: "13.74663", lon: "100.53471", display_name: "Siam Paragon, Bangkok" }]
+  };
+};
+
+// Background online location skips network completely
+assert.equal(await geocodePlaceName("Zoom", { background: true, fetchImpl: mockFetch, minIntervalMs: 25 }), null);
+assert.equal(fetchCount, 0);
+
+// Concurrent requests for same place deduplicate to 1 fetch, subsequent request hits cache
+const [firstRes, secondRes] = await Promise.all([
+  geocodePlaceName("Siam Paragon", { background: true, fetchImpl: mockFetch, minIntervalMs: 25 }),
+  geocodePlaceName("  siam   paragon ", { background: true, fetchImpl: mockFetch, minIntervalMs: 25 })
+]);
+assert.equal(firstRes?.displayName, "Siam Paragon");
+assert.deepEqual(firstRes, secondRes);
+assert.equal(fetchCount, 1);
+
+const cachedRes = await geocodePlaceName("Siam Paragon", { background: true, fetchImpl: mockFetch, minIntervalMs: 25 });
+assert.deepEqual(cachedRes, firstRes);
+assert.equal(fetchCount, 1);
+
+// Distinct queries are serialized with at least minIntervalMs spacing
+await Promise.all([
+  geocodePlaceName("CentralWorld", { background: true, fetchImpl: mockFetch, minIntervalMs: 30 }),
+  geocodePlaceName("IconSiam", { background: true, fetchImpl: mockFetch, minIntervalMs: 30 })
+]);
+assert.equal(fetchCount, 3);
+assert.ok(fetchTimestamps[2] - fetchTimestamps[1] >= 25, "distinct geocode calls must be serially spaced");
+
+// Aborting before queued execution prevents network call
+const ac = new AbortController();
+ac.abort();
+await assert.rejects(
+  () => geocodePlaceName("Chatuchak Market", { background: true, signal: ac.signal, fetchImpl: mockFetch, minIntervalMs: 25 }),
+  /Aborted/
+);
+assert.equal(fetchCount, 3);
+
+// 429 triggers cooldown so subsequent background call skips fetch
+__resetGeocodeStateForTest();
+let rateLimitedFetches = 0;
+const rateLimitedFetch = async () => {
+  rateLimitedFetches += 1;
+  return { ok: false, status: 429, json: async () => [] };
+};
+assert.equal(await geocodePlaceName("MBK Center", { background: true, fetchImpl: rateLimitedFetch, minIntervalMs: 10 }), null);
+assert.equal(rateLimitedFetches, 1);
+assert.equal(await geocodePlaceName("Asiatique", { background: true, fetchImpl: rateLimitedFetch, minIntervalMs: 10 }), null);
+assert.equal(rateLimitedFetches, 1);
+__resetGeocodeStateForTest();
+
+console.log("PASS: Activity GPS location parser, map embed URL builder, and rate-limited geocoder");

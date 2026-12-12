@@ -117,6 +117,7 @@ export function useActivityWorkspace({
     setActivitySheetMap,
     lockedActivities,
     setLockedActivities,
+    categories,
     setCategories,
     loadActivities,
     refreshTagSearchIfActive,

@@ -22,8 +22,6 @@ Activity Mode has a one-week editing view and a four-week Cycle overview. Weekly
 REMINDER MODE
 Reminder Mode manages reminders independently from activities. Supported reminder types include one-time (once-at), weekly, routine/checklist routine, interval, countdown, and stopwatch. Only active reminders are shown on the Reminder Mode timeline; completed or paused reminders are kept out of that timeline. Reminder cards can show their state and relevant timing details.
 
-Weekly and one-time reminders can have an optional buffer. A buffer creates a temporary countdown before the main reminder and/or a temporary stopwatch after it. The temporary buffer does not need to be completed manually; it follows normal notification rules and counts toward the notification quota. A buffer is not a separate permanent reminder document.
-
 Interval reminders are intentionally kept simple. They use a start time, end time, and an interval frequency. Frequent interval reminders may be excluded from exported reminder images when they would make the image unreadable.
 
 GOOGLE CALENDAR
@@ -34,7 +32,7 @@ Calendar connection is optional: T.i.M.E.S. remains usable without it. Do not sa
 NOTIFICATIONS AND TELEGRAM
 Telegram notifications are sent through the MR.Zettascale bot after the user connects Telegram. Notification controls can be set per device. This supports a setup where a main computer edits data while another device, such as a Raspberry Pi with the public web app open, is used to watch for notifications.
 
-The app tracks notification counts and has a daily safety quota shared by reminders, activity notifications, and eligible buffers. Do not promise a notification beyond that quota. If the device responsible for checking notifications is offline, asleep, muted, or has not received the latest data, it may not send a notification at that time.
+The app tracks notification counts and has a daily safety quota shared by reminders and activity notifications. Do not promise a notification beyond that quota. If the device responsible for checking notifications is offline, asleep, muted, or has not received the latest data, it may not send a notification at that time.
 
 MR.ZETTASCALE
 MR.Zettascale can draft one activity, propose up to three free slots, plan two to five tasks, and split work into focus blocks of up to 90 minutes with 15-minute breaks. A single draft is reviewed in Activity Popup. Multi-item plans are editable and require explicit batch confirmation; partial save failures are reported.
@@ -76,7 +74,7 @@ const TOPICS = [
   // ── 3. แผนที่ฟีเจอร์: คำตอบภาพรวมและคำถามต่อยอด ───────────────────────
   { keywords: ["t.i.m.e.s. มีฟีเจอร์", "times มีฟีเจอร์"], answer: "T.i.M.E.S. มีฟีเจอร์หลักเพื่อจัดการเวลาเป็นระบบครับ แบ่งเป็น 3 กลุ่ม: ฟีเจอร์วางแผนกิจกรรมบนตาราง, ฟีเจอร์ Reminder และการแจ้งเตือน, และฟีเจอร์การเชื่อมต่อกับ Google Calendar, Telegram รวมถึงการตั้งค่าส่วนตัว แต่ละกลุ่มมีเครื่องมือย่อยให้เลือกดูต่อได้" },
   { keywords: ["ฟีเจอร์วางแผนกิจกรรม"], answer: "ฟีเจอร์วางแผนกิจกรรมอยู่ใน Activity Mode ครับ ใช้ Week Spine และ Cycle เพื่อดูตาราง, เพิ่มหรือแก้ไขกิจกรรมผ่าน Activity Popup, ลากย้าย ปรับเวลา ทำสำเนา และล็อกกิจกรรมได้ รวมถึงใช้กิจกรรมทั้งวัน หมวดหมู่ และ Tag เพื่อจัดระเบียบแผน" },
-  { keywords: ["ฟีเจอร์ reminder และการแจ้งเตือน"], answer: "กลุ่ม Reminder และการแจ้งเตือนช่วยติดตามสิ่งที่ต้องทำแยกจากตารางกิจกรรมครับ เลือก Reminder ได้หลายประเภท ตั้ง Buffer ก่อนหรือหลัง Reminder บางชนิด และเชื่อม Telegram เพื่อรับการแจ้งเตือนโดยควบคุมการเปิด/ปิดแยกตามอุปกรณ์" },
+  { keywords: ["ฟีเจอร์ reminder และการแจ้งเตือน"], answer: "กลุ่ม Reminder และการแจ้งเตือนช่วยติดตามสิ่งที่ต้องทำแยกจากตารางกิจกรรมครับ เลือก Reminder ได้หลายประเภท และเชื่อม Telegram เพื่อรับการแจ้งเตือนโดยควบคุมการเปิด/ปิดแยกตามอุปกรณ์" },
   { keywords: ["ฟีเจอร์การเชื่อมต่อและการตั้งค่า"], answer: "กลุ่มการเชื่อมต่อและการตั้งค่าช่วยให้ใช้ T.i.M.E.S. กับหลายอุปกรณ์ได้ครับ เชื่อม Google Calendar ผ่าน OAuth, ซิงก์ข้อมูลหลักผ่าน Firestore สำหรับบัญชีเดียวกัน, เชื่อม Telegram สำหรับการแจ้งเตือน และปรับธีมกับภาษาของหน้าจอได้" },
   { keywords: ["week spine และ cycle ใช้", "week spine และ cycle คือ"], answer: "Week Spine ใช้ดูและแก้ไขตารางกิจกรรมรายสัปดาห์ตามวันและเวลา ส่วน Cycle ใช้ดูภาพรวมแบบ 4 สัปดาห์เพื่อวางแผนระยะยาวครับ เลือกสัปดาห์จาก Cycle แล้วเปิดกลับไปแก้ไขในมุมมองรายสัปดาห์ได้" },
   { keywords: ["ย้าย ปรับเวลา และทำสำเนา", "ทำสำเนากิจกรรมอย่างไร"], answer: "ใน Activity Mode คุณลากกิจกรรมเพื่อย้ายวันหรือเวลา ลากขอบล่างเพื่อปรับเวลาสิ้นสุด และใช้คำสั่งทำสำเนาเพื่อสร้างบล็อกใหม่ก่อนวางตำแหน่งที่ต้องการได้ครับ กิจกรรมที่ล็อกไว้จะป้องกันการแก้ไขโดยไม่ตั้งใจ" },
@@ -88,8 +86,8 @@ const TOPICS = [
   // ── 4. Activity Mode / Week Spine / Activity Popup ────────────────────
   { keywords: ["activity mode คืออะไร"], answer: "Activity Mode คือพื้นที่วางแผนกิจกรรมจริงบนตารางเวลา คุณสร้างและแก้ไขบล็อกกิจกรรมที่มีวัน เวลาเริ่ม และเวลาสิ้นสุดได้ จากนั้นดูภาพรวมผ่าน Week Spine หรือ Cycle ครับ กิจกรรมสามารถใช้หมวดหมู่และ Tag, วางซ้อนกันได้สูงสุด 3 กิจกรรม (แต่ห้ามเริ่มพร้อมกัน) และหากต้องการตารางเวลาที่มีรายละเอียดซับซ้อนขึ้น แนะนำให้ใช้ Reminder Mode เพื่อช่วยแบ่งเบาภาระได้ครับ" },
 
-  // ── 5. Reminder Mode / Buffer / notification quota ────────────────────
-  { keywords: ["reminder mode คืออะไร"], answer: "Reminder Mode คือพื้นที่ติดตามสิ่งที่ต้องแจ้งเตือนหรือเช็กสถานะ ซึ่งแยกจากกิจกรรมที่วางบนตารางครับ เลือกประเภท Reminder ได้ตามลักษณะงาน เช่น ครั้งเดียว รายสัปดาห์ Routine, Interval, Countdown และ Stopwatch รวมถึงตั้ง Buffer และควบคุมโควต้าการแจ้งเตือนรายวัน" },
+  // ── 5. Reminder Mode / notification quota ─────────────────────────────
+  { keywords: ["reminder mode คืออะไร"], answer: "Reminder Mode คือพื้นที่ติดตามสิ่งที่ต้องแจ้งเตือนหรือเช็กสถานะ ซึ่งแยกจากกิจกรรมที่วางบนตารางครับ เลือกประเภท Reminder ได้ตามลักษณะงาน เช่น ครั้งเดียว รายสัปดาห์ Routine, Interval, Countdown และ Stopwatch รวมถึงควบคุมโควต้าการแจ้งเตือนรายวัน" },
 
   // ── 6. ข้อมูล การซิงก์ Google Calendar และหลายอุปกรณ์ ────────────────
   { keywords: ["การซิงก์ข้อมูลและ google calendar"], answer: "T.i.M.E.S. เก็บข้อมูลหลักของบัญชีไว้ใน Firestore เพื่อให้การเพิ่ม แก้ไข และลบสะท้อนไปยังอุปกรณ์ที่ออนไลน์บัญชีเดียวกันได้ ส่วน Google Calendar เป็นการเชื่อมต่อเพิ่มเติมผ่าน OAuth โดยใช้ Refresh Token ที่เข้ารหัสเพื่อขอสิทธิ์ใช้งานใหม่อัตโนมัติ" },
@@ -97,10 +95,9 @@ const TOPICS = [
   // ── 7. Activity: รายละเอียดการใช้งานและกรณีพิเศษ ─────────────────────
   { keywords: ["กิจกรรมที่เวลาเหลื่อมกัน", "กิจกรรมเวลาเดียวกัน", "กิจกรรมชนกัน"], answer: "กิจกรรมสามารถใช้ช่วงเวลาเดียวกันได้ครับ Week Spine แสดงกิจกรรมที่เหลื่อมกันได้สูงสุด 3 รายการพร้อมกัน เพื่อให้ยังอ่านตารางได้ หากกำลังปรับเวลาและขอบไปตรงกับกิจกรรมในแถวสัปดาห์ ระบบจะแสดงเอฟเฟกต์เรืองแสงช่วยสังเกต" },
 
-  // ── 8. Reminder: ประเภท Buffer และขีดจำกัด ────────────────────────────
+  // ── 8. Reminder: ประเภทและขีดจำกัด ─────────────────────────────────────
   { keywords: ["reminder มีประเภท", "ประเภท reminder"], answer: "Reminder ที่ใช้หลัก ๆ มีแบบครั้งเดียว (one-time), รายสัปดาห์, Routine/checklist routine, Interval, Countdown และ Stopwatch ครับ เลือกประเภทตามรูปแบบเวลาที่ต้องติดตาม และ Reminder ที่พักหรือทำเสร็จแล้วจะไม่แสดงบน Timeline" },
-  { keywords: ["buffer ของ reminder", "buffer ทำงาน"], answer: "Buffer เป็นช่วงชั่วคราวที่ต่อจาก Reminder หลักสำหรับ Reminder แบบครั้งเดียวหรือรายสัปดาห์ได้ครับ ตั้ง Countdown ก่อนเวลา Reminder และ/หรือ Stopwatch หลังเวลา Reminder ได้ Buffer ไม่ใช่เอกสารถาวรแยกอีกใบ และแจ้งเตือนตามกติกาปกติโดยนับรวมในโควต้ารายวัน" },
-  { keywords: ["โควต้าการแจ้งเตือน", "quota การแจ้งเตือน"], answer: "ระบบนับจำนวนการแจ้งเตือนรวมของ Reminder, Activity ที่แจ้งเตือนได้ และ Buffer ที่ทำงานอยู่ เพื่อคุมขีดจำกัดรายวันครับ หากถึงโควต้า ระบบไม่ควรสัญญาว่าจะแจ้งเตือนเพิ่ม และอุปกรณ์ที่ทำหน้าที่เฝ้าการแจ้งเตือนต้องออนไลน์และได้รับข้อมูลล่าสุด" },
+  { keywords: ["โควต้าการแจ้งเตือน", "quota การแจ้งเตือน"], answer: "ระบบนับจำนวนการแจ้งเตือนรวมของ Reminder และ Activity ที่แจ้งเตือนได้ เพื่อคุมขีดจำกัดรายวันครับ หากถึงโควต้า ระบบไม่ควรสัญญาว่าจะแจ้งเตือนเพิ่ม และอุปกรณ์ที่ทำหน้าที่เฝ้าการแจ้งเตือนต้องออนไลน์และได้รับข้อมูลล่าสุด" },
 
   // ── 9. Data, Firestore และ Google OAuth ───────────────────────────────
   { keywords: ["firestore เก็บข้อมูล"], answer: "Firestore เก็บข้อมูลหลักของผู้ใช้โดยแยกตาม Firebase UID เช่น Reminder, ข้อมูล Activity Mode ที่เกี่ยวข้อง, หมวดหมู่, Tag และสถานะส่วนตัวที่จำเป็นครับ ส่วนประวัติแชต MR.Zettascale เก็บใน Local Storage ของเบราว์เซอร์ ไม่ถูกส่งขึ้น Firestore" },
@@ -121,7 +118,7 @@ const TOPICS = [
   { keywords: ["activity mode กับ reminder mode", "activity กับ reminder", "กิจกรรมกับ reminder", "ต่างกันอย่างไร", "ต่างกันยังไง"], answer: "Activity คือบล็อกเวลาที่วางลงตารางใน Activity Mode มีเวลาเริ่มและสิ้นสุดชัดเจนครับ ส่วน Reminder คือสิ่งที่ต้องติดตามหรือแจ้งเตือนใน Reminder Mode ทั้งสองส่วนแยกกันเพื่อไม่ให้ทุกกิจกรรมกลายเป็นการแจ้งเตือน แต่สามารถมองร่วมกันผ่านมุมมองเวลาได้" },
   { keywords: ["google calendar", "ปฏิทิน google", "oauth", "refresh token", "access token", "เชื่อม google"], answer: "T.i.M.E.S. เชื่อม Google Calendar ผ่านสิทธิ์ Google OAuth ของผู้ใช้ครับ backend เก็บ Refresh Token แบบเข้ารหัสเพื่อขอ Access Token ใหม่อัตโนมัติ จึงไม่ควรต้องเชื่อมใหม่ทุกชั่วโมง แต่ถ้าถอนสิทธิ์หรือ token ใช้ไม่ได้ ต้องเชื่อมต่อใหม่ การเชื่อมต่อนี้เป็นทางเลือก แอปยังใช้งานได้โดยไม่เชื่อมครับ" },
   { keywords: ["telegram", "การแจ้งเตือน", "แจ้งเตือน", "notification", "noti", "mr.zettascale bot"], answer: "T.i.M.E.S. ส่งการแจ้งเตือนผ่านบอท MR.Zettascale ใน Telegram ได้หลังเชื่อมต่อแล้ว และเปิด/ปิดการแจ้งเตือนแยกตามอุปกรณ์ได้ครับ ระบบนับจำนวนแจ้งเตือนรวมเพื่อควบคุมโควต้ารายวัน อุปกรณ์ที่เฝ้าการแจ้งเตือนต้องออนไลน์ ไม่หลับ และได้รับข้อมูลล่าสุดจึงจะทำงานได้ตามเวลา" },
-  { keywords: ["reminder", "buffer", "countdown", "stopwatch", "routine", "interval", "weekly", "one-time", "ครั้งเดียว"], answer: "Reminder Mode แยก Reminder ออกจากกิจกรรมในตาราง รองรับแบบครั้งเดียว รายสัปดาห์ Routine, Interval, Countdown และ Stopwatch ครับ Reminder ที่ active จะแสดงบน Timeline ส่วนที่พักหรือทำเสร็จแล้วจะไม่แสดง Buffer ของ Reminder แบบรายสัปดาห์หรือครั้งเดียวสามารถสร้าง Countdown ชั่วคราวก่อน และ Stopwatch ชั่วคราวหลัง Reminder หลักได้" },
+  { keywords: ["reminder", "countdown", "stopwatch", "routine", "interval", "weekly", "one-time", "ครั้งเดียว"], answer: "Reminder Mode แยก Reminder ออกจากกิจกรรมในตาราง รองรับแบบครั้งเดียว รายสัปดาห์ Routine, Interval, Countdown และ Stopwatch ครับ Reminder ที่ active จะแสดงบน Timeline ส่วนที่พักหรือทำเสร็จแล้วจะไม่แสดง" },
   { keywords: ["sync", "ซิงก์", "firestore", "firebase", "ข้อมูล", "local storage", "privacy", "ส่วนตัว", "เก็บข้อมูล"], answer: "ข้อมูลหลักของผู้ใช้ถูกแยกตาม Firebase UID และเก็บใน Firestore จึงซิงก์การเพิ่ม แก้ไข และลบระหว่างอุปกรณ์ที่ลงชื่อเข้าใช้บัญชีเดียวกันเมื่อออนไลน์ได้ครับ แต่ประวัติแชต MR.Zettascale, สาขาที่เลือก และร่างที่ค้างอยู่ เก็บเฉพาะ Local Storage ของเบราว์เซอร์เครื่องนั้น ไม่ใช้ cloud และไม่ไปโผล่อีกอุปกรณ์" },
   { keywords: ["activity mode", "week spine", "cycle", "กิจกรรม", "กิจกรรมทั้งวัน", "all-day", "ตาราง"], answer: "Activity Mode ใช้วางกิจกรรมตามวันและเวลาบน Week Spine ครับ เพิ่ม แก้ไข ลากย้าย ปรับเวลา ทำสำเนา ล็อก และจัดหมวดหมู่หรือ Tag ได้ มีทั้งมุมมองรายสัปดาห์และ Cycle 4 สัปดาห์ กิจกรรมทั้งวันยังเป็นกิจกรรมปกติที่ยาว 00:00 ถึง 00:00 วันถัดไป แต่จะไม่แสดงบน Reminder Timeline และไม่แจ้ง Telegram" },
   { keywords: ["mr.zettascale", "ผู้ช่วย", "ai ทำอะไร", "ai ช่วยอะไร"], answer: "ผู้ช่วยร่างกิจกรรม หาเวลาว่าง วางแผนหลายงาน และแบ่งช่วงโฟกัส 90 นาทีพร้อมพัก 15 นาทีได้ครับ คุณตรวจแก้ก่อนบันทึกกิจกรรมเดี่ยวหรือยืนยันแผนหลายรายการ คำถามทั่วไปตอบจาก backend และมี Settings สำหรับค่าเริ่มต้นที่คุณเลือกอนุมัติเอง" },

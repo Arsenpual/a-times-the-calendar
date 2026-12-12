@@ -220,7 +220,6 @@ export interface CozyReminderItem {
   snoozedUntil?: number | null;
   completedAt?: number | null;
   completionCount?: number;
-  eventAnchorNotificationPhase?: string | null;
 }
 
 export interface CozyReminderDueNotification {
@@ -239,6 +238,7 @@ export interface CozyReminderBridge {
   advanceRoutine: (reminderId: string) => void;
   toggleReminder: (reminderId: string) => void;
   describeReminder?: (reminder: CozyReminderItem, nowMs?: number) => string;
+  formatNotificationText?: (reminder: CozyReminderItem) => string;
 }
 
 export interface RoomNotebookDueEntry {

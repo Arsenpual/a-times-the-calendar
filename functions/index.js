@@ -90,7 +90,7 @@ exports.checkDueReminders = onSchedule("every 1 minutes", async () => {
 });
 
 async function processUserDueReminders(userId, dueReminders, now, {
-  computeNextDueAt, isOneShotType, hasEventAnchorSession, advanceEventAnchorSchedule, eventAnchorNotificationLabel, eventAnchorNotificationTitle
+  computeNextDueAt, isOneShotType, formatReminderNotificationText, formatActivityNotificationText
 }) {
   const tokensSnapshot = await db.collection("users").doc(userId)
     .collection("modes").doc("reminder-mode").collection("fcmTokens").get();
@@ -117,11 +117,15 @@ async function processUserDueReminders(userId, dueReminders, now, {
       // ส่ง data-only message เพื่อให้ service worker เป็นจุดเดียวที่แสดง
       // notification ใน background; ไม่เกิด native notification ซ้ำใน
       // foreground ที่ React มี due banner ของตัวเองอยู่แล้ว.
+      const isActivity = reminder.type === "activity-notification";
+      const standardText = isActivity
+        ? (typeof formatActivityNotificationText === "function" ? formatActivityNotificationText(reminder) : null)
+        : (typeof formatReminderNotificationText === "function" ? formatReminderNotificationText(reminder) : null);
       const message = {
         data: {
           reminderId: ref.id,
-          title: eventAnchorNotificationLabel?.(reminder) || "ถึงเวลาแล้ว",
-          body: eventAnchorNotificationTitle?.(reminder) || reminder.title || "(ไม่มีชื่อ)"
+          title: standardText || "ถึงเวลาแล้ว",
+          body: standardText ? "" : (reminder.title || "(ไม่มีชื่อ)")
         },
         tokens
       };
@@ -152,9 +156,7 @@ async function processUserDueReminders(userId, dueReminders, now, {
     // (เหมือน markCompleted()/scheduleNext() ฝั่ง client ทำตอนผู้ใช้กด
     // "เตือนอีกครั้ง" — ที่นี่ทำอัตโนมัติแทนเพราะไม่มีใครเปิดแอปอยู่ให้กด)
     const updates = { [RENOTIFY_GUARD_FIELD]: now };
-    if (hasEventAnchorSession?.(reminder)) {
-      Object.assign(updates, advanceEventAnchorSchedule(reminder, now));
-    } else if (isOneShotType(reminder.type) || reminder.type === "activity-notification") {
+    if (isOneShotType(reminder.type) || reminder.type === "activity-notification") {
       // one-shot ที่ยิงแล้วไม่มีใคร acknowledge — ปิด enabled เฉยๆ (ไม่ตั้ง
       // completedAt เพราะนั่นเป็น "ผู้ใช้กดทำเสร็จแล้ว" ไม่ใช่ระบบยิงเอง
       // ระวัง: completedAt ก็ไม่ sync ขึ้น backend ตาม design เดิมของเฟส 4

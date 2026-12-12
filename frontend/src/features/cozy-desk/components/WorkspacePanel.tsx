@@ -22,6 +22,7 @@ import type {
   AssistantMood,
   ChatMessage,
   CozyActivityDraft,
+  CozyReminderDueNotification,
   SavedDraft,
   TaskAssistantId,
   TelegramMirrorMessage,
@@ -82,6 +83,7 @@ interface WorkspacePanelProps {
   onConfirmActivityPlan?: (drafts: CozyActivityDraft[]) => Promise<unknown>;
   telegramConnected?: boolean;
   telegramMessages?: TelegramMirrorMessage[];
+  reminderDueNotifications?: CozyReminderDueNotification[];
   telegramUnreadCount?: number;
   telegramError?: string;
   openTelegramTabNonce?: number;
@@ -128,6 +130,7 @@ export function WorkspacePanel({
   onConfirmActivityPlan,
   telegramConnected = false,
   telegramMessages = [],
+  reminderDueNotifications = [],
   telegramUnreadCount = 0,
   telegramError = '',
   openTelegramTabNonce = 0,
@@ -480,6 +483,7 @@ export function WorkspacePanel({
             copiedId={copiedId}
             telegramConnected={telegramConnected}
             telegramMessages={telegramMessages}
+            reminderDueNotifications={reminderDueNotifications}
             telegramUnreadCount={telegramUnreadCount}
             telegramError={telegramError}
             onCloseLayer={() => setLayer(null)}

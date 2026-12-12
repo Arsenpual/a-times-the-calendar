@@ -94,7 +94,7 @@ function createSecurityHeadersMiddleware(env = process.env) {
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     res.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
     res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
-    res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+    res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(self), payment=()");
     const forwardedProto = String(req.headers?.["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
     if (req.secure || forwardedProto === "https" || isHostedOrProductionEnv(env)) {
       res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");

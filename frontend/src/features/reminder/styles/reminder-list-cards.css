@@ -162,6 +162,7 @@
         }
 
         .tab-bar-sort {
+          position: relative;
           display: inline-flex;
           align-items: center;
           gap: 2px;
@@ -173,15 +174,15 @@
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          gap: 3px;
-          min-height: 22px;
+          gap: 2px;
+          min-height: 20px;
           border: 1px solid transparent;
-          border-radius: 6px;
+          border-radius: 5px;
           background: transparent;
           color: var(--g-on-surface-variant);
           font: 600 9px/1 inherit;
           letter-spacing: .01em;
-          padding: 2px 5px;
+          padding: 1px 6px;
           cursor: pointer;
           white-space: nowrap;
           transition: background .14s ease, border-color .14s ease, color .14s ease, transform .14s ease;
@@ -189,18 +190,8 @@
 
         .tab-bar-sort-button:hover { background: var(--g-background); transform: translateY(-1px); }
         .tab-bar-sort-button:active { transform: translateY(0); }
-        .tab-bar-sort-button.is-active { color: var(--g-blue); border-color: color-mix(in srgb, var(--g-blue) 35%, var(--g-outline)); background: color-mix(in srgb, var(--g-blue) 8%, var(--g-surface)); box-shadow: 0 1px 3px rgb(0 0 0 / 8%); }
-        .tab-bar-filter-select {
-          max-width: 122px;
-          min-height: 22px;
-          border: 1px solid var(--g-outline);
-          border-radius: 7px;
-          background: var(--g-surface);
-          color: var(--g-on-surface-variant);
-          font: 600 9px/1 inherit;
-          padding: 0 5px;
-          cursor: pointer;
-        }
+        .tab-bar-sort-button.is-active { color: var(--g-blue); border-color: color-mix(in srgb, var(--g-blue) 35%, var(--g-outline)); background: color-mix(in srgb, var(--g-blue) 8%, var(--g-surface)); box-shadow: 0 1px 2px rgb(0 0 0 / 6%); }
+        .tab-bar-sort-arrow { font-size: 9px; line-height: 1; }
 
         .reminders-scroll-area {
           flex: 1;
@@ -283,12 +274,6 @@
           border-color: var(--g-active-border);
         }
 
-        .reminder-card.has-event-buffer {
-          position: relative;
-          --reminder-buffer-slot-width: 42px;
-          --reminder-buffer-slot-gap: 18px;
-        }
-
         /* dropdown-backdrop เป็น fixed layer (z-index: 40) สำหรับปิดเมนู
            เมื่อคลิกด้านนอก. การ์ดที่เปิดเมนูต้องยกทั้ง stacking context
            ขึ้นเหนือมัน มิฉะนั้น backdrop จะดักคลิกปุ่ม แก้ไข/ลบ ทั้งหมด. */
@@ -333,125 +318,6 @@
           cursor: pointer;
           display: grid;
           gap: 4px;
-        }
-
-        .reminder-active-buffer-status {
-          position: absolute;
-          z-index: 1;
-          top: 50%;
-          left: 50%;
-          display: grid;
-          grid-template-columns: var(--reminder-buffer-slot-width) var(--reminder-buffer-slot-width);
-          column-gap: var(--reminder-buffer-slot-gap);
-          justify-items: center;
-          align-items: center;
-          width: calc(var(--reminder-buffer-slot-width) * 2 + var(--reminder-buffer-slot-gap));
-          color: var(--g-blue);
-          line-height: 1;
-          pointer-events: none;
-          isolation: isolate;
-          contain: layout paint;
-          /* ย้ายทั้งสอง slot ไปทางขวาเล็กน้อย แต่คงตำแหน่งสัมพันธ์กันไว้ */
-          transform: translate(calc(-21px + 15%), -50%);
-        }
-
-        .reminder-active-buffer-slot {
-          position: relative;
-          display: grid;
-          grid-template-rows: 29px minmax(11px, auto);
-          align-items: center;
-          justify-content: center;
-          justify-items: center;
-          gap: 2px;
-          width: var(--reminder-buffer-slot-width);
-          min-width: var(--reminder-buffer-slot-width);
-        }
-
-        .reminder-buffer-slot-dismiss {
-          position: absolute;
-          top: -4px;
-          right: -2px;
-          width: 16px;
-          height: 16px;
-          padding: 0;
-          border: 1px solid var(--g-outline);
-          border-radius: 999px;
-          background: var(--g-surface);
-          color: var(--g-on-surface-variant);
-          font-size: 10px;
-          line-height: 1;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          cursor: pointer;
-          opacity: 0;
-          pointer-events: none;
-          transition: opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-        }
-
-        .reminder-card:hover .reminder-buffer-slot-dismiss,
-        .reminder-card:focus-within .reminder-buffer-slot-dismiss {
-          opacity: 1;
-          pointer-events: auto;
-        }
-
-        .reminder-buffer-slot-dismiss:hover {
-          background: var(--g-red-light, #fce8e6);
-          border-color: var(--g-red-dark, #c5221f);
-          color: var(--g-red-dark, #c5221f);
-        }
-
-        .reminder-buffer-dismiss-btn {
-          flex-shrink: 0;
-        }
-
-        .reminder-active-buffer-slot--countdown { grid-column: 1; }
-        .reminder-active-buffer-slot--stopwatch { grid-column: 2; }
-
-        .reminder-active-buffer-icon {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 25px;
-          line-height: 1;
-          filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--g-blue) 30%, transparent));
-          transform-origin: center;
-        }
-
-        .reminder-active-buffer-icon--countdown.is-running { animation: reminder-buffer-countdown-pulse 1.3s ease-in-out infinite; }
-        .reminder-active-buffer-icon--stopwatch.is-running { animation: reminder-buffer-stopwatch-tick .9s steps(2, end) infinite; }
-        .reminder-active-buffer-icon.is-completed {
-          filter: grayscale(1) brightness(.48);
-          opacity: .6;
-        }
-
-        .reminder-active-buffer-description {
-          display: block;
-          width: 58px;
-          min-width: 0;
-          max-width: 58px;
-          overflow: hidden;
-          color: var(--g-on-surface-variant);
-          font-size: 9px;
-          font-weight: 600;
-          line-height: 1.2;
-          text-align: center;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-
-        @keyframes reminder-buffer-countdown-pulse {
-          0%, 100% { transform: scale(1); opacity: .82; }
-          50% { transform: scale(1.15); opacity: 1; }
-        }
-
-        @keyframes reminder-buffer-stopwatch-tick {
-          0%, 100% { transform: rotate(-7deg) scale(1); }
-          50% { transform: rotate(7deg) scale(1.12); }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          .reminder-active-buffer-icon { animation: none; }
         }
 
         .reminder-card-title-row {

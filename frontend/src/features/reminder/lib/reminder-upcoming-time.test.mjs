@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compareRemindersByUpcomingTime, getUpcomingDueAt } from "./reminder-upcoming-time.js";
+import {
+  REMINDER_SORT_MODE,
+  compareRemindersByUpcomingTime,
+  getNextReminderSortMode,
+  getUpcomingDueAt,
+  normalizeReminderSort
+} from "./reminder-upcoming-time.js";
 
 function localTs(year, month, day, hour, minute = 0) {
   return new Date(year, month - 1, day, hour, minute, 0, 0).getTime();
@@ -22,7 +28,7 @@ test("multi-time weekly reminder ignores passed times and picks only the next up
   assert.equal(getUpcomingDueAt(reminder, now), localTs(2026, 12, 14, 14, 30));
 });
 
-test("sorting orders multi-time reminders by their next upcoming time and pushes passed one-shots to the end", () => {
+test("sorting orders multi-time reminders by their next upcoming time", () => {
   // 2026-12-14 is Monday (day 1)
   const now = localTs(2026, 12, 14, 9, 0);
   const multiLater = {
@@ -57,7 +63,7 @@ test("sorting orders multi-time reminders by their next upcoming time and pushes
   const farthest = [multiLater, passedOnce, upcomingSooner].sort((a, b) =>
     compareRemindersByUpcomingTime(a, b, now, "farthest")
   );
-  assert.deepEqual(farthest.map((r) => r.id), ["multi-later", "sooner", "passed-once"]);
+  assert.deepEqual(farthest.map((r) => r.id), ["passed-once", "multi-later", "sooner"]);
 });
 
 test("snoozed time is used only while still in the future", () => {
@@ -78,3 +84,76 @@ test("snoozed time is used only while still in the future", () => {
   const expiredSnoozeReminder = { ...reminder, nextDueAt: pastSnooze, snoozedUntil: pastSnooze };
   assert.equal(getUpcomingDueAt(expiredSnoozeReminder, now), localTs(2026, 12, 14, 15, 0));
 });
+
+test("3-pattern direct sort cycle orders upcoming-bottom, upcoming-top, and unscheduled-top correctly", () => {
+  const now = localTs(2026, 12, 14, 9, 0);
+  const soonest = {
+    id: "soonest",
+    type: "weekly",
+    enabled: true,
+    days: [1],
+    times: ["10:00"],
+    nextDueAt: localTs(2026, 12, 14, 10, 0)
+  };
+  const later = {
+    id: "later",
+    type: "weekly",
+    enabled: true,
+    days: [1],
+    times: ["16:00"],
+    nextDueAt: localTs(2026, 12, 14, 16, 0)
+  };
+  const passedOnce = {
+    id: "passed-once",
+    type: "once-at",
+    enabled: true,
+    atMs: localTs(2026, 12, 14, 8, 0),
+    nextDueAt: localTs(2026, 12, 14, 8, 0)
+  };
+  const routine = {
+    id: "routine",
+    type: "routine",
+    enabled: true,
+    steps: ["Step 1"]
+  };
+  const stopwatch = {
+    id: "stopwatch",
+    type: "stopwatch",
+    enabled: false
+  };
+  const sample = [routine, later, passedOnce, stopwatch, soonest];
+
+  const orderOf = (mode) =>
+    [...sample]
+      .sort((a, b) => compareRemindersByUpcomingTime(a, b, now, mode))
+      .map((r) => r.id);
+
+  // 1) Soonest upcoming timed at bottom
+  assert.deepEqual(
+    orderOf(REMINDER_SORT_MODE.UPCOMING_BOTTOM),
+    ["routine", "stopwatch", "passed-once", "later", "soonest"]
+  );
+
+  // 2) Soonest upcoming timed at top
+  assert.deepEqual(
+    orderOf(REMINDER_SORT_MODE.UPCOMING_TOP),
+    ["soonest", "later", "passed-once", "routine", "stopwatch"]
+  );
+
+  // 3) Keep soonest upcoming timed first, move no-date/time reminders above them
+  assert.deepEqual(
+    orderOf(REMINDER_SORT_MODE.UNSCHEDULED_TOP),
+    ["routine", "stopwatch", "soonest", "later", "passed-once"]
+  );
+
+  // Direct click cycle order: 1 -> 2 -> 3 -> 1
+  assert.equal(getNextReminderSortMode(REMINDER_SORT_MODE.UPCOMING_BOTTOM), REMINDER_SORT_MODE.UPCOMING_TOP);
+  assert.equal(getNextReminderSortMode(REMINDER_SORT_MODE.UPCOMING_TOP), REMINDER_SORT_MODE.UNSCHEDULED_TOP);
+  assert.equal(getNextReminderSortMode(REMINDER_SORT_MODE.UNSCHEDULED_TOP), REMINDER_SORT_MODE.UPCOMING_BOTTOM);
+
+  // Legacy object configs normalize cleanly
+  assert.equal(normalizeReminderSort({ upcomingPosition: "bottom", unscheduledPosition: "bottom" }), REMINDER_SORT_MODE.UPCOMING_BOTTOM);
+  assert.equal(normalizeReminderSort({ upcomingPosition: "top", unscheduledPosition: "top" }), REMINDER_SORT_MODE.UNSCHEDULED_TOP);
+  assert.equal(normalizeReminderSort({ upcomingPosition: "top", unscheduledPosition: "bottom" }), REMINDER_SORT_MODE.UPCOMING_TOP);
+});
+

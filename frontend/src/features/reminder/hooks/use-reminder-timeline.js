@@ -10,6 +10,7 @@ export const ZOOM_MULTIPLIERS = ["×1", "×4", "×12", "×60"];
 export const ROW_HEIGHT_PX = 32;
 const DEFAULT_SPACER_HEIGHT_PX = 240;
 const DEFAULT_ZOOM_INDEX = ZOOM_LEVELS_MINUTES.indexOf(15);
+export const DEFAULT_NOW_INDICATOR_RESET_SECONDS = 7;
 
 function getReminderTimeSlots(reminder, dateMs) {
   return reminderSlotsOnDate(reminder, new Date(dateMs));
@@ -68,7 +69,7 @@ function measureTimelineGeometry(container, fallbackSpacerPx, fallbackDayHeight)
 export function useReminderTimeline({
   reminders, activities, categories, activityCategoryMap,
   selectedDate, selectedDateKey, activeTypeFilter, activeGroupFilter,
-  nowTick, defaultLineColor, formatDurationClock, nowIndicatorResetSeconds = 3,
+  nowTick, defaultLineColor, formatDurationClock, nowIndicatorResetSeconds = DEFAULT_NOW_INDICATOR_RESET_SECONDS,
   isVisible = true
 }) {
   const DEFAULT_LINE_COLOR = defaultLineColor;
@@ -86,9 +87,9 @@ export function useReminderTimeline({
   const idleTimeoutRef = useRef(null);
   const needsImmediateSnapRef = useRef(true);
   const lastProgrammaticScrollTopRef = useRef(null);
-  const resetDelayMsRef = useRef(3000);
+  const resetDelayMsRef = useRef(DEFAULT_NOW_INDICATOR_RESET_SECONDS * 1000);
   const normalizedResetSeconds = Number(nowIndicatorResetSeconds);
-  resetDelayMsRef.current = (Number.isFinite(normalizedResetSeconds) && normalizedResetSeconds >= 1 ? normalizedResetSeconds : 3) * 1000;
+  resetDelayMsRef.current = (Number.isFinite(normalizedResetSeconds) && normalizedResetSeconds >= 1 ? normalizedResetSeconds : DEFAULT_NOW_INDICATOR_RESET_SECONDS) * 1000;
 
   const minutesPerRow = ZOOM_LEVELS_MINUTES[zoomIndex];
   const zoomMultiplier = ZOOM_MULTIPLIERS[zoomIndex] || `×${Math.round(60 / minutesPerRow)}`;

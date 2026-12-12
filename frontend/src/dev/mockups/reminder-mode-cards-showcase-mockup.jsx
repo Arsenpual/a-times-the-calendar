@@ -62,11 +62,7 @@ function createInitialReminders(now) {
       days: [1, 3, 5],
       times: ["10:00"],
       time: "10:00",
-      nextDueAt: now + 3 * 3600 * 1000 + 15 * 60 * 1000,
-      eventAnchorCountdownMinutes: 15,
-      eventAnchorCountdownTitle: "เตรียมสไลด์",
-      eventAnchorStopwatchMinutes: 20,
-      eventAnchorStopwatchTitle: "สรุปรายงาน"
+      nextDueAt: now + 3 * 3600 * 1000 + 15 * 60 * 1000
     },
     {
       id: "demo-routine",
@@ -85,9 +81,7 @@ function createInitialReminders(now) {
       enabled: true,
       groupId: "work",
       atMs: now + (2 * 86400 + 5 * 3600 + 40 * 60) * 1000,
-      nextDueAt: now + (2 * 86400 + 5 * 3600 + 40 * 60) * 1000,
-      eventAnchorCountdownMinutes: 30,
-      eventAnchorCountdownTitle: "ตรวจทานเอกสาร"
+      nextDueAt: now + (2 * 86400 + 5 * 3600 + 40 * 60) * 1000
     },
     {
       id: "demo-countdown",
@@ -274,7 +268,13 @@ export default function ReminderModeCardsShowcaseMockup() {
           </div>
         </div>
 
-        <div className="reminders-scroll-area" style={{ padding: "12px 14px" }}>
+        <div
+          className="reminders-scroll-area"
+          style={{
+            padding: "12px 14px",
+            gridTemplateColumns: "repeat(3, minmax(0, 1fr))"
+          }}
+        >
           {reminders.map((reminder) => (
             <ReminderCard
               key={reminder.id}
@@ -300,8 +300,6 @@ export default function ReminderModeCardsShowcaseMockup() {
                 setReminders((prev) => prev.filter((item) => item.id !== id));
                 setToast("ลบการ์ดตัวอย่างแล้ว (กดรีเซ็ตเพื่อนำกลับมา)");
               }}
-              onDismissEventAnchorBuffer={() => setToast("ปิดบัฟเฟอร์ชั่วคราว")}
-              onRemoveEventAnchorBuffer={() => setToast("ลบบัฟเฟอร์")}
             />
           ))}
         </div>

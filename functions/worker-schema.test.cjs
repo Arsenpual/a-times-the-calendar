@@ -14,7 +14,9 @@ for (const folder of ['functions']) {
     let handler;
     const document = (path) => ({
       id: path.split('/').at(-1), ref: { path, id: path.split('/').at(-1) },
-      data: () => ({ title: 'Due', type: 'once-at', enabled: true, nextDueAt: 1 })
+      data: () => path.includes('/activity-notifications/')
+        ? { title: 'Standup', categoryName: 'งาน', type: 'activity-notification', enabled: true, nextDueAt: 1 }
+        : { title: 'Due', type: 'once-at', enabled: true, nextDueAt: 1 }
     });
     const reference = (path) => ({
       path,
@@ -54,12 +56,16 @@ for (const folder of ['functions']) {
         commit: async () => {}
       })
     };
+    const sentMessages = [];
     const admin = {
       initializeApp() {}, firestore: () => db,
-      messaging: () => ({ sendEachForMulticast: async () => ({
-        successCount: 0,
-        responses: [{ success: false, error: { code: 'messaging/registration-token-not-registered' } }]
-      }) })
+      messaging: () => ({ sendEachForMulticast: async (message) => {
+        sentMessages.push(message);
+        return {
+          successCount: 0,
+          responses: [{ success: false, error: { code: 'messaging/registration-token-not-registered' } }]
+        };
+      } })
     };
     const context = {
       require: (name) => {
@@ -81,6 +87,8 @@ for (const folder of ['functions']) {
     await handler();
     assert.equal(context.process.exitCode, undefined);
     assert.deepEqual(reads, ['alice', 'bob'].map(uid => `users/${uid}/modes/reminder-mode/fcmTokens`));
+    assert.ok(sentMessages.some(msg => msg.data?.title === 'reminder/ครั้งเดียว/Due'));
+    assert.ok(sentMessages.some(msg => msg.data?.title === 'activity/งาน/Standup'));
     assert.ok(deletes.length >= 2);
     assert.ok(deletes.every(path => /^users\/(alice|bob)\/modes\/reminder-mode\/fcmTokens\/device-token$/.test(path)));
     assert.equal(updates.length, 3);

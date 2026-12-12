@@ -629,6 +629,7 @@ export default function CozyDeskApp({
             onConfirmActivityPlan={cozyActivityAssistantBridge?.confirmActivityPlan}
             telegramConnected={telegramConnected}
             telegramMessages={telegramMessages}
+            reminderDueNotifications={cozyReminderBridge?.dueNotifications ?? []}
             telegramUnreadCount={telegramUnreadCount}
             telegramError={telegramError}
             openTelegramTabNonce={openTelegramTabNonce}

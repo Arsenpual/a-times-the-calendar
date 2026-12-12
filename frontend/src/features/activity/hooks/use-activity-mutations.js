@@ -58,6 +58,7 @@ export function useActivityMutations({
   setActivitySheetMap: rawSetActivitySheetMap,
   lockedActivities,
   setLockedActivities: rawSetLockedActivities,
+  categories = [],
   setCategories: rawSetCategories,
   loadActivities: rawLoadActivities,
   refreshTagSearchIfActive: rawRefreshTagSearchIfActive,
@@ -103,7 +104,7 @@ export function useActivityMutations({
 
   // Google Calendar remains the activity source of truth. Firestore mirrors
   // timed activities only so server-side notification delivery can run.
-  const syncActivityNotification = async (activity) => {
+  const syncActivityNotification = async (activity, explicitCategoryId) => {
     if (!activity?.id) return;
     if (activity.start?.date && !activity.start?.dateTime) {
       await deleteActivityNotification(activity.id);
@@ -112,9 +113,17 @@ export function useActivityMutations({
     const startAt = activityDate(activity.start)?.getTime();
     if (!Number.isFinite(startAt)) return;
     const endAt = activityDate(activity.end)?.getTime();
+    const normalizedId = normalizeActivityId(activity.id);
+    const resolvedCategoryId = explicitCategoryId !== undefined
+      ? explicitCategoryId
+      : (activityCategoryMap?.[activity.id] ?? activityCategoryMap?.[normalizedId] ?? null);
+    const categoryName = resolvedCategoryId && Array.isArray(categories)
+      ? (categories.find((cat) => cat?.id === resolvedCategoryId)?.name || "").trim() || null
+      : null;
     await saveActivityNotification({
       activityId: activity.id,
       title: activity.summary || "(ไม่มีชื่อ)",
+      categoryName,
       startAt,
       endAt: Number.isFinite(endAt) ? endAt : null
     });

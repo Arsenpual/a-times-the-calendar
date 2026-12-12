@@ -1,6 +1,27 @@
 import { useState } from "react";
 import { localDateKey, reminderSlotsOnDate } from "../lib/reminder-date-view.js";
-import { compareRemindersByUpcomingTime, getUpcomingDueAt } from "../lib/reminder-upcoming-time.js";
+import {
+  DEFAULT_REMINDER_SORT,
+  compareRemindersByUpcomingTime,
+  normalizeReminderSort
+} from "../lib/reminder-upcoming-time.js";
+
+const REMINDER_SORT_STORAGE_KEY = "times-reminder-card-sort-v1";
+
+function loadReminderSort() {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return DEFAULT_REMINDER_SORT;
+    const raw = window.localStorage.getItem(REMINDER_SORT_STORAGE_KEY);
+    if (!raw) return DEFAULT_REMINDER_SORT;
+    try {
+      return normalizeReminderSort(JSON.parse(raw));
+    } catch {
+      return normalizeReminderSort(raw);
+    }
+  } catch {
+    return DEFAULT_REMINDER_SORT;
+  }
+}
 
 // One filter state feeds both the list and timeline.
 export function useReminderFilters(reminders, { tagSearchTerms = [], tagSearchDraft = "", groups = [], nowTick = Date.now() } = {}) {
@@ -14,8 +35,21 @@ export function useReminderFilters(reminders, { tagSearchTerms = [], tagSearchDr
   const selectDate = (value) => { if (value) { setPickedDate(value); setReminderDateFilter("date"); } };
   const [reminderStatusTab, setReminderStatusTab] = useState("enabled");
   // Controls the visual order only. It does not change any schedule field.
-  const [reminderTimeSort, setReminderTimeSort] = useState("nearest");
-  const [reminderListFilter, setReminderListFilter] = useState("all");
+  const [reminderTimeSort, setReminderTimeSortState] = useState(loadReminderSort);
+  const setReminderTimeSort = (nextValue) => {
+    setReminderTimeSortState((previous) => {
+      const resolved = typeof nextValue === "function" ? nextValue(previous) : nextValue;
+      const normalized = normalizeReminderSort(resolved);
+      try {
+        if (typeof window !== "undefined" && window.localStorage) {
+          window.localStorage.setItem(REMINDER_SORT_STORAGE_KEY, JSON.stringify(normalized));
+        }
+      } catch {
+        // Ignore storage quota / private mode failures.
+      }
+      return normalized;
+    });
+  };
 
   // ตัวกรองประเภทใน left nav (migration plan v2 เฟส 2) — null = ไม่กรอง
   // (แสดงทุกประเภท) client-side ล้วนๆ ไม่กระทบ backend หรือ query ใด ๆ
@@ -37,13 +71,6 @@ export function useReminderFilters(reminders, { tagSearchTerms = [], tagSearchDr
   const completedReminders = reminders.filter((r) => !!r.completedAt);
   const filterByType = (list) => (activeTypeFilter ? list.filter((r) => r.type === activeTypeFilter) : list);
   const filterByGroup = (list) => (activeGroupFilter ? list.filter((r) => r.groupId === activeGroupFilter) : list);
-  const filterByListMode = (list) => list.filter((reminder) => {
-    if (reminderListFilter === "scheduled") return getUpcomingDueAt(reminder, nowTick) !== null;
-    if (reminderListFilter === "event-session") return Number.isInteger(reminder.eventAnchorCountdownMinutes) || Number.isInteger(reminder.eventAnchorStopwatchMinutes);
-    if (reminderListFilter === "active-buffer") return (reminder.activeEventAnchorSessions?.length || 0) > 0;
-    if (reminderListFilter === "unscheduled") return getUpcomingDueAt(reminder, nowTick) === null;
-    return true;
-  });
   const effectiveTagTerms = [...tagSearchTerms, tagSearchDraft.trim()]
     .map((term) => String(term).replace(/^#/, "").trim().toLowerCase())
     .filter(Boolean);
@@ -63,7 +90,7 @@ export function useReminderFilters(reminders, { tagSearchTerms = [], tagSearchDr
     });
   };
   const isReminderOnSelectedDate = (reminder) => reminderSlotsOnDate(reminder, selectedDate).length > 0;
-  const applyFilters = (list) => filterByTagSearch(filterByListMode(filterByGroup(filterByType(list)))).filter((r) => reminderDateFilter === "all" || isReminderOnSelectedDate(r));
+  const applyFilters = (list) => filterByTagSearch(filterByGroup(filterByType(list))).filter((r) => reminderDateFilter === "all" || isReminderOnSelectedDate(r));
   const sortByDueTime = (list) => [...list].sort((left, right) =>
     compareRemindersByUpcomingTime(left, right, nowTick, reminderTimeSort)
   );
@@ -83,8 +110,6 @@ export function useReminderFilters(reminders, { tagSearchTerms = [], tagSearchDr
     setReminderStatusTab,
     reminderTimeSort,
     setReminderTimeSort,
-    reminderListFilter,
-    setReminderListFilter,
     activeTypeFilter,
     setActiveTypeFilter,
     activeGroupFilter,

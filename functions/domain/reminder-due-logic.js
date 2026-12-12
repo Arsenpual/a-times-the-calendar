@@ -1,4 +1,16 @@
 import { nextIntervalDue } from "./interval-schedule.js";
+export {
+  REMINDER_NOTIFICATION_PREFIX,
+  REMINDER_TYPE_NOTIFICATION_LABELS,
+  COZY_ROOM_NOTIFICATION_LABELS,
+  formatReminderNotificationPath,
+  normalizeReminderNotificationText,
+  formatReminderNotificationText,
+  ACTIVITY_NOTIFICATION_PREFIX,
+  formatActivityNotificationPath,
+  normalizeActivityNotificationText,
+  formatActivityNotificationText
+} from "./reminder-notification-format.js";
 // Canonical scheduling rules, shared by the browser and Firebase Functions.
 export const REMINDER_TYPE = {
   INTERVAL: "interval",
@@ -13,43 +25,6 @@ export const REMINDER_TYPE = {
 export function isOneShotType(type) {
   return type === REMINDER_TYPE.ONCE_AT || type === REMINDER_TYPE.COUNTDOWN;
 }
-
-// Event anchor is an optional session layer on a scheduled reminder. It does
-// not schedule extra notifications or create child documents: the UI derives
-// a temporary Countdown before the main event and a Stopwatch after it.
-export function supportsEventAnchorSession(type) {
-  return type === REMINDER_TYPE.WEEKLY ||
-    type === REMINDER_TYPE.ONCE_AT;
-}
-
-export function eventAnchorMinutes(reminder, phase) {
-  const key = phase === "countdown" ? "eventAnchorCountdownMinutes" : "eventAnchorStopwatchMinutes";
-  const value = Number(reminder?.[key]);
-  return Number.isInteger(value) && value >= 1 && value <= 1440 ? value : null;
-}
-
-export function hasEventAnchorSession(reminder) {
-  return supportsEventAnchorSession(reminder?.type) && Boolean(
-    eventAnchorMinutes(reminder, "countdown") || eventAnchorMinutes(reminder, "stopwatch")
-  );
-}
-
-export function eventAnchorNotificationLabel(reminder) {
-  if (reminder?.eventAnchorNotificationPhase === "countdown") return "Countdown เริ่มต้น";
-  if (reminder?.eventAnchorNotificationPhase === "stopwatch") return "Stopwatch สิ้นสุด";
-  return "ถึงเวลาแล้ว";
-}
-
-export function eventAnchorNotificationTitle(reminder) {
-  if (reminder?.eventAnchorNotificationPhase === "countdown") {
-    return reminder.eventAnchorCountdownTitle || reminder.title;
-  }
-  if (reminder?.eventAnchorNotificationPhase === "stopwatch") {
-    return reminder.eventAnchorStopwatchTitle || reminder.title;
-  }
-  return reminder?.title || "(ไม่มีชื่อ Reminder)";
-}
-
 
 export function intervalMs(reminder) {
   return reminder.amount * (reminder.unit === "hours" ? 60 * 60 * 1000 : 60 * 1000);
@@ -154,35 +129,6 @@ export function computeNextDueAt(reminder, from) {
       return nextIntervalDue(reminder, from);
     }
   }
-}
-
-function scheduleEventAnchorPrimary(reminder, primaryDueAt, from) {
-  if (!Number.isFinite(primaryDueAt)) return { eventAnchorPrimaryDueAt: null, eventAnchorNotificationPhase: null, nextDueAt: null };
-  const before = eventAnchorMinutes(reminder, "countdown");
-  const countdownAt = before ? primaryDueAt - before * 60000 : null;
-  if (countdownAt && countdownAt > from) {
-    return { eventAnchorPrimaryDueAt: primaryDueAt, eventAnchorNotificationPhase: "countdown", nextDueAt: countdownAt };
-  }
-  return { eventAnchorPrimaryDueAt: primaryDueAt, eventAnchorNotificationPhase: "main", nextDueAt: primaryDueAt };
-}
-
-export function initializeEventAnchorSchedule(reminder, from) {
-  if (!hasEventAnchorSession(reminder)) return { eventAnchorPrimaryDueAt: null, eventAnchorNotificationPhase: null, nextDueAt: computeNextDueAt(reminder, from) };
-  return scheduleEventAnchorPrimary(reminder, computeNextDueAt(reminder, from), from);
-}
-
-export function advanceEventAnchorSchedule(reminder, now) {
-  if (!hasEventAnchorSession(reminder)) return { eventAnchorPrimaryDueAt: null, eventAnchorNotificationPhase: null, nextDueAt: computeNextDueAt(reminder, now), enabled: reminder.enabled };
-  const primary = Number.isFinite(reminder.eventAnchorPrimaryDueAt) ? reminder.eventAnchorPrimaryDueAt : reminder.nextDueAt;
-  if (reminder.eventAnchorNotificationPhase === "countdown") {
-    return { eventAnchorPrimaryDueAt: primary, eventAnchorNotificationPhase: "main", nextDueAt: primary, enabled: reminder.enabled };
-  }
-  if (reminder.eventAnchorNotificationPhase === "main") {
-    const stopwatch = eventAnchorMinutes(reminder, "stopwatch");
-    if (stopwatch) return { eventAnchorPrimaryDueAt: primary, eventAnchorStartedAt: primary, eventAnchorNotificationPhase: "stopwatch", nextDueAt: primary + stopwatch * 60000, enabled: reminder.enabled };
-  }
-  if (isOneShotType(reminder.type)) return { eventAnchorPrimaryDueAt: null, eventAnchorNotificationPhase: null, nextDueAt: null, enabled: false };
-  return { ...scheduleEventAnchorPrimary(reminder, computeNextDueAt(reminder, Math.max(primary || now, now)), now), enabled: reminder.enabled };
 }
 
 /**

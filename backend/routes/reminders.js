@@ -5,7 +5,7 @@ const { isValidFirestoreDocId } = require("../lib/validation.js");
 
 const router = express.Router();
 const HHMM_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-const MAX_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+const MAX_DURATION_MS = 1000 * 60 * 60 * 1000;
 const MAX_AMOUNT = 100_000;
 
 /**
@@ -39,14 +39,6 @@ const ALLOWED_FIELDS = [
   "atMs",
   "afterAmount",
   "afterUnit",
-  // Config for view-only Countdown/Stopwatch derived from the main event.
-  "eventAnchorCountdownMinutes",
-  "eventAnchorStopwatchMinutes",
-  "eventAnchorCountdownTitle",
-  "eventAnchorStopwatchTitle",
-  "eventAnchorStartedAt",
-  "eventAnchorPrimaryDueAt",
-  "eventAnchorNotificationPhase",
   "durationMs",
   "lineColor",
   "eventName",
@@ -149,10 +141,8 @@ function sanitizeReminderFields(body) {
   if (!isValidStringField(body.title) || body.title.trim().length === 0) return null;
 
   // ฟิลด์ string ทั่วไปอื่นๆ ที่ frontend อาจส่งมา — เช็คเพดานความยาวก่อนรับ
-  const STRING_FIELDS = ["unit", "afterUnit", "lineColor", "eventName", "eventAnchorCountdownTitle", "eventAnchorStopwatchTitle"];
+  const STRING_FIELDS = ["unit", "afterUnit", "lineColor", "eventName"];
   for (const key of STRING_FIELDS) {
-    // Event-session titles are optional, therefore null means "use the
-    // generated title" rather than a malformed reminder.
     if (body[key] !== undefined && body[key] !== null && !isValidStringField(body[key])) return null;
   }
 
@@ -185,22 +175,6 @@ function sanitizeReminderFields(body) {
 
   if (body.snoozedUntil !== undefined && body.snoozedUntil !== null &&
     (typeof body.snoozedUntil !== "number" || !Number.isFinite(body.snoozedUntil))) return null;
-
-  for (const key of ["eventAnchorCountdownMinutes", "eventAnchorStopwatchMinutes"]) {
-    if (body[key] !== undefined && body[key] !== null &&
-      (!Number.isInteger(body[key]) || body[key] < 1 || body[key] > 1440)) return null;
-  }
-  const hasEventAnchorSession = (
-    (body.eventAnchorCountdownMinutes !== null && body.eventAnchorCountdownMinutes !== undefined) ||
-    (body.eventAnchorStopwatchMinutes !== null && body.eventAnchorStopwatchMinutes !== undefined)
-  );
-  if (hasEventAnchorSession && !["weekly", "once-at"].includes(body.type)) return null;
-  if (body.eventAnchorStartedAt !== undefined && body.eventAnchorStartedAt !== null &&
-    (typeof body.eventAnchorStartedAt !== "number" || !Number.isFinite(body.eventAnchorStartedAt))) return null;
-  if (body.eventAnchorPrimaryDueAt !== undefined && body.eventAnchorPrimaryDueAt !== null &&
-    (typeof body.eventAnchorPrimaryDueAt !== "number" || !Number.isFinite(body.eventAnchorPrimaryDueAt))) return null;
-  if (body.eventAnchorNotificationPhase !== undefined && body.eventAnchorNotificationPhase !== null &&
-    !["countdown", "main", "stopwatch"].includes(body.eventAnchorNotificationPhase)) return null;
 
   // ไม่ขยาย runtime state ของ reminder ประเภทอื่นขึ้น Firestore ในรอบนี้.
   if (body.completedAt !== undefined && body.type !== "routine") return null;

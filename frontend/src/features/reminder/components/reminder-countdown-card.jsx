@@ -19,7 +19,8 @@ function splitDigitalCountdown(remainingMs) {
   const millis = clamped % 1000;
   return {
     hms: `${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)}`,
-    ms: `.${pad3(millis)}`
+    ms: `.${pad3(millis)}`,
+    isTripleHour: hours >= 100
   };
 }
 
@@ -87,7 +88,7 @@ export default function ReminderCountdownCard({
     displayMs = Math.max(0, targetMs - effectiveNow);
   }
 
-  const { hms, ms } = splitDigitalCountdown(displayMs);
+  const { hms, ms, isTripleHour } = splitDigitalCountdown(displayMs);
   const handleEditTrigger = () => onStartEdit(sourceReminder);
 
   return (
@@ -122,7 +123,7 @@ export default function ReminderCountdownCard({
         title="คลิกเพื่อแก้ไข Reminder"
       >
         <div className="reminder-countdown-screen">
-          <div className="reminder-countdown-digits" aria-label={`เหลือเวลา ${hms}${ms}`}>
+          <div className={`reminder-countdown-digits${isTripleHour ? " is-triple-hour" : ""}`} aria-label={`เหลือเวลา ${hms}${ms}`}>
             <span className="reminder-countdown-hms">{hms}</span>
             <span className="reminder-countdown-ms">{ms}</span>
           </div>

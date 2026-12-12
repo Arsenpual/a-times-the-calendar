@@ -3,6 +3,7 @@ import {
   DEFAULT_MAP_CENTER,
   formatCoords,
   geocodePlaceName,
+  isLikelyOnlineOrNonGeographicLocation,
   normalizeActivityLocationInput,
   parseActivityLocation
 } from "../lib/activity-location.js";
@@ -80,18 +81,23 @@ export default function DayViewLocationCard({
     setError("");
   }, [location, isEditing]);
 
-  // Auto-geocode text-only locations once so the interactive map centers on them
+  // Auto-geocode text-only geographic locations (rate-limited, cached, and abortable)
   useEffect(() => {
     if (!existingParsed || existingParsed.coords || resolvedCoords) return undefined;
+    if (isLikelyOnlineOrNonGeographicLocation(existingParsed.raw)) return undefined;
     let cancelled = false;
-    geocodePlaceName(existingParsed.raw)
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    geocodePlaceName(existingParsed.raw, { background: true, signal: controller?.signal })
       .then((found) => {
         if (!cancelled && found) {
           setResolvedCoords({ lat: found.lat, lng: found.lng });
         }
       })
       .catch(() => {});
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      controller?.abort();
+    };
   }, [existingParsed, resolvedCoords]);
 
   useEffect(() => {

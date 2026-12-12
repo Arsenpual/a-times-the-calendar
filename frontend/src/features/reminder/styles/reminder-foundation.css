@@ -95,16 +95,24 @@
           border-bottom: 1px solid var(--g-red-light-border);
           padding: 12px 24px;
           display: flex;
+          flex-wrap: wrap;
           align-items: center;
           justify-content: space-between;
+          gap: 8px 12px;
           color: var(--g-red-dark);
           font-size: 14px;
           font-weight: 500;
           flex-shrink: 0;
         }
 
+        .due-alert-standard-text {
+          overflow-wrap: anywhere;
+          line-height: 1.4;
+        }
+
         .due-alert-actions {
           display: flex;
+          flex-wrap: wrap;
           gap: 8px;
         }
 

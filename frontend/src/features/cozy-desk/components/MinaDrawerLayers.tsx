@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   Check,
@@ -11,7 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { SavedDraft, TelegramMirrorMessage } from '../types/game';
+import type { CozyReminderDueNotification, SavedDraft, TelegramMirrorMessage } from '../types/game';
 import { MinaShortcutsCard } from './MinaShortcutsCard';
 import { StructuredResponse } from './WorkspaceSubcomponents';
 
@@ -26,6 +26,7 @@ interface MinaDrawerLayersProps {
   copiedId: string | null;
   telegramConnected: boolean;
   telegramMessages: TelegramMirrorMessage[];
+  reminderDueNotifications?: CozyReminderDueNotification[];
   telegramUnreadCount: number;
   telegramError: string;
   onCloseLayer: () => void;
@@ -57,6 +58,7 @@ export function MinaDrawerLayers({
   copiedId,
   telegramConnected,
   telegramMessages,
+  reminderDueNotifications = [],
   telegramUnreadCount,
   telegramError,
   onCloseLayer,
@@ -77,11 +79,39 @@ export function MinaDrawerLayers({
   const [tgLocalError, setTgLocalError] = useState('');
   const tgBodyRef = useRef<HTMLDivElement | null>(null);
 
+  const mergedFeedMessages = useMemo(() => {
+    const base: Array<TelegramMirrorMessage & { localStandard?: boolean }> = telegramConnected
+      ? telegramMessages.map((msg) => ({ ...msg }))
+      : [];
+    const extras: Array<TelegramMirrorMessage & { localStandard?: boolean }> = [];
+    for (const item of reminderDueNotifications) {
+      const normalizedText = String(item.text || '').trim();
+      if (!normalizedText) continue;
+      const alreadyMirrored = base.some(
+        (msg) =>
+          String(msg.text || '').trim() === normalizedText &&
+          typeof msg.createdAt === 'number' &&
+          Math.abs(msg.createdAt - item.createdAt) < 2 * 60 * 1000
+      );
+      if (alreadyMirrored) continue;
+      extras.push({
+        id: item.id,
+        direction: 'outgoing',
+        text: normalizedText,
+        createdAt: item.createdAt,
+        kind: 'notification',
+        readAt: item.createdAt,
+        localStandard: true,
+      });
+    }
+    return [...base, ...extras].sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0));
+  }, [telegramConnected, telegramMessages, reminderDueNotifications]);
+
   useEffect(() => {
     if (layer === 'tg' && tgBodyRef.current) {
       tgBodyRef.current.scrollTop = tgBodyRef.current.scrollHeight;
     }
-  }, [layer, telegramMessages.length]);
+  }, [layer, mergedFeedMessages.length]);
 
   useEffect(() => {
     if (layer === 'tg' && telegramConnected && telegramUnreadCount > 0 && onMarkTelegramRead) {
@@ -184,7 +214,7 @@ export function MinaDrawerLayers({
             </div>
 
             <div className="czd__lbody cozy-scroll" ref={layer === 'tg' ? tgBodyRef : undefined}>
-              {layer === 'tg' && !telegramConnected && (
+              {layer === 'tg' && !telegramConnected && mergedFeedMessages.length === 0 && (
                 <div className="czd__empty">
                   <div>ยังไม่ได้เชื่อมต่อ Telegram</div>
                   <div>
@@ -193,7 +223,7 @@ export function MinaDrawerLayers({
                 </div>
               )}
 
-              {layer === 'tg' && telegramConnected && telegramMessages.length === 0 && (
+              {layer === 'tg' && telegramConnected && mergedFeedMessages.length === 0 && (
                 <div className="czd__empty">
                   <div>ยังไม่มีข้อความในสำเนา Telegram</div>
                   <div>พยากรณ์อากาศ (/weather) และข่าวสาร (/news) ใช้งานผ่าน Telegram</div>
@@ -213,24 +243,33 @@ export function MinaDrawerLayers({
               )}
 
               {layer === 'tg' &&
-                telegramConnected &&
-                telegramMessages.map((msg) => {
+                mergedFeedMessages.map((msg) => {
                   const isNotif =
                     msg.kind === 'notification' ||
                     (msg.direction !== 'incoming' &&
-                      /^(?:🔔|reminder\/|⚡\s*ข่าวด่วน:|⚠️\s*แจ้งเตือน|🚨\s*แจ้งเตือน)/u.test(
+                      /^(?:🔔|reminder\/|activity\/|⚡\s*ข่าวด่วน:|⚠️\s*แจ้งเตือน|🚨\s*แจ้งเตือน)/u.test(
                         String(msg.text || '').trim()
                       ));
                   const isMine = msg.direction === 'incoming' && !isNotif;
                   const isUnread = !isMine && !msg.readAt;
                   const timeStr = formatTelegramTime(msg.createdAt);
+                  const isActivityNotif = /^activity\//i.test(String(msg.text || '').trim());
+                  const sourceLabel = isMine
+                    ? 'คุณ'
+                    : msg.localStandard
+                      ? isActivityNotif
+                        ? 'แจ้งเตือน · Activity'
+                        : 'แจ้งเตือน · Reminder'
+                      : isNotif
+                        ? 'Telegram · แจ้งเตือน'
+                        : 'Telegram';
                   return (
                     <div
                       key={`tg-${msg.id}`}
                       className={`czd__tg${isMine ? ' czd__tg--mine' : ''}${isNotif ? ' czd__tg--notif' : ''}${isUnread ? ' czd__tg--new' : ''}`}
                     >
                       <small>
-                        {isMine ? 'คุณ' : isNotif ? 'Telegram · แจ้งเตือน' : 'Telegram'}
+                        {sourceLabel}
                         {timeStr ? ` · ${timeStr}` : ''}
                       </small>
                       {msg.text}

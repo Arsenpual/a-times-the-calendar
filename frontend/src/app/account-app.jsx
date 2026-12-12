@@ -114,9 +114,9 @@ export default function AccountApp({ auth }) {
   const announcement = useAnnouncementMessage(firebaseUser);
   const {
     reminderTimelineColors, setReminderTimelineColors,
-    nowIndicatorResetSeconds, setNowIndicatorResetSeconds,
-    reminderDarkMode, setReminderDarkMode
+    darkMode, setDarkMode
   } = useDisplayPreferences();
+  const toggleDarkMode = useCallback(() => setDarkMode((prev) => !prev), [setDarkMode]);
 
   const {
     isActivityReading,
@@ -266,7 +266,30 @@ export default function AccountApp({ auth }) {
     resetOnLogout();
   };
 
-  useActivityTelegramNotifications({ firebaseUser, activities, archivedActivityIds });
+  const {
+    activityNotifications,
+    activeActivityNotifications,
+    dismissActivityNotification
+  } = useActivityTelegramNotifications({
+    firebaseUser,
+    activities: calendarActivities.length > 0 ? calendarActivities : activities,
+    archivedActivityIds,
+    categories,
+    activityCategoryMap
+  });
+
+  const mergedCozyReminderBridge = useMemo(() => {
+    if (!cozyReminderBridge && activityNotifications.length === 0) return cozyReminderBridge;
+    const reminderNotifs = cozyReminderBridge?.dueNotifications ?? [];
+    const combinedNotifications = [...reminderNotifs, ...activityNotifications]
+      .sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0))
+      .slice(-40);
+    if (!cozyReminderBridge) return null;
+    return {
+      ...cozyReminderBridge,
+      dueNotifications: combinedNotifications
+    };
+  }, [cozyReminderBridge, activityNotifications]);
 
   const headerInSummary = mode === "activity" && !isSearchingTags;
   const appHeader = (
@@ -308,8 +331,8 @@ export default function AccountApp({ auth }) {
         hideModeNav={headerInSummary}
         onSelectMode={(nextMode) => setMode(nextMode)}
         unreadCount={telegramChat.unreadCount}
-        reminderDarkMode={reminderDarkMode}
-        onToggleReminderDarkMode={() => setReminderDarkMode((prev) => !prev)}
+        reminderDarkMode={darkMode}
+        onToggleReminderDarkMode={toggleDarkMode}
       />
   );
 
@@ -379,13 +402,13 @@ export default function AccountApp({ auth }) {
                 <div className="week-spine-view-step-group">
                   <button
                     type="button"
-                    className={`activity-day-view-theme-toggle${reminderDarkMode ? " is-dark" : ""}`}
-                    onClick={() => setReminderDarkMode((prev) => !prev)}
-                    aria-pressed={reminderDarkMode}
-                    aria-label={reminderDarkMode ? "สลับเป็นโหมดสว่าง (Reminder Mode)" : "สลับเป็นโหมดมืด (Reminder Mode)"}
-                    title={reminderDarkMode ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
+                    className={`activity-day-view-theme-toggle${darkMode ? " is-dark" : ""}`}
+                    onClick={toggleDarkMode}
+                    aria-pressed={darkMode}
+                    aria-label={darkMode ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
+                    title={darkMode ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
                   >
-                    {reminderDarkMode ? (
+                    {darkMode ? (
                       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <circle cx="12" cy="12" r="4" />
                         <path d="M12 2.5v2.2M12 19.3v2.2M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2.5 12h2.2M19.3 12h2.2M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56" />
@@ -454,6 +477,28 @@ export default function AccountApp({ auth }) {
           </div>
         </PopupLayerItem>
       )}
+      {firebaseUser && activeActivityNotifications.map((notification) => (
+        <PopupLayerItem
+          key={notification.id}
+          id={notification.id}
+          region="top-left"
+          priority={84}
+          className="reminder-popup-surface"
+        >
+          <div className="due-alert-banner due-alert-banner--standard" role="alert">
+            <span className="due-alert-standard-text">🔔 {notification.text}</span>
+            <div className="due-alert-actions">
+              <button
+                type="button"
+                className="btn-snooze"
+                onClick={() => dismissActivityNotification(notification.id)}
+              >
+                รับทราบ
+              </button>
+            </div>
+          </div>
+        </PopupLayerItem>
+      ))}
       <div className="app-workspace">
       <main className="app-main" id="app-workspace-content">
         {firebaseUser && (
@@ -477,7 +522,6 @@ export default function AccountApp({ auth }) {
               onEditActivity={openEditActivity}
               onToggleActivityLock={handleToggleLock}
               timelineColors={reminderTimelineColors}
-              nowIndicatorResetSeconds={nowIndicatorResetSeconds}
               telegramIntegration={telegramIntegration}
               telegramChat={reminderTelegramChat}
               isPushEnabled={isPushEnabled}
@@ -508,7 +552,7 @@ export default function AccountApp({ auth }) {
             onClearTelegramMessages={telegramChat.clearChatMessages}
             onMarkTelegramRead={telegramChat.markTelegramChatRead}
             cozyActivityAssistantBridge={cozyActivityAssistantBridge}
-            cozyReminderBridge={cozyReminderBridge}
+            cozyReminderBridge={mergedCozyReminderBridge}
             onSwitchToActivityMode={() => setMode("activity")}
             onSwitchToReminderMode={() => setMode("reminder")}
           />
@@ -673,6 +717,8 @@ export default function AccountApp({ auth }) {
                     onSelectAppMode={(nextMode) => setMode(nextMode)}
                     cozyUnreadCount={telegramChat.unreadCount}
                     cycleData={cycleData}
+                    darkMode={darkMode}
+                    onToggleDarkMode={toggleDarkMode}
                   />
                 )}
               </div>
@@ -723,10 +769,6 @@ export default function AccountApp({ auth }) {
         onClose={() => setSettingsOpen(false)}
         reminderTimelineColors={reminderTimelineColors}
         onReminderTimelineColorsChange={setReminderTimelineColors}
-        nowIndicatorResetSeconds={nowIndicatorResetSeconds}
-        onNowIndicatorResetSecondsChange={setNowIndicatorResetSeconds}
-        reminderDarkMode={reminderDarkMode}
-        onReminderDarkModeChange={setReminderDarkMode}
         assistantPreferences={assistantPreferences.values}
         assistantPreferenceCandidates={assistantPreferences.candidates}
         assistantPreferencesLoading={assistantPreferences.loading}

@@ -16,9 +16,14 @@ function validPayload(body) {
   if (typeof body.title !== "string" || !body.title.trim() || body.title.length > MAX_TITLE_LENGTH) return null;
   if (!Number.isFinite(body.startAt)) return null;
   if (body.endAt !== undefined && body.endAt !== null && !Number.isFinite(body.endAt)) return null;
+  if (body.categoryName !== undefined && body.categoryName !== null && (typeof body.categoryName !== "string" || body.categoryName.length > 120)) {
+    return null;
+  }
+  const categoryName = typeof body.categoryName === "string" ? body.categoryName.trim() : "";
   return {
     activityId: body.activityId,
     title: body.title.trim(),
+    ...(categoryName ? { categoryName } : { categoryName: null }),
     startAt: body.startAt,
     endAt: body.endAt ?? null
   };

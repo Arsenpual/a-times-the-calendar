@@ -161,8 +161,11 @@ export function useRoomNotebookReminders({
       const roomLabel = ROOM_NOTEBOOK_META[first.roomId].label;
       soundEngine.playNotebookReminderChime();
       const extraSuffix = newlyDue.length > 1 ? ` (+อีก ${newlyDue.length - 1} รายการ)` : '';
+      const standardText =
+        cozyReminderBridge.formatNotificationText?.(first.entry.reminder) ??
+        `reminder/รายสัปดาห์/${roomLabel}/${first.entry.reminder.title}`;
       showToast(
-        `📓 สมุดบันทึก${roomLabel}: ถึงเวลา "${first.entry.reminder.title}" แล้วครับ${extraSuffix}`,
+        `🔔 ${standardText}${extraSuffix}`,
         'house'
       );
     }

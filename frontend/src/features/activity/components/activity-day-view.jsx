@@ -922,7 +922,7 @@ export default function ActivityDayView({
               className={`activity-day-view-theme-toggle${isDarkTheme ? " is-dark" : ""}`}
               onClick={handleToggleDayViewTheme}
               aria-pressed={isDarkTheme}
-              aria-label={isDarkTheme ? "สลับเป็นโหมดสว่าง (มุมมอง 1 วัน)" : "สลับเป็นโหมดมืด (มุมมอง 1 วัน)"}
+              aria-label={isDarkTheme ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
               title={isDarkTheme ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
             >
               {isDarkTheme ? (

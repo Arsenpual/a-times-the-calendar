@@ -1,5 +1,78 @@
 import { REMINDER_TYPE, computeNextDueAt } from "./reminder-due-logic.js";
 
+export const REMINDER_SORT_MODE = Object.freeze({
+  UPCOMING_BOTTOM: "upcoming-bottom",
+  UPCOMING_TOP: "upcoming-top",
+  UNSCHEDULED_TOP: "unscheduled-top"
+});
+
+export const REMINDER_SORT_CYCLE = Object.freeze([
+  REMINDER_SORT_MODE.UPCOMING_BOTTOM,
+  REMINDER_SORT_MODE.UPCOMING_TOP,
+  REMINDER_SORT_MODE.UNSCHEDULED_TOP
+]);
+
+export const DEFAULT_REMINDER_SORT = REMINDER_SORT_MODE.UPCOMING_TOP;
+
+export function normalizeReminderSort(sortConfig) {
+  if (sortConfig === REMINDER_SORT_MODE.UPCOMING_BOTTOM || sortConfig === "farthest") {
+    return REMINDER_SORT_MODE.UPCOMING_BOTTOM;
+  }
+  if (sortConfig === REMINDER_SORT_MODE.UNSCHEDULED_TOP) {
+    return REMINDER_SORT_MODE.UNSCHEDULED_TOP;
+  }
+  if (sortConfig === REMINDER_SORT_MODE.UPCOMING_TOP || sortConfig === "nearest") {
+    return REMINDER_SORT_MODE.UPCOMING_TOP;
+  }
+  if (sortConfig && typeof sortConfig === "object") {
+    if (sortConfig.upcomingPosition === "bottom") return REMINDER_SORT_MODE.UPCOMING_BOTTOM;
+    if (sortConfig.unscheduledPosition === "top") return REMINDER_SORT_MODE.UNSCHEDULED_TOP;
+    return REMINDER_SORT_MODE.UPCOMING_TOP;
+  }
+  return DEFAULT_REMINDER_SORT;
+}
+
+export function getNextReminderSortMode(currentSort) {
+  const normalized = normalizeReminderSort(currentSort);
+  const currentIndex = REMINDER_SORT_CYCLE.indexOf(normalized);
+  return REMINDER_SORT_CYCLE[(currentIndex + 1) % REMINDER_SORT_CYCLE.length];
+}
+
+/**
+ * Returns whether the reminder has a concrete date or time schedule attached,
+ * regardless of whether that time has already passed.
+ */
+export function hasReminderDateOrTime(reminder) {
+  if (!reminder) return false;
+
+  if (reminder.snoozedUntil === reminder.nextDueAt && Number.isFinite(reminder.snoozedUntil)) {
+    return true;
+  }
+
+  switch (reminder.type) {
+    case REMINDER_TYPE.WEEKLY: {
+      const hasDays = Array.isArray(reminder.days) && reminder.days.length > 0;
+      const hasTimes = (Array.isArray(reminder.times) && reminder.times.some(Boolean)) || Boolean(reminder.time);
+      return hasDays && hasTimes;
+    }
+    case REMINDER_TYPE.INTERVAL:
+      return Number(reminder.amount) > 0;
+    case REMINDER_TYPE.ONCE_AT:
+      return Number.isFinite(reminder.atMs) || Number.isFinite(reminder.nextDueAt);
+    case REMINDER_TYPE.COUNTDOWN:
+      return Boolean(
+        reminder.enabled &&
+        ((Number.isFinite(reminder.startedAt) && Number.isFinite(reminder.durationMs)) || Number.isFinite(reminder.nextDueAt))
+      );
+    case REMINDER_TYPE.EVENT_ANCHORED:
+      return Number.isFinite(reminder.nextDueAt);
+    case REMINDER_TYPE.ROUTINE:
+    case REMINDER_TYPE.STOPWATCH:
+    default:
+      return false;
+  }
+}
+
 /**
  * Returns the next upcoming trigger timestamp strictly after `nowMs`.
  * Any scheduled time that has already passed (`<= nowMs`) is excluded so
@@ -42,16 +115,47 @@ export function getUpcomingDueAt(reminder, nowMs = Date.now()) {
   }
 }
 
+function getReminderSortBucketRank(reminder, upcomingAt, mode) {
+  const isUpcoming = upcomingAt !== null;
+  const isNoDateTime = !isUpcoming && !hasReminderDateOrTime(reminder);
+
+  // 1) Soonest upcoming timed reminders at the very bottom:
+  //    no-date/time -> passed -> upcoming (farthest -> soonest)
+  if (mode === REMINDER_SORT_MODE.UPCOMING_BOTTOM) {
+    if (isNoDateTime) return 0;
+    return isUpcoming ? 2 : 1;
+  }
+
+  // 3) Keep upcoming timed reminders soonest-first, with no-date/time moved above them:
+  //    no-date/time -> upcoming (soonest -> farthest) -> passed
+  if (mode === REMINDER_SORT_MODE.UNSCHEDULED_TOP) {
+    if (isNoDateTime) return 0;
+    return isUpcoming ? 1 : 2;
+  }
+
+  // 2) Soonest upcoming timed reminders at the very top:
+  //    upcoming (soonest -> farthest) -> passed -> no-date/time
+  if (isUpcoming) return 0;
+  return isNoDateTime ? 2 : 1;
+}
+
 /**
- * Sorts reminders by their upcoming time relative to `nowMs`.
- * Reminders with no upcoming time (already passed or unscheduled) are not
- * counted as upcoming and always sort after upcoming reminders.
+ * Sorts reminders using the 3-step cycle pattern:
+ * 1. upcoming-bottom: soonest timed reminder at the bottom
+ * 2. upcoming-top: soonest timed reminder at the top
+ * 3. unscheduled-top: keep soonest timed reminders at top, move no-date/time reminders above them
  */
-export function compareRemindersByUpcomingTime(left, right, nowMs = Date.now(), sortOrder = "nearest") {
+export function compareRemindersByUpcomingTime(left, right, nowMs = Date.now(), sortConfig = DEFAULT_REMINDER_SORT) {
+  const mode = normalizeReminderSort(sortConfig);
   const leftAt = getUpcomingDueAt(left, nowMs);
   const rightAt = getUpcomingDueAt(right, nowMs);
-  if (leftAt === null && rightAt === null) return 0;
-  if (leftAt === null) return 1;
-  if (rightAt === null) return -1;
-  return sortOrder === "farthest" ? rightAt - leftAt : leftAt - rightAt;
+
+  const leftRank = getReminderSortBucketRank(left, leftAt, mode);
+  const rightRank = getReminderSortBucketRank(right, rightAt, mode);
+  if (leftRank !== rightRank) return leftRank - rightRank;
+
+  if (leftAt !== null && rightAt !== null) {
+    return mode === REMINDER_SORT_MODE.UPCOMING_BOTTOM ? rightAt - leftAt : leftAt - rightAt;
+  }
+  return 0;
 }

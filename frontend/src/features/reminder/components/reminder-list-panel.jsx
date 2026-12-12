@@ -1,4 +1,27 @@
 import ReminderComposer from "./reminder-composer.jsx";
+import {
+  REMINDER_SORT_MODE,
+  getNextReminderSortMode,
+  normalizeReminderSort
+} from "../lib/reminder-upcoming-time.js";
+
+const SORT_BUTTON_META = Object.freeze({
+  [REMINDER_SORT_MODE.UPCOMING_BOTTOM]: {
+    arrow: "↓",
+    labelKey: "reminder.sortModeUpcomingBottom",
+    hintKey: "reminder.sortModeUpcomingBottomHint"
+  },
+  [REMINDER_SORT_MODE.UPCOMING_TOP]: {
+    arrow: "↑",
+    labelKey: "reminder.sortModeUpcomingTop",
+    hintKey: "reminder.sortModeUpcomingTopHint"
+  },
+  [REMINDER_SORT_MODE.UNSCHEDULED_TOP]: {
+    arrow: "⤒",
+    labelKey: "reminder.sortModeUnscheduledTop",
+    hintKey: "reminder.sortModeUnscheduledTopHint"
+  }
+});
 
 /** Center dashboard presentation: heading, status tabs, composer, and filtered list. */
 export default function ReminderListPanel({
@@ -7,9 +30,11 @@ export default function ReminderListPanel({
   enabledReminders, pausedReminders, completedReminders,
   visibleEnabledReminders, visiblePausedReminders, visibleCompletedReminders,
   statusTab, statusTabs, onStatusTabChange, isComposerOpen, onToggleComposer, hideAddButton = false,
-  reminderTimeSort, onReminderTimeSortChange, reminderListFilter, onReminderListFilterChange,
+  reminderTimeSort, onReminderTimeSortChange,
   composerProps, renderReminder, describeActiveFilters, toolbarControls = null
 }) {
+  const activeSort = normalizeReminderSort(reminderTimeSort);
+  const sortMeta = SORT_BUTTON_META[activeSort] || SORT_BUTTON_META[REMINDER_SORT_MODE.UPCOMING_TOP];
   const emptyMessage = (status) => {
     const filters = describeActiveFilters();
     if (status === statusTabs.ENABLED) return filters ? t("reminder.emptyFilteredEnabled", { filters }) : t("reminder.emptyEnabled");
@@ -42,16 +67,16 @@ export default function ReminderListPanel({
     <div className="tab-bar" role="tablist">
       {tabs.map(([value, className, label, count]) => <button key={value} type="button" role="tab" aria-selected={statusTab === value} className={`reminder-status-tab reminder-status-tab--${className} ${statusTab === value ? "is-active" : ""}`} onClick={() => onStatusTabChange(value)}>{label} <span className="reminder-status-tab-count">{count}</span></button>)}
       <span className="tab-bar-sort" aria-label={t("reminder.sortByTime")}>
-        <button type="button" className="tab-bar-sort-button is-active" onClick={() => onReminderTimeSortChange(reminderTimeSort === "nearest" ? "farthest" : "nearest")} title={t(reminderTimeSort === "nearest" ? "reminder.sortFarthest" : "reminder.sortNearest")}>
-          {reminderTimeSort === "nearest" ? "↑" : "↓"} {t("reminder.sortTime")}
+        <button
+          type="button"
+          className="tab-bar-sort-button is-active"
+          onClick={() => onReminderTimeSortChange(getNextReminderSortMode(activeSort))}
+          aria-label={`${t("reminder.sortByTime")}: ${t(sortMeta.labelKey)}`}
+          title={`${t("reminder.sortByTime")} · ${t(sortMeta.hintKey)}`}
+        >
+          <span className="tab-bar-sort-arrow" aria-hidden="true">{sortMeta.arrow}</span>
+          <span>{t(sortMeta.labelKey)}</span>
         </button>
-        <select className="tab-bar-filter-select" value={reminderListFilter} onChange={(event) => onReminderListFilterChange(event.target.value)} aria-label={t("reminder.listFilter")}>
-          <option value="all">{t("reminder.listFilterAll")}</option>
-          <option value="scheduled">{t("reminder.listFilterScheduled")}</option>
-          <option value="event-session">{t("reminder.listFilterEventSession")}</option>
-          <option value="active-buffer">{t("reminder.listFilterActiveBuffer")}</option>
-          <option value="unscheduled">{t("reminder.listFilterUnscheduled")}</option>
-        </select>
       </span>
     </div>
     <div className="reminders-scroll-area">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useReminderMenus } from "../hooks/use-reminder-menus.js";
 import { useReminderCalendar } from "../hooks/use-reminder-calendar.js";
@@ -11,7 +11,6 @@ import { useReminderGroups } from "../hooks/use-reminder-groups.js";
 import { useReminderStore } from "../hooks/use-reminder-store.js";
 import { useActivityContextMenu } from "../hooks/use-activity-context-menu.js";
 import { useReminderFilters } from "../hooks/use-reminder-filters.js";
-import { useEventAnchorSessions } from "../hooks/use-event-anchor-sessions.js";
 import ReminderSidebar from "./reminder-sidebar.jsx";
 import ReminderCard from "./reminder-card.jsx";
 import ReminderListPanel from "./reminder-list-panel.jsx";
@@ -27,6 +26,7 @@ import { STORAGE_KEY, REMINDER_STATUS_TAB, TYPE_FILTER_OPTIONS, REMINDER_DISPLAY
 import { extractScheduleFields } from "../lib/reminder-sync-fields.js";
 import { createBlankDraft, DEFAULT_REMINDERS } from "../lib/reminder-defaults.js";
 import { describeReminder, formatDurationClock } from "../lib/reminder-formatters.js";
+import { formatReminderNotificationText } from "../lib/reminder-notification-format.js";
 import ReminderTimelineRows from "./reminder-timeline-rows.jsx";
 import ReminderTopbar from "./reminder-topbar.jsx";
 import ReminderAlerts from "./reminder-alerts.jsx";
@@ -45,7 +45,6 @@ export default function ReminderDashboard({
   onEditActivity,
   onToggleActivityLock,
   timelineColors,
-  nowIndicatorResetSeconds = 3,
   telegramIntegration,
   telegramChat,
   isPushEnabled = false,
@@ -88,7 +87,15 @@ export default function ReminderDashboard({
     TelegramConnectionToast
   } = telegramIntegration;
   const { activityContextMenu, openActivityContextMenu, closeActivityContextMenu } = useActivityContextMenu();
-  const { dueReminders, dueNotifications, nowTick, scheduleNext, markCompleted } = useDueReminders({
+  const {
+    dueReminders,
+    dueNotifications,
+    intervalNotifications,
+    dismissIntervalNotification,
+    nowTick,
+    scheduleNext,
+    markCompleted
+  } = useDueReminders({
     reminders,
     groups,
     setReminders,
@@ -97,19 +104,6 @@ export default function ReminderDashboard({
     sendTelegramReminder,
     areTelegramNotificationsEnabled
   });
-  const eventAnchorSessions = useEventAnchorSessions(reminders, nowTick);
-  // Keep temporary sessions visible on their own, and also attach them to
-  // the parent card so a user can see the currently running buffer without
-  // needing to find it elsewhere in the list.
-  const sessionsBySourceId = new Map();
-  eventAnchorSessions.forEach((session) => {
-    const current = sessionsBySourceId.get(session.sourceReminderId) || [];
-    current.push(session);
-    sessionsBySourceId.set(session.sourceReminderId, current);
-  });
-  const remindersForDisplay = reminders.map((reminder) => ({ ...reminder, activeEventAnchorSessions: sessionsBySourceId.get(reminder.id) || [] }));
-  const remindersForTimeline = [...remindersForDisplay, ...eventAnchorSessions];
-
   const { draft, setDraft, editingId, setEditingId, isComposerOpen, setIsComposerOpen, composerCardRef } = useReminderComposerState(createBlankDraft);
 
 
@@ -123,7 +117,7 @@ export default function ReminderDashboard({
   // ทีละ tab แบบ mockup "completed" ยังเป็น placeholder เฉยๆ (รอ field
   // completedAt จริงจากเฟส 4) กด disabled ไว้ก่อน
   // สถานะของรายการที่กำลังแสดง ไม่ใช่ "active" ของ UI ทั่วไป.
-  const { reminderDateFilter, setReminderDateFilter, selectedDateKey, selectedDate, selectDate, todayReminderCount, reminderStatusTab, setReminderStatusTab, reminderTimeSort, setReminderTimeSort, reminderListFilter, setReminderListFilter, activeTypeFilter, setActiveTypeFilter, activeGroupFilter, setActiveGroupFilter, toggleTypeFilter, toggleGroupFilter, enabledReminders, pausedReminders, completedReminders, visibleEnabledReminders, visiblePausedReminders, visibleCompletedReminders } = useReminderFilters(remindersForDisplay, { tagSearchTerms, tagSearchDraft, groups, nowTick });
+  const { reminderDateFilter, setReminderDateFilter, selectedDateKey, selectedDate, selectDate, todayReminderCount, reminderStatusTab, setReminderStatusTab, reminderTimeSort, setReminderTimeSort, activeTypeFilter, setActiveTypeFilter, activeGroupFilter, setActiveGroupFilter, toggleTypeFilter, toggleGroupFilter, enabledReminders, pausedReminders, completedReminders, visibleEnabledReminders, visiblePausedReminders, visibleCompletedReminders } = useReminderFilters(reminders, { tagSearchTerms, tagSearchDraft, groups, nowTick });
 
   const reminderCalendar = useReminderCalendar({
     userId: firebaseUser?.uid, calendarAccessToken, selectedDateKey,
@@ -163,10 +157,10 @@ export default function ReminderDashboard({
     timelineTrackMinWidth, calendarTimelineBlocks, runningReminderSpans,
     handleUserInteraction, handleTapeScroll, focusReminderOnTimeline, SPACER_HEIGHT_PX
   } = useReminderTimeline({
-    reminders: remindersForTimeline, activities: timelineActivities, categories, activityCategoryMap, selectedDate, selectedDateKey,
+    reminders, activities: timelineActivities, categories, activityCategoryMap, selectedDate, selectedDateKey,
     activeTypeFilter, activeGroupFilter, nowTick,
     defaultLineColor: DEFAULT_LINE_COLOR, formatDurationClock,
-    nowIndicatorResetSeconds, isVisible: isVisible && isTimelineOpen
+    isVisible: isVisible && isTimelineOpen
   });
   const { isExporting, exportTimelineImage } = useReminderExport({
     getExportReminders, selectedDate, activities: timelineActivities, categories, activityCategoryMap,
@@ -174,7 +168,7 @@ export default function ReminderDashboard({
   });
 
   const {
-    triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, toggleReminder, dismissEventAnchorBuffer, removeEventAnchorBuffer, toggleWeeklyDay
+    triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, toggleReminder, toggleWeeklyDay
   } = useReminderActions({
     updateReminders,
     onWarning: (message) => window.alert(message)
@@ -185,15 +179,11 @@ export default function ReminderDashboard({
     reminders, updateReminders, createBlankDraft, defaultLineColor: DEFAULT_LINE_COLOR
   });
 
-  const visibleDueReminders = useMemo(
-    () => dueReminders.filter((reminder) => !["countdown", "stopwatch"].includes(reminder.eventAnchorNotificationPhase)),
-    [dueReminders]
-  );
-  const visibleDueKey = visibleDueReminders
+  const visibleDueKey = dueReminders
     .map((r) => `${r.id}:${r.nextDueAt ?? ""}:${r.snoozedUntil ?? ""}:${r.cozyRoom ?? ""}:${r.title ?? ""}`)
     .join("|");
-  const visibleDueRemindersRef = useRef(visibleDueReminders);
-  visibleDueRemindersRef.current = visibleDueReminders;
+  const visibleDueRemindersRef = useRef(dueReminders);
+  visibleDueRemindersRef.current = dueReminders;
   const cozyBridgeActionsRef = useRef({
     markCompleted,
     scheduleNext,
@@ -227,6 +217,11 @@ export default function ReminderDashboard({
     );
   }, []);
 
+  const bridgeFormatNotificationText = useCallback(
+    (reminder) => formatReminderNotificationText(reminder, groups),
+    [groups]
+  );
+
   useEffect(() => {
     if (!onCozyReminderBridgeChange) return;
     onCozyReminderBridgeChange({
@@ -238,7 +233,8 @@ export default function ReminderDashboard({
       assignRoom: bridgeAssignRoom,
       advanceRoutine: bridgeAdvanceRoutine,
       toggleReminder: bridgeToggleReminder,
-      describeReminder
+      describeReminder,
+      formatNotificationText: bridgeFormatNotificationText
     });
   }, [
     reminders,
@@ -249,7 +245,8 @@ export default function ReminderDashboard({
     bridgeScheduleNext,
     bridgeAssignRoom,
     bridgeAdvanceRoutine,
-    bridgeToggleReminder
+    bridgeToggleReminder,
+    bridgeFormatNotificationText
   ]);
 
   // Filter ตามประเภท (เฟส 2) ใช้ร่วมกันทั้ง active/paused — reminders ที่
@@ -297,8 +294,6 @@ export default function ReminderDashboard({
       onCloseMenu={closeCardMenu}
       onMarkCompleted={markCompleted}
       onDelete={deleteReminder}
-      onDismissEventAnchorBuffer={dismissEventAnchorBuffer}
-      onRemoveEventAnchorBuffer={removeEventAnchorBuffer}
     />
   );
   const topbarNode = (
@@ -308,8 +303,6 @@ export default function ReminderDashboard({
       telegramConnection={telegramConnection} areTelegramAlertsEnabled={areTelegramAlertsEnabled}
       handleTelegramAlertToggle={handleTelegramAlertToggle} unreadTelegramMessages={telegramChat.unreadCount}
       openTelegramChat={telegramChat.openChat} isPushEnabled={isPushEnabled}
-      isExporting={isExporting} onExport={exportTimelineImage}
-      isTimelineOpen={isTimelineOpen} onToggleTimeline={() => setIsTimelineOpen((open) => !open)}
     />
   );
 
@@ -323,13 +316,44 @@ export default function ReminderDashboard({
 
       {headerTarget !== undefined && topbarNode}
       {headerActionTarget && isVisible && createPortal(
-        <button
-          type="button"
-          className={`add-reminder-btn ${isComposerOpen ? "is-open" : ""}`}
-          onClick={toggleComposer}
-        >
-          <span className="add-reminder-btn-icon">+</span> {isComposerOpen ? t("reminder.closeForm") : t("reminder.addReminder")}
-        </button>,
+        <>
+          <label
+            className={`reminder-date-picker${reminderDateFilter === "date" ? " is-active" : ""}`}
+            title="เลือกวันที่ / Select date"
+          >
+            <span>📅 {selectedDateKey}</span>
+            <input
+              type="date"
+              aria-label="เลือกวันที่ / Select date"
+              value={selectedDateKey}
+              onChange={(event) => selectDate(event.target.value)}
+              onClick={(event) => {
+                try {
+                  event.currentTarget.showPicker?.();
+                } catch {
+                  // Cross-origin iframes block programmatic showPicker(); native calendar indicator still opens on click.
+                }
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            className={`timeline-toggle-btn${isTimelineOpen ? " is-active" : ""}`}
+            aria-expanded={isTimelineOpen}
+            aria-controls="reminder-timeline-panel"
+            onClick={() => setIsTimelineOpen((open) => !open)}
+            title={isTimelineOpen ? "ซ่อน Timeline" : "เปิด Timeline"}
+          >
+            <span>Timeline</span>
+          </button>
+          <button
+            type="button"
+            className={`add-reminder-btn ${isComposerOpen ? "is-open" : ""}`}
+            onClick={toggleComposer}
+          >
+            <span className="add-reminder-btn-icon">+</span> {isComposerOpen ? t("reminder.closeForm") : t("reminder.addReminder")}
+          </button>
+        </>,
         headerActionTarget
       )}
 
@@ -340,9 +364,18 @@ export default function ReminderDashboard({
           เพราะเปิดได้ทีละเมนูอยู่แล้วในทางปฏิบัติ ไม่ต้อง portal/listener
           แยกต่างหาก */}
       <ReminderAlerts
-        t={t} cardMenu={cardMenu} snoozeMenuForId={snoozeMenuForId} closeAllMenus={closeAllMenus}
-        dueReminders={visibleDueReminders} toggleSnoozeMenu={toggleSnoozeMenu} scheduleNext={scheduleNext}
-        closeSnoozeMenu={closeSnoozeMenu} markCompleted={markCompleted}
+        t={t}
+        groups={groups}
+        cardMenu={cardMenu}
+        snoozeMenuForId={snoozeMenuForId}
+        closeAllMenus={closeAllMenus}
+        dueReminders={dueReminders}
+        intervalNotifications={intervalNotifications}
+        onDismissIntervalNotification={dismissIntervalNotification}
+        toggleSnoozeMenu={toggleSnoozeMenu}
+        scheduleNext={scheduleNext}
+        closeSnoozeMenu={closeSnoozeMenu}
+        markCompleted={markCompleted}
       />
 
       {/* Main Body Grid — 3 คอลัมน์: nav ซ้าย / list กลาง / timeline ขวา
@@ -367,9 +400,7 @@ export default function ReminderDashboard({
           reminderDateFilter={reminderDateFilter}
           setReminderDateFilter={setReminderDateFilter}
           todayReminderCount={todayReminderCount}
-          selectedDateKey={selectedDateKey}
-          selectDate={selectDate}
-          reminders={remindersForDisplay}
+          reminders={reminders}
           groups={groups}
           groupsError={groupsError}
           addGroup={addGroup}
@@ -385,7 +416,7 @@ export default function ReminderDashboard({
 
         <ReminderListPanel
           t={t}
-          reminders={remindersForDisplay}
+          reminders={reminders}
           groups={groups}
           typeOptions={TYPE_FILTER_OPTIONS}
           composerTypeOptions={editingId && draft.type === "event-anchored" ? REMINDER_DISPLAY_TYPE_OPTIONS : REMINDER_COMPOSER_TYPE_OPTIONS}
@@ -406,8 +437,6 @@ export default function ReminderDashboard({
           onStatusTabChange={setReminderStatusTab}
           reminderTimeSort={reminderTimeSort}
           onReminderTimeSortChange={setReminderTimeSort}
-          reminderListFilter={reminderListFilter}
-          onReminderListFilterChange={setReminderListFilter}
           isComposerOpen={isComposerOpen}
           onToggleComposer={toggleComposer}
           hideAddButton={Boolean(headerActionTarget)}
@@ -439,6 +468,8 @@ export default function ReminderDashboard({
             onOpenActivityMenu={openActivityContextMenu}
             timelineWidth={timelineWidth}
             onWidthChange={setTimelineWidth}
+            isExporting={isExporting}
+            onExport={exportTimelineImage}
             onClose={() => setIsTimelineOpen(false)}
             bodyRef={dashboardBodyRef}
           />

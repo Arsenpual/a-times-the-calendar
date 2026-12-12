@@ -1,29 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
 
 const REMINDER_TIMELINE_COLORS_STORAGE_KEY = "reminder-timeline-colors";
-const REMINDER_DARK_MODE_KEY = "reminder-dark-mode";
+const APP_DARK_MODE_KEY = "times-app-dark-mode";
+const LEGACY_REMINDER_DARK_MODE_KEY = "reminder-dark-mode";
+const LEGACY_ACTIVITY_THEME_KEY = "times-activity-day-view-theme";
 const DEFAULT_REMINDER_TIMELINE_COLORS = {
   nowIndicator: "#ea4335"
 };
-const NOW_INDICATOR_RESET_SECONDS_KEY = "reminder-now-indicator-reset-seconds";
-export const DEFAULT_NOW_INDICATOR_RESET_SECONDS = 3;
-export const MIN_NOW_INDICATOR_RESET_SECONDS = 1;
-export const MAX_NOW_INDICATOR_RESET_SECONDS = 120;
 
-export function normalizeNowIndicatorResetSeconds(value) {
-  const numeric = Number(value);
-  if (!Number.isFinite(numeric) || numeric < MIN_NOW_INDICATOR_RESET_SECONDS) {
-    return DEFAULT_NOW_INDICATOR_RESET_SECONDS;
-  }
-  return Math.min(MAX_NOW_INDICATOR_RESET_SECONDS, Math.round(numeric));
-}
-
-function loadNowIndicatorResetSeconds() {
+function readInitialDarkMode() {
   try {
-    const saved = window.localStorage.getItem(NOW_INDICATOR_RESET_SECONDS_KEY);
-    return saved === null ? DEFAULT_NOW_INDICATOR_RESET_SECONDS : normalizeNowIndicatorResetSeconds(saved);
+    const unified = window.localStorage.getItem(APP_DARK_MODE_KEY);
+    if (unified === "true" || unified === "false") return unified === "true";
+    const legacyReminder = window.localStorage.getItem(LEGACY_REMINDER_DARK_MODE_KEY);
+    if (legacyReminder === "true") return true;
+    const legacyActivity = window.localStorage.getItem(LEGACY_ACTIVITY_THEME_KEY);
+    if (legacyActivity === "dark") return true;
+    return false;
   } catch {
-    return DEFAULT_NOW_INDICATOR_RESET_SECONDS;
+    return false;
   }
 }
 
@@ -42,24 +37,23 @@ function loadReminderTimelineColors() {
 
 /** Device-local display preferences shared by both modes. */
 export function useDisplayPreferences() {
-  // Use the current light base while the app's color system is being redesigned.
-  useEffect(() => { document.documentElement.setAttribute("data-theme", "light"); }, []);
-
-  const [reminderDarkMode, setReminderDarkMode] = useState(() => {
-    try {
-      return window.localStorage.getItem(REMINDER_DARK_MODE_KEY) === "true";
-    } catch {
-      return false;
-    }
-  });
+  const [darkMode, setDarkMode] = useState(readInitialDarkMode);
   useEffect(() => {
-    document.documentElement.setAttribute("data-reminder-theme", reminderDarkMode ? "dark" : "light");
+    const nextTheme = darkMode ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", nextTheme);
+    document.documentElement.setAttribute("data-reminder-theme", nextTheme);
     try {
-      window.localStorage.setItem(REMINDER_DARK_MODE_KEY, String(reminderDarkMode));
+      window.localStorage.setItem(APP_DARK_MODE_KEY, String(darkMode));
+      window.localStorage.setItem(LEGACY_REMINDER_DARK_MODE_KEY, String(darkMode));
+      window.localStorage.setItem(LEGACY_ACTIVITY_THEME_KEY, nextTheme);
     } catch {
       // localStorage ไม่พร้อมใช้: เปลี่ยนโหมดมืดใน session ปัจจุบันได้ตามปกติ
     }
-  }, [reminderDarkMode]);
+  }, [darkMode]);
+
+  const setTheme = useCallback((nextTheme) => {
+    setDarkMode(nextTheme === "dark");
+  }, []);
 
   // สีของเอฟเฟกต์เวลาใน Reminder Timeline เป็น preference ฝั่งเครื่อง:
   // ไม่เกี่ยวกับข้อมูล Activity/Reminder จึงไม่ควร sync ขึ้น Calendar หรือ Firebase.
@@ -76,20 +70,9 @@ export function useDisplayPreferences() {
     });
   }, []);
 
-  const [nowIndicatorResetSeconds, setNowIndicatorResetSecondsState] = useState(loadNowIndicatorResetSeconds);
-  const setNowIndicatorResetSeconds = useCallback((value) => {
-    const next = normalizeNowIndicatorResetSeconds(value);
-    setNowIndicatorResetSecondsState(next);
-    try {
-      window.localStorage.setItem(NOW_INDICATOR_RESET_SECONDS_KEY, String(next));
-    } catch {
-      // localStorage ไม่พร้อมใช้: เปลี่ยนเวลา reset ใน session ปัจจุบันได้ตามปกติ
-    }
-  }, []);
-
   return {
     reminderTimelineColors, setReminderTimelineColors,
-    nowIndicatorResetSeconds, setNowIndicatorResetSeconds,
-    reminderDarkMode, setReminderDarkMode
+    darkMode, setDarkMode,
+    theme: darkMode ? "dark" : "light", setTheme
   };
 }
