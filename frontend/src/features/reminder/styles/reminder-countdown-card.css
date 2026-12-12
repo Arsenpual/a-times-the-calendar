@@ -1,0 +1,309 @@
+/* Compact digital millisecond Countdown (Timer) reminder card */
+.reminder-app-container .reminder-card.reminder-card--countdown {
+  --rc-bg: #f0f9ff;
+  --rc-fill-accent: #0284c7;
+  --rc-on-accent: #ffffff;
+  --rc-text-primary: #0c4a6e;
+  --rc-chip-bg: #e0f2fe;
+  --rc-surface-2: #ffffff;
+  --rc-text-muted: #64748b;
+  --rc-switch-off: #bae6fd;
+  --rc-screen-bg: #0f172a;
+  --rc-screen-border: rgb(125 211 252 / 24%);
+  --rc-digits: #f8fafc;
+  --rc-ms: #7dd3fc;
+  --rc-units: #94a3b8;
+
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  align-self: start;
+  height: 158px;
+  min-width: 0;
+  padding: 7px 8px;
+  gap: 5px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--rc-bg);
+  box-shadow: none;
+  transition: opacity 0.15s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+html[data-theme="dark"] .reminder-app-container .reminder-card.reminder-card--countdown {
+  --rc-bg: #172334;
+  --rc-fill-accent: #38bdf8;
+  --rc-on-accent: #082f49;
+  --rc-text-primary: #e0f2fe;
+  --rc-chip-bg: #1e324a;
+  --rc-surface-2: #1e324a;
+  --rc-text-muted: #94a3b8;
+  --rc-switch-off: #334155;
+  --rc-screen-bg: #0b1220;
+  --rc-screen-border: rgb(125 211 252 / 22%);
+}
+
+.reminder-app-container .reminder-card.reminder-card--countdown.active {
+  background: var(--rc-bg);
+  border-color: transparent;
+}
+
+.reminder-app-container .reminder-card.reminder-card--countdown.is-paused,
+.reminder-app-container .reminder-card.reminder-card--countdown.is-completed {
+  opacity: 0.72;
+}
+
+.reminder-app-container .reminder-card.reminder-card--countdown:hover,
+.reminder-app-container .reminder-card.reminder-card--countdown:focus-within {
+  box-shadow: 0 3px 10px rgb(2 132 199 / 16%);
+  transform: translateY(-1px);
+}
+
+.reminder-countdown-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.reminder-countdown-title {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--rc-text-primary);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.reminder-countdown-status {
+  font-size: 8.5px;
+  line-height: 1.3;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--rc-fill-accent);
+  color: var(--rc-on-accent);
+  flex-shrink: 0;
+}
+
+.reminder-countdown-status.is-paused,
+.reminder-countdown-status.is-done {
+  background: var(--rc-surface-2);
+  color: var(--rc-text-muted);
+}
+
+.reminder-countdown-status.is-due {
+  background: var(--g-red, #ea4335);
+  color: #ffffff;
+}
+
+.reminder-countdown-screen-area {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  min-height: 0;
+}
+
+.reminder-countdown-screen {
+  width: 100%;
+  height: 100%;
+  container-type: inline-size;
+  background: var(--rc-screen-bg);
+  border: 1px solid var(--rc-screen-border);
+  border-radius: 10px;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%);
+}
+
+.reminder-card--countdown.is-due .reminder-countdown-screen {
+  border-color: rgb(234 67 53 / 50%);
+}
+
+.reminder-countdown-digits {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.reminder-countdown-hms {
+  font-size: clamp(16px, 13.5cqi, 24px);
+  font-weight: 600;
+  color: var(--rc-digits);
+  letter-spacing: 0.02em;
+}
+
+.reminder-countdown-ms {
+  font-size: clamp(9.5px, 7cqi, 13px);
+  font-weight: 600;
+  color: var(--rc-ms);
+  margin-left: 1px;
+}
+
+.reminder-card--countdown.is-due .reminder-countdown-ms {
+  color: #fca5a5;
+}
+
+.reminder-countdown-units {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 8cqi, 16px);
+  font-size: 8.5px;
+  line-height: 1;
+  color: var(--rc-units);
+  letter-spacing: 0.03em;
+}
+
+.reminder-countdown-units .is-ms {
+  color: rgb(125 211 252 / 80%);
+}
+
+.reminder-countdown-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 1px;
+}
+
+.reminder-countdown-footer-badges {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.reminder-countdown-chip {
+  font-size: 8.5px;
+  line-height: 1.3;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--rc-chip-bg);
+  color: var(--rc-text-primary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.reminder-countdown-group-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.reminder-countdown-group-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.reminder-countdown-group-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reminder-countdown-controls {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.reminder-countdown-switch {
+  position: relative;
+  display: inline-block;
+  width: 24px;
+  height: 13px;
+  cursor: pointer;
+}
+
+.reminder-countdown-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.reminder-countdown-switch-track {
+  position: absolute;
+  inset: 0;
+  background: var(--rc-switch-off);
+  border-radius: 999px;
+  transition: background 0.15s ease;
+}
+
+.reminder-countdown-switch input:checked + .reminder-countdown-switch-track {
+  background: var(--rc-fill-accent);
+}
+
+.reminder-countdown-switch-thumb {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--rc-surface-2);
+  top: 2px;
+  left: 2px;
+  transition: transform 0.15s ease;
+}
+
+.reminder-countdown-switch input:checked ~ .reminder-countdown-switch-thumb {
+  transform: translateX(11px);
+}
+
+.reminder-countdown-menu-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--rc-text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.reminder-countdown-reset-btn {
+  background: none;
+  border: none;
+  padding: 2px;
+  border-radius: 4px;
+  color: var(--rc-text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.8;
+  transition: opacity 0.15s ease, background 0.15s ease;
+}
+
+.reminder-countdown-reset-btn:hover:not(:disabled) {
+  opacity: 1;
+  background: var(--rc-chip-bg);
+}
+
+.reminder-countdown-reset-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}

@@ -6,6 +6,9 @@ import { getCozyReminderRoom } from "../lib/reminder-config.js";
 import ReminderWeeklyCard from "./reminder-weekly-card.jsx";
 import ReminderIntervalCard from "./reminder-interval-card.jsx";
 import ReminderRoutineCard from "./reminder-routine-card.jsx";
+import ReminderOnceCard from "./reminder-once-card.jsx";
+import ReminderCountdownCard from "./reminder-countdown-card.jsx";
+import ReminderStopwatchCard from "./reminder-stopwatch-card.jsx";
 
 const TYPE_ACCENT_COLOR = {
   [REMINDER_TYPE.INTERVAL]: "var(--g-blue)",
@@ -95,6 +98,26 @@ export default function ReminderCard({
       />
     );
   }
+  if (reminder.type === REMINDER_TYPE.ONCE_AT && !reminder.isEventAnchorDerived) {
+    return (
+      <ReminderOnceCard
+        reminder={reminder}
+        nowTick={nowTick}
+        groups={groups}
+        typeLabel={typeLabel}
+        cardMenu={cardMenu}
+        onFocusTimeline={onFocusTimeline}
+        onStartEdit={onStartEdit}
+        onToggleReminder={onToggleReminder}
+        onToggleMenu={onToggleMenu}
+        onCloseMenu={onCloseMenu}
+        onMarkCompleted={onMarkCompleted}
+        onDelete={onDelete}
+        onDismissEventAnchorBuffer={onDismissEventAnchorBuffer}
+        onRemoveEventAnchorBuffer={onRemoveEventAnchorBuffer}
+      />
+    );
+  }
   if (reminder.type === REMINDER_TYPE.WEEKLY && !reminder.isEventAnchorDerived) {
     return (
       <ReminderWeeklyCard
@@ -114,6 +137,40 @@ export default function ReminderCard({
         onDelete={onDelete}
         onDismissEventAnchorBuffer={onDismissEventAnchorBuffer}
         onRemoveEventAnchorBuffer={onRemoveEventAnchorBuffer}
+      />
+    );
+  }
+  if (reminder.type === REMINDER_TYPE.COUNTDOWN && !reminder.isEventAnchorDerived) {
+    return (
+      <ReminderCountdownCard
+        reminder={reminder}
+        nowTick={nowTick}
+        groups={groups}
+        typeLabel={typeLabel}
+        cardMenu={cardMenu}
+        onStartEdit={onStartEdit}
+        onToggleReminder={onToggleReminder}
+        onToggleMenu={onToggleMenu}
+        onCloseMenu={onCloseMenu}
+        onMarkCompleted={onMarkCompleted}
+        onDelete={onDelete}
+      />
+    );
+  }
+  if (reminder.type === REMINDER_TYPE.STOPWATCH && !reminder.isEventAnchorDerived) {
+    return (
+      <ReminderStopwatchCard
+        reminder={reminder}
+        nowTick={nowTick}
+        groups={groups}
+        typeLabel={typeLabel}
+        cardMenu={cardMenu}
+        onStartEdit={onStartEdit}
+        onToggleStopwatch={onToggleStopwatch}
+        onResetStopwatch={onResetStopwatch}
+        onToggleMenu={onToggleMenu}
+        onCloseMenu={onCloseMenu}
+        onDelete={onDelete}
       />
     );
   }

@@ -6,4 +6,6 @@
 @import "./reminder-weekly-card.css";
 @import "./reminder-interval-card.css";
 @import "./reminder-routine-card.css";
+@import "./reminder-once-card.css";
+@import "./reminder-countdown-card.css";
 @import "./reminder-composer.css";
