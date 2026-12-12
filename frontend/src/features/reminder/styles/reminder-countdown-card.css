@@ -30,19 +30,6 @@
   transition: opacity 0.15s ease, transform 0.16s ease, box-shadow 0.16s ease;
 }
 
-html[data-theme="dark"] .reminder-app-container .reminder-card.reminder-card--countdown {
-  --rc-bg: #172334;
-  --rc-fill-accent: #38bdf8;
-  --rc-on-accent: #082f49;
-  --rc-text-primary: #e0f2fe;
-  --rc-chip-bg: #1e324a;
-  --rc-surface-2: #1e324a;
-  --rc-text-muted: #94a3b8;
-  --rc-switch-off: #334155;
-  --rc-screen-bg: #0b1220;
-  --rc-screen-border: rgb(125 211 252 / 22%);
-}
-
 .reminder-app-container .reminder-card.reminder-card--countdown.active {
   background: var(--rc-bg);
   border-color: transparent;

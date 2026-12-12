@@ -25,17 +25,6 @@
   transition: opacity 0.15s ease, transform 0.16s ease, box-shadow 0.16s ease;
 }
 
-html[data-theme="dark"] .reminder-app-container .reminder-card.reminder-card--weekly {
-  --rw-bg-accent: #1c2c42;
-  --rw-fill-accent: #4c96ee;
-  --rw-on-accent: #ffffff;
-  --rw-text-accent: #c5defc;
-  --rw-text-secondary: #b6c4d8;
-  --rw-text-muted: #8ea0b8;
-  --rw-surface-2: #243752;
-  --rw-switch-off: #4a5b73;
-}
-
 .reminder-app-container .reminder-card.reminder-card--weekly.active {
   background: var(--rw-bg-accent);
   border-color: transparent;

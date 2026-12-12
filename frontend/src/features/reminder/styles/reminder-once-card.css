@@ -29,20 +29,6 @@
   transition: opacity 0.15s ease, transform 0.16s ease, box-shadow 0.16s ease;
 }
 
-html[data-theme="dark"] .reminder-app-container .reminder-card.reminder-card--once {
-  --ro-bg: #2e1d36;
-  --ro-stub-bg: #3f244d;
-  --ro-stub-border: #7e3ea3;
-  --ro-fill-accent: #c084fc;
-  --ro-on-accent: #1f1029;
-  --ro-text-primary: #f5d0fe;
-  --ro-text-secondary: #e9d5ff;
-  --ro-box-bg: #3b2247;
-  --ro-surface-2: #3b2247;
-  --ro-switch-off: #6b467a;
-  --ro-text-muted: #a1a1aa;
-}
-
 .reminder-app-container .reminder-card.reminder-card--once.active {
   background: var(--ro-bg);
   border-color: transparent;
@@ -63,18 +49,6 @@ html[data-theme="dark"] .reminder-app-container .reminder-card.reminder-card--on
   --ro-box-bg: #e4e4e7;
   --ro-switch-off: #a1a1aa;
   opacity: 0.85;
-}
-
-html[data-theme="dark"] .reminder-app-container .reminder-card.reminder-card--once.is-completed {
-  --ro-bg: #27272a;
-  --ro-stub-bg: #323236;
-  --ro-stub-border: #52525b;
-  --ro-fill-accent: #71717a;
-  --ro-on-accent: #ffffff;
-  --ro-text-primary: #e4e4e7;
-  --ro-text-secondary: #a1a1aa;
-  --ro-box-bg: #323236;
-  --ro-switch-off: #52525b;
 }
 
 .reminder-app-container .reminder-card.reminder-card--once:hover,
@@ -354,10 +328,4 @@ html[data-theme="dark"] .reminder-app-container .reminder-card.reminder-card--on
   letter-spacing: 0.8px;
   white-space: nowrap;
   pointer-events: none;
-}
-
-html[data-theme="dark"] .reminder-once-stamp {
-  background: rgb(39 39 42 / 82%);
-  border-color: #f87171;
-  color: #f87171;
 }

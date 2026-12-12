@@ -311,8 +311,29 @@ html[data-reminder-theme="dark"] .card-dropdown-menu button.is-danger { color: #
 .reminder-app-container :is(.tab-btn, .reminder-status-tab).is-active { color: var(--g-blue); }
 .reminder-app-container .reminder-status-tab { min-height: 34px; padding: 7px 6px; font-size: 11px; }
 .reminder-app-container .reminder-type-icon { border-radius: 4px; }
-.reminder-app-container .reminder-card:hover,
-.reminder-app-container .reminder-card:focus-within { transform: none; background: var(--g-background); box-shadow: inset 0 0 0 1px var(--g-outline); }
+.reminder-app-container .reminder-card:not([class*="reminder-card--"]):hover,
+.reminder-app-container .reminder-card:not([class*="reminder-card--"]):focus-within { transform: none; background: var(--g-background); box-shadow: inset 0 0 0 1px var(--g-outline); }
+html[data-theme="dark"] .reminder-app-container .reminder-card,
+html[data-reminder-theme="dark"] .reminder-app-container .reminder-card {
+  color-scheme: light;
+  --g-blue: #1c1b18;
+  --g-blue-hover: #2e2c27;
+  --g-blue-light: #f3f1eb;
+  --g-blue-light-hover: #ece9e1;
+  --g-surface: #ffffff;
+  --g-background: #fbfaf7;
+  --g-on-surface: #1c1b18;
+  --g-on-surface-variant: #706c64;
+  --g-outline: #dcd8cd;
+  --g-outline-variant: #ece9e1;
+  --g-active-bg: #f5f3ed;
+  --g-active-border: #dcd8cd;
+  --g-red-light: #fce8e6;
+  --g-red-light-border: #f5c6c0;
+  --g-red-dark: #c5221f;
+  --g-red-light-hover: #f9d6d2;
+  --g-toggle-off: #c8c4b8;
+}
 .reminder-app-container .event-chip { background: var(--g-blue-light); color: var(--g-blue); }
 .reminder-app-container .chip-dot { background: var(--g-blue); }
 .reminder-app-container :is(.time-display, .tape-time, .timeline-time) { font-variant-numeric: tabular-nums; }
