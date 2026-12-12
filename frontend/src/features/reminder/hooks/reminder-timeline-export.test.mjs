@@ -333,4 +333,114 @@ test("timeline snaps immediately to realtime after 2-hour sleep/background pause
   assert.equal(winListeners.size, 0);
 });
 
+test("timeline viewport supports Ctrl/Meta + mouse wheel zoom with passive:false", () => {
+  const day = new Date(2026, 8, 12, 10, 0, 0, 0);
+  let zoomToastCallback = null;
+  let zoomToastDelay = null;
+  const h = harness("./use-reminder-timeline.js", "useReminderTimeline", {
+    reminderSlotsOnDate, localDateKey, REMINDER_TYPE, activityDate, getDisplayColor, layoutOverlaps,
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+    setTimeout: (fn, delay) => { zoomToastCallback = fn; zoomToastDelay = delay; return 2; },
+    clearTimeout: () => {}
+  });
+  const props = {
+    reminders: [], activities: [], categories: [], activityCategoryMap: {},
+    selectedDate: day, selectedDateKey: localDateKey(day),
+    activeTypeFilter: null, activeGroupFilter: null, nowTick: day.getTime(),
+    defaultLineColor: "#123456", formatDurationClock: String, isVisible: true
+  };
+
+  let wheelHandler = null;
+  let wheelOptions = null;
+  let removed = false;
+  const viewportEl = {
+    addEventListener(type, fn, options) {
+      if (type === "wheel") {
+        wheelHandler = fn;
+        wheelOptions = options;
+      }
+    },
+    removeEventListener(type, fn) {
+      if (type === "wheel" && fn === wheelHandler) {
+        wheelHandler = null;
+        removed = true;
+      }
+    }
+  };
+
+  let result = h.render(props);
+  result.timelineViewportRef.current = viewportEl;
+  result.tapeScrollRef.current = { clientHeight: 600, offsetHeight: 600, scrollTop: 0 };
+  const cleanups = h.effects.splice(0).map((effect) => effect());
+
+  assert.equal(typeof wheelHandler, "function");
+  assert.equal(wheelOptions?.passive, false);
+  assert.equal(result.minutesPerRow, 15);
+  assert.equal(result.zoomMultiplier, "×4");
+  assert.equal(result.showZoomIndicator, false);
+
+  const makeWheelEvent = (overrides = {}) => ({
+    ctrlKey: false,
+    metaKey: false,
+    deltaY: -100,
+    prevented: false,
+    stopped: false,
+    preventDefault() { this.prevented = true; },
+    stopPropagation() { this.stopped = true; },
+    ...overrides
+  });
+
+  // Plain wheel without Ctrl/Meta must not zoom or preventDefault
+  const plain = makeWheelEvent({ deltaY: -100 });
+  wheelHandler(plain);
+  result = h.render(props);
+  assert.equal(plain.prevented, false);
+  assert.equal(result.minutesPerRow, 15);
+  assert.equal(result.showZoomIndicator, false);
+
+  // Ctrl + wheel up zooms in: 15 (×4) -> 5 (×12) -> 1 (×60) -> 1 (×60 clamped)
+  for (const [expectedMin, expectedMult] of [[5, "×12"], [1, "×60"], [1, "×60"]]) {
+    const evt = makeWheelEvent({ ctrlKey: true, deltaY: -120 });
+    wheelHandler(evt);
+    result = h.render(props);
+    assert.equal(evt.prevented, true);
+    assert.equal(evt.stopped, true);
+    assert.equal(result.minutesPerRow, expectedMin);
+    assert.equal(result.zoomMultiplier, expectedMult);
+    assert.equal(result.showZoomIndicator, true);
+    assert.equal(zoomToastDelay, 1400);
+  }
+
+  // Ctrl + wheel down zooms out: 1 (×60) -> 5 (×12) -> 15 (×4) -> 60 (×1) -> 60 (×1 clamped)
+  for (const [expectedMin, expectedMult] of [[5, "×12"], [15, "×4"], [60, "×1"], [60, "×1"]]) {
+    const evt = makeWheelEvent({ ctrlKey: true, deltaY: 120 });
+    wheelHandler(evt);
+    result = h.render(props);
+    assert.equal(evt.prevented, true);
+    assert.equal(evt.stopped, true);
+    assert.equal(result.minutesPerRow, expectedMin);
+    assert.equal(result.zoomMultiplier, expectedMult);
+    assert.equal(result.showZoomIndicator, true);
+  }
+
+  // Meta + wheel up also zooms in: 60 (×1) -> 15 (×4)
+  const metaEvt = makeWheelEvent({ metaKey: true, deltaY: -100 });
+  wheelHandler(metaEvt);
+  result = h.render(props);
+  assert.equal(metaEvt.prevented, true);
+  assert.equal(result.minutesPerRow, 15);
+  assert.equal(result.zoomMultiplier, "×4");
+  assert.equal(result.showZoomIndicator, true);
+
+  // Overlay hides automatically after 1400ms
+  zoomToastCallback();
+  result = h.render(props);
+  assert.equal(result.showZoomIndicator, false);
+
+  cleanups.forEach((cleanup) => cleanup?.());
+  assert.equal(removed, true);
+});
+
+
 

@@ -78,6 +78,8 @@ export default function SettingsDrawer({
   onReminderTimelineColorsChange,
   nowIndicatorResetSeconds = DEFAULT_NOW_INDICATOR_RESET_SECONDS,
   onNowIndicatorResetSecondsChange,
+  reminderDarkMode = false,
+  onReminderDarkModeChange,
   assistantPreferences = {},
   assistantPreferenceCandidates = {},
   assistantPreferencesLoading = false,
@@ -141,6 +143,22 @@ export default function SettingsDrawer({
 
           <section className="settings-section">
             <h3 className="settings-section-title">Timeline Reminder</h3>
+            <div className="settings-row">
+              <div className="settings-row-label">
+                <span className="settings-row-title">โหมดมืด (Reminder Mode)</span>
+                <span className="settings-row-desc">สลับพื้นหลังของ Reminder Mode เป็นโทนสีเข้ม</span>
+              </div>
+              <button
+                type="button"
+                className={`settings-toggle${reminderDarkMode ? " is-on" : ""}`}
+                role="switch"
+                aria-checked={reminderDarkMode}
+                aria-label="โหมดมืด (Reminder Mode)"
+                onClick={() => onReminderDarkModeChange?.(!reminderDarkMode)}
+              >
+                <span className="settings-toggle-knob" />
+              </button>
+            </div>
             <div className="settings-color-list">
               {[["nowIndicator", "เส้นเวลาปัจจุบัน", "เส้น now-indicator และข้อความสถานะกลาง Timeline"]].map(([key, title, description]) => (
                 <label className="settings-color-row" key={key}>

@@ -3,6 +3,9 @@ import { createPortal } from "react-dom";
 import { REMINDER_TYPE, isOneShotType } from "../lib/reminder-due-logic.js";
 import { getIntervalWorkSummary } from "../lib/interval-schedule.js";
 import { getCozyReminderRoom } from "../lib/reminder-config.js";
+import ReminderWeeklyCard from "./reminder-weekly-card.jsx";
+import ReminderIntervalCard from "./reminder-interval-card.jsx";
+import ReminderRoutineCard from "./reminder-routine-card.jsx";
 
 const TYPE_ACCENT_COLOR = {
   [REMINDER_TYPE.INTERVAL]: "var(--g-blue)",
@@ -54,10 +57,66 @@ function isSameLocalDay(firstTimestamp, secondTimestamp) {
 export default function ReminderCard({
   reminder, nowTick, t, groups, typeOptions, daysOfWeek, cardMenu,
   onFocusTimeline, onStartEdit, onTriggerAnchor, onAdvanceRoutine,
-  onToggleStopwatch, onResetStopwatch, onToggleReminder, onToggleMenu,
-  onCloseMenu, onMarkCompleted, onDelete, onDismissEventAnchorBuffer
+  onToggleStopwatch, onResetStopwatch, onToggleReminder, onToggleWeeklyDay,
+  onToggleMenu, onCloseMenu, onMarkCompleted, onDelete, onDismissEventAnchorBuffer,
+  onRemoveEventAnchorBuffer
 }) {
   const typeLabel = t(typeOptions.find((option) => option.type === reminder.type)?.labelKey || "reminder.type.interval");
+  if (reminder.type === REMINDER_TYPE.INTERVAL && !reminder.isEventAnchorDerived) {
+    return (
+      <ReminderIntervalCard
+        reminder={reminder}
+        nowTick={nowTick}
+        groups={groups}
+        typeLabel={typeLabel}
+        cardMenu={cardMenu}
+        onFocusTimeline={onFocusTimeline}
+        onStartEdit={onStartEdit}
+        onToggleReminder={onToggleReminder}
+        onToggleMenu={onToggleMenu}
+        onCloseMenu={onCloseMenu}
+        onDelete={onDelete}
+      />
+    );
+  }
+  if (reminder.type === REMINDER_TYPE.ROUTINE && !reminder.isEventAnchorDerived) {
+    return (
+      <ReminderRoutineCard
+        reminder={reminder}
+        groups={groups}
+        typeLabel={typeLabel}
+        cardMenu={cardMenu}
+        onStartEdit={onStartEdit}
+        onAdvanceRoutine={onAdvanceRoutine}
+        onToggleReminder={onToggleReminder}
+        onToggleMenu={onToggleMenu}
+        onCloseMenu={onCloseMenu}
+        onDelete={onDelete}
+      />
+    );
+  }
+  if (reminder.type === REMINDER_TYPE.WEEKLY && !reminder.isEventAnchorDerived) {
+    return (
+      <ReminderWeeklyCard
+        reminder={reminder}
+        nowTick={nowTick}
+        t={t}
+        groups={groups}
+        typeLabel={typeLabel}
+        daysOfWeek={daysOfWeek}
+        cardMenu={cardMenu}
+        onFocusTimeline={onFocusTimeline}
+        onStartEdit={onStartEdit}
+        onToggleReminder={onToggleReminder}
+        onToggleWeeklyDay={onToggleWeeklyDay}
+        onToggleMenu={onToggleMenu}
+        onCloseMenu={onCloseMenu}
+        onDelete={onDelete}
+        onDismissEventAnchorBuffer={onDismissEventAnchorBuffer}
+        onRemoveEventAnchorBuffer={onRemoveEventAnchorBuffer}
+      />
+    );
+  }
   const group = reminder.groupId ? groups.find((item) => item.id === reminder.groupId) : null;
   const cozyRoom = reminder.type === REMINDER_TYPE.WEEKLY ? getCozyReminderRoom(reminder.cozyRoom) : null;
   const weeklyDaysLabel = reminder.type === REMINDER_TYPE.WEEKLY
@@ -76,8 +135,10 @@ export default function ReminderCard({
   const hasCountdownBuffer = Number(sourceReminder.eventAnchorCountdownMinutes) > 0;
   const hasStopwatchBuffer = Number(sourceReminder.eventAnchorStopwatchMinutes) > 0;
   const hasEventBuffer = hasCountdownBuffer || hasStopwatchBuffer;
-  const countdownBufferDescription = hasCountdownBuffer ? `ก่อน ${formatBufferDuration(Number(sourceReminder.eventAnchorCountdownMinutes))}` : "";
-  const stopwatchBufferDescription = hasStopwatchBuffer ? `หลัง ${formatBufferDuration(Number(sourceReminder.eventAnchorStopwatchMinutes))}` : "";
+  const countdownBufferTitle = sourceReminder.eventAnchorCountdownTitle?.trim() || "ก่อน";
+  const stopwatchBufferTitle = sourceReminder.eventAnchorStopwatchTitle?.trim() || "หลัง";
+  const countdownBufferDescription = hasCountdownBuffer ? `${countdownBufferTitle} ${formatBufferDuration(Number(sourceReminder.eventAnchorCountdownMinutes))}` : "";
+  const stopwatchBufferDescription = hasStopwatchBuffer ? `${stopwatchBufferTitle} ${formatBufferDuration(Number(sourceReminder.eventAnchorStopwatchMinutes))}` : "";
   const activeBufferDescription = [countdownBufferDescription, stopwatchBufferDescription].filter(Boolean).join(" · ");
   const lastPrimaryAt = Number(sourceReminder.eventAnchorStartedAt);
   const isCurrentBufferDay = Number.isFinite(lastPrimaryAt) && isSameLocalDay(lastPrimaryAt, nowTick);
@@ -103,39 +164,35 @@ export default function ReminderCard({
     {hasEventBuffer && <div className="reminder-active-buffer-status" role="status" aria-label={activeBufferDescription} title={activeBufferDescription}>
       {hasCountdownBuffer && <div className="reminder-active-buffer-slot reminder-active-buffer-slot--countdown">
         <span className={`reminder-active-buffer-icon reminder-active-buffer-icon--countdown${countdownVisualState}`} aria-hidden="true">⏳</span>
-        <span className="reminder-active-buffer-description">{countdownBufferDescription}</span>
-        {activeBufferPhases.has("countdown") && (
-          <button
-            type="button"
-            className="reminder-buffer-slot-dismiss"
-            onClick={(event) => {
-              event.stopPropagation();
-              onDismissEventAnchorBuffer?.(sourceReminder.id, "countdown");
-            }}
-            title="ลบบัฟเฟอร์ Countdown ที่กำลังทำงาน"
-            aria-label={`ลบบัฟเฟอร์ Countdown ของ ${sourceReminder.title}`}
-          >
-            ✕
-          </button>
-        )}
+        <span className="reminder-active-buffer-description" title={countdownBufferDescription}>{countdownBufferDescription}</span>
+        <button
+          type="button"
+          className="reminder-buffer-slot-dismiss"
+          onClick={(event) => {
+            event.stopPropagation();
+            (onRemoveEventAnchorBuffer || onDismissEventAnchorBuffer)?.(sourceReminder.id, "countdown");
+          }}
+          title={`ลบบัฟเฟอร์ ${countdownBufferTitle}`}
+          aria-label={`ลบบัฟเฟอร์ ${countdownBufferTitle} ของ ${sourceReminder.title}`}
+        >
+          ✕
+        </button>
       </div>}
       {hasStopwatchBuffer && <div className="reminder-active-buffer-slot reminder-active-buffer-slot--stopwatch">
         <span className={`reminder-active-buffer-icon reminder-active-buffer-icon--stopwatch${stopwatchVisualState}`} aria-hidden="true">⏱️</span>
-        <span className="reminder-active-buffer-description">{stopwatchBufferDescription}</span>
-        {activeBufferPhases.has("stopwatch") && (
-          <button
-            type="button"
-            className="reminder-buffer-slot-dismiss"
-            onClick={(event) => {
-              event.stopPropagation();
-              onDismissEventAnchorBuffer?.(sourceReminder.id, "stopwatch");
-            }}
-            title="ลบบัฟเฟอร์ Stopwatch ที่กำลังทำงาน"
-            aria-label={`ลบบัฟเฟอร์ Stopwatch ของ ${sourceReminder.title}`}
-          >
-            ✕
-          </button>
-        )}
+        <span className="reminder-active-buffer-description" title={stopwatchBufferDescription}>{stopwatchBufferDescription}</span>
+        <button
+          type="button"
+          className="reminder-buffer-slot-dismiss"
+          onClick={(event) => {
+            event.stopPropagation();
+            (onRemoveEventAnchorBuffer || onDismissEventAnchorBuffer)?.(sourceReminder.id, "stopwatch");
+          }}
+          title={`ลบบัฟเฟอร์ ${stopwatchBufferTitle}`}
+          aria-label={`ลบบัฟเฟอร์ ${stopwatchBufferTitle} ของ ${sourceReminder.title}`}
+        >
+          ✕
+        </button>
       </div>}
     </div>}
     {isDerivedSession && (

@@ -1,0 +1,292 @@
+/* Compact countdown-ring Interval reminder card (adapted from interval-card-full.html) */
+.reminder-app-container .reminder-card.reminder-card--interval {
+  --ri-bg-accent: #eef2ff;
+  --ri-fill-accent: #6366f1;
+  --ri-on-accent: #ffffff;
+  --ri-text-accent: #3730a3;
+  --ri-text-sub: #4338ca;
+  --ri-track: #c7d2fe;
+  --ri-chip-bg: #e0e7ff;
+  --ri-surface-2: #ffffff;
+  --ri-text-muted: #6b7280;
+  --ri-switch-off: #c7d2fe;
+
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  align-self: start;
+  height: 158px;
+  min-width: 0;
+  padding: 7px 8px;
+  gap: 3px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ri-bg-accent);
+  box-shadow: none;
+  transition: opacity 0.15s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+html[data-theme="dark"] .reminder-app-container .reminder-card.reminder-card--interval {
+  --ri-bg-accent: #222544;
+  --ri-fill-accent: #818cf8;
+  --ri-on-accent: #ffffff;
+  --ri-text-accent: #e0e7ff;
+  --ri-text-sub: #c7d2fe;
+  --ri-track: #373a66;
+  --ri-chip-bg: #2e325c;
+  --ri-surface-2: #2e325c;
+  --ri-text-muted: #9ca3af;
+  --ri-switch-off: #474b7a;
+}
+
+.reminder-app-container .reminder-card.reminder-card--interval.active {
+  background: var(--ri-bg-accent);
+  border-color: transparent;
+}
+
+.reminder-app-container .reminder-card.reminder-card--interval.is-paused {
+  opacity: 0.72;
+}
+
+.reminder-app-container .reminder-card.reminder-card--interval:hover,
+.reminder-app-container .reminder-card.reminder-card--interval:focus-within {
+  box-shadow: 0 3px 10px rgb(55 48 163 / 15%);
+  transform: translateY(-1px);
+}
+
+.reminder-interval-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.reminder-interval-title {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ri-text-accent);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.reminder-interval-status {
+  font-size: 8.5px;
+  line-height: 1.3;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--ri-fill-accent);
+  color: var(--ri-on-accent);
+  flex-shrink: 0;
+}
+
+.reminder-interval-status.is-paused {
+  background: var(--ri-surface-2);
+  color: var(--ri-text-muted);
+}
+
+.reminder-interval-status.is-due {
+  background: var(--g-red, #ea4335);
+  color: #ffffff;
+}
+
+.reminder-interval-ring-area {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  min-height: 0;
+  padding-bottom: 3px;
+}
+
+.reminder-interval-ring-box {
+  position: relative;
+  width: 72px;
+  height: 72px;
+}
+
+.reminder-interval-ring-svg {
+  width: 72px;
+  height: 72px;
+  transform: rotate(-90deg);
+  display: block;
+}
+
+.reminder-interval-ring-track {
+  fill: none;
+  stroke: var(--ri-track);
+  stroke-width: 6.5;
+}
+
+.reminder-interval-ring-progress {
+  fill: none;
+  stroke: var(--ri-fill-accent);
+  stroke-width: 6.5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.35s ease;
+}
+
+.reminder-interval-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.reminder-interval-clock {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ri-text-accent);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.reminder-interval-window {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.reminder-interval-window-bar {
+  height: 3.5px;
+  border-radius: 999px;
+  background: var(--ri-track);
+  overflow: hidden;
+}
+
+.reminder-interval-window-fill {
+  height: 100%;
+  background: var(--ri-fill-accent);
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+.reminder-interval-window-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 8px;
+  line-height: 1.2;
+  color: var(--ri-text-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.reminder-interval-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 1px;
+}
+
+.reminder-interval-footer-badges {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.reminder-interval-chip {
+  font-size: 8.5px;
+  line-height: 1.3;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--ri-chip-bg);
+  color: var(--ri-text-accent);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.reminder-interval-group-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.reminder-interval-group-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.reminder-interval-group-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reminder-interval-controls {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.reminder-interval-switch {
+  position: relative;
+  display: inline-block;
+  width: 24px;
+  height: 13px;
+  cursor: pointer;
+}
+
+.reminder-interval-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.reminder-interval-switch-track {
+  position: absolute;
+  inset: 0;
+  background: var(--ri-switch-off);
+  border-radius: 999px;
+  transition: background 0.15s ease;
+}
+
+.reminder-interval-switch input:checked + .reminder-interval-switch-track {
+  background: var(--ri-fill-accent);
+}
+
+.reminder-interval-switch-thumb {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ri-surface-2);
+  top: 2px;
+  left: 2px;
+  transition: transform 0.15s ease;
+}
+
+.reminder-interval-switch input:checked ~ .reminder-interval-switch-thumb {
+  transform: translateX(11px);
+}
+
+.reminder-interval-menu-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--ri-text-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}

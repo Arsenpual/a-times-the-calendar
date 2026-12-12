@@ -10,6 +10,9 @@ const MOCKUP_LABELS = {
   "cozy-desk-workspace-drawer-mockup": "Cozy Desk · Workspace Drawer",
   "cozy-desk-hud-controls-mockup": "Cozy Desk · HUD & Controls",
   "reminder-mode-add-reminder-mockup": "Reminder · Add Reminder",
+  "reminder-mode-card-weekly-dual-buffer-mockup": "Reminder · Card (Weekly Dual Buffer)",
+  "reminder-mode-card-interval-mockup": "Reminder · Card (Interval)",
+  "reminder-mode-card-routine-mockup": "Reminder · Card (Routine v2)",
 };
 
 const ACTIVITY_MODE_MOCKUPS = Object.entries(
@@ -142,6 +145,39 @@ export function useDevMockupShortcut() {
           navigateInTab(null);
         } else {
           navigateInTab("reminder-mode-add-reminder-mockup");
+        }
+        return;
+      }
+
+      if (event.code === "KeyD") {
+        event.preventDefault();
+        const currentMockup = new URLSearchParams(window.location.search).get("mockup");
+        if (isDevMockupRequest() && currentMockup === "reminder-mode-card-weekly-dual-buffer-mockup") {
+          navigateInTab(null);
+        } else {
+          navigateInTab("reminder-mode-card-weekly-dual-buffer-mockup");
+        }
+        return;
+      }
+
+      if (event.code === "KeyI") {
+        event.preventDefault();
+        const currentMockup = new URLSearchParams(window.location.search).get("mockup");
+        if (isDevMockupRequest() && currentMockup === "reminder-mode-card-interval-mockup") {
+          navigateInTab(null);
+        } else {
+          navigateInTab("reminder-mode-card-interval-mockup");
+        }
+        return;
+      }
+
+      if (event.code === "KeyT") {
+        event.preventDefault();
+        const currentMockup = new URLSearchParams(window.location.search).get("mockup");
+        if (isDevMockupRequest() && currentMockup === "reminder-mode-card-routine-mockup") {
+          navigateInTab(null);
+        } else {
+          navigateInTab("reminder-mode-card-routine-mockup");
         }
         return;
       }

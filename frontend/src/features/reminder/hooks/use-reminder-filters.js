@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { localDateKey, reminderSlotsOnDate } from "../lib/reminder-date-view.js";
+import { compareRemindersByUpcomingTime, getUpcomingDueAt } from "../lib/reminder-upcoming-time.js";
 
 // One filter state feeds both the list and timeline.
-export function useReminderFilters(reminders, { tagSearchTerms = [], tagSearchDraft = "", groups = [] } = {}) {
+export function useReminderFilters(reminders, { tagSearchTerms = [], tagSearchDraft = "", groups = [], nowTick = Date.now() } = {}) {
   // Explicit names keep the two primary date filters distinguishable from
   // the status/type/group filters used by the rest of Reminder Mode.
   const [reminderDateFilter, setReminderDateFilter] = useState("all");
@@ -37,10 +38,10 @@ export function useReminderFilters(reminders, { tagSearchTerms = [], tagSearchDr
   const filterByType = (list) => (activeTypeFilter ? list.filter((r) => r.type === activeTypeFilter) : list);
   const filterByGroup = (list) => (activeGroupFilter ? list.filter((r) => r.groupId === activeGroupFilter) : list);
   const filterByListMode = (list) => list.filter((reminder) => {
-    if (reminderListFilter === "scheduled") return Number.isFinite(reminder.nextDueAt);
+    if (reminderListFilter === "scheduled") return getUpcomingDueAt(reminder, nowTick) !== null;
     if (reminderListFilter === "event-session") return Number.isInteger(reminder.eventAnchorCountdownMinutes) || Number.isInteger(reminder.eventAnchorStopwatchMinutes);
     if (reminderListFilter === "active-buffer") return (reminder.activeEventAnchorSessions?.length || 0) > 0;
-    if (reminderListFilter === "unscheduled") return !Number.isFinite(reminder.nextDueAt);
+    if (reminderListFilter === "unscheduled") return getUpcomingDueAt(reminder, nowTick) === null;
     return true;
   });
   const effectiveTagTerms = [...tagSearchTerms, tagSearchDraft.trim()]
@@ -63,11 +64,9 @@ export function useReminderFilters(reminders, { tagSearchTerms = [], tagSearchDr
   };
   const isReminderOnSelectedDate = (reminder) => reminderSlotsOnDate(reminder, selectedDate).length > 0;
   const applyFilters = (list) => filterByTagSearch(filterByListMode(filterByGroup(filterByType(list)))).filter((r) => reminderDateFilter === "all" || isReminderOnSelectedDate(r));
-  const sortByDueTime = (list) => [...list].sort((left, right) => {
-    const leftAt = Number.isFinite(left.nextDueAt) ? left.nextDueAt : Number.POSITIVE_INFINITY;
-    const rightAt = Number.isFinite(right.nextDueAt) ? right.nextDueAt : Number.POSITIVE_INFINITY;
-    return reminderTimeSort === "farthest" ? rightAt - leftAt : leftAt - rightAt;
-  });
+  const sortByDueTime = (list) => [...list].sort((left, right) =>
+    compareRemindersByUpcomingTime(left, right, nowTick, reminderTimeSort)
+  );
   const visibleEnabledReminders = sortByDueTime(applyFilters(enabledReminders));
   const visiblePausedReminders = sortByDueTime(applyFilters(pausedReminders));
   const visibleCompletedReminders = sortByDueTime(applyFilters(completedReminders));

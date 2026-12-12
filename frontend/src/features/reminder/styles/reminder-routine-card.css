@@ -1,0 +1,285 @@
+/* Compact step-focused Routine reminder card (adapted from routine-card-v2.html) */
+.reminder-app-container .reminder-card.reminder-card--routine {
+  --rr-bg-accent: #fff7ed;
+  --rr-fill-accent: #ea580c;
+  --rr-fill-hover: #c2410c;
+  --rr-on-accent: #ffffff;
+  --rr-text-accent: #9a3412;
+  --rr-text-sub: #c2410c;
+  --rr-chip-bg: #fed7aa;
+  --rr-dot-pending: #fed7aa;
+  --rr-surface-2: #ffffff;
+  --rr-switch-off: #fed7aa;
+
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  align-self: start;
+  height: 158px;
+  min-width: 0;
+  padding: 7px 8px;
+  gap: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--rr-bg-accent);
+  box-shadow: none;
+  transition: opacity 0.15s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+html[data-theme="dark"] .reminder-app-container .reminder-card.reminder-card--routine {
+  --rr-bg-accent: #382315;
+  --rr-fill-accent: #f97316;
+  --rr-fill-hover: #fb923c;
+  --rr-on-accent: #ffffff;
+  --rr-text-accent: #ffedd5;
+  --rr-text-sub: #fdba74;
+  --rr-chip-bg: #54331d;
+  --rr-dot-pending: #6b4125;
+  --rr-surface-2: #54331d;
+  --rr-switch-off: #6b4125;
+}
+
+.reminder-app-container .reminder-card.reminder-card--routine.active {
+  background: var(--rr-bg-accent);
+  border-color: transparent;
+}
+
+.reminder-app-container .reminder-card.reminder-card--routine.is-paused {
+  opacity: 0.72;
+}
+
+.reminder-app-container .reminder-card.reminder-card--routine:hover,
+.reminder-app-container .reminder-card.reminder-card--routine:focus-within {
+  box-shadow: 0 3px 10px rgb(154 52 18 / 15%);
+  transform: translateY(-1px);
+}
+
+.reminder-routine-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.reminder-routine-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.reminder-routine-type-icon {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--rr-fill-accent);
+  color: var(--rr-on-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.reminder-routine-title {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--rr-text-accent);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.reminder-routine-count {
+  text-align: right;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.reminder-routine-count-value {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--rr-text-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.reminder-routine-count-label {
+  font-size: 7.5px;
+  color: var(--rr-text-sub);
+  margin-top: 1px;
+}
+
+.reminder-routine-hero {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.reminder-routine-step-meta {
+  font-size: 8.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--rr-text-sub);
+}
+
+.reminder-routine-step-name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--rr-text-accent);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 100%;
+  word-break: break-word;
+}
+
+.reminder-routine-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 12px;
+}
+
+.reminder-routine-dot {
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.reminder-routine-dot.is-done {
+  width: 7px;
+  height: 7px;
+  background: var(--rr-fill-accent);
+}
+
+.reminder-routine-dot.is-current {
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--rr-fill-accent);
+  background: var(--rr-bg-accent);
+}
+
+.reminder-routine-dot.is-pending {
+  width: 7px;
+  height: 7px;
+  background: var(--rr-dot-pending);
+}
+
+.reminder-routine-action {
+  border: 0;
+  border-radius: 7px;
+  padding: 4px 8px;
+  background: var(--rr-fill-accent);
+  color: var(--rr-on-accent);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.reminder-routine-action:hover {
+  background: var(--rr-fill-hover);
+}
+
+.reminder-routine-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: auto;
+}
+
+.reminder-routine-chip {
+  font-size: 8.5px;
+  line-height: 1.3;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--rr-chip-bg);
+  color: var(--rr-text-accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.reminder-routine-controls {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.reminder-routine-switch {
+  position: relative;
+  display: inline-block;
+  width: 24px;
+  height: 13px;
+  cursor: pointer;
+}
+
+.reminder-routine-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.reminder-routine-switch-track {
+  position: absolute;
+  inset: 0;
+  background: var(--rr-switch-off);
+  border-radius: 999px;
+  transition: background 0.15s ease;
+}
+
+.reminder-routine-switch input:checked + .reminder-routine-switch-track {
+  background: var(--rr-fill-accent);
+}
+
+.reminder-routine-switch-thumb {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--rr-surface-2);
+  top: 2px;
+  left: 2px;
+  transition: transform 0.15s ease;
+}
+
+.reminder-routine-switch input:checked ~ .reminder-routine-switch-thumb {
+  transform: translateX(11px);
+}
+
+.reminder-routine-menu-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--rr-text-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}

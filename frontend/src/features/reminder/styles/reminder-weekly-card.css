@@ -1,0 +1,401 @@
+/* Square dual-buffer Weekly reminder card (adapted from reminder-mode-card-weekly-dual-buffer-mockup) */
+.reminder-app-container .reminder-card.reminder-card--weekly {
+  --rw-bg-accent: #e5effb;
+  --rw-fill-accent: #257de0;
+  --rw-on-accent: #ffffff;
+  --rw-text-accent: #1757ac;
+  --rw-text-secondary: #666666;
+  --rw-text-muted: #878787;
+  --rw-surface-2: #ffffff;
+  --rw-switch-off: #b8c4d4;
+
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  align-self: start;
+  height: 158px;
+  min-width: 0;
+  padding: 7px 8px;
+  gap: 3px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--rw-bg-accent);
+  box-shadow: none;
+  transition: opacity 0.15s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+html[data-theme="dark"] .reminder-app-container .reminder-card.reminder-card--weekly {
+  --rw-bg-accent: #1c2c42;
+  --rw-fill-accent: #4c96ee;
+  --rw-on-accent: #ffffff;
+  --rw-text-accent: #c5defc;
+  --rw-text-secondary: #b6c4d8;
+  --rw-text-muted: #8ea0b8;
+  --rw-surface-2: #243752;
+  --rw-switch-off: #4a5b73;
+}
+
+.reminder-app-container .reminder-card.reminder-card--weekly.active {
+  background: var(--rw-bg-accent);
+  border-color: transparent;
+}
+
+.reminder-app-container .reminder-card.reminder-card--weekly.is-paused {
+  opacity: 0.72;
+}
+
+.reminder-app-container .reminder-card.reminder-card--weekly:hover,
+.reminder-app-container .reminder-card.reminder-card--weekly:focus-within {
+  box-shadow: 0 3px 10px rgb(23 87 172 / 14%);
+  transform: translateY(-1px);
+}
+
+.reminder-weekly-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.reminder-weekly-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.reminder-weekly-type-icon {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--rw-fill-accent);
+  color: var(--rw-on-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.reminder-weekly-title {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--rw-text-accent);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.reminder-weekly-status {
+  font-size: 8.5px;
+  line-height: 1.3;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--rw-fill-accent);
+  color: var(--rw-on-accent);
+  flex-shrink: 0;
+}
+
+.reminder-weekly-status.is-paused {
+  background: var(--rw-surface-2);
+  color: var(--rw-text-muted);
+}
+
+.reminder-weekly-status.is-due {
+  background: var(--g-red, #ea4335);
+  color: #ffffff;
+}
+
+.reminder-weekly-clock-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.reminder-weekly-clock {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--rw-text-accent);
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.reminder-weekly-countdown {
+  font-size: 9px;
+  line-height: 1.25;
+  color: var(--rw-text-accent);
+  margin-top: 1px;
+  text-align: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reminder-weekly-buffer {
+  background: var(--rw-surface-2);
+  border-radius: 6px;
+  padding: 2px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.reminder-weekly-buffer.is-idle {
+  opacity: 0.45;
+  transition: opacity 0.15s ease;
+}
+
+.reminder-card--weekly:hover .reminder-weekly-buffer.is-idle,
+.reminder-card--weekly:focus-within .reminder-weekly-buffer.is-idle {
+  opacity: 0.88;
+}
+
+.reminder-weekly-buffer-left {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.reminder-weekly-buffer-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--rw-text-accent);
+  flex-shrink: 0;
+}
+
+.reminder-weekly-buffer-icon.is-pulsing {
+  animation: reminder-weekly-pulse 1.5s ease-in-out infinite;
+}
+
+.reminder-weekly-buffer.is-idle .reminder-weekly-buffer-icon,
+.reminder-weekly-buffer.is-idle .reminder-weekly-buffer-text {
+  color: var(--rw-text-muted);
+}
+
+.reminder-weekly-buffer-text {
+  font-size: 9px;
+  line-height: 1.25;
+  color: var(--rw-text-accent);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reminder-weekly-buffer-close {
+  background: none;
+  border: none;
+  color: var(--rw-text-muted);
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.reminder-card--weekly:hover .reminder-weekly-buffer-close,
+.reminder-card--weekly:focus-within .reminder-weekly-buffer-close {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.reminder-weekly-buffer-close:hover {
+  color: var(--g-red, #ea4335);
+}
+
+.reminder-weekly-cozy {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  color: var(--rw-text-accent);
+}
+
+.reminder-weekly-cozy-text {
+  font-size: 9px;
+  line-height: 1.25;
+  color: var(--rw-text-accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reminder-weekly-days {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  margin-top: auto;
+}
+
+.reminder-weekly-day {
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--rw-surface-2);
+  color: var(--rw-text-muted);
+  font-family: inherit;
+  font-size: 7.5px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.reminder-weekly-day:hover {
+  outline: 1px solid var(--rw-fill-accent);
+}
+
+.reminder-weekly-day.is-selected {
+  background: var(--rw-fill-accent);
+  color: var(--rw-on-accent);
+}
+
+.reminder-weekly-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 1px;
+}
+
+.reminder-weekly-footer-badges {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.reminder-weekly-type-badge {
+  font-size: 8.5px;
+  line-height: 1.3;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--rw-surface-2);
+  color: var(--rw-text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.reminder-weekly-group-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  font-size: 8.5px;
+  line-height: 1.3;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--rw-surface-2);
+  color: var(--rw-text-secondary);
+}
+
+.reminder-weekly-group-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.reminder-weekly-group-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reminder-weekly-controls {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.reminder-weekly-switch {
+  position: relative;
+  display: inline-block;
+  width: 24px;
+  height: 13px;
+  cursor: pointer;
+}
+
+.reminder-weekly-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.reminder-weekly-switch-track {
+  position: absolute;
+  inset: 0;
+  background: var(--rw-switch-off);
+  border-radius: 999px;
+  transition: background 0.15s ease;
+}
+
+.reminder-weekly-switch input:checked + .reminder-weekly-switch-track {
+  background: var(--rw-fill-accent);
+}
+
+.reminder-weekly-switch-thumb {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--rw-surface-2);
+  top: 2px;
+  left: 2px;
+  transition: transform 0.15s ease;
+}
+
+.reminder-weekly-switch input:checked ~ .reminder-weekly-switch-thumb {
+  transform: translateX(11px);
+}
+
+.reminder-weekly-menu-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--rw-text-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+@keyframes reminder-weekly-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reminder-weekly-buffer-icon.is-pulsing {
+    animation: none;
+  }
+}

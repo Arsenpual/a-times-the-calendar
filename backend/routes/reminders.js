@@ -85,7 +85,13 @@ const COZY_REMINDER_ROOM_IDS = [
 ];
 
 const REMINDER_TYPES = [
-  "weekly"
+  "interval",
+  "weekly",
+  "event-anchored",
+  "routine",
+  "once-at",
+  "countdown",
+  "stopwatch"
 ];
 
 // เดิม sanitizeReminderFields() ผ่าน allow-list แค่ "ชื่อ key" (ดูใน loop
@@ -188,7 +194,7 @@ function sanitizeReminderFields(body) {
     (body.eventAnchorCountdownMinutes !== null && body.eventAnchorCountdownMinutes !== undefined) ||
     (body.eventAnchorStopwatchMinutes !== null && body.eventAnchorStopwatchMinutes !== undefined)
   );
-  if (hasEventAnchorSession && body.type !== "weekly") return null;
+  if (hasEventAnchorSession && !["weekly", "once-at"].includes(body.type)) return null;
   if (body.eventAnchorStartedAt !== undefined && body.eventAnchorStartedAt !== null &&
     (typeof body.eventAnchorStartedAt !== "number" || !Number.isFinite(body.eventAnchorStartedAt))) return null;
   if (body.eventAnchorPrimaryDueAt !== undefined && body.eventAnchorPrimaryDueAt !== null &&
@@ -246,7 +252,7 @@ router.get("/", async (req, res, next) => {
     const reminders = {};
     snapshot.docs.forEach((doc) => {
       const data = doc.data();
-      if (data?.type !== "weekly") return;
+      if (!REMINDER_TYPES.includes(data?.type)) return;
       reminders[doc.id] = data;
     });
     res.json(reminders);
@@ -269,7 +275,7 @@ router.get("/sync", async (req, res, next) => {
     const reminders = {};
     snapshot.docs.forEach((doc) => {
       const data = doc.data();
-      if (data?.type !== "weekly") return;
+      if (!REMINDER_TYPES.includes(data?.type)) return;
       reminders[doc.id] = data;
     });
     res.json({ revision, reminders });
@@ -291,7 +297,7 @@ router.put("/:reminderId", async (req, res, next) => {
     const cleaned = sanitizeReminderFields(req.body);
     if (!cleaned) {
       return res.status(400).json({
-        error: "รองรับเฉพาะ Reminder ประเภทรายสัปดาห์ (weekly) และต้องระบุ title ที่ไม่ว่างเปล่า"
+        error: "ข้อมูล Reminder ไม่ถูกต้อง กรุณาระบุประเภทและ title ที่ไม่ว่างเปล่า"
       });
     }
 

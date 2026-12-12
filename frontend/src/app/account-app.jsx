@@ -114,7 +114,8 @@ export default function AccountApp({ auth }) {
   const announcement = useAnnouncementMessage(firebaseUser);
   const {
     reminderTimelineColors, setReminderTimelineColors,
-    nowIndicatorResetSeconds, setNowIndicatorResetSeconds
+    nowIndicatorResetSeconds, setNowIndicatorResetSeconds,
+    reminderDarkMode, setReminderDarkMode
   } = useDisplayPreferences();
 
   const {
@@ -307,12 +308,28 @@ export default function AccountApp({ auth }) {
         hideModeNav={headerInSummary}
         onSelectMode={(nextMode) => setMode(nextMode)}
         unreadCount={telegramChat.unreadCount}
+        reminderDarkMode={reminderDarkMode}
+        onToggleReminderDarkMode={() => setReminderDarkMode((prev) => !prev)}
       />
   );
 
   const [reminderHeaderActionsEl, setReminderHeaderActionsEl] = useState(null);
   const [reminderTagSearchTerms, setReminderTagSearchTerms] = useState([]);
   const [reminderTagSearchDraft, setReminderTagSearchDraft] = useState("");
+  const [reminderFullscreen, setReminderFullscreen] = useState(() => Boolean(typeof document !== "undefined" && document.fullscreenElement));
+  useEffect(() => {
+    const syncFullscreen = () => setReminderFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, []);
+  const toggleReminderFullscreen = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      // Ignore fullscreen rejection from non-user-gesture environments.
+    }
+  };
 
   const headerRightUtilities = (
     <HeaderRightUtilities
@@ -357,7 +374,39 @@ export default function AccountApp({ auth }) {
                 onSelectMode={(nextMode) => setMode(nextMode)}
                 unreadCount={telegramChat.unreadCount}
               />
-              <div className="week-spine-view-actions" ref={setReminderHeaderActionsEl} />
+              <div className="week-spine-view-actions">
+                <div className="week-spine-view-actions" ref={setReminderHeaderActionsEl} />
+                <div className="week-spine-view-step-group">
+                  <button
+                    type="button"
+                    className={`activity-day-view-theme-toggle${reminderDarkMode ? " is-dark" : ""}`}
+                    onClick={() => setReminderDarkMode((prev) => !prev)}
+                    aria-pressed={reminderDarkMode}
+                    aria-label={reminderDarkMode ? "สลับเป็นโหมดสว่าง (Reminder Mode)" : "สลับเป็นโหมดมืด (Reminder Mode)"}
+                    title={reminderDarkMode ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
+                  >
+                    {reminderDarkMode ? (
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4" />
+                        <path d="M12 2.5v2.2M12 19.3v2.2M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2.5 12h2.2M19.3 12h2.2M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56" />
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M20.2 14.3A8.2 8.2 0 0 1 9.7 3.8a8.2 8.2 0 1 0 10.5 10.5Z" />
+                      </svg>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleReminderFullscreen}
+                    aria-pressed={reminderFullscreen}
+                    aria-label={reminderFullscreen ? "ออกจากเต็มจอ" : "แสดง Reminder เต็มจอ"}
+                    title={reminderFullscreen ? "ออกจากเต็มจอ" : "แสดง Reminder เต็มจอ"}
+                  >
+                    {reminderFullscreen ? "×" : "⛶"}
+                  </button>
+                </div>
+              </div>
               <HeaderRightUtilities
                 firebaseUser={firebaseUser}
                 tagSearchTerms={reminderTagSearchTerms}
@@ -676,6 +725,8 @@ export default function AccountApp({ auth }) {
         onReminderTimelineColorsChange={setReminderTimelineColors}
         nowIndicatorResetSeconds={nowIndicatorResetSeconds}
         onNowIndicatorResetSecondsChange={setNowIndicatorResetSeconds}
+        reminderDarkMode={reminderDarkMode}
+        onReminderDarkModeChange={setReminderDarkMode}
         assistantPreferences={assistantPreferences.values}
         assistantPreferenceCandidates={assistantPreferences.candidates}
         assistantPreferencesLoading={assistantPreferences.loading}

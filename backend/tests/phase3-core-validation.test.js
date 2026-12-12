@@ -707,6 +707,7 @@ test("SEC-19: batch chunking splits > 450 operations across multiple commits and
 
   // Reminders field bounds
   assert.ok(sanitizeReminderFields({ type: "weekly", title: "Drink water", enabled: true, time: "09:30", windowStart: "08:00", windowEnd: "21:00", amount: 2, durationMs: 60000 }));
+  assert.ok(sanitizeReminderFields({ type: "interval", title: "Drink water", enabled: true, amount: 30, unit: "minutes", windowStart: "08:00", windowEnd: "18:00" }));
   assert.equal(sanitizeReminderFields({ type: "weekly", title: "Bad", enabled: "yes" }), null);
   assert.equal(sanitizeReminderFields({ type: "weekly", title: "Bad", windowStart: "25:99" }), null);
   assert.equal(sanitizeReminderFields({ type: "weekly", title: "Bad", time: "bad" }), null);

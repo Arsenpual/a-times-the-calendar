@@ -2,11 +2,34 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import BrandWordmark from "../../../shared/ui/brand-wordmark.jsx";
 
-export default function ReminderTopbar({ t, telegramConnection, areTelegramAlertsEnabled, handleTelegramAlertToggle, unreadTelegramMessages = 0, openTelegramChat, isPushEnabled, headerTarget, inline = false, isVisible = true }) {
+export default function ReminderTopbar({ t, telegramConnection, areTelegramAlertsEnabled, handleTelegramAlertToggle, unreadTelegramMessages = 0, openTelegramChat, isPushEnabled, isExporting = false, onExport, isTimelineOpen = true, onToggleTimeline, headerTarget, inline = false, isVisible = true }) {
 const [telegramMenuOpen, setTelegramMenuOpen] = useState(false);
 const controls = (
       <div className="reminder-header-tools">
         <div className="topbar-actions">
+          {onToggleTimeline && (
+            <button
+              type="button"
+              className={`timeline-toggle-btn${isTimelineOpen ? " is-active" : ""}`}
+              aria-expanded={isTimelineOpen}
+              aria-controls="reminder-timeline-panel"
+              onClick={onToggleTimeline}
+              title={isTimelineOpen ? "ซ่อน Timeline" : "เปิด Timeline"}
+            >
+              <span>Timeline</span>
+            </button>
+          )}
+          {onExport && (
+            <button
+              type="button"
+              className="timeline-export-btn"
+              title="บันทึกภาพ timeline reminder"
+              disabled={isExporting}
+              onClick={onExport}
+            >
+              ⇩ <span>{isExporting ? "…" : "PNG"}</span>
+            </button>
+          )}
           <div className="topbar-telegram-control">
             <button
               type="button"

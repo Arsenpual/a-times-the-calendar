@@ -1,12 +1,16 @@
         .dashboard-body {
           display: grid;
-          grid-template-columns: 260px 1fr 320px;
+          grid-template-columns: 260px 1fr var(--reminder-timeline-width, 320px);
           grid-template-rows: minmax(0, 1fr);
           flex: 1;
           min-height: 0;
           overflow: hidden;
           padding: 0;
           gap: 0;
+        }
+
+        .dashboard-body.is-timeline-closed {
+          grid-template-columns: 260px 1fr;
         }
 
         /* สถานะโหลดปฏิทินเป็น floating status ไม่ดัน dashboard ให้เลื่อนลง */
@@ -63,42 +67,113 @@
           min-height: 0;
         }
 
-        .timeline-header {
-          padding: 16px 20px;
-          border-bottom: 1px solid var(--g-outline-variant);
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          flex-shrink: 0;
-          background: var(--g-surface);
-          z-index: 20;
+        .timeline-panel.is-closing-by-drag {
+          opacity: 0.45;
+          transition: opacity 120ms ease;
         }
 
-        .timeline-title {
-          font-size: 14px;
-          font-weight: 500;
-          color: var(--g-on-surface-variant);
-          text-transform: uppercase;
-          letter-spacing: 0.5px;
-          margin: 0;
+        /* Timeline uses a calm neutral palette (white, black, light cream, dark cream)
+           in both light and dark modes so it never competes with activity colors. */
+        .reminder-app-container .timeline-panel,
+        html[data-theme="dark"] .reminder-app-container .timeline-panel,
+        html[data-reminder-theme="dark"] .reminder-app-container .timeline-panel {
+          color-scheme: light;
+          --g-blue: #1c1b18;
+          --g-blue-hover: #2e2c27;
+          --g-blue-light: #f3efe6;
+          --g-blue-light-hover: #e7dfd0;
+          --g-surface: #ffffff;
+          --g-background: #f9f7f2;
+          --g-on-surface: #1c1b18;
+          --g-on-surface-variant: #7d7567;
+          --g-outline: #d8d0c0;
+          --g-outline-variant: #efeae0;
+          --g-red-light: #fce8e6;
+          --g-red-light-border: #f5c6cb;
+          --g-red-dark: #c5221f;
+          --g-red-light-hover: #fad2cf;
+          --g-active-bg: #f3efe6;
+          --g-active-border: #d8d0c0;
+          --g-toggle-off: #c8c0b0;
+          --g-major-hour-tint: #faf8f3;
+          background: #ffffff;
+          color: #1c1b18;
+          box-shadow: inset 1px 0 0 #d8d0c0;
         }
 
-        .timeline-header-actions {
-          display: flex;
-          align-items: center;
-          gap: 8px;
+        html[data-theme="dark"] .reminder-app-container .timeline-panel,
+        html[data-reminder-theme="dark"] .reminder-app-container .timeline-panel {
+          border-left: 1px solid #2e312c;
+          box-shadow: none;
+        }
+
+        .timeline-panel-resizer {
+          position: absolute;
+          top: 0;
+          bottom: 0;
+          left: 0;
+          z-index: 30;
+          width: 8px;
+          cursor: col-resize;
+          touch-action: none;
+          outline: none;
+        }
+
+        .timeline-panel-resizer::after {
+          content: "";
+          position: absolute;
+          top: 0;
+          bottom: 0;
+          left: 0;
+          width: 3px;
+          background: transparent;
+          transition: background-color 140ms ease;
+        }
+
+        .timeline-panel-resizer:hover::after,
+        .timeline-panel-resizer:focus-visible::after,
+        .timeline-panel-resizer.is-resizing::after {
+          background: #1c1b18;
         }
 
         .reminder-date-picker { position: relative; cursor: pointer; }
         .reminder-date-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
         .reminder-date-picker input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
         .reminder-date-picker:focus-within { outline: 2px solid var(--g-primary, #d85a30); outline-offset: 2px; }
-        .timeline-header { flex-wrap: wrap; gap: 8px; }
+
+        .timeline-toggle-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          flex-shrink: 0;
+          min-height: 30px;
+          padding: 0 10px;
+          border: 1px solid var(--g-outline);
+          border-radius: 16px;
+          background: var(--g-surface);
+          color: var(--g-on-surface-variant);
+          font: 600 11px/1 var(--font-sans, "Noto Sans Thai", sans-serif);
+          cursor: pointer;
+          transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+        }
+
+        .timeline-toggle-btn:hover {
+          border-color: var(--g-primary, #d85a30);
+          color: var(--g-primary, #d85a30);
+          background: var(--g-background);
+        }
+
+        .timeline-toggle-btn.is-active {
+          border-color: var(--g-blue, #d85a30);
+          background: var(--g-blue-light);
+          color: var(--g-blue, #d85a30);
+        }
 
         .timeline-export-btn {
           display: inline-flex;
           align-items: center;
           gap: 4px;
+          flex-shrink: 0;
           min-height: 30px;
           padding: 0 10px;
           border: 1px solid var(--g-outline);
@@ -109,51 +184,44 @@
           cursor: pointer;
         }
 
-        .timeline-export-btn:hover {
+        .timeline-export-btn:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+
+        .timeline-export-btn:not(:disabled):hover {
           border-color: var(--g-primary, #d85a30);
           color: var(--g-primary, #d85a30);
           background: var(--g-background);
         }
 
-        .zoom-controls {
-          display: flex;
-          align-items: center;
-          gap: 4px;
-          background: var(--g-background);
-          border-radius: 20px;
-          padding: 2px 8px;
-          border: 1px solid var(--g-outline);
+        @keyframes reminderTimelineZoomOverlayPop {
+          0% {
+            opacity: 0;
+            transform: translateX(-50%) scale(0.9);
+          }
+          100% {
+            opacity: 1;
+            transform: translateX(-50%) scale(1);
+          }
         }
 
-        .zoom-btn {
-          width: 24px;
-          height: 24px;
-          border-radius: 50%;
-          border: none;
-          background: transparent;
-          color: var(--g-on-surface-variant);
-          cursor: pointer;
-          font-size: 14px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-
-        .zoom-btn:disabled {
-          opacity: 0.3;
-          cursor: default;
-        }
-
-        .zoom-btn:not(:disabled):hover {
-          background: var(--g-outline-variant);
-        }
-
-        .zoom-display {
-          font-size: 12px;
-          font-weight: 500;
-          color: var(--g-on-surface);
-          min-width: 65px;
-          text-align: center;
+        .timeline-zoom-overlay {
+          position: absolute;
+          top: 56px;
+          left: 50%;
+          z-index: 35;
+          transform: translateX(-50%);
+          pointer-events: none;
+          user-select: none;
+          color: #1c1b18;
+          font-size: 40px;
+          font-weight: 800;
+          letter-spacing: -0.02em;
+          line-height: 1;
+          font-variant-numeric: tabular-nums;
+          text-shadow: 0 2px 12px rgb(255 255 255 / 92%);
+          animation: reminderTimelineZoomOverlayPop 160ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
         }
 
         .timeline-viewport {
@@ -204,43 +272,6 @@
           font-variant-numeric: tabular-nums;
           box-shadow: 0 1px 3px rgba(60, 64, 67, .18);
           white-space: nowrap;
-        }
-
-        .timeline-activity-status {
-          position: absolute;
-          left: 50%;
-          top: 12px;
-          transform: translateX(-50%);
-          z-index: 20;
-          display: inline-flex;
-          align-items: baseline;
-          gap: 6px;
-          max-width: calc(100% - 32px);
-          padding: 7px 12px;
-          border-radius: 999px;
-          background: var(--g-surface);
-          border: 1px solid var(--g-outline-variant);
-          border-left: 4px solid var(--timeline-status-color);
-          box-shadow: 0 3px 10px rgba(60, 64, 67, 0.22);
-          color: var(--timeline-status-color);
-          font-size: 12px;
-          line-height: 1.2;
-          pointer-events: none;
-        }
-
-        .timeline-activity-status-title {
-          flex: 1 1 auto;
-          min-width: 0;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-          font-weight: 700;
-        }
-
-        .timeline-activity-status strong {
-          flex-shrink: 0;
-          color: var(--timeline-status-color);
-          font-variant-numeric: tabular-nums;
         }
 
         .tape-scroll-container {
@@ -310,6 +341,35 @@
           display: flex;
           align-items: center;
           justify-content: center;
+          background: var(--g-background);
+        }
+
+        .tape-spacer::before {
+          content: "";
+          position: absolute;
+          inset: 6px;
+          border: 2px dashed #c2410c;
+          border-radius: 8px;
+          pointer-events: none;
+        }
+
+        .tape-spacer-measure {
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          transform: translate(-50%, -50%);
+          padding: 4px 10px;
+          border-radius: 999px;
+          border: 1px dashed #c2410c;
+          background: rgba(255, 255, 255, 0.92);
+          color: #9a3412;
+          font-family: 'Roboto Mono', var(--font-sans, 'Noto Sans Thai', sans-serif);
+          font-size: 12px;
+          font-weight: 700;
+          font-variant-numeric: tabular-nums;
+          white-space: nowrap;
+          pointer-events: none;
+          user-select: none;
         }
 
         .tape-spacer-bottom {
@@ -321,11 +381,10 @@
 
         .time-row {
           position: relative;
-          /* Every scheduled reminder row sits above the Activity Mode
-             background layer. Pointer events are restored only on its
-             reminder chips, so empty row space still reaches the activity
-             button underneath. */
-          z-index: 20;
+          /* Keep z-index: auto so the row background (1-hour cream tint) and grid
+             lines stay underneath .calendar-timeline-layer, while positioned
+             .event-chip-group children rise above activities via their own z-index. */
+          z-index: auto;
           pointer-events: none;
           border-top: 1px solid var(--g-outline-variant);
           padding-left: 0;
@@ -337,9 +396,12 @@
 
         .time-row.major-hour {
           border-top-color: var(--g-outline);
+          background: var(--g-major-hour-tint);
         }
 
         .time-label {
+          position: relative;
+          z-index: 6;
           flex: 0 0 42px;
           font-family: 'Roboto Mono', monospace;
           font-size: 11px;
@@ -372,20 +434,20 @@
         }
 
         .event-chip {
-          border: 0;
+          border: 1px solid var(--g-outline);
           display: flex;
           align-items: center;
           gap: 6px;
           font-size: 12px;
           background: var(--g-blue-light);
-          color: var(--g-blue-hover);
+          color: var(--g-on-surface);
           padding: 3px 10px;
           border-radius: 6px;
           white-space: nowrap;
           flex-shrink: 0;
-          max-width: 200px;
-          overflow: hidden;
-          text-overflow: ellipsis;
+          max-width: none;
+          overflow: visible;
+          text-overflow: clip;
           font-weight: 500;
           cursor: pointer;
           font-family: inherit;
@@ -394,8 +456,8 @@
 
         .event-chip:hover,
         .event-chip:focus-visible {
-          filter: brightness(0.95);
-          outline: 2px solid var(--g-blue);
+          background: var(--g-blue-light-hover);
+          outline: 2px solid var(--g-on-surface);
           outline-offset: 2px;
         }
 

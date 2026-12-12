@@ -27,6 +27,7 @@ const unitTests = [
   "src/shared/i18n/i18n-catalog.test.mjs",
   "src/shared/lib/lonth-engine.test.mjs",
   "src/features/reminder/hooks/reminder-timeline-export.test.mjs",
+  "src/features/reminder/lib/reminder-upcoming-time.test.mjs",
   "tests/integration/app-header-view-mode.test.mjs",
   "tests/integration/phase4-client-security.test.mjs",
   "tests/integration/phase5-csp.test.mjs",

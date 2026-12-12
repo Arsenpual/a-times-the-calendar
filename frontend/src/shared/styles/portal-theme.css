@@ -265,16 +265,45 @@ html[data-theme="dark"] .reminder-app-container {
   --portal-on-action: #171C19;
   --portal-focus: #F08A60;
 }
+html[data-reminder-theme="dark"] .reminder-app-container {
+  color-scheme: dark;
+  --g-blue: #f2f1ed;
+  --g-blue-hover: #dcdad3;
+  --g-blue-light: #2a2d28;
+  --g-blue-light-hover: #353932;
+  --g-surface: #20221f;
+  --g-background: #181917;
+  --g-on-surface: #f2f1ed;
+  --g-on-surface-variant: #a6a69e;
+  --g-outline: #3c403a;
+  --g-outline-variant: #2e312c;
+  --g-active-bg: #2a2d28;
+  --g-active-border: #3c403a;
+  --g-red-light: #3c1c1c;
+  --g-red-light-border: #5c2b2b;
+  --g-red-dark: #f28b82;
+  --g-red-light-hover: #4a2424;
+  --g-toggle-off: #555952;
+  --portal-action: #f2f1ed;
+  --portal-on-action: #1e201d;
+  --portal-focus: #f2f1ed;
+}
 .reminder-app-container .app-topbar { border-bottom: 1px solid var(--g-outline-variant); box-shadow: none; }
 .reminder-app-container .topbar-omnibar { border-radius: var(--portal-control-radius); background: var(--g-background); }
 .reminder-app-container .nav-sidebar { background: var(--g-background); box-shadow: inset 0 0 0 1px var(--g-outline-variant); border: 0; border-radius: 0; }
 .reminder-app-container .nav-item { border-radius: 6px; }
 .reminder-app-container .nav-item:not(:disabled):hover { background: #f1efe8; color: #1c1b18; }
 html[data-theme="dark"] .reminder-app-container .nav-item:not(:disabled):hover { background: var(--hover); color: var(--text-primary); }
+html[data-reminder-theme="dark"] .reminder-app-container .nav-item:not(:disabled):hover { background: #2a2d28; color: #f2f1ed; }
+html[data-reminder-theme="dark"] .reminder-app-container .arc__banner--warn { background: #3a321a; color: #fbbf24; }
+html[data-reminder-theme="dark"] .card-dropdown-menu { background: #252824; border-color: #3c403a; color: #f2f1ed; }
+html[data-reminder-theme="dark"] .card-dropdown-menu button { color: #f2f1ed; }
+html[data-reminder-theme="dark"] .card-dropdown-menu button:hover { background: #2f332e; }
+html[data-reminder-theme="dark"] .card-dropdown-menu button.is-danger { color: #f28b82; }
 .reminder-app-container .nav-item.is-active { color: var(--g-blue); background: var(--g-blue-light); box-shadow: inset 3px 0 var(--g-blue); }
 .reminder-app-container :is(.main-panel, .timeline-panel) { border-radius: 0; border: 0; box-shadow: inset 0 0 0 1px var(--g-outline-variant); background: var(--g-surface); }
 .reminder-app-container :is(.composer-card, .reminder-card) { border-radius: var(--portal-radius); border-color: var(--g-outline-variant); box-shadow: none; }
-.reminder-app-container :is(.main-panel-toolbar, .timeline-header, .tab-bar) { border-color: var(--g-outline-variant); background: var(--g-surface); }
+.reminder-app-container :is(.main-panel-toolbar, .tab-bar) { border-color: var(--g-outline-variant); background: var(--g-surface); }
 .reminder-app-container .main-panel-toolbar h2 { font-size: 19px; letter-spacing: -.025em; }
 .reminder-app-container :is(.add-reminder-btn, .btn-contained) { border-radius: var(--portal-control-radius); background: var(--portal-action); color: var(--portal-on-action); box-shadow: none; }
 .reminder-app-container :is(.add-reminder-btn, .btn-contained):hover { background: var(--g-blue-hover); box-shadow: none; transform: none; }
@@ -286,7 +315,6 @@ html[data-theme="dark"] .reminder-app-container .nav-item:not(:disabled):hover {
 .reminder-app-container .reminder-card:focus-within { transform: none; background: var(--g-background); box-shadow: inset 0 0 0 1px var(--g-outline); }
 .reminder-app-container .event-chip { background: var(--g-blue-light); color: var(--g-blue); }
 .reminder-app-container .chip-dot { background: var(--g-blue); }
-.reminder-app-container .zoom-controls { background: var(--g-background); border-color: var(--g-outline-variant); }
 .reminder-app-container :is(.time-display, .tape-time, .timeline-time) { font-variant-numeric: tabular-nums; }
 .reminder-app-container :is(button, input, textarea, select):focus-visible { outline: 2px solid var(--portal-focus); outline-offset: 3px; }
 

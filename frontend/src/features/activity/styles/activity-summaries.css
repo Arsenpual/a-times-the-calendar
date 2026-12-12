@@ -623,6 +623,61 @@ html[data-theme="dark"] .week-spine-view-header.reminder-unified-header {
   border-bottom-color: #33445c;
   color: #f1f5f9;
 }
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header {
+  --bg: #181917;
+  --bg-muted: #20221f;
+  --text-primary: #f2f1ed;
+  --text-secondary: #a6a69e;
+  --border: #3c403a;
+  --hover: #2a2d28;
+  --header-control: #2a2d28;
+  --header-selected: #f2f1ed;
+  background: #20221f;
+  border-bottom-color: #2e312c;
+  color: #f2f1ed;
+}
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .brand-wordmark .brand-wordmark-light { display: none; }
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .brand-wordmark .brand-wordmark-dark { display: block; }
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .activity-view-mode-switch.activity-app-mode-switch {
+  background: #181917;
+  border-color: #3c403a;
+}
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .activity-app-mode-switch-btn {
+  color: #a6a69e;
+}
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .activity-app-mode-switch-btn:hover {
+  color: #f2f1ed;
+  background: #2a2d28;
+}
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .activity-app-mode-switch-btn.is-active {
+  background: #f2f1ed;
+  color: #1e201d;
+}
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .header-reminder-theme-toggle {
+  background: #2a2d28;
+  border-color: #3c403a;
+  color: #f2f1ed;
+}
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .week-spine-view-step-group button {
+  background: #2a2d28;
+  border-color: #3c403a;
+  color: #f2f1ed;
+}
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .week-spine-view-step-group button:hover {
+  background: #353932;
+  border-color: #f2f1ed;
+}
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .tag-search-wrap {
+  background: #181917;
+  border-color: #3c403a;
+  color: #f2f1ed;
+}
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .tag-search-trigger {
+  color: #a6a69e;
+}
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .tag-search-trigger:hover {
+  color: #f2f1ed;
+}
 html[data-theme="dark"] .lonth-nav-bar.month-nav-bar .week-spine-view-date-badge:not(.is-today),
 html[data-theme="dark"] .lonth-nav-bar.month-nav-bar .week-spine-view-step-group button,
 html[data-theme="dark"] .lonth-nav-bar.lonth-view-header .week-spine-view-date-badge:not(.is-today),

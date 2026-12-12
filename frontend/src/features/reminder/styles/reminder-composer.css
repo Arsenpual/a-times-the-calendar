@@ -179,7 +179,8 @@
         }
 
         @media (max-width: 900px) {
-          .dashboard-body {
+          .dashboard-body,
+          .dashboard-body.is-timeline-closed {
             grid-template-columns: 1fr;
             overflow-y: auto;
           }
@@ -189,6 +190,13 @@
           }
           .timeline-panel {
             min-height: 360px;
+          }
+          .timeline-panel-resizer {
+            display: none;
+          }
+          .reminders-scroll-area,
+          .dashboard-body.is-timeline-closed .reminders-scroll-area {
+            grid-template-columns: 1fr;
           }
           .topbar-omnibar-wrap {
             display: none;

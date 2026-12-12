@@ -3,4 +3,7 @@
 @import "./reminder-sidebar.css";
 @import "./reminder-timeline.css";
 @import "./reminder-list-cards.css";
+@import "./reminder-weekly-card.css";
+@import "./reminder-interval-card.css";
+@import "./reminder-routine-card.css";
 @import "./reminder-composer.css";

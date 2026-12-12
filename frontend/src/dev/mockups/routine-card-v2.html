@@ -1,0 +1,63 @@
+<!--
+  Routine Reminder Card — คิดใหม่ทั้งหมด (ไม่ใช้วงแหวน/badge pattern ของ Interval)
+
+  เหตุผลที่ออกแบบต่างไปจาก Interval:
+  Interval คือ "ปริมาณต่อเนื่อง" (เวลาที่เหลือ) เหมาะกับวงแหวน/เปอร์เซ็นต์
+  Routine คือ "ลำดับขั้นตอนแบบไม่ต่อเนื่อง" (step 1, 2, 3, ...) สิ่งที่คนอยากรู้ทันทีคือ
+  "ตอนนี้ต้องทำอะไร" ไม่ใช่ "คืบหน้าไปกี่เปอร์เซ็นต์" — จึงเปลี่ยนแนวคิดใหม่เป็น:
+
+  1) ฮีโร่ของการ์ด = ชื่อขั้นตอนปัจจุบันแบบตัวหนังสือใหญ่ (ไม่ใช่ตัวเลข/วงแหวน)
+     เพราะคำตอบที่ผู้ใช้ต้องการคือ "ขั้นนี้คืออะไร" ไม่ใช่ "คืบหน้าเท่าไหร่"
+  2) แถวจุดขั้นตอน (step dots) แนวนอน แสดงลำดับทั้งหมดแบบไม่ต่อเนื่อง
+     (จุดทึบ = ทำแล้ว, วงแหวนไฮไลต์ = ขั้นปัจจุบัน, จุดโปร่ง = ยังไม่ถึง)
+     แทนวงแหวนเปอร์เซ็นต์ เพราะ step ไม่ใช่ปริมาณต่อเนื่องที่ควรสื่อด้วยสัดส่วนพื้นที่
+  3) ปุ่มสั่งงานคือพระเอกอันดับสอง วางติดกับฮีโร่ขั้นตอน ไม่ใช่ลอยแยกใต้วงแหวนแบบเดิม
+  4) จำนวนครั้งที่ทำครบวันนี้/สะสม ย้ายไปเป็นตัวเลขเล็กมุมบนขวาแทนป้ายลอยซ้อนขอบวง
+-->
+<div style="width: 250px; aspect-ratio: 1 / 1; background: #fff7ed; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; font-family: system-ui, sans-serif; cursor: pointer;">
+
+  <!-- หัวการ์ด: ไอคอนประเภท + ชื่อกิจวัตร ซ้าย, จำนวนครั้งสะสม ขวา (แทนป้ายลอยแบบเดิม) -->
+  <div style="display: flex; align-items: flex-start; justify-content: space-between;">
+    <div style="display: flex; align-items: center; gap: 6px; min-width: 0;">
+      <span style="width: 18px; height: 18px; border-radius: 5px; background: #ea580c; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0;" aria-hidden="true">📋</span>
+      <span style="font-size: 12px; font-weight: 500; color: #9a3412; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">ล้างโต๊ะทำงานตอนเช้า</span>
+    </div>
+    <div style="text-align: right; flex-shrink: 0;">
+      <div style="font-size: 14px; font-weight: 600; color: #9a3412; line-height: 1;">12</div>
+      <div style="font-size: 8px; color: #c2410c;">ครั้งสะสม</div>
+    </div>
+  </div>
+
+  <!-- ฮีโร่: ชื่อขั้นตอนปัจจุบัน แบบตัวหนังสือใหญ่ -->
+  <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4px;">
+    <span style="font-size: 10px; color: #c2410c; font-weight: 500;">ขั้นที่ 2 จาก 5</span>
+    <span style="font-size: 22px; font-weight: 600; color: #9a3412; line-height: 1.25;">จัดเอกสาร<br>ที่ค้างอยู่บนโต๊ะ</span>
+  </div>
+
+  <!-- แถวจุดขั้นตอน: ไม่ต่อเนื่อง ทีละขั้น -->
+  <div style="display: flex; align-items: center; justify-content: center; gap: 6px;">
+    <span style="width: 9px; height: 9px; border-radius: 50%; background: #ea580c;"></span>
+    <span style="width: 15px; height: 15px; border-radius: 50%; border: 2.5px solid #ea580c; background: #fff7ed;"></span>
+    <span style="width: 9px; height: 9px; border-radius: 50%; background: #fed7aa;"></span>
+    <span style="width: 9px; height: 9px; border-radius: 50%; background: #fed7aa;"></span>
+    <span style="width: 9px; height: 9px; border-radius: 50%; background: #fed7aa;"></span>
+  </div>
+
+  <!-- ปุ่มสั่งงาน: พระเอกอันดับสอง ติดกับฮีโร่ -->
+  <button style="font-size: 12px; padding: 7px 10px; border-radius: 10px; border: none; background: #ea580c; color: #fff; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer;">
+    <span aria-hidden="true">✓</span><span>ทำขั้นนี้แล้ว</span>
+  </button>
+
+  <!-- ท้ายการ์ด: ชิป + toggle + เมนู -->
+  <div style="display: flex; align-items: center; justify-content: space-between;">
+    <span style="font-size: 10px; padding: 1px 6px; border-radius: 6px; background: #fed7aa; color: #9a3412; white-space: nowrap;">Routine · กิจวัตรเช้า</span>
+    <div style="display: flex; align-items: center; gap: 4px;">
+      <label style="position: relative; display: inline-block; width: 28px; height: 16px;">
+        <input type="checkbox" checked style="opacity: 0; width: 0; height: 0;">
+        <span style="position: absolute; inset: 0; background: #ea580c; border-radius: 999px;"></span>
+        <span style="position: absolute; width: 12px; height: 12px; border-radius: 50%; background: #fff; top: 2px; right: 2px;"></span>
+      </label>
+      <span aria-label="เมนูเพิ่มเติม" style="font-size: 14px; color: #9a3412;">⋮</span>
+    </div>
+  </div>
+</div>

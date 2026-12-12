@@ -6,6 +6,7 @@ import { getDisplayColor } from "../../../shared/lib/activity-colors.js";
 import { layoutOverlaps } from "../../../shared/lib/timeline-layout.js";
 
 export const ZOOM_LEVELS_MINUTES = [60, 15, 5, 1];
+export const ZOOM_MULTIPLIERS = ["×1", "×4", "×12", "×60"];
 export const ROW_HEIGHT_PX = 32;
 const DEFAULT_SPACER_HEIGHT_PX = 240;
 const DEFAULT_ZOOM_INDEX = ZOOM_LEVELS_MINUTES.indexOf(15);
@@ -72,8 +73,14 @@ export function useReminderTimeline({
 }) {
   const DEFAULT_LINE_COLOR = defaultLineColor;
   const [zoomIndex, setZoomIndex] = useState(DEFAULT_ZOOM_INDEX);
+  const [showZoomIndicator, setShowZoomIndicator] = useState(false);
   const [viewportHeight, setViewportHeight] = useState(0);
+  const timelineViewportRef = useRef(null);
   const tapeScrollRef = useRef(null);
+  const zoomIndexRef = useRef(zoomIndex);
+  zoomIndexRef.current = zoomIndex;
+  const pendingZoomMinuteRef = useRef(null);
+  const zoomToastTimerRef = useRef(null);
   const isUserInteractingRef = useRef(false);
   const returningFromUserRef = useRef(false);
   const idleTimeoutRef = useRef(null);
@@ -84,6 +91,7 @@ export function useReminderTimeline({
   resetDelayMsRef.current = (Number.isFinite(normalizedResetSeconds) && normalizedResetSeconds >= 1 ? normalizedResetSeconds : 3) * 1000;
 
   const minutesPerRow = ZOOM_LEVELS_MINUTES[zoomIndex];
+  const zoomMultiplier = ZOOM_MULTIPLIERS[zoomIndex] || `×${Math.round(60 / minutesPerRow)}`;
   const totalRows = 1440 / minutesPerRow;
   const singleDayHeight = totalRows * ROW_HEIGHT_PX;
 
@@ -91,6 +99,8 @@ export function useReminderTimeline({
   // ให้สูงอย่างน้อยครึ่งหนึ่งของ viewport เสมอ เพื่อให้ now-indicator กลางจอ
   // ชี้เวลาจริงได้ครบทุกวินาทีตั้งแต่ 00:00 ถึง 24:00 ในทุกสเกล (60/15/5/1 นาที)
   const SPACER_HEIGHT_PX = Math.max(DEFAULT_SPACER_HEIGHT_PX, Math.ceil(viewportHeight / 2) + 16);
+  const zoomContextRef = useRef(null);
+  zoomContextRef.current = { selectedDateKey, spacerHeight: SPACER_HEIGHT_PX, singleDayHeight };
 
   useEffect(() => {
     const container = tapeScrollRef.current;
@@ -523,17 +533,89 @@ export function useReminderTimeline({
     needsImmediateSnapRef.current = true;
   };
 
-  useEffect(() => () => clearTimeout(idleTimeoutRef.current), []);
-  const zoomOut = () => {
+  const stepZoom = (delta) => {
+    const current = zoomIndexRef.current;
+    const next = Math.max(0, Math.min(ZOOM_LEVELS_MINUTES.length - 1, current + delta));
+    if (next === current) return;
+    const container = tapeScrollRef.current;
+    const ctx = zoomContextRef.current;
+    const todayKey = localDateKey(new Date(Date.now()));
+    if (container && ctx && ctx.selectedDateKey !== todayKey) {
+      const { dayStartY, dayHeight, indicatorOffsetY } = measureTimelineGeometry(
+        container,
+        ctx.spacerHeight,
+        ctx.singleDayHeight
+      );
+      if (dayHeight > 0) {
+        const centerMinute = ((container.scrollTop + indicatorOffsetY - dayStartY) / dayHeight) * 1440;
+        pendingZoomMinuteRef.current = Math.min(1440, Math.max(0, centerMinute));
+      }
+    } else {
+      pendingZoomMinuteRef.current = null;
+    }
     resetInteractionForZoom();
-    setZoomIndex(Math.max(0, zoomIndex - 1));
+    zoomIndexRef.current = next;
+    setZoomIndex(next);
   };
-  const zoomIn = () => {
-    resetInteractionForZoom();
-    setZoomIndex(Math.min(ZOOM_LEVELS_MINUTES.length - 1, zoomIndex + 1));
+
+  useEffect(() => {
+    const targetMinute = pendingZoomMinuteRef.current;
+    if (targetMinute == null) return;
+    pendingZoomMinuteRef.current = null;
+    const container = tapeScrollRef.current;
+    if (!container) return;
+    const { dayStartY, dayHeight, indicatorOffsetY, maxScrollTop } = measureTimelineGeometry(
+      container,
+      SPACER_HEIGHT_PX,
+      singleDayHeight
+    );
+    const idealTop = dayStartY + (targetMinute / 1440) * dayHeight - indicatorOffsetY;
+    applyProgrammaticScrollTop(container, Math.min(Math.max(idealTop, 0), maxScrollTop));
+  }, [minutesPerRow, singleDayHeight, SPACER_HEIGHT_PX]);
+
+  const triggerZoomIndicator = () => {
+    setShowZoomIndicator(true);
+    if (zoomToastTimerRef.current) clearTimeout(zoomToastTimerRef.current);
+    zoomToastTimerRef.current = setTimeout(() => {
+      setShowZoomIndicator(false);
+      zoomToastTimerRef.current = null;
+    }, 1400);
   };
+
+  useEffect(() => {
+    const target = timelineViewportRef.current || tapeScrollRef.current?.parentElement || tapeScrollRef.current;
+    if (!target || typeof target.addEventListener !== "function") return undefined;
+    const onNativeWheel = (event) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.deltaY !== 0) {
+        stepZoom(event.deltaY < 0 ? 1 : -1);
+      }
+      triggerZoomIndicator();
+    };
+    target.addEventListener("wheel", onNativeWheel, { passive: false });
+    return () => {
+      target.removeEventListener("wheel", onNativeWheel);
+      if (zoomToastTimerRef.current) {
+        clearTimeout(zoomToastTimerRef.current);
+        zoomToastTimerRef.current = null;
+      }
+    };
+  }, [isVisible]);
+
+  useEffect(() => () => {
+    clearTimeout(idleTimeoutRef.current);
+    if (zoomToastTimerRef.current) {
+      clearTimeout(zoomToastTimerRef.current);
+      zoomToastTimerRef.current = null;
+    }
+  }, []);
+  const zoomOut = () => stepZoom(-1);
+  const zoomIn = () => stepZoom(1);
   return {
-    zoomIndex, zoomIn, zoomOut, minutesPerRow, tapeRows, tapeScrollRef,
+    zoomIndex, zoomIn, zoomOut, minutesPerRow, zoomMultiplier, showZoomIndicator,
+    tapeRows, timelineViewportRef, tapeScrollRef,
     timelineTrackMinWidth, calendarTimelineBlocks, runningReminderSpans,
     activityNowStatus, handleUserInteraction, handleTapeScroll, focusReminderOnTimeline,
     SPACER_HEIGHT_PX

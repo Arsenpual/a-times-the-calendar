@@ -53,6 +53,8 @@ export default function AppHeader({
   hideModeNav = false,
   onSelectMode = null,
   unreadCount = 0,
+  reminderDarkMode = false,
+  onToggleReminderDarkMode = null,
 }) {
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const modeMenuRef = useRef(null);
@@ -276,6 +278,17 @@ export default function AppHeader({
                   )}
                 </div>
               </>
+            ) : mode === "reminder" && onToggleReminderDarkMode ? (
+              <button
+                type="button"
+                className={`btn-icon header-reminder-theme-toggle${reminderDarkMode ? " is-active" : ""}`}
+                onClick={onToggleReminderDarkMode}
+                aria-pressed={reminderDarkMode}
+                title={reminderDarkMode ? "สลับ Reminder Mode เป็นโหมดสว่าง" : "สลับ Reminder Mode เป็นโหมดมืด"}
+                aria-label={reminderDarkMode ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
+              >
+                {reminderDarkMode ? "☀️" : "🌙"}
+              </button>
             ) : null}
             <div className="account-menu-wrap" ref={accountMenuRef}>
               <button

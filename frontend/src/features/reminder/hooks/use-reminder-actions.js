@@ -96,5 +96,55 @@ export function useReminderActions({ updateReminders, onWarning }) {
     }));
   }, [updateReminders]);
 
-  return { triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, toggleReminder, dismissEventAnchorBuffer };
+  const removeEventAnchorBuffer = useCallback((reminderId, phase) => {
+    const now = Date.now();
+    updateReminders((previous) => previous.map((reminder) => {
+      if (reminder.id !== reminderId) return reminder;
+      if (phase === "countdown") {
+        const updated = {
+          ...reminder,
+          eventAnchorCountdownMinutes: null,
+          eventAnchorCountdownTitle: null,
+          eventAnchorDismissedCountdownAt: null
+        };
+        if (updated.enabled && !updated.completedAt) {
+          return { ...updated, ...initializeEventAnchorSchedule(updated, now) };
+        }
+        return updated;
+      }
+      if (phase === "stopwatch") {
+        const updated = {
+          ...reminder,
+          eventAnchorStopwatchMinutes: null,
+          eventAnchorStopwatchTitle: null,
+          eventAnchorDismissedStopwatchAt: null
+        };
+        if (reminder.eventAnchorNotificationPhase === "stopwatch") {
+          return { ...updated, ...advanceEventAnchorSchedule(updated, now) };
+        }
+        if (updated.enabled && !updated.completedAt) {
+          return { ...updated, ...initializeEventAnchorSchedule(updated, now) };
+        }
+        return updated;
+      }
+      return reminder;
+    }));
+  }, [updateReminders]);
+
+  const toggleWeeklyDay = useCallback((reminderId, dayValue) => {
+    const now = Date.now();
+    updateReminders((previous) => previous.map((reminder) => {
+      if (reminder.id !== reminderId || reminder.type !== REMINDER_TYPE.WEEKLY) return reminder;
+      const currentDays = Array.isArray(reminder.days) ? reminder.days : [];
+      const exists = currentDays.includes(dayValue);
+      if (exists && currentDays.length <= 1) return reminder;
+      const nextDays = exists
+        ? currentDays.filter((day) => day !== dayValue)
+        : [...currentDays, dayValue].sort((a, b) => a - b);
+      const updated = { ...reminder, days: nextDays };
+      return { ...updated, ...initializeEventAnchorSchedule(updated, now) };
+    }));
+  }, [updateReminders]);
+
+  return { triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, toggleReminder, dismissEventAnchorBuffer, removeEventAnchorBuffer, toggleWeeklyDay };
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useReminderMenus } from "../hooks/use-reminder-menus.js";
 import { useReminderCalendar } from "../hooks/use-reminder-calendar.js";
@@ -15,12 +15,12 @@ import { useEventAnchorSessions } from "../hooks/use-event-anchor-sessions.js";
 import ReminderSidebar from "./reminder-sidebar.jsx";
 import ReminderCard from "./reminder-card.jsx";
 import ReminderListPanel from "./reminder-list-panel.jsx";
-import ReminderTimelinePanel from "./reminder-timeline-panel.jsx";
+import ReminderTimelinePanel, { readInitialTimelineWidth } from "./reminder-timeline-panel.jsx";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
 import { PopupLayerItem } from "../../../shared/ui/popup-layer.jsx";
 import { useLanguage } from "../../../shared/i18n/i18n.jsx";
 import { useReminderExport } from "../hooks/use-reminder-export.js";
-import { useReminderTimeline, ZOOM_LEVELS_MINUTES } from "../hooks/use-reminder-timeline.js";
+import { useReminderTimeline } from "../hooks/use-reminder-timeline.js";
 import "../styles/reminder-material.css";
 import "../styles/reminder-mode.css";
 import { STORAGE_KEY, REMINDER_STATUS_TAB, TYPE_FILTER_OPTIONS, REMINDER_DISPLAY_TYPE_OPTIONS, REMINDER_COMPOSER_TYPE_OPTIONS, DAYS_OF_WEEK, LINE_COLOR_OPTIONS, DEFAULT_LINE_COLOR } from "../lib/reminder-config.js";
@@ -56,6 +56,17 @@ export default function ReminderDashboard({
   onCozyReminderBridgeChange = null
 }) {
   const { t } = useLanguage();
+  const TIMELINE_WIDTH_STORAGE_KEY = "times.reminder.timeline.width.v1";
+  const [isTimelineOpen, setIsTimelineOpen] = useState(true);
+  const [timelineWidth, setTimelineWidth] = useState(() => readInitialTimelineWidth(TIMELINE_WIDTH_STORAGE_KEY));
+  const dashboardBodyRef = useRef(null);
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(TIMELINE_WIDTH_STORAGE_KEY, String(timelineWidth));
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [timelineWidth]);
   // Runtime reminder state belongs to a person, not to this browser. The
   // previous shared key exposed the prior account's reminders after logout.
   const userStorageKey = `${STORAGE_KEY}:${firebaseUser?.uid || "guest"}`;
@@ -112,7 +123,7 @@ export default function ReminderDashboard({
   // ทีละ tab แบบ mockup "completed" ยังเป็น placeholder เฉยๆ (รอ field
   // completedAt จริงจากเฟส 4) กด disabled ไว้ก่อน
   // สถานะของรายการที่กำลังแสดง ไม่ใช่ "active" ของ UI ทั่วไป.
-  const { reminderDateFilter, setReminderDateFilter, selectedDateKey, selectedDate, selectDate, todayReminderCount, reminderStatusTab, setReminderStatusTab, reminderTimeSort, setReminderTimeSort, reminderListFilter, setReminderListFilter, activeTypeFilter, setActiveTypeFilter, activeGroupFilter, setActiveGroupFilter, toggleTypeFilter, toggleGroupFilter, enabledReminders, pausedReminders, completedReminders, visibleEnabledReminders, visiblePausedReminders, visibleCompletedReminders } = useReminderFilters(remindersForDisplay, { tagSearchTerms, tagSearchDraft, groups });
+  const { reminderDateFilter, setReminderDateFilter, selectedDateKey, selectedDate, selectDate, todayReminderCount, reminderStatusTab, setReminderStatusTab, reminderTimeSort, setReminderTimeSort, reminderListFilter, setReminderListFilter, activeTypeFilter, setActiveTypeFilter, activeGroupFilter, setActiveGroupFilter, toggleTypeFilter, toggleGroupFilter, enabledReminders, pausedReminders, completedReminders, visibleEnabledReminders, visiblePausedReminders, visibleCompletedReminders } = useReminderFilters(remindersForDisplay, { tagSearchTerms, tagSearchDraft, groups, nowTick });
 
   const reminderCalendar = useReminderCalendar({
     userId: firebaseUser?.uid, calendarAccessToken, selectedDateKey,
@@ -148,14 +159,14 @@ export default function ReminderDashboard({
     closeCardMenu, closeSnoozeMenu, closeAllMenus
   } = useReminderMenus();
   const {
-    zoomIndex, zoomIn, zoomOut, minutesPerRow, tapeRows, tapeScrollRef,
+    zoomMultiplier, showZoomIndicator, tapeRows, timelineViewportRef, tapeScrollRef,
     timelineTrackMinWidth, calendarTimelineBlocks, runningReminderSpans,
-    activityNowStatus, handleUserInteraction, handleTapeScroll, focusReminderOnTimeline, SPACER_HEIGHT_PX
+    handleUserInteraction, handleTapeScroll, focusReminderOnTimeline, SPACER_HEIGHT_PX
   } = useReminderTimeline({
     reminders: remindersForTimeline, activities: timelineActivities, categories, activityCategoryMap, selectedDate, selectedDateKey,
     activeTypeFilter, activeGroupFilter, nowTick,
     defaultLineColor: DEFAULT_LINE_COLOR, formatDurationClock,
-    nowIndicatorResetSeconds, isVisible
+    nowIndicatorResetSeconds, isVisible: isVisible && isTimelineOpen
   });
   const { isExporting, exportTimelineImage } = useReminderExport({
     getExportReminders, selectedDate, activities: timelineActivities, categories, activityCategoryMap,
@@ -163,7 +174,7 @@ export default function ReminderDashboard({
   });
 
   const {
-    triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, toggleReminder, dismissEventAnchorBuffer
+    triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, toggleReminder, dismissEventAnchorBuffer, removeEventAnchorBuffer, toggleWeeklyDay
   } = useReminderActions({
     updateReminders,
     onWarning: (message) => window.alert(message)
@@ -281,11 +292,13 @@ export default function ReminderDashboard({
       onToggleStopwatch={toggleStopwatch}
       onResetStopwatch={resetStopwatch}
       onToggleReminder={toggleReminder}
+      onToggleWeeklyDay={toggleWeeklyDay}
       onToggleMenu={toggleCardMenu}
       onCloseMenu={closeCardMenu}
       onMarkCompleted={markCompleted}
       onDelete={deleteReminder}
       onDismissEventAnchorBuffer={dismissEventAnchorBuffer}
+      onRemoveEventAnchorBuffer={removeEventAnchorBuffer}
     />
   );
   const topbarNode = (
@@ -295,6 +308,8 @@ export default function ReminderDashboard({
       telegramConnection={telegramConnection} areTelegramAlertsEnabled={areTelegramAlertsEnabled}
       handleTelegramAlertToggle={handleTelegramAlertToggle} unreadTelegramMessages={telegramChat.unreadCount}
       openTelegramChat={telegramChat.openChat} isPushEnabled={isPushEnabled}
+      isExporting={isExporting} onExport={exportTimelineImage}
+      isTimelineOpen={isTimelineOpen} onToggleTimeline={() => setIsTimelineOpen((open) => !open)}
     />
   );
 
@@ -341,7 +356,11 @@ export default function ReminderDashboard({
           <span>กำลังโหลดกิจกรรมในปฏิทิน…</span>
         </div></PopupLayerItem>
       )}
-      <div className="dashboard-body">
+      <div
+        ref={dashboardBodyRef}
+        className={`dashboard-body${isTimelineOpen ? "" : " is-timeline-closed"}`}
+        style={isTimelineOpen ? { "--reminder-timeline-width": `${timelineWidth}px` } : undefined}
+      >
         {/* Left Nav — มุมมองทั้งหมด/วันนี้/วันที่เลือก, ตัวกรองประเภท และ
             กลุ่ม/โปรเจกต์ ใช้ reminderDateFilter ชุดเดียวกับ list/timeline */}
         <ReminderSidebar
@@ -401,29 +420,29 @@ export default function ReminderDashboard({
           describeActiveFilters={describeActiveFilters}
           toolbarControls={headerTarget === undefined ? topbarNode : null}
         />
-        <ReminderTimelinePanel
-          t={t}
-          selectedDateKey={selectedDateKey}
-          nowTick={nowTick}
-          isExporting={isExporting}
-          onExport={exportTimelineImage}
-          zoomIndex={zoomIndex}
-          zoomIn={zoomIn}
-          zoomOut={zoomOut}
-          minutesPerRow={minutesPerRow}
-          zoomLevelCount={ZOOM_LEVELS_MINUTES.length}
-          activityNowStatus={activityNowStatus}
-          tapeScrollRef={tapeScrollRef}
-          onTapeScroll={handleTapeScroll}
-          onUserInteraction={handleUserInteraction}
-          timelineTrackMinWidth={timelineTrackMinWidth}
-          spacerHeight={SPACER_HEIGHT_PX}
-          timelineRows={<ReminderTimelineRows tapeRows={tapeRows} nowTick={nowTick} onEditReminder={startEdit} />}
-          runningReminderSpans={runningReminderSpans}
-          calendarTimelineBlocks={calendarTimelineBlocks}
-          onEditActivity={onEditActivity}
-          onOpenActivityMenu={openActivityContextMenu}
-        />
+        {isTimelineOpen && (
+          <ReminderTimelinePanel
+            selectedDateKey={selectedDateKey}
+            nowTick={nowTick}
+            zoomMultiplier={zoomMultiplier}
+            showZoomIndicator={showZoomIndicator}
+            timelineViewportRef={timelineViewportRef}
+            tapeScrollRef={tapeScrollRef}
+            onTapeScroll={handleTapeScroll}
+            onUserInteraction={handleUserInteraction}
+            timelineTrackMinWidth={timelineTrackMinWidth}
+            spacerHeight={SPACER_HEIGHT_PX}
+            timelineRows={<ReminderTimelineRows tapeRows={tapeRows} nowTick={nowTick} onEditReminder={startEdit} />}
+            runningReminderSpans={runningReminderSpans}
+            calendarTimelineBlocks={calendarTimelineBlocks}
+            onEditActivity={onEditActivity}
+            onOpenActivityMenu={openActivityContextMenu}
+            timelineWidth={timelineWidth}
+            onWidthChange={setTimelineWidth}
+            onClose={() => setIsTimelineOpen(false)}
+            bodyRef={dashboardBodyRef}
+          />
+        )}
         {activityContextMenu && ActivityPopupComponent && (
           <ActivityPopupComponent
             activity={activityContextMenu.block.activity}
