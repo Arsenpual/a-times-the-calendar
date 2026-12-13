@@ -30,6 +30,7 @@ export function useReminderComposerActions({
   const submitReminderForm = (event) => {
     event.preventDefault();
     if (!draft.title.trim()) return;
+    if (!editingId && (draft.type === REMINDER_TYPE.COUNTDOWN || draft.type === REMINDER_TYPE.STOPWATCH)) return;
 
     const existingReminder = editingId
       ? reminders.find((reminder) => reminder.id === editingId)
@@ -79,6 +80,8 @@ export function useReminderComposerActions({
   };
 
   const deleteReminder = (reminderId) => {
+    const target = reminders.find((item) => item.id === reminderId);
+    if (target && (target.type === REMINDER_TYPE.COUNTDOWN || target.type === REMINDER_TYPE.STOPWATCH)) return;
     updateReminders((prev) => prev.filter((r) => r.id !== reminderId));
     if (editingId === reminderId) {
       setEditingId(null);
@@ -90,6 +93,7 @@ export function useReminderComposerActions({
   const deleteEditingReminder = () => {
     if (!editingId) return;
     const reminder = reminders.find((item) => item.id === editingId);
+    if (reminder && (reminder.type === REMINDER_TYPE.COUNTDOWN || reminder.type === REMINDER_TYPE.STOPWATCH)) return;
     if (!window.confirm(`ลบ reminder “${reminder?.title || "รายการนี้"}” ใช่หรือไม่?`)) return;
     deleteReminder(editingId);
     cancelEditing();

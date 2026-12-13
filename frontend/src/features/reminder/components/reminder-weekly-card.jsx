@@ -109,7 +109,7 @@ export default function ReminderWeeklyCard({
             title="เลื่อน Timeline มาที่เวลาของ Reminder"
             aria-label={`เลื่อน Timeline มาที่ ${reminder.title}`}
           >
-            <Calendar size={10} aria-hidden="true" />
+            <Calendar size={13} aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -144,7 +144,7 @@ export default function ReminderWeeklyCard({
 
       {cozyRoom && (
         <div className="reminder-weekly-cozy" title={`แจ้งเตือนบนสมุดบันทึกใน${cozyRoom.label}`}>
-          <BookText size={10} aria-hidden="true" />
+          <BookText size={13} aria-hidden="true" />
           <span className="reminder-weekly-cozy-text">Cozy Desk · {cozyRoom.label}</span>
         </div>
       )}
@@ -201,7 +201,7 @@ export default function ReminderWeeklyCard({
             aria-expanded={isMenuOpen}
             onClick={(event) => onToggleMenu(event, reminder.id)}
           >
-            <MoreVertical size={13} aria-hidden="true" />
+            <MoreVertical size={16} aria-hidden="true" />
           </button>
           {isMenuOpen && createPortal(
             <div

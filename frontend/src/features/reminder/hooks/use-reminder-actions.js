@@ -46,21 +46,55 @@ export function useReminderActions({ updateReminders, onWarning }) {
   const toggleReminder = useCallback((reminderId) => {
     updateReminders((previous) => previous.map((reminder) => {
       if (reminder.id !== reminderId) return reminder;
+      const now = Date.now();
+      if (reminder.type === REMINDER_TYPE.COUNTDOWN) {
+        if (reminder.enabled) {
+          const targetMs = Number.isFinite(reminder.nextDueAt)
+            ? reminder.nextDueAt
+            : (Number.isFinite(reminder.startedAt) && Number.isFinite(reminder.durationMs)
+              ? reminder.startedAt + reminder.durationMs
+              : null);
+          if (Number.isFinite(targetMs) && targetMs <= now) {
+            const restarted = { ...reminder, enabled: true, startedAt: now, pausedRemainingMs: null, completedAt: null };
+            return { ...restarted, nextDueAt: computeNextDueAt(restarted, now) };
+          }
+          const remainingMs = Number.isFinite(targetMs) ? Math.max(0, targetMs - now) : null;
+          return { ...reminder, enabled: false, startedAt: null, nextDueAt: null, pausedRemainingMs: remainingMs };
+        }
+        if (Number.isFinite(reminder.pausedRemainingMs) && reminder.pausedRemainingMs > 0) {
+          const durationMs = Number.isFinite(reminder.durationMs) ? reminder.durationMs : reminder.pausedRemainingMs;
+          const resumedAt = now - Math.max(0, durationMs - reminder.pausedRemainingMs);
+          return {
+            ...reminder,
+            enabled: true,
+            startedAt: resumedAt,
+            nextDueAt: now + reminder.pausedRemainingMs,
+            pausedRemainingMs: null,
+            completedAt: null
+          };
+        }
+        const restarted = { ...reminder, enabled: true, startedAt: now, pausedRemainingMs: null, completedAt: null };
+        return { ...restarted, nextDueAt: computeNextDueAt(restarted, now) };
+      }
       if (reminder.enabled) return { ...reminder, enabled: false };
-      if (reminder.type === REMINDER_TYPE.ONCE_AT && reminder.atMs && reminder.atMs <= Date.now()) {
+      if (reminder.type === REMINDER_TYPE.ONCE_AT && reminder.atMs && reminder.atMs <= now) {
         onWarning?.("เวลาที่ตั้งไว้ผ่านไปแล้ว กรุณาแก้ไขวันที่และเวลาใหม่ก่อนเปิดใช้งานอีกครั้ง");
         return reminder;
-      }
-      if (reminder.type === REMINDER_TYPE.COUNTDOWN) {
-        const restarted = { ...reminder, enabled: true, startedAt: Date.now(), completedAt: null };
-        return { ...restarted, nextDueAt: computeNextDueAt(restarted, Date.now()) };
       }
       const reenabled = { ...reminder, enabled: true, completedAt: null };
       return reminder.type === REMINDER_TYPE.INTERVAL
         ? { ...reenabled, nextDueAt: null }
-        : { ...reenabled, nextDueAt: computeNextDueAt(reenabled, Date.now()) };
+        : { ...reenabled, nextDueAt: computeNextDueAt(reenabled, now) };
     }));
   }, [onWarning, updateReminders]);
+
+  const resetCountdown = useCallback((reminderId) => {
+    updateReminders((previous) => previous.map((reminder) =>
+      reminder.id === reminderId && reminder.type === REMINDER_TYPE.COUNTDOWN
+        ? { ...reminder, enabled: false, startedAt: null, nextDueAt: null, pausedRemainingMs: null, completedAt: null }
+        : reminder
+    ));
+  }, [updateReminders]);
 
   const toggleWeeklyDay = useCallback((reminderId, dayValue) => {
     const now = Date.now();
@@ -77,5 +111,5 @@ export function useReminderActions({ updateReminders, onWarning }) {
     }));
   }, [updateReminders]);
 
-  return { triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, toggleReminder, toggleWeeklyDay };
+  return { triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, resetCountdown, toggleReminder, toggleWeeklyDay };
 }

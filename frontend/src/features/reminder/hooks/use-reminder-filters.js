@@ -66,9 +66,10 @@ export function useReminderFilters(reminders, { tagSearchTerms = [], tagSearchDr
   };
 
 
-  const enabledReminders = reminders.filter((r) => r.enabled && !r.completedAt);
-  const pausedReminders = reminders.filter((r) => !r.enabled && !r.completedAt);
-  const completedReminders = reminders.filter((r) => !!r.completedAt);
+  const isAlwaysEnabledClock = (r) => r.type === "countdown" || r.type === "stopwatch";
+  const enabledReminders = reminders.filter((r) => (r.enabled && !r.completedAt) || isAlwaysEnabledClock(r));
+  const pausedReminders = reminders.filter((r) => !r.enabled && !r.completedAt && !isAlwaysEnabledClock(r));
+  const completedReminders = reminders.filter((r) => !!r.completedAt && !isAlwaysEnabledClock(r));
   const filterByType = (list) => (activeTypeFilter ? list.filter((r) => r.type === activeTypeFilter) : list);
   const filterByGroup = (list) => (activeGroupFilter ? list.filter((r) => r.groupId === activeGroupFilter) : list);
   const effectiveTagTerms = [...tagSearchTerms, tagSearchDraft.trim()]

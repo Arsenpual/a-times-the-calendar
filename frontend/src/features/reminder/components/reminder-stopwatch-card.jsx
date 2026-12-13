@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { MoreVertical, RotateCcw } from "lucide-react";
+import { MoreVertical, Pause, Play, RotateCcw, Timer } from "lucide-react";
 
 function pad2(value) {
   return String(value).padStart(2, "0");
@@ -24,7 +24,7 @@ function splitDigitalElapsed(elapsedMs) {
   };
 }
 
-/** Compact digital millisecond Stopwatch card counting up continuously. */
+/** Interactive live digital Stopwatch card — built-in utility, cannot be disabled or deleted. */
 export default function ReminderStopwatchCard({
   reminder,
   nowTick,
@@ -35,8 +35,7 @@ export default function ReminderStopwatchCard({
   onToggleStopwatch,
   onResetStopwatch,
   onToggleMenu,
-  onCloseMenu,
-  onDelete
+  onCloseMenu
 }) {
   const sourceReminder = reminder.sourceReminder || reminder;
   const group = reminder.groupId ? groups.find((item) => item.id === reminder.groupId) : null;
@@ -62,18 +61,17 @@ export default function ReminderStopwatchCard({
     ? accumulatedMs + Math.max(0, effectiveNow - reminder.startedAt)
     : accumulatedMs;
   const canReset = elapsedMs > 0 || isRunning;
-  const status = isRunning
-    ? { label: "active", tone: "next" }
-    : { label: "paused", tone: "paused" };
+  const isPausedWithTime = !isRunning && elapsedMs > 0;
 
   const { hms, ms, isTripleHour } = splitDigitalElapsed(elapsedMs);
   const handleEditTrigger = () => onStartEdit(sourceReminder);
 
   return (
     <div
-      className={`reminder-card reminder-card--countdown reminder-card--stopwatch${isRunning ? " active" : " is-paused"}${isMenuOpen ? " menu-open" : ""}`}
+      className={`reminder-card reminder-card--countdown reminder-card--stopwatch${isRunning ? " active" : ""}${isMenuOpen ? " menu-open" : ""}`}
     >
       <div className="reminder-countdown-header">
+        <span className={`reminder-countdown-dot ${isRunning ? "is-running" : "is-idle"}`} aria-hidden="true" />
         <button
           type="button"
           className="reminder-countdown-title"
@@ -82,13 +80,10 @@ export default function ReminderStopwatchCard({
         >
           {reminder.title}
         </button>
-        <span className={`reminder-countdown-status is-${status.tone}`}>
-          {status.label}
-        </span>
       </div>
 
       <div
-        className="reminder-countdown-screen-area"
+        className="reminder-countdown-screen"
         role="button"
         tabIndex={0}
         onClick={handleEditTrigger}
@@ -98,37 +93,40 @@ export default function ReminderStopwatchCard({
             handleEditTrigger();
           }
         }}
-        title="คลิกเพื่อแก้ไข Reminder"
+        title="คลิกเพื่อเปลี่ยนชื่อหรือสีเส้น"
       >
-        <div className="reminder-countdown-screen">
-          <div className={`reminder-countdown-digits${isTripleHour ? " is-triple-hour" : ""}`} aria-label={`จับเวลาแล้ว ${hms}${ms}`}>
-            <span className="reminder-countdown-hms">{hms}</span>
-            <span className="reminder-countdown-ms">{ms}</span>
-          </div>
-          <div className="reminder-countdown-units" aria-hidden="true">
-            <span>ชม.</span>
-            <span>นาที</span>
-            <span>วินาที</span>
-            <span className="is-ms">ms</span>
-          </div>
+        <div
+          className={`reminder-countdown-digits${isTripleHour ? " is-triple-hour" : ""}`}
+          aria-label={`จับเวลาแล้ว ${hms}${ms}`}
+        >
+          <span className="reminder-countdown-hms">{hms}</span>
+          <span className="reminder-countdown-ms">{ms}</span>
         </div>
+        <div className="reminder-countdown-sub">{isPausedWithTime ? "หยุดพักอยู่" : ""}</div>
       </div>
 
-      <div className="reminder-countdown-footer">
-        <div className="reminder-countdown-footer-badges">
-          <span className="reminder-countdown-chip">{typeLabel}</span>
-          {group && (
-            <span className="reminder-countdown-chip reminder-countdown-group-chip" title={group.name}>
-              <span className="reminder-countdown-group-dot" style={{ background: group.color }} />
-              <span className="reminder-countdown-group-name">{group.name}</span>
-            </span>
-          )}
-        </div>
-        <div className="reminder-countdown-controls">
+      <div className="reminder-countdown-bottom">
+        <div className="reminder-countdown-action-row">
           <button
             type="button"
-            className="reminder-countdown-reset-btn"
-            aria-label="รีเซ็ตเป็น 0"
+            className="reminder-countdown-play-btn"
+            aria-label={isRunning ? "หยุดจับเวลาชั่วคราว" : "เริ่มจับเวลา"}
+            title={isRunning ? "หยุดชั่วคราว" : "เริ่มจับเวลา"}
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggleStopwatch(reminder.id);
+            }}
+          >
+            {isRunning ? (
+              <Pause size={18} fill="currentColor" aria-hidden="true" />
+            ) : (
+              <Play size={18} fill="currentColor" className="reminder-countdown-play-icon" aria-hidden="true" />
+            )}
+          </button>
+          <button
+            type="button"
+            className="reminder-countdown-reset-circle"
+            aria-label="รีเซ็ตเป็นศูนย์"
             title="รีเซ็ตเป็น 0"
             disabled={!canReset}
             onClick={(event) => {
@@ -136,21 +134,23 @@ export default function ReminderStopwatchCard({
               onResetStopwatch(reminder.id);
             }}
           >
-            <RotateCcw size={11} aria-hidden="true" />
+            <RotateCcw size={16} aria-hidden="true" />
           </button>
-          <label
-            className="reminder-countdown-switch"
-            aria-label={isRunning ? "หยุดจับเวลา" : "เริ่มจับเวลา"}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <input
-              type="checkbox"
-              checked={Boolean(reminder.enabled)}
-              onChange={() => onToggleStopwatch(reminder.id)}
-            />
-            <span className="reminder-countdown-switch-track" />
-            <span className="reminder-countdown-switch-thumb" />
-          </label>
+        </div>
+
+        <div className="reminder-countdown-footer">
+          <div className="reminder-countdown-footer-badges">
+            <span className="reminder-countdown-chip">
+              <Timer size={11} aria-hidden="true" />
+              <span>{typeLabel}</span>
+            </span>
+            {group && (
+              <span className="reminder-countdown-group-text" title={group.name}>
+                <span className="reminder-countdown-group-dot" style={{ background: group.color }} />
+                <span className="reminder-countdown-group-name">{group.name}</span>
+              </span>
+            )}
+          </div>
           <button
             type="button"
             className="reminder-countdown-menu-btn"
@@ -159,7 +159,7 @@ export default function ReminderStopwatchCard({
             aria-expanded={isMenuOpen}
             onClick={(event) => onToggleMenu(event, reminder.id)}
           >
-            <MoreVertical size={13} aria-hidden="true" />
+            <MoreVertical size={16} aria-hidden="true" />
           </button>
           {isMenuOpen && createPortal(
             <div
@@ -169,10 +169,7 @@ export default function ReminderStopwatchCard({
               style={{ "--card-menu-x": `${cardMenu.position.x}px`, "--card-menu-y": `${cardMenu.position.y}px` }}
             >
               <button type="button" role="menuitem" onClick={() => { onCloseMenu(); onStartEdit(reminder); }}>
-                ✏️ แก้ไข
-              </button>
-              <button type="button" role="menuitem" className="is-danger" onClick={() => { onCloseMenu(); onDelete(reminder.id); }}>
-                🗑️ ลบ
+                ✏️ แก้ไขชื่อ
               </button>
             </div>,
             document.body

@@ -157,3 +157,35 @@ test("3-pattern direct sort cycle orders upcoming-bottom, upcoming-top, and unsc
   assert.equal(normalizeReminderSort({ upcomingPosition: "top", unscheduledPosition: "bottom" }), REMINDER_SORT_MODE.UPCOMING_TOP);
 });
 
+
+test("due countdown stays in the same sort position as when it was running", () => {
+  const beforeDue = localTs(2026, 12, 14, 9, 4);
+  const afterDue = localTs(2026, 12, 14, 9, 6);
+  const timer = {
+    id: "timer",
+    type: "countdown",
+    enabled: true,
+    startedAt: localTs(2026, 12, 14, 9, 0),
+    durationMs: 5 * 60 * 1000,
+    nextDueAt: localTs(2026, 12, 14, 9, 5)
+  };
+  const weekly = {
+    id: "weekly",
+    type: "weekly",
+    enabled: true,
+    days: [1],
+    times: ["10:00"],
+    nextDueAt: localTs(2026, 12, 14, 10, 0)
+  };
+  const stopwatch = { id: "stopwatch", type: "stopwatch", enabled: false };
+
+  for (const mode of ["upcoming-top", "upcoming-bottom", "unscheduled-top"]) {
+    const orderBefore = [stopwatch, weekly, timer]
+      .sort((a, b) => compareRemindersByUpcomingTime(a, b, beforeDue, mode))
+      .map((r) => r.id);
+    const orderAfter = [stopwatch, weekly, timer]
+      .sort((a, b) => compareRemindersByUpcomingTime(a, b, afterDue, mode))
+      .map((r) => r.id);
+    assert.deepEqual(orderAfter, orderBefore);
+  }
+});

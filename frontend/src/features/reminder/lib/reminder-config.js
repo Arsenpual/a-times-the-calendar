@@ -28,7 +28,11 @@ export const TYPE_FILTER_OPTIONS = [
 // still be read and edited.
 export const LEGACY_EVENT_ANCHORED_OPTION = { type: REMINDER_TYPE.EVENT_ANCHORED, labelKey: "reminder.type.event-anchored" };
 export const REMINDER_DISPLAY_TYPE_OPTIONS = [...TYPE_FILTER_OPTIONS, LEGACY_EVENT_ANCHORED_OPTION];
-export const REMINDER_COMPOSER_TYPE_OPTIONS = TYPE_FILTER_OPTIONS;
+// Timer (countdown) and Stopwatch are built-in utility cards that cannot be added or deleted.
+export const FIXED_UTILITY_REMINDER_TYPES = [REMINDER_TYPE.COUNTDOWN, REMINDER_TYPE.STOPWATCH];
+export const REMINDER_COMPOSER_TYPE_OPTIONS = TYPE_FILTER_OPTIONS.filter(
+  (option) => !FIXED_UTILITY_REMINDER_TYPES.includes(option.type)
+);
 
 export const DAYS_OF_WEEK = [
   { labelKey: "reminder.day.sun", value: 0 },

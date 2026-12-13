@@ -55,5 +55,7 @@ export function createBlankDraft() {
 export const DEFAULT_REMINDERS = [
   { id: "water", type: REMINDER_TYPE.INTERVAL, title: "ดื่มน้ำ", amount: 30, unit: "minutes", enabled: true },
   { id: "stretch", type: REMINDER_TYPE.INTERVAL, title: "ยืดตัว 30 วินาที", amount: 60, unit: "minutes", enabled: true },
-  { id: "eyes", type: REMINDER_TYPE.INTERVAL, title: "พักสายตา มองไกล 20 ฟุต", amount: 20, unit: "minutes", enabled: true }
+  { id: "eyes", type: REMINDER_TYPE.INTERVAL, title: "พักสายตา มองไกล 20 ฟุต", amount: 20, unit: "minutes", enabled: true },
+  { id: "builtin-timer", type: REMINDER_TYPE.COUNTDOWN, title: "จับเวลานับถอยหลัง", durationMs: 25 * 60 * 1000, enabled: false },
+  { id: "builtin-stopwatch", type: REMINDER_TYPE.STOPWATCH, title: "จับเวลาเดินหน้า", accumulatedMs: 0, enabled: false }
 ];

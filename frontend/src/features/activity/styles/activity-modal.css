@@ -352,6 +352,7 @@
 
 /* ── Hybrid Add/Edit Activity Modal (Quick Popover + Expandable Drawer w/ 24h Timeline) ── */
 .aah-modal-root {
+  color-scheme: light;
   --aah-ink: #1f2a37;
   --aah-mute: #6b7685;
   --aah-line: #e3e7ec;
@@ -373,21 +374,6 @@
   font-family: "Noto Sans Thai", "Sarabun", system-ui, sans-serif;
   color: var(--aah-ink);
   text-align: left;
-}
-
-html[data-theme="dark"] .aah-modal-root {
-  --aah-ink: #f1f5f9;
-  --aah-mute: #94a3b8;
-  --aah-line: #334155;
-  --aah-bg: #1e293b;
-  --aah-card: #0f172a;
-  --aah-subtle: #111c32;
-  --aah-accent: #60a5fa;
-  --aah-soft: rgba(96, 165, 250, 0.16);
-  --aah-warn: #fbbf24;
-  --aah-warnbg: rgba(245, 158, 11, 0.16);
-  --aah-err: #f87171;
-  --aah-errbg: rgba(239, 68, 68, 0.16);
 }
 
 .aah-modal-root *,

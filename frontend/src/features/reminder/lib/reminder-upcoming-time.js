@@ -104,7 +104,9 @@ export function getUpcomingDueAt(reminder, nowMs = Date.now()) {
       const endAt = Number.isFinite(reminder.startedAt) && Number.isFinite(reminder.durationMs)
         ? reminder.startedAt + reminder.durationMs
         : reminder.nextDueAt;
-      return Number.isFinite(endAt) && endAt > nowMs ? endAt : null;
+      // Keep an active/due countdown in the same upcoming sort rule so the card
+      // does not jump position the moment it reaches 00:00:00.000.
+      return Number.isFinite(endAt) ? endAt : null;
     }
     case REMINDER_TYPE.EVENT_ANCHORED:
       return Number.isFinite(reminder.nextDueAt) && reminder.nextDueAt > nowMs ? reminder.nextDueAt : null;

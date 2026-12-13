@@ -2,6 +2,7 @@ import React from "react";
 import ActivityViewModeSwitch from "./activity-view-mode-switch.jsx";
 import ActivityAppModeSwitch from "./activity-app-mode-switch.jsx";
 import BrandWordmark from "../../../shared/ui/brand-wordmark.jsx";
+import ThemeToggleButton from "../../../shared/ui/theme-toggle-button.jsx";
 
 /**
  * Top navigation header for standard Month view:
@@ -109,25 +110,7 @@ export default function MonthNavBar({
             ›
           </button>
           {onToggleTheme && (
-            <button
-              type="button"
-              className={`activity-day-view-theme-toggle${isDarkTheme ? " is-dark" : ""}`}
-              onClick={onToggleTheme}
-              aria-pressed={isDarkTheme}
-              aria-label={isDarkTheme ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
-              title={isDarkTheme ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
-            >
-              {isDarkTheme ? (
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="4" />
-                  <path d="M12 2.5v2.2M12 19.3v2.2M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2.5 12h2.2M19.3 12h2.2M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M20.2 14.3A8.2 8.2 0 0 1 9.7 3.8a8.2 8.2 0 1 0 10.5 10.5Z" />
-                </svg>
-              )}
-            </button>
+            <ThemeToggleButton isDark={isDarkTheme} onToggle={onToggleTheme} />
           )}
           {onToggleFullscreen && (
             <button

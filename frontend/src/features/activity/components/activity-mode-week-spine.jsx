@@ -10,6 +10,7 @@ import { isStagedDuplicateId, useWeekSpineTimeChanges } from "../hooks/use-week-
 import { activityDate } from "../../../shared/lib/date-utils.js";
 import { applyTimeDraft } from "../lib/planner-time-draft.js";
 import { getNowIndicatorMetrics } from "../lib/daily-planner-layout.js";
+import ThemeToggleButton from "../../../shared/ui/theme-toggle-button.jsx";
 import ActivityDailyPlanner from "./activity-daily-planner.jsx";
 import { PopupLayerItem } from "../../../shared/ui/popup-layer.jsx";
 import { useWeekNames } from "../hooks/use-week-names.js";
@@ -1390,25 +1391,7 @@ function WeekSpineContent({
               >
                 ›
               </button>
-              <button
-                type="button"
-                className={`activity-day-view-theme-toggle${isDarkActivityTheme ? " is-dark" : ""}`}
-                onClick={handleToggleActivityViewTheme}
-                aria-pressed={isDarkActivityTheme}
-                aria-label={isDarkActivityTheme ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
-                title={isDarkActivityTheme ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
-              >
-                {isDarkActivityTheme ? (
-                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="4" />
-                    <path d="M12 2.5v2.2M12 19.3v2.2M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2.5 12h2.2M19.3 12h2.2M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56" />
-                  </svg>
-                ) : (
-                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M20.2 14.3A8.2 8.2 0 0 1 9.7 3.8a8.2 8.2 0 1 0 10.5 10.5Z" />
-                  </svg>
-                )}
-              </button>
+              <ThemeToggleButton isDark={isDarkActivityTheme} onToggle={handleToggleActivityViewTheme} />
               <button
                 type="button"
                 onClick={toggleTimelineFullscreen}

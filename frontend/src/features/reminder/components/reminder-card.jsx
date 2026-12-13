@@ -46,7 +46,7 @@ function typeIcon(type) {
 export default function ReminderCard({
   reminder, nowTick, t, groups, typeOptions, daysOfWeek, cardMenu,
   onFocusTimeline, onStartEdit, onTriggerAnchor, onAdvanceRoutine,
-  onToggleStopwatch, onResetStopwatch, onToggleReminder, onToggleWeeklyDay,
+  onToggleStopwatch, onResetStopwatch, onResetCountdown, onToggleReminder, onToggleWeeklyDay,
   onToggleMenu, onCloseMenu, onMarkCompleted, onDelete
 }) {
   const typeLabel = t(typeOptions.find((option) => option.type === reminder.type)?.labelKey || "reminder.type.interval");
@@ -131,10 +131,9 @@ export default function ReminderCard({
         cardMenu={cardMenu}
         onStartEdit={onStartEdit}
         onToggleReminder={onToggleReminder}
+        onResetCountdown={onResetCountdown}
         onToggleMenu={onToggleMenu}
         onCloseMenu={onCloseMenu}
-        onMarkCompleted={onMarkCompleted}
-        onDelete={onDelete}
       />
     );
   }
@@ -151,7 +150,6 @@ export default function ReminderCard({
         onResetStopwatch={onResetStopwatch}
         onToggleMenu={onToggleMenu}
         onCloseMenu={onCloseMenu}
-        onDelete={onDelete}
       />
     );
   }

@@ -164,7 +164,7 @@ export default function ReminderOnceCard({
               aria-expanded={isMenuOpen}
               onClick={(event) => onToggleMenu(event, reminder.id)}
             >
-              <MoreVertical size={13} aria-hidden="true" />
+              <MoreVertical size={16} aria-hidden="true" />
             </button>
             {isMenuOpen && createPortal(
               <div

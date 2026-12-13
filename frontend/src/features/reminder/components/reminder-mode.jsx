@@ -169,7 +169,7 @@ export default function ReminderDashboard({
   });
 
   const {
-    triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, toggleReminder, toggleWeeklyDay
+    triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, resetCountdown, toggleReminder, toggleWeeklyDay
   } = useReminderActions({
     updateReminders,
     onWarning: (message) => window.alert(message)
@@ -289,6 +289,7 @@ export default function ReminderDashboard({
       onAdvanceRoutine={advanceRoutine}
       onToggleStopwatch={toggleStopwatch}
       onResetStopwatch={resetStopwatch}
+      onResetCountdown={resetCountdown}
       onToggleReminder={toggleReminder}
       onToggleWeeklyDay={toggleWeeklyDay}
       onToggleMenu={toggleCardMenu}
@@ -423,7 +424,7 @@ export default function ReminderDashboard({
           reminders={reminders}
           groups={groups}
           typeOptions={TYPE_FILTER_OPTIONS}
-          composerTypeOptions={editingId && draft.type === "event-anchored" ? REMINDER_DISPLAY_TYPE_OPTIONS : REMINDER_COMPOSER_TYPE_OPTIONS}
+          composerTypeOptions={editingId && ["event-anchored", "countdown", "stopwatch"].includes(draft.type) ? REMINDER_DISPLAY_TYPE_OPTIONS : REMINDER_COMPOSER_TYPE_OPTIONS}
           daysOfWeek={DAYS_OF_WEEK}
           lineColorOptions={LINE_COLOR_OPTIONS}
           activeTypeFilter={activeTypeFilter}

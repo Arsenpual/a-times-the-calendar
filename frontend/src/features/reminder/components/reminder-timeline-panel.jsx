@@ -5,8 +5,17 @@ import { REMINDER_TYPE } from "../lib/reminder-due-logic.js";
 
 export const DEFAULT_TIMELINE_WIDTH = 320;
 export const MIN_TIMELINE_WIDTH = 240;
-export const MAX_TIMELINE_WIDTH = 640;
+export const MAX_TIMELINE_WIDTH = 520;
 export const TIMELINE_COLLAPSE_THRESHOLD = 140;
+
+const SIDEBAR_WIDTH_PX = 260;
+const TWO_COLUMN_CHROME_PX = 48;
+
+function estimateCardWidth(viewportWidth) {
+  const fromThreeCols = (viewportWidth - 636) / 3;
+  const fromFourCols = (viewportWidth - 328) / 4;
+  return Math.max(236, Math.min(420, Math.min(fromThreeCols, fromFourCols)));
+}
 
 export function readInitialTimelineWidth(storageKey) {
   if (typeof window === "undefined" || !storageKey) return DEFAULT_TIMELINE_WIDTH;
@@ -36,11 +45,20 @@ export default function ReminderTimelinePanel({
 
   const clampWidth = (candidateWidth) => {
     const bodyWidth = bodyRef?.current?.getBoundingClientRect?.().width || 0;
+    const viewportWidth = typeof window !== "undefined" ? window.innerWidth : bodyWidth;
+    const minSpaceForTwoCols = SIDEBAR_WIDTH_PX + Math.ceil(estimateCardWidth(viewportWidth) * 2) + TWO_COLUMN_CHROME_PX;
     const dynamicMax = bodyWidth > 0
-      ? Math.max(MIN_TIMELINE_WIDTH, Math.min(MAX_TIMELINE_WIDTH, Math.floor(bodyWidth - 520)))
+      ? Math.max(MIN_TIMELINE_WIDTH, Math.min(MAX_TIMELINE_WIDTH, Math.floor(bodyWidth - minSpaceForTwoCols)))
       : MAX_TIMELINE_WIDTH;
     return Math.round(Math.max(MIN_TIMELINE_WIDTH, Math.min(dynamicMax, candidateWidth)));
   };
+
+  useEffect(() => {
+    const nextWidth = clampWidth(timelineWidth);
+    if (nextWidth !== timelineWidth) {
+      onWidthChange?.(nextWidth);
+    }
+  }, [timelineWidth]);
 
   useEffect(() => {
     if (!isResizing) return undefined;

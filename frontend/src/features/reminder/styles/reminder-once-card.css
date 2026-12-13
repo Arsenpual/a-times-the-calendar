@@ -17,12 +17,12 @@
   flex-direction: row;
   align-items: stretch;
   align-self: start;
-  height: 158px;
+  height: 232px;
   min-width: 0;
   padding: 0;
   gap: 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: 14px;
   background: var(--ro-bg);
   box-shadow: none;
   overflow: hidden;
@@ -58,31 +58,31 @@
 }
 
 .reminder-once-stub {
-  width: 58px;
+  width: 84px;
   flex-shrink: 0;
   border: 0;
   border-right: 2px dashed var(--ro-stub-border);
   background: var(--ro-stub-bg);
-  padding: 6px 4px;
+  padding: 10px 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
+  gap: 3px;
   position: relative;
   cursor: pointer;
   font-family: inherit;
 }
 
 .reminder-once-month {
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 500;
   color: var(--ro-text-secondary);
   line-height: 1.2;
 }
 
 .reminder-once-day {
-  font-size: 26px;
+  font-size: 38px;
   font-weight: 700;
   color: var(--ro-text-secondary);
   line-height: 1;
@@ -90,7 +90,7 @@
 }
 
 .reminder-once-weekday {
-  font-size: 8px;
+  font-size: 11px;
   color: var(--ro-text-secondary);
   line-height: 1.2;
   white-space: nowrap;
@@ -98,29 +98,29 @@
 
 .reminder-once-notch {
   position: absolute;
-  right: -6px;
-  width: 10px;
-  height: 10px;
+  right: -8px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   background: var(--g-surface);
   pointer-events: none;
 }
 
 .reminder-once-notch--top {
-  top: -5px;
+  top: -7px;
 }
 
 .reminder-once-notch--bottom {
-  bottom: -5px;
+  bottom: -7px;
 }
 
 .reminder-once-body {
   flex: 1 1 auto;
   min-width: 0;
-  padding: 7px 8px;
+  padding: 14px 12px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 6px;
 }
 
 .reminder-once-header {
@@ -130,9 +130,9 @@
 }
 
 .reminder-once-status {
-  font-size: 8.5px;
-  line-height: 1.3;
-  padding: 1px 5px;
+  font-size: 11px;
+  line-height: 1.35;
+  padding: 2px 7px;
   border-radius: 999px;
   background: var(--ro-fill-accent);
   color: var(--ro-on-accent);
@@ -160,7 +160,7 @@
 }
 
 .reminder-once-title {
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--ro-text-primary);
   line-height: 1.25;
@@ -172,14 +172,14 @@
 }
 
 .reminder-once-time {
-  font-size: 9.5px;
+  font-size: 12px;
   color: var(--ro-text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
 .reminder-once-dhm {
   display: flex;
-  gap: 3px;
+  gap: 5px;
 }
 
 .reminder-once-dhm-box {
@@ -187,12 +187,12 @@
   min-width: 0;
   text-align: center;
   background: var(--ro-box-bg);
-  border-radius: 5px;
-  padding: 2px 0;
+  border-radius: 7px;
+  padding: 4px 0;
 }
 
 .reminder-once-dhm-value {
-  font-size: 10.5px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--ro-text-primary);
   line-height: 1.05;
@@ -200,7 +200,7 @@
 }
 
 .reminder-once-dhm-unit {
-  font-size: 7px;
+  font-size: 9px;
   color: var(--ro-text-secondary);
   line-height: 1.15;
 }
@@ -222,10 +222,10 @@
 }
 
 .reminder-once-chip {
-  font-size: 8px;
-  line-height: 1.3;
-  padding: 1px 4px;
-  border-radius: 4px;
+  font-size: 10.5px;
+  line-height: 1.35;
+  padding: 2px 6px;
+  border-radius: 6px;
   background: var(--ro-box-bg);
   color: var(--ro-text-secondary);
   white-space: nowrap;
@@ -263,8 +263,8 @@
 .reminder-once-switch {
   position: relative;
   display: inline-block;
-  width: 24px;
-  height: 13px;
+  width: 32px;
+  height: 17px;
   cursor: pointer;
 }
 
@@ -289,8 +289,8 @@
 
 .reminder-once-switch-thumb {
   position: absolute;
-  width: 9px;
-  height: 9px;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
   background: var(--ro-surface-2);
   top: 2px;
@@ -299,7 +299,7 @@
 }
 
 .reminder-once-switch input:checked ~ .reminder-once-switch-thumb {
-  transform: translateX(11px);
+  transform: translateX(15px);
 }
 
 .reminder-once-menu-btn {
@@ -318,12 +318,12 @@
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%) rotate(-14deg);
-  border: 2.5px solid #dc2626;
+  border: 3px solid #dc2626;
   color: #dc2626;
-  font-size: 13px;
+  font-size: 17px;
   font-weight: 700;
-  padding: 3px 10px;
-  border-radius: 6px;
+  padding: 5px 14px;
+  border-radius: 8px;
   background: rgb(255 255 255 / 78%);
   letter-spacing: 0.8px;
   white-space: nowrap;

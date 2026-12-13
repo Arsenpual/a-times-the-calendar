@@ -51,7 +51,7 @@ export default function ReminderRoutineCard({
       <div className="reminder-routine-header">
         <div className="reminder-routine-title-wrap">
           <span className="reminder-routine-type-icon" aria-hidden="true">
-            <ClipboardList size={10} />
+            <ClipboardList size={13} />
           </span>
           <button
             type="button"
@@ -114,7 +114,7 @@ export default function ReminderRoutineCard({
             onAdvanceRoutine(reminder.id);
           }}
         >
-          <Check size={11} aria-hidden="true" />
+          <Check size={14} aria-hidden="true" />
           <span>ทำขั้นนี้แล้ว</span>
         </button>
       )}
@@ -148,7 +148,7 @@ export default function ReminderRoutineCard({
             aria-expanded={isMenuOpen}
             onClick={(event) => onToggleMenu(event, reminder.id)}
           >
-            <MoreVertical size={13} aria-hidden="true" />
+            <MoreVertical size={16} aria-hidden="true" />
           </button>
           {isMenuOpen && createPortal(
             <div

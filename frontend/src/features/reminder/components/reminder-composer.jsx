@@ -25,11 +25,6 @@ const ARC_PRESETS = [
     patch: { type: REMINDER_TYPE.WEEKLY, title: "กินยา", days: [0, 1, 2, 3, 4, 5, 6], times: ["08:00", "20:00"], time: "08:00" }
   },
   {
-    ic: "🍅",
-    label: "โฟกัส 25 นาที",
-    patch: { type: REMINDER_TYPE.COUNTDOWN, title: "โฟกัส", countdownMinutes: "25" }
-  },
-  {
     ic: "🧘",
     label: "พักสายตาทุก 20 นาที",
     patch: { type: REMINDER_TYPE.INTERVAL, title: "พักสายตา", amount: "20", unit: "minutes", runAllDay: false, windowStart: "09:00", windowEnd: "18:00" }
@@ -89,6 +84,7 @@ export default function ReminderComposer({
   const update = (patch) => setDraft((current) => ({ ...current, ...patch }));
   const activeTypeOption = typeOptions.find((option) => option.type === draft.type) || typeOptions[0];
   const activeTypeMeta = TYPE_CARD_META[draft.type] || { ic: "⏰", ex: "" };
+  const isFixedUtilityType = draft.type === REMINDER_TYPE.COUNTDOWN || draft.type === REMINDER_TYPE.STOPWATCH;
   const quota = preview.notificationQuota;
   const totalQuota = quota.projectedNotificationCount;
   const isOverQuota = totalQuota > quota.limit;
@@ -160,14 +156,20 @@ export default function ReminderComposer({
             </>
           ) : (
             <>
-              <button
-                type="button"
-                className="arc__typechip"
-                onClick={() => setPickingType(true)}
-                title="เปลี่ยนแบบการเตือน (ข้อมูลที่กรอกไว้ยังอยู่)"
-              >
-                {activeTypeMeta.ic} {t(activeTypeOption?.labelKey || "reminder.type.interval")} · เปลี่ยน ▾
-              </button>
+              {isFixedUtilityType ? (
+                <span className="arc__typechip">
+                  {activeTypeMeta.ic} {t(activeTypeOption?.labelKey || "reminder.type.interval")}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="arc__typechip"
+                  onClick={() => setPickingType(true)}
+                  title="เปลี่ยนแบบการเตือน (ข้อมูลที่กรอกไว้ยังอยู่)"
+                >
+                  {activeTypeMeta.ic} {t(activeTypeOption?.labelKey || "reminder.type.interval")} · เปลี่ยน ▾
+                </button>
+              )}
 
               <div className="arc__sent">
                 <div className="arc__line">
@@ -485,7 +487,7 @@ export default function ReminderComposer({
           )}
 
           <div className="arc__acts">
-            {editingId && (
+            {editingId && !isFixedUtilityType && (
               <button type="button" className="arc__ghost arc__danger" onClick={onDelete}>
                 {t("reminder.delete")}
               </button>

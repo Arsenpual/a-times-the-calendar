@@ -124,6 +124,39 @@ html[data-theme="dark"] .app-header-reminder-slot .reminder-header-tools {
 .btn-icon, .account-menu-trigger { border-radius: var(--portal-control-radius); }
 .account-menu { box-shadow: var(--portal-shadow); background: var(--portal-raised); }
 .tag-search-wrap { min-height: 34px; background: var(--bg); }
+html[data-theme="dark"] .account-menu,
+html[data-reminder-theme="dark"] .account-menu,
+.activity-day-view.is-dark .account-menu {
+  color-scheme: light;
+  --bg: #F2F1ED;
+  --bg-muted: #FCFBF8;
+  --portal-raised: #FFFEFB;
+  --text-primary: #1C1C1A;
+  --text-secondary: #686960;
+  --border: #D7D6CD;
+  --hover: #EAE9E2;
+  --red: #b71c1c;
+  --red-tint: #fce8e6;
+  background: #FFFEFB;
+  border-color: #D7D6CD;
+  color: #1C1C1A;
+}
+html[data-theme="dark"] .account-menu-actions .is-danger,
+html[data-reminder-theme="dark"] .account-menu-actions .is-danger,
+.activity-day-view.is-dark .account-menu-actions .is-danger {
+  color: #b71c1c;
+}
+html[data-theme="dark"] .tag-search-wrap,
+html[data-reminder-theme="dark"] .tag-search-wrap,
+.activity-day-view.is-dark .tag-search-wrap {
+  color-scheme: light;
+  --bg: #F2F1ED;
+  --bg-muted: #FCFBF8;
+  --text-primary: #1C1C1A;
+  --text-secondary: #686960;
+  --border: #D7D6CD;
+  --hover: #EAE9E2;
+}
 .tag-search-chip { border-radius: 3px; }
 .announcement-ticker { border-bottom-color: var(--border); }
 
@@ -295,7 +328,6 @@ html[data-reminder-theme="dark"] .reminder-app-container {
 .reminder-app-container .nav-item:not(:disabled):hover { background: #f1efe8; color: #1c1b18; }
 html[data-theme="dark"] .reminder-app-container .nav-item:not(:disabled):hover { background: var(--hover); color: var(--text-primary); }
 html[data-reminder-theme="dark"] .reminder-app-container .nav-item:not(:disabled):hover { background: #2a2d28; color: #f2f1ed; }
-html[data-reminder-theme="dark"] .reminder-app-container .arc__banner--warn { background: #3a321a; color: #fbbf24; }
 html[data-reminder-theme="dark"] .card-dropdown-menu { background: #252824; border-color: #3c403a; color: #f2f1ed; }
 html[data-reminder-theme="dark"] .card-dropdown-menu button { color: #f2f1ed; }
 html[data-reminder-theme="dark"] .card-dropdown-menu button:hover { background: #2f332e; }
@@ -307,14 +339,87 @@ html[data-reminder-theme="dark"] .card-dropdown-menu button.is-danger { color: #
 .reminder-app-container .main-panel-toolbar h2 { font-size: 19px; letter-spacing: -.025em; }
 .reminder-app-container :is(.add-reminder-btn, .btn-contained) { border-radius: var(--portal-control-radius); background: var(--portal-action); color: var(--portal-on-action); box-shadow: none; }
 .reminder-app-container :is(.add-reminder-btn, .btn-contained):hover { background: var(--g-blue-hover); box-shadow: none; transform: none; }
+.reminder-unified-header .add-reminder-btn {
+  background: #1c1b18;
+  border-color: #1c1b18;
+  color: #ffffff;
+}
+.reminder-unified-header .add-reminder-btn:hover {
+  background: #2e2c27;
+  border-color: #2e2c27;
+  color: #ffffff;
+  filter: none;
+}
+html[data-theme="dark"] .reminder-app-container .add-reminder-btn,
+html[data-reminder-theme="dark"] .reminder-app-container .add-reminder-btn,
+html[data-theme="dark"] .reminder-unified-header .add-reminder-btn,
+html[data-reminder-theme="dark"] .reminder-unified-header .add-reminder-btn {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #1c1b18;
+}
+html[data-theme="dark"] .reminder-app-container .add-reminder-btn:hover,
+html[data-reminder-theme="dark"] .reminder-app-container .add-reminder-btn:hover,
+html[data-theme="dark"] .reminder-unified-header .add-reminder-btn:hover,
+html[data-reminder-theme="dark"] .reminder-unified-header .add-reminder-btn:hover {
+  background: #f0ede6;
+  border-color: #f0ede6;
+  color: #1c1b18;
+  filter: none;
+}
+html[data-theme="dark"] .reminder-unified-header .add-reminder-btn.is-open,
+html[data-reminder-theme="dark"] .reminder-unified-header .add-reminder-btn.is-open {
+  background: #f4f7fb;
+  border-color: #e3e8f0;
+  color: #0f1a2e;
+}
+/* Unified theme toggle button across both Activity Mode and Reminder Mode */
+.week-spine-view-header.reminder-unified-header .week-spine-view-step-group button.activity-day-view-theme-toggle,
+.activity-dashboard .lonth-nav-bar .week-spine-view-step-group button.activity-day-view-theme-toggle,
+.week-spine-view-step-group button.activity-day-view-theme-toggle,
+.activity-day-view-step-group button.activity-day-view-theme-toggle {
+  background: #1c1b18;
+  border-color: #1c1b18;
+  color: #ffffff;
+}
+.week-spine-view-header.reminder-unified-header .week-spine-view-step-group button.activity-day-view-theme-toggle:hover,
+.activity-dashboard .lonth-nav-bar .week-spine-view-step-group button.activity-day-view-theme-toggle:hover,
+.week-spine-view-step-group button.activity-day-view-theme-toggle:hover,
+.activity-day-view-step-group button.activity-day-view-theme-toggle:hover {
+  background: #2e2c27;
+  border-color: #2e2c27;
+  color: #ffffff;
+}
+html[data-theme="dark"] .week-spine-view-header.reminder-unified-header .week-spine-view-step-group button.activity-day-view-theme-toggle,
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .week-spine-view-step-group button.activity-day-view-theme-toggle,
+html[data-theme="dark"] .activity-dashboard .lonth-nav-bar .week-spine-view-step-group button.activity-day-view-theme-toggle,
+html[data-theme="dark"] .week-spine-view-step-group button.activity-day-view-theme-toggle,
+html[data-theme="dark"] .activity-day-view-step-group button.activity-day-view-theme-toggle,
+.activity-day-view.is-dark .activity-day-view-step-group button.activity-day-view-theme-toggle,
+button.activity-day-view-theme-toggle.is-dark {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #1c1b18;
+}
+html[data-theme="dark"] .week-spine-view-header.reminder-unified-header .week-spine-view-step-group button.activity-day-view-theme-toggle:hover,
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .week-spine-view-step-group button.activity-day-view-theme-toggle:hover,
+html[data-theme="dark"] .activity-dashboard .lonth-nav-bar .week-spine-view-step-group button.activity-day-view-theme-toggle:hover,
+html[data-theme="dark"] .week-spine-view-step-group button.activity-day-view-theme-toggle:hover,
+html[data-theme="dark"] .activity-day-view-step-group button.activity-day-view-theme-toggle:hover,
+.activity-day-view.is-dark .activity-day-view-step-group button.activity-day-view-theme-toggle:hover,
+button.activity-day-view-theme-toggle.is-dark:hover {
+  background: #f0ede6;
+  border-color: #f0ede6;
+  color: #1c1b18;
+}
 .reminder-app-container :is(.tab-btn, .form-input, .form-select, .reminder-action-btn, .topbar-icon-btn) { border-radius: var(--portal-control-radius); }
 .reminder-app-container :is(.tab-btn, .reminder-status-tab).is-active { color: var(--g-blue); }
 .reminder-app-container .reminder-status-tab { min-height: 34px; padding: 7px 6px; font-size: 11px; }
 .reminder-app-container .reminder-type-icon { border-radius: 4px; }
 .reminder-app-container .reminder-card:not([class*="reminder-card--"]):hover,
 .reminder-app-container .reminder-card:not([class*="reminder-card--"]):focus-within { transform: none; background: var(--g-background); box-shadow: inset 0 0 0 1px var(--g-outline); }
-html[data-theme="dark"] .reminder-app-container .reminder-card,
-html[data-reminder-theme="dark"] .reminder-app-container .reminder-card {
+html[data-theme="dark"] .reminder-app-container :is(.reminder-card, .composer-card),
+html[data-reminder-theme="dark"] .reminder-app-container :is(.reminder-card, .composer-card) {
   color-scheme: light;
   --g-blue: #1c1b18;
   --g-blue-hover: #2e2c27;
@@ -333,6 +438,9 @@ html[data-reminder-theme="dark"] .reminder-app-container .reminder-card {
   --g-red-dark: #c5221f;
   --g-red-light-hover: #f9d6d2;
   --g-toggle-off: #c8c4b8;
+  --portal-action: #1c1b18;
+  --portal-on-action: #ffffff;
+  --portal-focus: #1c1b18;
 }
 .reminder-app-container .event-chip { background: var(--g-blue-light); color: var(--g-blue); }
 .reminder-app-container .chip-dot { background: var(--g-blue); }
