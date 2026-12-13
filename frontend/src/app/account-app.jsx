@@ -336,6 +336,7 @@ export default function AccountApp({ auth }) {
       />
   );
 
+  const [reminderHeaderCenterEl, setReminderHeaderCenterEl] = useState(null);
   const [reminderHeaderActionsEl, setReminderHeaderActionsEl] = useState(null);
   const [reminderTagSearchTerms, setReminderTagSearchTerms] = useState([]);
   const [reminderTagSearchDraft, setReminderTagSearchDraft] = useState("");
@@ -375,73 +376,78 @@ export default function AccountApp({ auth }) {
         mode === "reminder" ? (
           firebaseUser && (
             <header className="week-spine-view-header reminder-unified-header" aria-label="ส่วนหัว Reminder">
-              <BrandWordmark className="app-logo" textOnly monochrome />
-              <div className="week-spine-view-heading">
-                <div className="week-spine-view-date-badge is-today">
-                  <span className="week-spine-view-badge-kicker">R</span>
-                  <span className="week-spine-view-date-num">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9m4 12h4" />
-                    </svg>
-                  </span>
-                </div>
-                <div className="week-spine-view-date-meta">
-                  <div className="week-spine-view-date-title-row">
-                    <h2>Reminder</h2>
+              <div className="unified-header-left">
+                <BrandWordmark className="app-logo" textOnly monochrome />
+                <div className="week-spine-view-heading">
+                  <div className="week-spine-view-date-badge is-today">
+                    <span className="week-spine-view-badge-kicker">R</span>
+                    <span className="week-spine-view-date-num">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9m4 12h4" />
+                      </svg>
+                    </span>
                   </div>
-                  <p>การแจ้งเตือนและไทม์ไลน์</p>
+                  <div className="week-spine-view-date-meta">
+                    <div className="week-spine-view-date-title-row">
+                      <h2>Reminder</h2>
+                    </div>
+                    <p>การแจ้งเตือนและไทม์ไลน์</p>
+                  </div>
                 </div>
               </div>
-              <ActivityAppModeSwitch
-                mode="reminder"
-                onSelectMode={(nextMode) => setMode(nextMode)}
-                unreadCount={telegramChat.unreadCount}
-              />
-              <div className="week-spine-view-actions">
-                <div className="week-spine-view-actions" ref={setReminderHeaderActionsEl} />
-                <div className="week-spine-view-step-group">
-                  <button
-                    type="button"
-                    className={`activity-day-view-theme-toggle${darkMode ? " is-dark" : ""}`}
-                    onClick={toggleDarkMode}
-                    aria-pressed={darkMode}
-                    aria-label={darkMode ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
-                    title={darkMode ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
-                  >
-                    {darkMode ? (
-                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <circle cx="12" cy="12" r="4" />
-                        <path d="M12 2.5v2.2M12 19.3v2.2M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2.5 12h2.2M19.3 12h2.2M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56" />
-                      </svg>
-                    ) : (
-                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="M20.2 14.3A8.2 8.2 0 0 1 9.7 3.8a8.2 8.2 0 1 0 10.5 10.5Z" />
-                      </svg>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={toggleReminderFullscreen}
-                    aria-pressed={reminderFullscreen}
-                    aria-label={reminderFullscreen ? "ออกจากเต็มจอ" : "แสดง Reminder เต็มจอ"}
-                    title={reminderFullscreen ? "ออกจากเต็มจอ" : "แสดง Reminder เต็มจอ"}
-                  >
-                    {reminderFullscreen ? "×" : "⛶"}
-                  </button>
+              <div className="unified-header-center" ref={setReminderHeaderCenterEl} />
+              <div className="unified-header-right">
+                <ActivityAppModeSwitch
+                  mode="reminder"
+                  onSelectMode={(nextMode) => setMode(nextMode)}
+                  unreadCount={telegramChat.unreadCount}
+                />
+                <div className="week-spine-view-actions">
+                  <div className="week-spine-view-actions" ref={setReminderHeaderActionsEl} />
+                  <div className="week-spine-view-step-group">
+                    <button
+                      type="button"
+                      className={`activity-day-view-theme-toggle${darkMode ? " is-dark" : ""}`}
+                      onClick={toggleDarkMode}
+                      aria-pressed={darkMode}
+                      aria-label={darkMode ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
+                      title={darkMode ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
+                    >
+                      {darkMode ? (
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <circle cx="12" cy="12" r="4" />
+                          <path d="M12 2.5v2.2M12 19.3v2.2M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2.5 12h2.2M19.3 12h2.2M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56" />
+                        </svg>
+                      ) : (
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M20.2 14.3A8.2 8.2 0 0 1 9.7 3.8a8.2 8.2 0 1 0 10.5 10.5Z" />
+                        </svg>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={toggleReminderFullscreen}
+                      aria-pressed={reminderFullscreen}
+                      aria-label={reminderFullscreen ? "ออกจากเต็มจอ" : "แสดง Reminder เต็มจอ"}
+                      title={reminderFullscreen ? "ออกจากเต็มจอ" : "แสดง Reminder เต็มจอ"}
+                    >
+                      {reminderFullscreen ? "×" : "⛶"}
+                    </button>
+                  </div>
                 </div>
+                <HeaderRightUtilities
+                  firebaseUser={firebaseUser}
+                  tagSearchTerms={reminderTagSearchTerms}
+                  setTagSearchTerms={setReminderTagSearchTerms}
+                  tagSearchDraft={reminderTagSearchDraft}
+                  setTagSearchDraft={setReminderTagSearchDraft}
+                  accountMenuRef={accountMenuRef}
+                  accountMenuOpen={accountMenuOpen}
+                  setAccountMenuOpen={setAccountMenuOpen}
+                  setSettingsOpen={setSettingsOpen}
+                  handleLogout={handleLogout}
+                />
               </div>
-              <HeaderRightUtilities
-                firebaseUser={firebaseUser}
-                tagSearchTerms={reminderTagSearchTerms}
-                setTagSearchTerms={setReminderTagSearchTerms}
-                tagSearchDraft={reminderTagSearchDraft}
-                setTagSearchDraft={setReminderTagSearchDraft}
-                accountMenuRef={accountMenuRef}
-                accountMenuOpen={accountMenuOpen}
-                setAccountMenuOpen={setAccountMenuOpen}
-                setSettingsOpen={setSettingsOpen}
-                handleLogout={handleLogout}
-              />
             </header>
           )
         ) : appHeader
@@ -525,6 +531,7 @@ export default function AccountApp({ auth }) {
               telegramIntegration={telegramIntegration}
               telegramChat={reminderTelegramChat}
               isPushEnabled={isPushEnabled}
+              headerCenterTarget={reminderHeaderCenterEl}
               headerActionTarget={reminderHeaderActionsEl}
               tagSearchTerms={reminderTagSearchTerms}
               tagSearchDraft={reminderTagSearchDraft}

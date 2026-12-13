@@ -48,6 +48,7 @@ export default function ReminderDashboard({
   telegramIntegration,
   telegramChat,
   isPushEnabled = false,
+  headerCenterTarget = null,
   headerActionTarget = null,
   tagSearchTerms = [],
   tagSearchDraft = "",
@@ -315,27 +316,30 @@ export default function ReminderDashboard({
     >
 
       {headerTarget !== undefined && topbarNode}
+      {(headerCenterTarget || headerActionTarget) && isVisible && createPortal(
+        <label
+          className={`reminder-date-picker${reminderDateFilter === "date" ? " is-active" : ""}`}
+          title="เลือกวันที่ / Select date"
+        >
+          <span>📅 {selectedDateKey}</span>
+          <input
+            type="date"
+            aria-label="เลือกวันที่ / Select date"
+            value={selectedDateKey}
+            onChange={(event) => selectDate(event.target.value)}
+            onClick={(event) => {
+              try {
+                event.currentTarget.showPicker?.();
+              } catch {
+                // Cross-origin iframes block programmatic showPicker(); native calendar indicator still opens on click.
+              }
+            }}
+          />
+        </label>,
+        headerCenterTarget || headerActionTarget
+      )}
       {headerActionTarget && isVisible && createPortal(
         <>
-          <label
-            className={`reminder-date-picker${reminderDateFilter === "date" ? " is-active" : ""}`}
-            title="เลือกวันที่ / Select date"
-          >
-            <span>📅 {selectedDateKey}</span>
-            <input
-              type="date"
-              aria-label="เลือกวันที่ / Select date"
-              value={selectedDateKey}
-              onChange={(event) => selectDate(event.target.value)}
-              onClick={(event) => {
-                try {
-                  event.currentTarget.showPicker?.();
-                } catch {
-                  // Cross-origin iframes block programmatic showPicker(); native calendar indicator still opens on click.
-                }
-              }}
-            />
-          </label>
           <button
             type="button"
             className={`timeline-toggle-btn${isTimelineOpen ? " is-active" : ""}`}

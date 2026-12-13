@@ -827,41 +827,46 @@ export default function ActivityDayView({
       data-day-view-theme={dayViewTheme}
     >
       <header className="activity-day-view-header">
-        <BrandWordmark className="app-logo" textOnly monochrome />
-        <div className="activity-day-view-heading">
-          <div className={`activity-day-view-date-badge${isToday ? " is-today" : ""}`}>
-            <span className="activity-day-view-date-num">{day.getDate()}</span>
-          </div>
-          <div className="activity-day-view-date-meta">
-            <div className="activity-day-view-date-title-row">
-              <h2>{weekdayText}</h2>
-              <button
-                type="button"
-                className={`activity-day-view-today-pill${isToday ? " is-today" : ""}`}
-                onClick={() => (onGoToday ? onGoToday() : onSelectDay?.(new Date(today)))}
-                aria-current={isToday ? "date" : undefined}
-                title={isToday ? "วันนี้" : "กลับไปยังวันปัจจุบัน"}
-              >
-                วันนี้
-              </button>
-              <span className="activity-day-view-count">{totalCount} กิจกรรม</span>
+        <div className="unified-header-left">
+          <BrandWordmark className="app-logo" textOnly monochrome />
+          <div className="activity-day-view-heading">
+            <div className={`activity-day-view-date-badge${isToday ? " is-today" : ""}`}>
+              <span className="activity-day-view-date-num">{day.getDate()}</span>
             </div>
-            <p>{monthYearText}</p>
+            <div className="activity-day-view-date-meta">
+              <div className="activity-day-view-date-title-row">
+                <h2>{weekdayText}</h2>
+                <button
+                  type="button"
+                  className={`activity-day-view-today-pill${isToday ? " is-today" : ""}`}
+                  onClick={() => (onGoToday ? onGoToday() : onSelectDay?.(new Date(today)))}
+                  aria-current={isToday ? "date" : undefined}
+                  title={isToday ? "วันนี้" : "กลับไปยังวันปัจจุบัน"}
+                >
+                  วันนี้
+                </button>
+                <span className="activity-day-view-count">{totalCount} กิจกรรม</span>
+              </div>
+              <p>{monthYearText}</p>
+            </div>
           </div>
         </div>
 
-        <ActivityAppModeSwitch
-          mode="activity"
-          onSelectMode={onSelectAppMode}
-          unreadCount={cozyUnreadCount}
-        />
+        <div className="unified-header-center">
+          <ActivityViewModeSwitch
+            viewMode={viewMode}
+            onSelectViewMode={onSelectViewMode}
+          />
+        </div>
 
-        <ActivityViewModeSwitch
-          viewMode={viewMode}
-          onSelectViewMode={onSelectViewMode}
-        />
+        <div className="unified-header-right">
+          <ActivityAppModeSwitch
+            mode="activity"
+            onSelectMode={onSelectAppMode}
+            unreadCount={cozyUnreadCount}
+          />
 
-        <div className="activity-day-view-actions">
+          <div className="activity-day-view-actions">
           {archive && (
             <button
               type="button"
@@ -947,6 +952,7 @@ export default function ActivityDayView({
           </div>
         </div>
         {headerUtilities}
+        </div>
       </header>
 
       <div

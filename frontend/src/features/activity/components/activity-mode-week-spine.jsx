@@ -1299,57 +1299,62 @@ function WeekSpineContent({
         data-week-view-theme={activityViewTheme}
       >
         <header className="week-spine-view-header">
-          <BrandWordmark className="app-logo" textOnly monochrome />
-          <div className="week-spine-view-heading">
-            <div className={`week-spine-view-date-badge${isCurrentWeek ? " is-today" : ""}`}>
-              <span className="week-spine-view-badge-kicker">W</span>
-              <span className="week-spine-view-date-num">{weekNumber}</span>
-            </div>
-            <div className="week-spine-view-date-meta">
-              <div className="week-spine-view-date-title-row">
-                <h2>
-                  <WeekNameField
-                    className="week-spine-view-title-field"
-                    weekStart={weekStart}
-                    weekNames={customWeekNames}
-                    editingWeekKey={editingWeekNameKey}
-                    weekNameDraft={weekNameDraft}
-                    onStartEditing={startEditingWeekName}
-                    onDraftChange={setWeekNameDraft}
-                    onCommit={commitWeekName}
-                    onCancel={cancelWeekNameEdit}
-                  />
-                </h2>
-                <button
-                  type="button"
-                  className={`week-spine-view-today-pill${isCurrentWeek ? " is-today" : ""}`}
-                  onClick={() => {
-                    onGoToday?.();
-                    selectDay(new Date(today));
-                  }}
-                  aria-current={isCurrentWeek ? "date" : undefined}
-                  title={isCurrentWeek ? "สัปดาห์ปัจจุบัน" : "กลับไปยังสัปดาห์ปัจจุบัน"}
-                >
-                  สัปดาห์นี้
-                </button>
-                <span className="week-spine-view-count">{weekTotalCount} กิจกรรม</span>
+          <div className="unified-header-left">
+            <BrandWordmark className="app-logo" textOnly monochrome />
+            <div className="week-spine-view-heading">
+              <div className={`week-spine-view-date-badge${isCurrentWeek ? " is-today" : ""}`}>
+                <span className="week-spine-view-badge-kicker">W</span>
+                <span className="week-spine-view-date-num">{weekNumber}</span>
               </div>
-              <p>{weekRangeText}</p>
+              <div className="week-spine-view-date-meta">
+                <div className="week-spine-view-date-title-row">
+                  <h2>
+                    <WeekNameField
+                      className="week-spine-view-title-field"
+                      weekStart={weekStart}
+                      weekNames={customWeekNames}
+                      editingWeekKey={editingWeekNameKey}
+                      weekNameDraft={weekNameDraft}
+                      onStartEditing={startEditingWeekName}
+                      onDraftChange={setWeekNameDraft}
+                      onCommit={commitWeekName}
+                      onCancel={cancelWeekNameEdit}
+                    />
+                  </h2>
+                  <button
+                    type="button"
+                    className={`week-spine-view-today-pill${isCurrentWeek ? " is-today" : ""}`}
+                    onClick={() => {
+                      onGoToday?.();
+                      selectDay(new Date(today));
+                    }}
+                    aria-current={isCurrentWeek ? "date" : undefined}
+                    title={isCurrentWeek ? "สัปดาห์ปัจจุบัน" : "กลับไปยังสัปดาห์ปัจจุบัน"}
+                  >
+                    สัปดาห์นี้
+                  </button>
+                  <span className="week-spine-view-count">{weekTotalCount} กิจกรรม</span>
+                </div>
+                <p>{weekRangeText}</p>
+              </div>
             </div>
           </div>
 
-          <ActivityAppModeSwitch
-            mode="activity"
-            onSelectMode={onSelectAppMode}
-            unreadCount={cozyUnreadCount}
-          />
+          <div className="unified-header-center">
+            <ActivityViewModeSwitch
+              viewMode={viewMode}
+              onSelectViewMode={onSelectViewMode}
+            />
+          </div>
 
-          <ActivityViewModeSwitch
-            viewMode={viewMode}
-            onSelectViewMode={onSelectViewMode}
-          />
+          <div className="unified-header-right">
+            <ActivityAppModeSwitch
+              mode="activity"
+              onSelectMode={onSelectAppMode}
+              unreadCount={cozyUnreadCount}
+            />
 
-          <div className="week-spine-view-actions">
+            <div className="week-spine-view-actions">
             <button
               type="button"
               className={`activity-day-view-archive-toggle${isArchiveOpen ? " is-active" : ""}`}
@@ -1415,6 +1420,7 @@ function WeekSpineContent({
             </div>
           </div>
           {headerUtilities}
+          </div>
         </header>
         <div
           ref={weekBodyRef}

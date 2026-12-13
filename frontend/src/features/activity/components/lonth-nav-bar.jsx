@@ -36,42 +36,47 @@ export default function LonthNavBar({
 
   return (
     <header className="lonth-nav-bar lonth-view-header" aria-label="แถบนำทาง Lonth">
-      <BrandWordmark className="app-logo" textOnly monochrome />
-      <div className="week-spine-view-heading">
-        <div className={`week-spine-view-date-badge${isCurrentLonth ? " is-today" : ""}`}>
-          <span className="week-spine-view-badge-kicker">L</span>
-          <span className="week-spine-view-date-num">{lonthNumber}</span>
-        </div>
-        <div className="week-spine-view-date-meta">
-          <div className="week-spine-view-date-title-row">
-            <h2>Lonth {activeLonth.id}</h2>
-            <button
-              type="button"
-              className={`week-spine-view-today-pill${isCurrentLonth ? " is-today" : ""}`}
-              onClick={() => onSelectDate?.(todayLonth.startDate)}
-              aria-current={isCurrentLonth ? "date" : undefined}
-              title={isCurrentLonth ? "Lonth ปัจจุบัน" : "กลับไปยัง Lonth ปัจจุบัน"}
-            >
-              Lonth นี้
-            </button>
-            <span className="week-spine-view-count">{totalCount} กิจกรรม</span>
+      <div className="unified-header-left">
+        <BrandWordmark className="app-logo" textOnly monochrome />
+        <div className="week-spine-view-heading">
+          <div className={`week-spine-view-date-badge${isCurrentLonth ? " is-today" : ""}`}>
+            <span className="week-spine-view-badge-kicker">L</span>
+            <span className="week-spine-view-date-num">{lonthNumber}</span>
           </div>
-          <p>{rangeLabel} · {activeLonth.dayCount} วัน</p>
+          <div className="week-spine-view-date-meta">
+            <div className="week-spine-view-date-title-row">
+              <h2>Lonth {activeLonth.id}</h2>
+              <button
+                type="button"
+                className={`week-spine-view-today-pill${isCurrentLonth ? " is-today" : ""}`}
+                onClick={() => onSelectDate?.(todayLonth.startDate)}
+                aria-current={isCurrentLonth ? "date" : undefined}
+                title={isCurrentLonth ? "Lonth ปัจจุบัน" : "กลับไปยัง Lonth ปัจจุบัน"}
+              >
+                Lonth นี้
+              </button>
+              <span className="week-spine-view-count">{totalCount} กิจกรรม</span>
+            </div>
+            <p>{rangeLabel} · {activeLonth.dayCount} วัน</p>
+          </div>
         </div>
       </div>
 
-      <ActivityAppModeSwitch
-        mode="activity"
-        onSelectMode={onSelectAppMode}
-        unreadCount={cozyUnreadCount}
-      />
+      <div className="unified-header-center">
+        <ActivityViewModeSwitch
+          viewMode={viewMode}
+          onSelectViewMode={onSelectViewMode}
+        />
+      </div>
 
-      <ActivityViewModeSwitch
-        viewMode={viewMode}
-        onSelectViewMode={onSelectViewMode}
-      />
+      <div className="unified-header-right">
+        <ActivityAppModeSwitch
+          mode="activity"
+          onSelectMode={onSelectAppMode}
+          unreadCount={cozyUnreadCount}
+        />
 
-      <div className="week-spine-view-actions">
+        <div className="week-spine-view-actions">
         {onAddActivity && (
           <button
             type="button"
@@ -133,6 +138,7 @@ export default function LonthNavBar({
         </div>
       </div>
       {headerUtilities}
+      </div>
     </header>
   );
 }

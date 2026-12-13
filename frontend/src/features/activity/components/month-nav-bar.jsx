@@ -40,42 +40,47 @@ export default function MonthNavBar({
 
   return (
     <header className="lonth-nav-bar month-nav-bar" aria-label="แถบนำทางรายเดือน">
-      <BrandWordmark className="app-logo" textOnly monochrome />
-      <div className="week-spine-view-heading">
-        <div className={`week-spine-view-date-badge${isCurrentMonth ? " is-today" : ""}`}>
-          <span className="week-spine-view-badge-kicker">M</span>
-          <span className="week-spine-view-date-num">{activeMonth + 1}</span>
-        </div>
-        <div className="week-spine-view-date-meta">
-          <div className="week-spine-view-date-title-row">
-            <h2>{activeMonthName}</h2>
-            <button
-              type="button"
-              className={`week-spine-view-today-pill${isCurrentMonth ? " is-today" : ""}`}
-              onClick={() => onSelectDate?.(new Date(currentYear, currentMonth, 1))}
-              aria-current={isCurrentMonth ? "date" : undefined}
-              title={isCurrentMonth ? "เดือนปัจจุบัน" : "กลับไปยังเดือนปัจจุบัน"}
-            >
-              เดือนนี้
-            </button>
-            <span className="week-spine-view-count">{totalCount} กิจกรรม</span>
+      <div className="unified-header-left">
+        <BrandWordmark className="app-logo" textOnly monochrome />
+        <div className="week-spine-view-heading">
+          <div className={`week-spine-view-date-badge${isCurrentMonth ? " is-today" : ""}`}>
+            <span className="week-spine-view-badge-kicker">M</span>
+            <span className="week-spine-view-date-num">{activeMonth + 1}</span>
           </div>
-          <p>{monthRangeText}</p>
+          <div className="week-spine-view-date-meta">
+            <div className="week-spine-view-date-title-row">
+              <h2>{activeMonthName}</h2>
+              <button
+                type="button"
+                className={`week-spine-view-today-pill${isCurrentMonth ? " is-today" : ""}`}
+                onClick={() => onSelectDate?.(new Date(currentYear, currentMonth, 1))}
+                aria-current={isCurrentMonth ? "date" : undefined}
+                title={isCurrentMonth ? "เดือนปัจจุบัน" : "กลับไปยังเดือนปัจจุบัน"}
+              >
+                เดือนนี้
+              </button>
+              <span className="week-spine-view-count">{totalCount} กิจกรรม</span>
+            </div>
+            <p>{monthRangeText}</p>
+          </div>
         </div>
       </div>
 
-      <ActivityAppModeSwitch
-        mode="activity"
-        onSelectMode={onSelectAppMode}
-        unreadCount={cozyUnreadCount}
-      />
+      <div className="unified-header-center">
+        <ActivityViewModeSwitch
+          viewMode={viewMode}
+          onSelectViewMode={onSelectViewMode}
+        />
+      </div>
 
-      <ActivityViewModeSwitch
-        viewMode={viewMode}
-        onSelectViewMode={onSelectViewMode}
-      />
+      <div className="unified-header-right">
+        <ActivityAppModeSwitch
+          mode="activity"
+          onSelectMode={onSelectAppMode}
+          unreadCount={cozyUnreadCount}
+        />
 
-      <div className="week-spine-view-actions">
+        <div className="week-spine-view-actions">
         {onAddActivity && (
           <button
             type="button"
@@ -137,6 +142,7 @@ export default function MonthNavBar({
         </div>
       </div>
       {headerUtilities}
+      </div>
     </header>
   );
 }

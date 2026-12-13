@@ -510,40 +510,290 @@ html[data-theme="dark"] .lonth-gcal-month-view {
   --lonth-weekend: #f87171;
 }
 
-/* Lonth month view — Moonlight yellow/gold theme */
-.activity-dashboard[data-view="four-weeks"] .lonth-gcal-month-view {
-  --lonth-border: #e5d8a8;
-  --lonth-header-bg: #fef7dc;
-  --lonth-week-bg: #fdf2c4;
+/* Month & Lonth Month view — White, Black, Gray, Dark Cream & Light Cream palette
+   (Empty/outside-month & outside-cycle days explicitly remain light purple) */
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-month-view {
+  --lonth-border: #dfd3be;
+  --lonth-header-bg: #ebe1ce;
+  --lonth-week-bg: #f6efe1;
   --lonth-day-bg: #ffffff;
-  --lonth-day-today-bg: #fef3c7;
-  --lonth-day-outside-bg: #f6f1df;
-  --lonth-text: #2a2108;
-  --lonth-text-secondary: #6b5620;
-  --lonth-accent: #c79100;
+  --lonth-day-today-bg: #f6efe1;
+  --lonth-day-outside-bg: #efe8fc;
+  --lonth-text: #181715;
+  --lonth-text-secondary: #5c574f;
+  --lonth-accent: #181715;
+  --lonth-weekend: #524d45;
+  background: var(--lonth-day-bg);
 }
 
-html[data-theme="dark"] .activity-dashboard[data-view="four-weeks"] .lonth-gcal-month-view {
-  --lonth-border: #5c4b1e;
-  --lonth-header-bg: #2e250e;
-  --lonth-week-bg: #261e0c;
-  --lonth-day-bg: #141108;
-  --lonth-day-today-bg: #3b2f12;
-  --lonth-day-outside-bg: #0e0b05;
-  --lonth-text: #fef9c3;
-  --lonth-text-secondary: #d4b96a;
-  --lonth-accent: #facc15;
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-pill.is-active {
+  background: #181715;
+  color: #ffffff;
+  border-color: #181715;
 }
 
-.activity-dashboard[data-view="four-weeks"] .lonth-gcal-day-num.is-today-badge {
-  background: #f2c94c;
-  color: #241b06;
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-weekday-cell {
+  color: #181715;
 }
 
-.activity-dashboard[data-view="four-weeks"] .lonth-pill.is-active {
-  background: #f2c94c;
-  color: #241b06;
-  border-color: #d49b0a;
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-weekday-cell.is-weekend {
+  color: #524d45;
+}
+
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-week-header {
+  background: #f6efe1;
+  border-bottom-color: #dfd3be;
+}
+
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-week-btn:hover {
+  background: #ebe1ce;
+  color: #181715;
+}
+
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-week-tag {
+  color: #181715;
+}
+
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-week-dates {
+  color: #5c574f;
+}
+
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-fullscreen-btn {
+  background: #ffffff;
+  border-color: #dfd3be;
+  color: #181715;
+}
+
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-fullscreen-btn:hover {
+  background: #ebe1ce;
+  border-color: #c9b99c;
+}
+
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .week-spine-overview-week.lonth-gcal-week-row.is-focus-week {
+  background: #fcfaf4;
+  border-color: #dfd3be;
+  box-shadow: none;
+}
+
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .week-spine-overview-day.lonth-gcal-day-cell:hover:not(:disabled) {
+  background: #faf6ee;
+}
+
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .week-spine-overview-day.is-today {
+  background: #f6efe1;
+  box-shadow: inset 0 2px 0 #181715;
+}
+
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .week-spine-overview-day.is-today:hover:not(:disabled) {
+  background: #efe5d2;
+}
+
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-day-num.is-today-badge {
+  background: #181715;
+  color: #ffffff;
+}
+
+/* Preserve empty/blank days & empty outside-cycle weeks as soft light purple */
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .week-spine-overview-week.lonth-gcal-week-row.is-outside-cycle-week .lonth-gcal-week-header {
+  background: color-mix(in srgb, #7c3aed 18%, #f6efe1);
+  border-bottom-color: color-mix(in srgb, #7c3aed 24%, #dfd3be);
+}
+
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .week-spine-overview-day.is-outside-cycle,
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .week-spine-overview-day.is-outside-month {
+  background: color-mix(in srgb, #7c3aed 14%, #ffffff);
+  border-right-color: color-mix(in srgb, #7c3aed 22%, #dfd3be);
+}
+
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-event-chip.is-timed {
+  background: color-mix(in srgb, var(--event-color) 11%, #faf6ee);
+  border: 1px solid color-mix(in srgb, var(--event-color) 24%, #dfd3be);
+  border-left: 3px solid var(--event-color);
+  color: #181715;
+}
+
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-more-link {
+  color: #5c574f;
+}
+
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-more-link:hover {
+  background: #ebe1ce;
+  color: #181715;
+}
+
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .month-overflow-drawer {
+  background: #f6efe1;
+  border-top-color: #dfd3be;
+}
+
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .month-overflow-drawer-toggle {
+  color: #5c574f;
+}
+
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .month-overflow-drawer-toggle:hover {
+  background: #ebe1ce;
+  color: #181715;
+}
+
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .month-overflow-drawer-badge {
+  background: #e5d8c0;
+  color: #181715;
+}
+
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .week-spine-overview-cycle-nav button {
+  background: #fffffff2;
+  border-color: #dfd3be;
+  color: #181715;
+  box-shadow: 0 4px 14px rgb(24 23 21 / 12%);
+}
+
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .week-spine-overview-cycle-nav button:hover {
+  background: #faf6ee;
+  border-color: #c9b99c;
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-month-view {
+  --lonth-border: #343029;
+  --lonth-header-bg: #25221c;
+  --lonth-week-bg: #211e19;
+  --lonth-day-bg: #181714;
+  --lonth-day-today-bg: #2a261e;
+  --lonth-day-outside-bg: #241d33;
+  --lonth-text: #f5efe2;
+  --lonth-text-secondary: #a8a296;
+  --lonth-accent: #f5efe2;
+  --lonth-weekend: #b8b1a4;
+  background: var(--lonth-day-bg);
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-pill.is-active {
+  background: #f5efe2;
+  color: #161512;
+  border-color: #f5efe2;
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-weekday-cell {
+  color: #f5efe2;
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-weekday-cell.is-weekend {
+  color: #b8b1a4;
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-week-header {
+  background: #211e19;
+  border-bottom-color: #343029;
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-week-btn:hover {
+  background: #2f2b23;
+  color: #f5efe2;
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-week-tag {
+  color: #f5efe2;
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-week-dates {
+  color: #a8a296;
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-fullscreen-btn {
+  background: #181714;
+  border-color: #3c372f;
+  color: #f5efe2;
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-fullscreen-btn:hover {
+  background: #2f2b23;
+  border-color: #544d41;
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .week-spine-overview-week.lonth-gcal-week-row.is-focus-week {
+  background: #1d1b17;
+  border-color: #343029;
+  box-shadow: none;
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .week-spine-overview-day.lonth-gcal-day-cell:hover:not(:disabled) {
+  background: #23201b;
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .week-spine-overview-day.is-today {
+  background: #2a261e;
+  box-shadow: inset 0 2px 0 #f5efe2;
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .week-spine-overview-day.is-today:hover:not(:disabled) {
+  background: #332e24;
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-day-num.is-today-badge {
+  background: #f5efe2;
+  color: #161512;
+}
+
+/* Preserve empty/blank days & empty outside-cycle weeks as soft light purple in dark mode */
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .week-spine-overview-week.lonth-gcal-week-row.is-outside-cycle-week .lonth-gcal-week-header {
+  background: color-mix(in srgb, #8b5cf6 24%, #211e19);
+  border-bottom-color: color-mix(in srgb, #8b5cf6 30%, #343029);
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .week-spine-overview-day.is-outside-cycle,
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .week-spine-overview-day.is-outside-month {
+  background: color-mix(in srgb, #8b5cf6 20%, #181714);
+  border-right-color: color-mix(in srgb, #8b5cf6 28%, #343029);
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-event-chip.is-timed {
+  background: color-mix(in srgb, var(--event-color) 16%, #22201b);
+  border: 1px solid color-mix(in srgb, var(--event-color) 32%, #3a352d);
+  border-left: 3px solid var(--event-color);
+  color: #f5efe2;
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-more-link {
+  color: #b8b1a4;
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-gcal-more-link:hover {
+  background: #2f2b23;
+  color: #f5efe2;
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .month-overflow-drawer {
+  background: #211e19;
+  border-top-color: #343029;
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .month-overflow-drawer-toggle {
+  color: #b8b1a4;
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .month-overflow-drawer-toggle:hover {
+  background: #2d2922;
+  color: #f5efe2;
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .month-overflow-drawer-badge {
+  background: #363128;
+  color: #f5efe2;
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .week-spine-overview-cycle-nav button {
+  background: #22201bf2;
+  border-color: #3c372f;
+  color: #f5efe2;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 45%);
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .week-spine-overview-cycle-nav button:hover {
+  background: #2f2b23;
+  border-color: #544d41;
+}
+
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .week-spine-timeline-surface:fullscreen {
+  background: #141311;
 }
 
 /* Weekday header bar: SUN, MON, TUE, WED, THU, FRI, SAT */
