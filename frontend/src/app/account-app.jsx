@@ -587,7 +587,7 @@ export default function AccountApp({ auth }) {
             )}
 
             {firebaseUser && (
-              <div ref={activityDashboardRef} data-view={weekSpineViewMode} className={`dashboard activity-dashboard${(weekSpineViewMode === "day" || weekSpineViewMode === "week" || weekSpineViewMode === "four-weeks" || weekSpineViewMode === "month") && !isSearchingTags ? " has-summary-hero" : ""}`} onScroll={handleActivityDashboardScroll}>
+              <div ref={activityDashboardRef} data-view={weekSpineViewMode} className={`dashboard activity-dashboard${(weekSpineViewMode === "day" || weekSpineViewMode === "week" || weekSpineViewMode === "four-weeks" || weekSpineViewMode === "month" || weekSpineViewMode === "cycle-zero") && !isSearchingTags ? " has-summary-hero" : ""}`} onScroll={handleActivityDashboardScroll}>
                 {isSearchingTags ? (
                   <TagSearchResults
                     activities={visibleActivities}

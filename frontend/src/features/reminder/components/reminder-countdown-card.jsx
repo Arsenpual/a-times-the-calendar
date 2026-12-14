@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import { Hourglass, MoreVertical, Pause, Play, Repeat, RotateCcw } from "lucide-react";
+import { Hourglass, Pause, Play, Repeat, RotateCcw } from "lucide-react";
+
+const MAX_TIMER_DAYS = 999;
 
 function pad2(value) {
   return String(value).padStart(2, "0");
@@ -13,14 +14,17 @@ function pad3(value) {
 function splitDigitalCountdown(remainingMs) {
   const clamped = Math.max(0, Math.floor(remainingMs));
   const totalSeconds = Math.floor(clamped / 1000);
-  const hours = Math.floor(totalSeconds / 3600);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
   const millis = clamped % 1000;
   return {
-    hms: `${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)}`,
-    ms: `.${pad3(millis)}`,
-    isTripleHour: hours >= 100
+    days: String(Math.min(MAX_TIMER_DAYS, days)),
+    hh: pad2(hours),
+    mm: pad2(minutes),
+    ss: pad2(seconds),
+    ms: `.${pad3(millis)}`
   };
 }
 
@@ -32,27 +36,35 @@ function getCountdownTargetMs(reminder) {
   return null;
 }
 
-/** Interactive live digital Timer (Countdown) card — built-in utility, cannot be disabled or deleted. */
+function sanitizePart(raw, max) {
+  const digits = String(raw || "").replace(/\D/g, "");
+  if (!digits) return "";
+  return String(Math.min(max, Number(digits)));
+}
+
+/** Interactive live digital Timer (Countdown) card — click title or days/HH:MM:SS directly to edit in place (up to 999 days). */
 export default function ReminderCountdownCard({
   reminder,
   nowTick,
-  groups,
   typeLabel,
-  cardMenu,
-  onStartEdit,
   onToggleReminder,
   onResetCountdown,
-  onToggleMenu,
-  onCloseMenu
+  onUpdateUtilityReminder
 }) {
-  const sourceReminder = reminder.sourceReminder || reminder;
-  const group = reminder.groupId ? groups.find((item) => item.id === reminder.groupId) : null;
-  const isMenuOpen = cardMenu?.id === reminder.id;
   const durationMs = Number.isFinite(reminder.durationMs) ? Math.max(0, reminder.durationMs) : 0;
   const targetMs = getCountdownTargetMs(reminder);
   const isRunning = Boolean(reminder.enabled && Number.isFinite(targetMs) && targetMs > nowTick);
 
+  const defaultTitle = "นับถอยหลัง";
+  const effectiveTitle = reminder.title?.trim() || defaultTitle;
   const [liveNow, setLiveNow] = useState(() => Date.now());
+  const [titleDraft, setTitleDraft] = useState(effectiveTitle);
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [timeDraft, setTimeDraft] = useState(null);
+
+  useEffect(() => {
+    if (!isEditingTitle) setTitleDraft(effectiveTitle);
+  }, [effectiveTitle, isEditingTitle]);
 
   useEffect(() => {
     if (!isRunning) return undefined;
@@ -82,7 +94,7 @@ export default function ReminderCountdownCard({
   }
 
   const canReset = isRunning || isDue || hasPausedProgress;
-  const { hms, ms, isTripleHour } = splitDigitalCountdown(displayMs);
+  const { days, hh, mm, ss, ms } = splitDigitalCountdown(displayMs);
   const subtitle = isDue
     ? "ครบเวลาแล้ว"
     : hasPausedProgress
@@ -95,43 +107,153 @@ export default function ReminderCountdownCard({
       ? "is-running"
       : "is-idle";
 
-  const handleEditTrigger = () => onStartEdit(sourceReminder);
+  const commitTitle = () => {
+    const trimmed = titleDraft.trim();
+    if (trimmed && trimmed !== reminder.title) {
+      onUpdateUtilityReminder?.(reminder.id, { title: trimmed });
+    } else {
+      setTitleDraft(effectiveTitle);
+    }
+    setIsEditingTitle(false);
+  };
+
+  const beginTimeEdit = (event) => {
+    if (!timeDraft) {
+      setTimeDraft({ days, hh, mm, ss });
+    }
+    event.target.select();
+  };
+
+  const commitTimeDraft = (draftToCommit) => {
+    if (!draftToCommit) return;
+    const nextD = Math.max(0, Math.min(MAX_TIMER_DAYS, Number(draftToCommit.days) || 0));
+    const nextH = Math.max(0, Math.min(23, Number(draftToCommit.hh) || 0));
+    const nextM = Math.max(0, Math.min(59, Number(draftToCommit.mm) || 0));
+    const nextS = Math.max(0, Math.min(59, Number(draftToCommit.ss) || 0));
+    const nextDurationMs = (nextD * 86400 + nextH * 3600 + nextM * 60 + nextS) * 1000;
+    setTimeDraft(null);
+    if (nextDurationMs >= 1000 && nextDurationMs !== durationMs) {
+      onUpdateUtilityReminder?.(reminder.id, { durationMs: nextDurationMs });
+    }
+  };
+
+  const handleTimeKeyDown = (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      commitTimeDraft(timeDraft);
+      event.target.blur();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      setTimeDraft(null);
+      event.target.blur();
+    }
+  };
+
+  const shownDays = timeDraft ? timeDraft.days : days;
+  const shownHH = timeDraft ? timeDraft.hh : hh;
+  const shownMM = timeDraft ? timeDraft.mm : mm;
+  const shownSS = timeDraft ? timeDraft.ss : ss;
+  const shownMs = timeDraft ? ".000" : ms;
+  const daysWidth = Math.max(1, String(shownDays || "0").length);
+  const hasDays = Number(shownDays) > 0;
 
   return (
     <div
-      className={`reminder-card reminder-card--countdown${isDue ? " is-due" : isRunning ? " active" : ""}${isMenuOpen ? " menu-open" : ""}`}
+      className={`reminder-card reminder-card--countdown${isDue ? " is-due" : isRunning ? " active" : ""}`}
     >
       <div className="reminder-countdown-header">
         <span className={`reminder-countdown-dot ${dotClass}`} aria-hidden="true" />
-        <button
-          type="button"
-          className="reminder-countdown-title"
-          onClick={handleEditTrigger}
-          title={reminder.title}
-        >
-          {reminder.title}
-        </button>
+        <input
+          type="text"
+          className="reminder-countdown-title-seamless"
+          value={titleDraft}
+          placeholder={defaultTitle}
+          maxLength={200}
+          aria-label="ชื่อ Timer"
+          title="คลิกเพื่อแก้ไขชื่อ"
+          onFocus={() => setIsEditingTitle(true)}
+          onChange={(event) => setTitleDraft(event.target.value)}
+          onBlur={commitTitle}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              event.target.blur();
+            } else if (event.key === "Escape") {
+              event.preventDefault();
+              setTitleDraft(effectiveTitle);
+              setIsEditingTitle(false);
+              event.target.blur();
+            }
+          }}
+        />
       </div>
 
       <div
         className={`reminder-countdown-screen${isDue ? " is-due" : ""}`}
-        role="button"
-        tabIndex={0}
-        onClick={handleEditTrigger}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            handleEditTrigger();
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            commitTimeDraft(timeDraft);
           }
         }}
-        title="คลิกเพื่อเปลี่ยนชื่อหรือเวลาที่นับ"
       >
+        <div className={`reminder-countdown-days-row${hasDays ? " has-days" : ""}`}>
+          <input
+            type="text"
+            inputMode="numeric"
+            className="reminder-countdown-days-seg"
+            style={{ width: `${daysWidth}ch` }}
+            value={shownDays}
+            aria-label="จำนวนวัน"
+            title="คลิกเพื่อแก้จำนวนวัน (สูงสุด 999 วัน)"
+            onFocus={beginTimeEdit}
+            onChange={(event) => setTimeDraft((prev) => ({ ...(prev || { days, hh, mm, ss }), days: sanitizePart(event.target.value, MAX_TIMER_DAYS) }))}
+            onKeyDown={handleTimeKeyDown}
+          />
+          <span className="reminder-countdown-days-unit">วัน</span>
+        </div>
         <div
-          className={`reminder-countdown-digits${isTripleHour ? " is-triple-hour" : ""}`}
-          aria-label={`เหลือเวลา ${hms}${ms}`}
+          className="reminder-countdown-digits"
+          aria-label={`เหลือเวลา ${days} วัน ${hh}:${mm}:${ss}${ms}`}
         >
-          <span className="reminder-countdown-hms">{hms}</span>
-          <span className="reminder-countdown-ms">{ms}</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            className="reminder-countdown-seg"
+            style={{ width: "2ch" }}
+            value={shownHH}
+            aria-label="ชั่วโมง"
+            title="คลิกเพื่อแก้ชั่วโมง (0–23)"
+            onFocus={beginTimeEdit}
+            onChange={(event) => setTimeDraft((prev) => ({ ...(prev || { days, hh, mm, ss }), hh: sanitizePart(event.target.value, 23) }))}
+            onKeyDown={handleTimeKeyDown}
+          />
+          <span className="reminder-countdown-colon">:</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            className="reminder-countdown-seg"
+            style={{ width: "2ch" }}
+            value={shownMM}
+            aria-label="นาที"
+            title="คลิกเพื่อแก้นาที (0–59)"
+            onFocus={beginTimeEdit}
+            onChange={(event) => setTimeDraft((prev) => ({ ...(prev || { days, hh, mm, ss }), mm: sanitizePart(event.target.value, 59) }))}
+            onKeyDown={handleTimeKeyDown}
+          />
+          <span className="reminder-countdown-colon">:</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            className="reminder-countdown-seg"
+            style={{ width: "2ch" }}
+            value={shownSS}
+            aria-label="วินาที"
+            title="คลิกเพื่อแก้วินาที (0–59)"
+            onFocus={beginTimeEdit}
+            onChange={(event) => setTimeDraft((prev) => ({ ...(prev || { days, hh, mm, ss }), ss: sanitizePart(event.target.value, 59) }))}
+            onKeyDown={handleTimeKeyDown}
+          />
+          <span className="reminder-countdown-ms">{shownMs}</span>
         </div>
         <div className="reminder-countdown-sub">{subtitle}</div>
       </div>
@@ -145,6 +267,7 @@ export default function ReminderCountdownCard({
             title={isDue ? "เริ่มนับซ้ำ" : isRunning ? "หยุดชั่วคราว" : "เริ่มนับถอยหลัง"}
             onClick={(event) => {
               event.stopPropagation();
+              if (timeDraft) setTimeDraft(null);
               onToggleReminder(reminder.id);
             }}
           >
@@ -164,6 +287,7 @@ export default function ReminderCountdownCard({
             disabled={!canReset}
             onClick={(event) => {
               event.stopPropagation();
+              if (timeDraft) setTimeDraft(null);
               onResetCountdown?.(reminder.id);
             }}
           >
@@ -177,36 +301,7 @@ export default function ReminderCountdownCard({
               <Hourglass size={11} aria-hidden="true" />
               <span>{typeLabel}</span>
             </span>
-            {group && (
-              <span className="reminder-countdown-group-text" title={group.name}>
-                <span className="reminder-countdown-group-dot" style={{ background: group.color }} />
-                <span className="reminder-countdown-group-name">{group.name}</span>
-              </span>
-            )}
           </div>
-          <button
-            type="button"
-            className="reminder-countdown-menu-btn"
-            aria-label="ตัวเลือกเพิ่มเติม"
-            aria-haspopup="true"
-            aria-expanded={isMenuOpen}
-            onClick={(event) => onToggleMenu(event, reminder.id)}
-          >
-            <MoreVertical size={16} aria-hidden="true" />
-          </button>
-          {isMenuOpen && createPortal(
-            <div
-              className="card-dropdown-menu"
-              role="menu"
-              onPointerDown={(event) => event.stopPropagation()}
-              style={{ "--card-menu-x": `${cardMenu.position.x}px`, "--card-menu-y": `${cardMenu.position.y}px` }}
-            >
-              <button type="button" role="menuitem" onClick={() => { onCloseMenu(); onStartEdit(reminder); }}>
-                ✏️ แก้ไขชื่อ / เวลา
-              </button>
-            </div>,
-            document.body
-          )}
         </div>
       </div>
     </div>

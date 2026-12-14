@@ -99,6 +99,7 @@ html[data-theme="dark"] .reminder-app-container .reminder-card.reminder-card--st
   align-items: center;
   gap: 8px;
   min-width: 0;
+  min-height: 24px;
 }
 
 .reminder-countdown-dot {
@@ -119,30 +120,138 @@ html[data-theme="dark"] .reminder-app-container .reminder-card.reminder-card--st
   border: 2px solid var(--rc-danger);
 }
 
-.reminder-countdown-title {
+.reminder-app-container .reminder-countdown-title-seamless {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
   padding: 0;
   border: 0;
+  border-bottom: 1.5px solid transparent;
   background: transparent;
+  color: var(--rc-text-primary);
   font-size: 15px;
   font-weight: 600;
   line-height: 1.3;
-  color: var(--rc-text-primary);
-  text-align: left;
-  overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-  min-width: 0;
-  flex: 1 1 auto;
+  outline: none;
+  cursor: text;
+  transition: border-color 0.14s ease;
+}
+
+.reminder-app-container .reminder-countdown-title-seamless:focus,
+.reminder-app-container .reminder-countdown-title-seamless:focus-visible {
+  border-bottom-color: var(--rc-btn-bg);
+  outline: none;
 }
 
 .reminder-countdown-screen {
   container-type: inline-size;
+  height: 70px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   text-align: center;
   padding: 4px 0;
   border-radius: 10px;
-  cursor: pointer;
   transition: background-color 0.2s ease, padding 0.2s ease;
+}
+
+.reminder-countdown-days-row {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
+  margin-bottom: 2px;
+  opacity: 0.55;
+  transition: opacity 0.14s ease;
+}
+
+.reminder-countdown-days-row.has-days,
+.reminder-countdown-days-row:hover,
+.reminder-countdown-days-row:focus-within {
+  opacity: 1;
+}
+
+.reminder-app-container .reminder-countdown-days-seg {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-bottom: 1.5px solid transparent;
+  background: transparent;
+  color: var(--rc-text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  cursor: text;
+  transition: border-color 0.14s ease;
+}
+
+.reminder-app-container .reminder-countdown-days-seg:focus,
+.reminder-app-container .reminder-countdown-days-seg:focus-visible {
+  border-bottom-color: var(--rc-btn-bg);
+  outline: none;
+}
+
+.reminder-countdown-days-unit {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--rc-text-secondary);
+  line-height: 1.1;
+}
+
+.reminder-app-container .reminder-countdown-screen.is-due .reminder-countdown-days-seg,
+.reminder-app-container .reminder-countdown-screen.is-due .reminder-countdown-days-unit {
+  color: var(--rc-due-fg);
+}
+
+.reminder-app-container .reminder-countdown-seg {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-bottom: 1.5px solid transparent;
+  background: transparent;
+  color: var(--rc-text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: clamp(22px, 12cqi, 32px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: 0.4px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  cursor: text;
+  transition: border-color 0.14s ease;
+}
+
+.reminder-app-container .reminder-countdown-seg:focus,
+.reminder-app-container .reminder-countdown-seg:focus-visible {
+  border-bottom-color: var(--rc-btn-bg);
+  outline: none;
+}
+
+.reminder-app-container .reminder-countdown-colon {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: clamp(22px, 12cqi, 32px);
+  font-weight: 600;
+  color: var(--rc-text-primary);
+  line-height: 1.05;
+  letter-spacing: 0.4px;
+}
+
+.reminder-app-container .reminder-countdown-digits.is-triple-hour .reminder-countdown-seg,
+.reminder-app-container .reminder-countdown-digits.is-triple-hour .reminder-countdown-colon {
+  font-size: clamp(19px, 10.8cqi, 28px);
+  letter-spacing: 0;
+}
+
+.reminder-app-container .reminder-countdown-screen.is-due .reminder-countdown-seg,
+.reminder-app-container .reminder-countdown-screen.is-due .reminder-countdown-colon {
+  color: var(--rc-due-fg);
 }
 
 .reminder-countdown-screen.is-due {

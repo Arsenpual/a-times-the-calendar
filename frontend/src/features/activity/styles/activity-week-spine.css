@@ -1179,3 +1179,310 @@ html[data-theme="dark"] .week-spine-overview-day.is-outside-month {
     min-height: 52px;
   }
 }
+
+/* Base-0 Cycle Year Read-Only Showcase */
+.week-spine:has(.cycle-zero-readonly) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.cycle-zero-readonly {
+  --cz-bg: #f8fafc;
+  --cz-surface: #ffffff;
+  --cz-header-bg: #dbe4ef;
+  --cz-border: #b8c4d4;
+  --cz-text: #0b1324;
+  --cz-text-muted: #475569;
+  --cz-accent: #174ea6;
+  --cz-epoch: #7c3aed;
+  --cz-weekend: #c5221f;
+
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  background: var(--cz-bg);
+  color: var(--cz-text);
+  pointer-events: none;
+  user-select: none;
+}
+
+html[data-theme="dark"] .cycle-zero-readonly {
+  --cz-bg: #080d17;
+  --cz-surface: #0d1522;
+  --cz-header-bg: #162438;
+  --cz-border: #33445c;
+  --cz-text: #f1f5f9;
+  --cz-text-muted: #94a3b8;
+  --cz-accent: #60a5fa;
+  --cz-epoch: #a78bfa;
+  --cz-weekend: #f87171;
+}
+
+.cycle-zero-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 14px 16px;
+  background: var(--cz-surface);
+  border: 1px solid var(--cz-border);
+}
+
+.cycle-zero-kicker {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--cz-epoch);
+  margin-bottom: 4px;
+}
+
+.cycle-zero-hero-main h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--cz-text);
+}
+
+.cycle-zero-hero-main p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--cz-text-muted);
+}
+
+.cycle-zero-stats {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+}
+
+.cycle-zero-stats div {
+  padding-left: 14px;
+  border-left: 1px solid var(--cz-border);
+}
+
+.cycle-zero-stats dt {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--cz-text-muted);
+  text-transform: uppercase;
+}
+
+.cycle-zero-stats dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cycle-zero-boards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.cycle-zero-card {
+  background: var(--cz-surface);
+  border: 1px solid var(--cz-border);
+  overflow: hidden;
+}
+
+.cycle-zero-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--cz-header-bg);
+  border-bottom: 1px solid var(--cz-border);
+}
+
+.cycle-zero-card-header h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.cycle-zero-card-header p {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--cz-text-muted);
+}
+
+.cycle-zero-badge {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border: 1px solid var(--cz-border);
+  background: var(--cz-surface);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cycle-zero-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  background: color-mix(in srgb, var(--cz-header-bg) 55%, var(--cz-surface));
+  border-bottom: 1px solid var(--cz-border);
+}
+
+.cycle-zero-weekday {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--cz-text);
+}
+
+.cycle-zero-weekday small {
+  font-size: 10px;
+  color: var(--cz-text-muted);
+}
+
+.cycle-zero-weekday.is-weekend {
+  color: var(--cz-weekend);
+}
+
+.cycle-zero-grid {
+  display: flex;
+  flex-direction: column;
+}
+
+.cycle-zero-week-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-bottom: 1px solid var(--cz-border);
+}
+
+.cycle-zero-week-row:last-child {
+  border-bottom: 0;
+}
+
+.cycle-zero-weekdays.is-single-day,
+.cycle-zero-week-row.is-single-day {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cycle-zero-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 68px;
+  padding: 6px 7px;
+  border-right: 1px solid var(--cz-border);
+  background: var(--cz-surface);
+}
+
+.cycle-zero-cell:last-child {
+  border-right: 0;
+}
+
+.cycle-zero-cell.is-epoch {
+  background: color-mix(in srgb, var(--cz-epoch) 14%, var(--cz-surface));
+  box-shadow: inset 0 3px 0 var(--cz-epoch);
+}
+
+.cycle-zero-cell.is-highlighted:not(.is-epoch) {
+  background: color-mix(in srgb, var(--cz-accent) 14%, var(--cz-surface));
+  box-shadow: inset 0 3px 0 var(--cz-accent);
+}
+
+.cycle-zero-cell-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.cycle-zero-day-num {
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.cycle-zero-cell-tag {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--cz-accent);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.cycle-zero-cell.is-epoch .cycle-zero-cell-tag {
+  background: var(--cz-epoch);
+}
+
+.cycle-zero-cell-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 6px;
+}
+
+.cycle-zero-iso {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--cz-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cycle-zero-index {
+  font-size: 9px;
+  color: var(--cz-text-muted);
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 980px) {
+  .cycle-zero-boards {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cycle-zero-year-cycles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 1px;
+  background: var(--cz-border);
+}
+
+.cycle-zero-year-cycle-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 11px;
+  background: var(--cz-surface);
+}
+
+.cycle-zero-year-cycle-item.is-current {
+  background: color-mix(in srgb, var(--cz-accent) 14%, var(--cz-surface));
+  box-shadow: inset 0 3px 0 var(--cz-accent);
+}
+
+.cycle-zero-year-cycle-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.cycle-zero-year-cycle-top span {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--cz-text-muted);
+}
+
+.cycle-zero-year-cycle-item small {
+  font-size: 10px;
+  color: var(--cz-text-muted);
+  font-variant-numeric: tabular-nums;
+}

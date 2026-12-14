@@ -96,6 +96,28 @@ export function useReminderActions({ updateReminders, onWarning }) {
     ));
   }, [updateReminders]);
 
+  const updateUtilityReminder = useCallback((reminderId, patch) => {
+    updateReminders((previous) => previous.map((reminder) => {
+      if (reminder.id !== reminderId) return reminder;
+      if (reminder.type !== REMINDER_TYPE.COUNTDOWN && reminder.type !== REMINDER_TYPE.STOPWATCH) {
+        return reminder;
+      }
+      const next = { ...reminder, groupId: null };
+      if (typeof patch?.title === "string" && patch.title.trim()) {
+        next.title = patch.title.trim();
+      }
+      if (reminder.type === REMINDER_TYPE.COUNTDOWN && Number.isFinite(patch?.durationMs) && patch.durationMs >= 1000) {
+        next.durationMs = Math.min(Math.round(patch.durationMs), 1000 * 24 * 60 * 60 * 1000);
+        next.enabled = false;
+        next.startedAt = null;
+        next.nextDueAt = null;
+        next.pausedRemainingMs = null;
+        next.completedAt = null;
+      }
+      return next;
+    }));
+  }, [updateReminders]);
+
   const toggleWeeklyDay = useCallback((reminderId, dayValue) => {
     const now = Date.now();
     updateReminders((previous) => previous.map((reminder) => {
@@ -111,5 +133,5 @@ export function useReminderActions({ updateReminders, onWarning }) {
     }));
   }, [updateReminders]);
 
-  return { triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, resetCountdown, toggleReminder, toggleWeeklyDay };
+  return { triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, resetCountdown, updateUtilityReminder, toggleReminder, toggleWeeklyDay };
 }

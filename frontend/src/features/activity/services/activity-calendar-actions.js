@@ -1,5 +1,5 @@
 import { applyTimeDraft } from "../lib/planner-time-draft.js";
-import { activityDate, toDateInputValue } from "../../../shared/lib/date-utils.js";
+import { activityDate, isBeforeMinCalendarDate, toDateInputValue } from "../../../shared/lib/date-utils.js";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
 import {
   detectScheduleConstraintViolation,
@@ -132,6 +132,15 @@ export function createActivityCalendarActions({
     skipReload = false
   }) => {
     if (!calendarAccessToken) return false;
+
+    if (
+      isBeforeMinCalendarDate(activityDate(activityBody?.start)) ||
+      isBeforeMinCalendarDate(activityDate(activityBody?.end)) ||
+      isBeforeMinCalendarDate(activityBody?.start?.date || activityBody?.start?.dateTime) ||
+      isBeforeMinCalendarDate(activityBody?.end?.date || activityBody?.end?.dateTime)
+    ) {
+      throw new Error("ไม่สามารถบันทึกหรือย้ายกิจกรรมไปยังวันที่ถูกล็อก (0 ม.ค. ค.ศ. 0 / ก่อน ค.ศ. 1)");
+    }
 
     const candidateEntries = activitySaveCandidateEntries({ activities, existingId, activityBody });
     const violation = detectScheduleConstraintViolation(overlapEntriesFromActivities(activities), candidateEntries);
@@ -653,6 +662,10 @@ export function createActivityCalendarActions({
     { allowAutoSlotOnConflict = false } = {}
   ) => {
     if (!calendarAccessToken) return false;
+    if (isBeforeMinCalendarDate(dateStr)) {
+      setError("ไม่สามารถย้ายกิจกรรมไปยังวันที่ถูกล็อก (0 ม.ค. ค.ศ. 0 / ก่อน ค.ศ. 1)");
+      return false;
+    }
     const normalizedId = normalizeActivityId(activityId);
     if (lockedActivities[normalizedId]) {
       setError("กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนย้ายวัน");

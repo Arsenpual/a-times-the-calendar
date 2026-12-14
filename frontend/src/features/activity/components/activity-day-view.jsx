@@ -51,6 +51,7 @@ export default function ActivityDayView({
   weekDays = [],
   viewMode = "day",
   onSelectViewMode = null,
+  onPickCycleDate = null,
   onSelectAppMode = null,
   cozyUnreadCount = 0,
   headerUtilities = null,
@@ -857,6 +858,8 @@ export default function ActivityDayView({
           <ActivityViewModeSwitch
             viewMode={viewMode}
             onSelectViewMode={onSelectViewMode}
+            selectedDate={day}
+            onPickCycleDate={onPickCycleDate}
           />
         </div>
 

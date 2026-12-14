@@ -60,7 +60,10 @@ globalThis.calendarPerfApi = {
   fetchActivityCategoryMap: async () => ({}), fetchActivityTagMap: async () => ({}), fetchActivitySheetMap: async () => ({}), fetchLockedActivities: async () => ({}),
   fetchWeeklySummary: async () => { summaryCalls++; return {}; }
 };
-const dateSource = source('../../src/shared/lib/date-utils.js').replace(/^import .*;$/m, '');
+const cycleYearEngineUrl = new URL('../../src/shared/lib/cycle-year-engine.js', import.meta.url).href;
+const dateSource = source('../../src/shared/lib/date-utils.js')
+  .replace(/^import .*;$/m, '')
+  .replace('from "./cycle-year-engine.js"', `from "${cycleYearEngineUrl}"`);
 const hookSource = source('../../src/features/activity/hooks/use-calendar-data.js')
   .replace('from "react"', `from "${reactUrl}"`)
   .replace(/import \{ ([^}]+) \} from "\.\.\/.*api\/[^"\n]+";/g, 'const { $1 } = globalThis.calendarPerfApi;')

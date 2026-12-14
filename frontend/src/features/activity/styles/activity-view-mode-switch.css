@@ -253,3 +253,232 @@ html[data-reminder-theme="dark"] .activity-view-mode-trigger:hover,
 }
 
 /* App mode switch stays in light-mode colors across both light and dark modes. */
+
+/* Left-of-view-switch Base-0 Cycle Year Date Picker (strictly monochrome black & white) */
+.activity-view-mode-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cycle-year-picker-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.cycle-year-picker-trigger.is-monochrome {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid #111111;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #111111;
+  font: 700 11px/1 inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.cycle-year-picker-trigger.is-monochrome:hover,
+.cycle-year-picker-trigger.is-monochrome.is-open {
+  background: #111111;
+  color: #ffffff;
+  border-color: #111111;
+}
+
+.cycle-year-picker-popover.is-monochrome {
+  top: calc(100% + 8px);
+  left: 0;
+  right: auto;
+  min-width: 268px;
+  z-index: 2600;
+  background: #ffffff !important;
+  border: 1px solid #111111 !important;
+  color: #111111 !important;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 16%) !important;
+}
+
+.cycle-year-picker-popover.is-monochrome .activity-day-view-tab-popover-nav,
+.cycle-year-picker-popover.is-monochrome .activity-day-view-tab-popover-title {
+  color: #111111 !important;
+  background: #ffffff !important;
+  border-color: #d4d4d4 !important;
+}
+
+.cycle-year-picker-popover.is-monochrome .activity-day-view-tab-popover-nav:hover,
+.cycle-year-picker-popover.is-monochrome .activity-day-view-tab-popover-title:hover,
+.cycle-year-picker-popover.is-monochrome .activity-day-view-tab-popover-title.is-open {
+  background: #f2f2f2 !important;
+  color: #000000 !important;
+}
+
+.cycle-year-picker-popover.is-monochrome .activity-day-view-tab-popover-weekdays {
+  color: #555555 !important;
+}
+
+.cycle-year-picker-popover.is-monochrome .activity-day-view-tab-popover-day,
+.cycle-year-picker-popover.is-monochrome .activity-day-view-tab-popover-month {
+  background: #ffffff !important;
+  color: #111111 !important;
+  border-color: transparent !important;
+}
+
+.cycle-year-picker-popover.is-monochrome .activity-day-view-tab-popover-day:hover,
+.cycle-year-picker-popover.is-monochrome .activity-day-view-tab-popover-month:hover {
+  background: #efefef !important;
+  color: #000000 !important;
+}
+
+.cycle-year-picker-popover.is-monochrome .activity-day-view-tab-popover-day.is-today,
+.cycle-year-picker-popover.is-monochrome .activity-day-view-tab-popover-month.is-today {
+  border: 1.5px solid #111111 !important;
+  background: #ffffff !important;
+  color: #000000 !important;
+  font-weight: 800;
+}
+
+.cycle-year-picker-popover.is-monochrome .activity-day-view-tab-popover-day.is-active,
+.cycle-year-picker-popover.is-monochrome .activity-day-view-tab-popover-month.is-active {
+  background: #111111 !important;
+  color: #ffffff !important;
+  border-color: #111111 !important;
+}
+
+.cycle-year-picker-popover.is-monochrome .cycle-year-picker-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #d4d4d4;
+}
+
+.cycle-year-picker-popover.is-monochrome .cycle-year-picker-today-btn {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #111111;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #111111;
+  font: 700 11px/1.2 inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.cycle-year-picker-popover.is-monochrome .cycle-year-picker-today-btn:hover {
+  background: #111111;
+  color: #ffffff;
+}
+
+.cycle-year-picker-popover.is-monochrome .cycle-year-picker-range {
+  text-align: center;
+  font-size: 10px;
+  color: #555555;
+  font-variant-numeric: tabular-nums;
+}
+
+.cycle-year-picker-popover.is-monochrome .cycle-year-picker-years-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cycle-year-picker-popover.is-monochrome .cycle-year-picker-year-jump {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cycle-year-picker-popover.is-monochrome .cycle-year-picker-preset-btn {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid #111111;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #111111;
+  font: 700 11px/1 inherit;
+  cursor: pointer;
+}
+
+.cycle-year-picker-popover.is-monochrome .cycle-year-picker-preset-btn:hover {
+  background: #111111;
+  color: #ffffff;
+}
+
+.cycle-year-picker-popover.is-monochrome .cycle-year-picker-jump-form {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cycle-year-picker-popover.is-monochrome .cycle-year-picker-jump-form input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid #b5b5b5;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #111111;
+  font: 600 11px/1 inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.cycle-year-picker-popover.is-monochrome .cycle-year-picker-jump-form input:focus {
+  outline: none;
+  border-color: #111111;
+}
+
+.cycle-year-picker-popover.is-monochrome .cycle-year-picker-jump-form button {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #111111;
+  border-radius: 6px;
+  background: #111111;
+  color: #ffffff;
+  font: 700 11px/1 inherit;
+  cursor: pointer;
+}
+
+.cycle-year-picker-popover.is-monochrome .cycle-year-picker-jump-form button:hover {
+  background: #333333;
+}
+
+.cycle-year-picker-popover.is-monochrome .cycle-year-picker-cy0-single {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+.cycle-year-picker-popover.is-monochrome .cycle-year-picker-cy0-grid {
+  grid-template-columns: 44px;
+  justify-content: center;
+}
+
+.cycle-year-picker-popover.is-monochrome .cycle-year-picker-cy0-note {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: #444444;
+  text-align: center;
+}
+
+.cycle-year-picker-popover.is-monochrome .activity-day-view-tab-popover-nav:disabled,
+.cycle-year-picker-popover.is-monochrome .activity-day-view-tab-popover-nav.is-muted,
+.cycle-year-picker-popover.is-monochrome .activity-day-view-tab-popover-day.is-locked,
+.week-spine-view-step-group button:disabled,
+.week-spine-view-step-group button.is-muted {
+  opacity: 0.3;
+  cursor: not-allowed;
+  pointer-events: none;
+}

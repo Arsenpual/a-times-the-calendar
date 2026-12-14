@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getYearWeekRange, shiftYearWeek } from "../../../shared/lib/date-utils.js";
+import { clampToMinCalendarDate, getYearWeekRange, shiftYearWeek } from "../../../shared/lib/date-utils.js";
 
 /** Owns Activity week/day navigation. App supplies the active mode for shortcuts. */
 export function useWeekNavigation({ mode = "activity", userId = null, horizontalStepRef = null } = {}) {
@@ -37,8 +37,9 @@ export function useWeekNavigation({ mode = "activity", userId = null, horizontal
   // ทุกครั้ง ทำให้สี/animation ของทั้งหน้ากระพริบโดยไม่จำเป็น
   const navigateDay = useCallback((direction) => {
     const baseDate = expandedDate || cursorDate;
-    const next = new Date(baseDate);
-    next.setDate(next.getDate() + direction);
+    const rawNext = new Date(baseDate);
+    rawNext.setDate(rawNext.getDate() + direction);
+    const next = clampToMinCalendarDate(rawNext);
 
     // เปลี่ยน expandedDate เฉพาะตอนผู้ใช้เคยเลือกวันแล้วเท่านั้น —
     // ถ้ายังไม่เคยเลือกวันไหนเลย (expandedDate เป็น null) ↑/↓ ไม่ควรเปลี่ยน
@@ -60,14 +61,14 @@ export function useWeekNavigation({ mode = "activity", userId = null, horizontal
     setCursorDate((prevCursorDate) => {
       const next = new Date(prevCursorDate);
       next.setDate(next.getDate() + direction);
-      return next;
+      return clampToMinCalendarDate(next);
     });
   }, []);
 
   const selectDayDate = useCallback((date) => {
     if (!(date instanceof Date) || Number.isNaN(date.getTime())) return;
     setWeekRangeOverride(null);
-    setCursorDate(new Date(date));
+    setCursorDate(clampToMinCalendarDate(new Date(date)));
   }, []);
 
   const goToday = useCallback(() => {
@@ -76,17 +77,17 @@ export function useWeekNavigation({ mode = "activity", userId = null, horizontal
   }, []);
   const selectWeek = useCallback((date, range = null) => {
     if (!(date instanceof Date) || Number.isNaN(date.getTime())) return;
-    setCursorDate(new Date(date));
+    setCursorDate(clampToMinCalendarDate(new Date(date)));
     setExpandedDate(null);
-    const start = range?.start instanceof Date ? new Date(range.start) : null;
-    const end = range?.end instanceof Date ? new Date(range.end) : null;
+    const start = range?.start instanceof Date ? clampToMinCalendarDate(new Date(range.start)) : null;
+    const end = range?.end instanceof Date ? clampToMinCalendarDate(new Date(range.end)) : null;
     setWeekRangeOverride(start && end && end >= start ? { start, end } : null);
   }, []);
   // Used when an activity is restored from the archive: unlike openDay(),
   // this deliberately moves the visible week as well as selecting its day.
   const focusDate = useCallback((date) => {
     if (!(date instanceof Date) || Number.isNaN(date.getTime())) return;
-    const next = new Date(date);
+    const next = clampToMinCalendarDate(new Date(date));
     setCursorDate(next);
     setExpandedDate(next);
     setWeekRangeOverride(null);

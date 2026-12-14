@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { buildMonthGrid, isSameDay, toDateInputValue, weekdayShortLabels } from "../../../shared/lib/date-utils.js";
+import { buildMonthGrid, createCalendarDate, isSameDay, toDateInputValue, weekdayShortLabels } from "../../../shared/lib/date-utils.js";
 
 export default function DayTabDatePicker({
   initialDate,
@@ -15,7 +15,7 @@ export default function DayTabDatePicker({
   onClose
 }) {
   const safeInitial = initialDate instanceof Date && !Number.isNaN(initialDate.getTime()) ? initialDate : new Date();
-  const [viewMonth, setViewMonth] = useState(() => new Date(safeInitial.getFullYear(), safeInitial.getMonth(), 1));
+  const [viewMonth, setViewMonth] = useState(() => createCalendarDate(safeInitial.getFullYear(), safeInitial.getMonth(), 1));
   const [pickerMode, setPickerMode] = useState("days");
   const popoverRef = useRef(null);
   const weekdayLabels = weekdayShortLabels(language);
@@ -31,7 +31,7 @@ export default function DayTabDatePicker({
   const yearTitle = viewMonth.toLocaleDateString(locale, { year: "numeric" });
   const monthOptions = useMemo(() => (
     Array.from({ length: 12 }, (_, monthIndex) => {
-      const sample = new Date(viewMonth.getFullYear(), monthIndex, 1);
+      const sample = createCalendarDate(viewMonth.getFullYear(), monthIndex, 1);
       const monthKey = `${viewMonth.getFullYear()}-${String(monthIndex + 1).padStart(2, "0")}`;
       return {
         monthIndex,
@@ -71,15 +71,18 @@ export default function DayTabDatePicker({
   }, [onClose, pickerMode, ignoreOutsideSelector]);
 
   const shiftMonth = (delta) => {
-    setViewMonth((current) => new Date(current.getFullYear(), current.getMonth() + delta, 1));
+    setViewMonth((current) => {
+      const next = createCalendarDate(current.getFullYear(), current.getMonth() + delta, 1);
+      return next.getFullYear() < 1 ? createCalendarDate(1, 0, 1) : next;
+    });
   };
 
   const shiftYear = (delta) => {
-    setViewMonth((current) => new Date(current.getFullYear() + delta, current.getMonth(), 1));
+    setViewMonth((current) => createCalendarDate(Math.max(1, current.getFullYear() + delta), current.getMonth(), 1));
   };
 
   const handleSelectMonth = (monthIndex) => {
-    setViewMonth((current) => new Date(current.getFullYear(), monthIndex, 1));
+    setViewMonth((current) => createCalendarDate(current.getFullYear(), monthIndex, 1));
     setPickerMode("days");
   };
 
@@ -93,14 +96,26 @@ export default function DayTabDatePicker({
       onClick={(event) => event.stopPropagation()}
     >
       <div className="activity-day-view-tab-popover-head">
-        <button
-          type="button"
-          className="activity-day-view-tab-popover-nav"
-          onClick={() => (pickerMode === "months" ? shiftYear(-1) : shiftMonth(-1))}
-          aria-label={pickerMode === "months" ? "ปีก่อนหน้า" : "เดือนก่อนหน้า"}
-        >
-          ‹
-        </button>
+        {(() => {
+          const isPrevDisabled = pickerMode === "months"
+            ? viewMonth.getFullYear() <= 1
+            : viewMonth.getFullYear() <= 1 && viewMonth.getMonth() === 0;
+          return (
+            <button
+              type="button"
+              disabled={isPrevDisabled}
+              className={`activity-day-view-tab-popover-nav${isPrevDisabled ? " is-muted" : ""}`}
+              onClick={() => {
+                if (isPrevDisabled) return;
+                if (pickerMode === "months") shiftYear(-1);
+                else shiftMonth(-1);
+              }}
+              aria-label={pickerMode === "months" ? "ปีก่อนหน้า" : "เดือนก่อนหน้า"}
+            >
+              ‹
+            </button>
+          );
+        })()}
         <button
           type="button"
           className={`activity-day-view-tab-popover-title${pickerMode === "months" ? " is-open" : ""}`}

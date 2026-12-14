@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { formatTime, getMonthCycle, getWeekRange, getYearWeekRange, getYearCycle, isSameDay, shiftYearWeek, weekdayShortLabels, weekOfYear } from "../../../shared/lib/date-utils.js";
+import { createCalendarDate, formatTime, getMonthCycle, getWeekRange, getYearWeekRange, getYearCycle, isSameDay, shiftYearWeek, weekdayShortLabels, weekOfYear } from "../../../shared/lib/date-utils.js";
 import { buildWeekSpineData } from "../lib/week-spine-data.js";
 import { useLanguage } from "../../../shared/i18n/i18n.jsx";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
@@ -15,6 +15,7 @@ import ActivityDailyPlanner from "./activity-daily-planner.jsx";
 import { PopupLayerItem } from "../../../shared/ui/popup-layer.jsx";
 import { useWeekNames } from "../hooks/use-week-names.js";
 import FourWeekOverview from "./four-week-overview.jsx";
+import CycleZeroView from "./cycle-zero-view.jsx";
 import LonthNavBar from "./lonth-nav-bar.jsx";
 import MonthNavBar from "./month-nav-bar.jsx";
 import WeekNameField from "./week-name-field.jsx";
@@ -74,7 +75,15 @@ function PlannerGuideBridges({ draft }) {
     measure();
     window.addEventListener("scroll", measure, true);
     window.addEventListener("resize", measure);
-    return () => { window.removeEventListener("scroll", measure, true); window.removeEventListener("resize", measure); };
+    const pickCycleDate = (pickedDate) => {
+    setSelectedDay(pickedDate);
+    onSelectDay?.(pickedDate);
+    onSelectOverviewDay?.(pickedDate);
+    onSelectLonthDate?.(pickedDate);
+    onSelectMonthDate?.(pickedDate);
+  };
+
+  return () => { window.removeEventListener("scroll", measure, true); window.removeEventListener("resize", measure); };
   }, [draft]);
   return createPortal(lines.map(line => <span key={line.key} className="planner-guide-bridge" style={{ left: line.left, top: line.top, height: line.height }} aria-hidden="true" />), document.body);
 }
@@ -151,8 +160,8 @@ function WeekSpineContent({
   const weekStart = weekRangeOverride?.start instanceof Date ? weekRangeOverride.start : defaultWeekStart;
   const weekEnd = weekRangeOverride?.end instanceof Date ? weekRangeOverride.end : defaultWeekEnd;
   const activeWeekTabKey = toWeekTabKey(weekStart);
-  const visibleYearStart = useMemo(() => new Date(anchorDate.getFullYear(), 0, 1), [anchorDate.getFullYear()]);
-  const visibleYearEnd = useMemo(() => new Date(anchorDate.getFullYear(), 11, 31, 23, 59, 59, 999), [anchorDate.getFullYear()]);
+  const visibleYearStart = useMemo(() => createCalendarDate(anchorDate.getFullYear(), 0, 1), [anchorDate.getFullYear()]);
+  const visibleYearEnd = useMemo(() => createCalendarDate(anchorDate.getFullYear(), 11, 31, 23, 59, 59, 999), [anchorDate.getFullYear()]);
   const visibleWeekStart = weekStart < visibleYearStart ? visibleYearStart : weekStart;
   const visibleWeekEnd = weekEnd > visibleYearEnd ? visibleYearEnd : weekEnd;
   const cycle = getYearCycle(cycleStartDate || anchorDate);
@@ -497,7 +506,15 @@ function WeekSpineContent({
   useEffect(() => {
     const sync = () => setTimelineFullscreen(document.fullscreenElement === timelineRef.current);
     document.addEventListener("fullscreenchange", sync);
-    return () => document.removeEventListener("fullscreenchange", sync);
+    const pickCycleDate = (pickedDate) => {
+    setSelectedDay(pickedDate);
+    onSelectDay?.(pickedDate);
+    onSelectOverviewDay?.(pickedDate);
+    onSelectLonthDate?.(pickedDate);
+    onSelectMonthDate?.(pickedDate);
+  };
+
+  return () => document.removeEventListener("fullscreenchange", sync);
   }, []);
   const toggleTimelineFullscreen = async () => {
     try {
@@ -917,7 +934,15 @@ function WeekSpineContent({
   const [today, setToday] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setToday(new Date()), 30_000);
-    return () => window.clearInterval(timer);
+    const pickCycleDate = (pickedDate) => {
+    setSelectedDay(pickedDate);
+    onSelectDay?.(pickedDate);
+    onSelectOverviewDay?.(pickedDate);
+    onSelectLonthDate?.(pickedDate);
+    onSelectMonthDate?.(pickedDate);
+  };
+
+  return () => window.clearInterval(timer);
   }, []);
 
   const weekNumber = weekOfYear(weekStart);
@@ -1038,13 +1063,24 @@ function WeekSpineContent({
     onEditActivity?.(segment.source);
   };
 
+  const pickCycleDate = (pickedDate) => {
+    setSelectedDay(pickedDate);
+    onSelectDay?.(pickedDate);
+    onSelectOverviewDay?.(pickedDate);
+    onSelectLonthDate?.(pickedDate);
+    onSelectMonthDate?.(pickedDate);
+  };
+
   return (
     <div className="week-spine-layout">
       {summaryHeader && viewMode === "day" && <ActivitySummaryHero period="day" header={summaryHeader} />}
+      {summaryHeader && viewMode === "cycle-zero" && <ActivitySummaryHero period="lonth" header={summaryHeader} />}
       {summaryHeader && viewMode === "week" && <ActivitySummaryHero header={summaryHeader} days={weekDays} visibleStart={visibleWeekStart} visibleEnd={visibleWeekEnd} activities={summaryActivities} categories={categories} activityCategoryMap={activityCategoryMap} loading={activitiesLoading} />}
       {summaryHeader && (viewMode === "four-weeks" || viewMode === "month") && <ActivitySummaryHero period={viewMode === "month" ? "month" : "lonth"} header={summaryHeader} visibleStart={viewMode === "month" ? monthCycle.start : cycle.start} visibleEnd={viewMode === "month" ? monthCycle.end : cycle.end} activities={fourWeekActivities} activityCategoryMap={activityCategoryMap} loading={fourWeekLoading} error={fourWeekError} />}
       <section className={`week-spine${isSummaryTargetHovered ? " is-summary-target-hovered" : ""}`} aria-label="Activity Week Spine" onClick={focusSummaryFromWeekSpine} onPointerMove={updateSummaryHover} onPointerLeave={() => setIsSummaryTargetHovered(false)}>
-        {viewMode === "four-weeks" || viewMode === "month" ? (
+        {viewMode === "cycle-zero" ? (
+          <CycleZeroView today={today} language={language} />
+        ) : viewMode === "four-weeks" || viewMode === "month" ? (
           <section
             ref={timelineRef}
             className={`week-spine-timeline-surface${timelineFullscreen ? " is-fullscreen" : ""}`}
@@ -1060,6 +1096,7 @@ function WeekSpineContent({
                 onToggleFullscreen={toggleTimelineFullscreen}
                 onNavigate={onNavigateMonth}
                 onSelectDate={onSelectMonthDate}
+                onPickCycleDate={pickCycleDate}
                 onAddActivity={() => onAddActivity?.(isCurrentMonth ? today : activeMonthDate)}
                 viewMode={viewMode}
                 onSelectViewMode={onSelectViewMode}
@@ -1080,6 +1117,7 @@ function WeekSpineContent({
                 onToggleFullscreen={toggleTimelineFullscreen}
                 onNavigate={onNavigateCycle}
                 onSelectDate={onSelectLonthDate}
+                onPickCycleDate={pickCycleDate}
                 onAddActivity={() => onAddActivity?.(isCurrentLonth ? today : cycle.start)}
                 viewMode={viewMode}
                 onSelectViewMode={onSelectViewMode}
@@ -1153,6 +1191,7 @@ function WeekSpineContent({
             weekDays={weekDays}
             viewMode={viewMode}
             onSelectViewMode={onSelectViewMode}
+            onPickCycleDate={pickCycleDate}
             onSelectAppMode={onSelectAppMode}
             cozyUnreadCount={cozyUnreadCount}
             headerUtilities={headerUtilities}
@@ -1345,6 +1384,8 @@ function WeekSpineContent({
             <ActivityViewModeSwitch
               viewMode={viewMode}
               onSelectViewMode={onSelectViewMode}
+              selectedDate={visibleSelectedDay || anchorDate}
+              onPickCycleDate={pickCycleDate}
             />
           </div>
 

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { formatDigitalClock } from "../lib/reminder-formatters.js";
 import { localDateKey } from "../lib/reminder-date-view.js";
-import { REMINDER_TYPE } from "../lib/reminder-due-logic.js";
 
 export const DEFAULT_TIMELINE_WIDTH = 320;
 export const MIN_TIMELINE_WIDTH = 240;
@@ -164,9 +163,6 @@ export default function ReminderTimelinePanel({
             </div>
           </div>
           {timelineRows}
-          <div className="running-reminder-layer" aria-label="Timer และ Stopwatch ที่กำลังทำงาน">
-            {runningReminderSpans.map((span) => <div key={span.id} className={`running-reminder-span is-${span.type}`} style={{ top: `${span.top}px`, height: `${span.height}px`, "--running-reminder-color": span.color }} title={`${span.type === REMINDER_TYPE.COUNTDOWN ? "Timer" : "Stopwatch"}: ${span.title}`} />)}
-          </div>
           <div className="calendar-timeline-layer" aria-label="กิจกรรมในปฏิทินของวันนี้">
             {calendarTimelineBlocks.filter((block) => !block.hidden).map((block) => <button key={block.id} type="button" className={`calendar-timeline-block${block.isActive ? " is-current" : ""}${block.titleBelow ? " has-stacked-title" : ""}`} style={{ top: `${block.top}px`, height: `${block.height}px`, left: "48px", width: `calc(100% - ${56 + block.stackIndex * 10}px)`, right: "auto", zIndex: block.stackZ, "--calendar-activity-border": block.color.border, "--calendar-activity-bg": block.color.bg }} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onEditActivity?.(block.activity); }} onContextMenu={(event) => onOpenActivityMenu(event, block)} title={`แก้ไขกิจกรรม: ${block.title}`} aria-label={`แก้ไขกิจกรรม: ${block.title}`}><span className={`calendar-timeline-block-title${block.titleBelow ? " is-stacked" : ""}${block.titleOffsetMinutes > 0 ? " is-relocated" : ""}`} style={block.titleOffsetMinutes > 0 ? { top: `${(block.titleOffsetMinutes / Math.max(1, block.endMin - block.startMin)) * 100}%` } : undefined}>{block.title}</span>{block.hiddenCount > 0 && <small className="calendar-timeline-overflow-count">+{block.hiddenCount}</small>}</button>)}
           </div>

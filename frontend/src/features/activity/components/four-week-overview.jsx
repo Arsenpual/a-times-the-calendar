@@ -48,7 +48,7 @@ export default function FourWeekOverview({
   const labels = weekdayShortLabels(language); // Starts with Sunday (อา, จ, อ, พ, พฤ, ศ, ส)
   const [focusedWeekStart] = getYearWeekRange(focusedWeekDate || cycleStart);
 
-  const weeks = useMemo(() => cycleWeeks.map(({ start, end }) => {
+  const weeks = useMemo(() => cycleWeeks.map(({ start, end, days: providedDays }) => {
     const { timedSegments, allDayActivities } = buildWeekSpineData({
       activities,
       weekStart: start,
@@ -57,12 +57,16 @@ export default function FourWeekOverview({
       categories,
       lockedActivities
     });
-    const [calendarWeekStart] = getWeekRange(start);
-    const days = Array.from({ length: 7 }, (_, offset) => {
-      const day = new Date(calendarWeekStart);
-      day.setDate(day.getDate() + offset);
-      return day;
-    });
+    const days = !isMonthMode && Array.isArray(providedDays) && providedDays.length === 7
+      ? providedDays
+      : (() => {
+          const [calendarWeekStart] = getWeekRange(start);
+          return Array.from({ length: 7 }, (_, offset) => {
+            const day = new Date(calendarWeekStart);
+            day.setDate(day.getDate() + offset);
+            return day;
+          });
+        })();
     return {
       start,
       end,
@@ -73,6 +77,15 @@ export default function FourWeekOverview({
       allDayActivities
     };
   }), [cycleWeeks, activities, activityCategoryMap, categories, lockedActivities, isMonthMode, cycleStart, cycleEnd]);
+
+  const firstWeekday = !isMonthMode && weeks[0]?.days?.[0] ? weeks[0].days[0].getDay() : 0;
+  const headerLabels = useMemo(
+    () => labels.map((_, idx) => ({
+      label: labels[(firstWeekday + idx) % 7],
+      weekday: (firstWeekday + idx) % 7
+    })),
+    [labels, firstWeekday]
+  );
 
   const [overflowDrawerOpen, setOverflowDrawerOpen] = useState(false);
   const cycleResetKey = `${calendarMode}:${cycleStart instanceof Date ? cycleStart.getTime() : ""}`;
@@ -301,8 +314,8 @@ export default function FourWeekOverview({
 
       {/* Weekday Header Bar (7 Columns: Sun - Sat) */}
       <div className="lonth-gcal-weekdays-bar" role="row" aria-hidden="true">
-        {labels.map((label, idx) => (
-          <div key={label} className={`lonth-gcal-weekday-cell${idx === 0 || idx === 6 ? " is-weekend" : ""}`}>
+        {headerLabels.map(({ label, weekday }) => (
+          <div key={label} className={`lonth-gcal-weekday-cell${weekday === 0 || weekday === 6 ? " is-weekend" : ""}`}>
             <span className="lonth-gcal-weekday-name">{label}</span>
           </div>
         ))}

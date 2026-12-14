@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import { MoreVertical, Pause, Play, RotateCcw, Timer } from "lucide-react";
+import { Pause, Play, RotateCcw, Timer } from "lucide-react";
 
 function pad2(value) {
   return String(value).padStart(2, "0");
@@ -24,26 +23,27 @@ function splitDigitalElapsed(elapsedMs) {
   };
 }
 
-/** Interactive live digital Stopwatch card — built-in utility, cannot be disabled or deleted. */
+/** Interactive live digital Stopwatch card — click title directly to edit in place. */
 export default function ReminderStopwatchCard({
   reminder,
   nowTick,
-  groups,
   typeLabel,
-  cardMenu,
-  onStartEdit,
   onToggleStopwatch,
   onResetStopwatch,
-  onToggleMenu,
-  onCloseMenu
+  onUpdateUtilityReminder
 }) {
-  const sourceReminder = reminder.sourceReminder || reminder;
-  const group = reminder.groupId ? groups.find((item) => item.id === reminder.groupId) : null;
-  const isMenuOpen = cardMenu?.id === reminder.id;
   const isRunning = Boolean(reminder.enabled && Number.isFinite(reminder.startedAt));
   const accumulatedMs = Number.isFinite(reminder.accumulatedMs) ? Math.max(0, reminder.accumulatedMs) : 0;
 
+  const defaultTitle = "จับเวลา";
+  const effectiveTitle = reminder.title?.trim() || defaultTitle;
   const [liveNow, setLiveNow] = useState(() => Date.now());
+  const [titleDraft, setTitleDraft] = useState(effectiveTitle);
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+
+  useEffect(() => {
+    if (!isEditingTitle) setTitleDraft(effectiveTitle);
+  }, [effectiveTitle, isEditingTitle]);
 
   useEffect(() => {
     if (!isRunning) return undefined;
@@ -64,37 +64,49 @@ export default function ReminderStopwatchCard({
   const isPausedWithTime = !isRunning && elapsedMs > 0;
 
   const { hms, ms, isTripleHour } = splitDigitalElapsed(elapsedMs);
-  const handleEditTrigger = () => onStartEdit(sourceReminder);
+
+  const commitTitle = () => {
+    const trimmed = titleDraft.trim();
+    if (trimmed && trimmed !== reminder.title) {
+      onUpdateUtilityReminder?.(reminder.id, { title: trimmed });
+    } else {
+      setTitleDraft(effectiveTitle);
+    }
+    setIsEditingTitle(false);
+  };
 
   return (
     <div
-      className={`reminder-card reminder-card--countdown reminder-card--stopwatch${isRunning ? " active" : ""}${isMenuOpen ? " menu-open" : ""}`}
+      className={`reminder-card reminder-card--countdown reminder-card--stopwatch${isRunning ? " active" : ""}`}
     >
       <div className="reminder-countdown-header">
         <span className={`reminder-countdown-dot ${isRunning ? "is-running" : "is-idle"}`} aria-hidden="true" />
-        <button
-          type="button"
-          className="reminder-countdown-title"
-          onClick={handleEditTrigger}
-          title={reminder.title}
-        >
-          {reminder.title}
-        </button>
+        <input
+          type="text"
+          className="reminder-countdown-title-seamless"
+          value={titleDraft}
+          placeholder={defaultTitle}
+          maxLength={200}
+          aria-label="ชื่อ Stopwatch"
+          title="คลิกเพื่อแก้ไขชื่อ"
+          onFocus={() => setIsEditingTitle(true)}
+          onChange={(event) => setTitleDraft(event.target.value)}
+          onBlur={commitTitle}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              event.target.blur();
+            } else if (event.key === "Escape") {
+              event.preventDefault();
+              setTitleDraft(effectiveTitle);
+              setIsEditingTitle(false);
+              event.target.blur();
+            }
+          }}
+        />
       </div>
 
-      <div
-        className="reminder-countdown-screen"
-        role="button"
-        tabIndex={0}
-        onClick={handleEditTrigger}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            handleEditTrigger();
-          }
-        }}
-        title="คลิกเพื่อเปลี่ยนชื่อหรือสีเส้น"
-      >
+      <div className="reminder-countdown-screen is-static">
         <div
           className={`reminder-countdown-digits${isTripleHour ? " is-triple-hour" : ""}`}
           aria-label={`จับเวลาแล้ว ${hms}${ms}`}
@@ -144,36 +156,7 @@ export default function ReminderStopwatchCard({
               <Timer size={11} aria-hidden="true" />
               <span>{typeLabel}</span>
             </span>
-            {group && (
-              <span className="reminder-countdown-group-text" title={group.name}>
-                <span className="reminder-countdown-group-dot" style={{ background: group.color }} />
-                <span className="reminder-countdown-group-name">{group.name}</span>
-              </span>
-            )}
           </div>
-          <button
-            type="button"
-            className="reminder-countdown-menu-btn"
-            aria-label="ตัวเลือกเพิ่มเติม"
-            aria-haspopup="true"
-            aria-expanded={isMenuOpen}
-            onClick={(event) => onToggleMenu(event, reminder.id)}
-          >
-            <MoreVertical size={16} aria-hidden="true" />
-          </button>
-          {isMenuOpen && createPortal(
-            <div
-              className="card-dropdown-menu"
-              role="menu"
-              onPointerDown={(event) => event.stopPropagation()}
-              style={{ "--card-menu-x": `${cardMenu.position.x}px`, "--card-menu-y": `${cardMenu.position.y}px` }}
-            >
-              <button type="button" role="menuitem" onClick={() => { onCloseMenu(); onStartEdit(reminder); }}>
-                ✏️ แก้ไขชื่อ
-              </button>
-            </div>,
-            document.body
-          )}
         </div>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef } from "react";
-import { getMonthCycle, getYearCycle, getYearWeekRange } from "../../../shared/lib/date-utils.js";
+import { createCalendarDate, getMonthCycle, getYearCycle, getYearWeekRange } from "../../../shared/lib/date-utils.js";
 import { useActivityCollections } from "./use-activity-collections.js";
 import { useActivityError } from "./use-activity-error.js";
 import { useActivityModal } from "./use-activity-modal.js";
@@ -149,7 +149,7 @@ export function useActivityWorkspace({
   const weekNamesState = useWeekNames(firebaseUser?.uid);
   const [defaultHeaderWeekStart] = getYearWeekRange(cursorDate);
   const headerWeekStart = weekRangeOverride?.start instanceof Date ? weekRangeOverride.start : defaultHeaderWeekStart;
-  const headerYearStart = new Date(cursorDate.getFullYear(), 0, 1);
+  const headerYearStart = createCalendarDate(cursorDate.getFullYear(), 0, 1);
   const visibleHeaderWeekStart = headerWeekStart < headerYearStart ? headerYearStart : headerWeekStart;
 
   return {

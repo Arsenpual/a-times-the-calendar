@@ -1,6 +1,7 @@
 import { applyReminderTypeFields, buildReminderBase } from "../lib/reminder-composer-payload.js";
 import { REMINDER_TYPE, computeNextDueAt } from "../lib/reminder-due-logic.js";
 import { logReminderEvent } from "../lib/reminder-telemetry.js";
+import { isBeforeMinCalendarDate } from "../../../shared/lib/date-utils.js";
 
 function toLocalDateInputValue(ms) {
   const d = new Date(ms);
@@ -40,6 +41,10 @@ export function useReminderComposerActions({
     if (draft.type === REMINDER_TYPE.ONCE_AT) {
       if (!draft.atDate || !draft.atTime) {
         alert("กรุณากำหนดวันที่และเวลา");
+        return;
+      }
+      if (isBeforeMinCalendarDate(draft.atDate)) {
+        alert("ไม่สามารถตั้งเตือนในวันที่ถูกล็อก (0 ม.ค. ค.ศ. 0 / ก่อน ค.ศ. 1)");
         return;
       }
       const atMs = new Date(`${draft.atDate}T${draft.atTime}:00`).getTime();
@@ -100,6 +105,7 @@ export function useReminderComposerActions({
   };
 
   const startEdit = (reminder) => {
+    if (!reminder || reminder.type === REMINDER_TYPE.COUNTDOWN || reminder.type === REMINDER_TYPE.STOPWATCH) return;
     setIsComposerOpen(true);
     setEditingId(reminder.id);
     const fallbackNow = Date.now();

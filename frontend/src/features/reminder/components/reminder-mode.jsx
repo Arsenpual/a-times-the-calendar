@@ -169,7 +169,7 @@ export default function ReminderDashboard({
   });
 
   const {
-    triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, resetCountdown, toggleReminder, toggleWeeklyDay
+    triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, resetCountdown, updateUtilityReminder, toggleReminder, toggleWeeklyDay
   } = useReminderActions({
     updateReminders,
     onWarning: (message) => window.alert(message)
@@ -290,6 +290,7 @@ export default function ReminderDashboard({
       onToggleStopwatch={toggleStopwatch}
       onResetStopwatch={resetStopwatch}
       onResetCountdown={resetCountdown}
+      onUpdateUtilityReminder={updateUtilityReminder}
       onToggleReminder={toggleReminder}
       onToggleWeeklyDay={toggleWeeklyDay}
       onToggleMenu={toggleCardMenu}

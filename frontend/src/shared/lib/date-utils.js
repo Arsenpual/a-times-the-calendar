@@ -6,6 +6,7 @@
 // activityDate, toDateInputValue ฯลฯ) ไม่ต้องรับ lang เพราะทำงานกับ Date
 // object/ISO string ล้วนๆ ไม่มีข้อความให้แปล
 import { MONTHS, MONTHS_SHORT, WEEKDAYS_SHORT, displayYear, DEFAULT_LANGUAGE } from "../i18n/i18n-catalog.js";
+import { buildBase0CycleGrid, getCycleYearFromDate } from "./cycle-year-engine.js";
 
 export function formatMonthYear(date, lang = DEFAULT_LANGUAGE) {
   return `${MONTHS[lang][date.getMonth()]} ${displayYear(date.getFullYear(), lang)}`;
@@ -27,13 +28,44 @@ export function isSameDay(a, b) {
  * Builds a 6-week (42 day) grid for the given month, including the
  * trailing/leading days from adjacent months, like Google Calendar's month view.
  */
+/** Creates a local Date without JavaScript's 0..99 -> 1900..1999 year offset. */
+export function createCalendarDate(year, monthIndex, day = 1, hours = 0, minutes = 0, seconds = 0, ms = 0) {
+  const d = new Date(0);
+  d.setFullYear(year, monthIndex, day);
+  d.setHours(hours, minutes, seconds, ms);
+  return d;
+}
+
+/** Minimum selectable calendar date (0001-01-01). Dates earlier than this are clamped. */
+export function clampToMinCalendarDate(date) {
+  const minDate = createCalendarDate(1, 0, 1);
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return minDate;
+  return date < minDate ? minDate : date;
+}
+
+/** True when `value` (Date or YYYY-MM-DD / ISO string) falls before 0001-01-01 (e.g. locked 0000-12-31 / 0000-01-00). */
+export function isBeforeMinCalendarDate(value) {
+  if (!value) return false;
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return false;
+    return value.getFullYear() < 1;
+  }
+  const str = String(value).trim();
+  const match = /^(-?\d+)-(\d{2})-(\d{2})/.exec(str);
+  if (match) {
+    return Number(match[1]) < 1;
+  }
+  const parsed = new Date(str);
+  return !Number.isNaN(parsed.getTime()) && parsed.getFullYear() < 1;
+}
+
 export function buildMonthGrid(monthDate) {
   const year = monthDate.getFullYear();
   const month = monthDate.getMonth();
 
-  const firstOfMonth = new Date(year, month, 1);
+  const firstOfMonth = createCalendarDate(year, month, 1);
   const startOffset = firstOfMonth.getDay(); // 0 = Sunday
-  const gridStart = new Date(year, month, 1 - startOffset);
+  const gridStart = createCalendarDate(year, month, 1 - startOffset);
 
   const days = [];
   for (let i = 0; i < 42; i++) {
@@ -147,31 +179,38 @@ export function formatWeekRange(date, lang = DEFAULT_LANGUAGE) {
  * and final week of a year may be partial, and their foreign-year days are
  * excluded. Four such Week blocks form a Cycle.
  */
+function toUtcDayNumber(d) {
+  const utc = new Date(0);
+  utc.setUTCFullYear(d.getFullYear(), d.getMonth(), d.getDate());
+  utc.setUTCHours(0, 0, 0, 0);
+  return Math.round(utc.getTime() / 86_400_000);
+}
+
 export function getYearWeekBlock(date) {
   const safeDate = date instanceof Date && !Number.isNaN(date.getTime()) ? date : new Date();
   const year = safeDate.getFullYear();
-  const yearStart = new Date(year, 0, 1);
-  yearStart.setHours(0, 0, 0, 0);
-  const yearEnd = new Date(year, 11, 31, 23, 59, 59, 999);
-  const dayMs = 24 * 60 * 60 * 1000;
+  const yearStart = createCalendarDate(year, 0, 1);
+  const yearEnd = createCalendarDate(year, 11, 31, 23, 59, 59, 999);
   const firstSunday = new Date(yearStart);
   firstSunday.setDate(firstSunday.getDate() + ((7 - firstSunday.getDay()) % 7));
   const hasPartialFirstWeek = firstSunday.getTime() !== yearStart.getTime();
-  const dateAtMidnight = new Date(safeDate);
-  dateAtMidnight.setHours(0, 0, 0, 0);
+  const dateAtMidnight = createCalendarDate(safeDate.getFullYear(), safeDate.getMonth(), safeDate.getDate());
+  const dateDayNum = toUtcDayNumber(dateAtMidnight);
+  const firstSundayDayNum = toUtcDayNumber(firstSunday);
+  const yearEndDayNum = toUtcDayNumber(yearEnd);
   let index;
   let start;
 
-  if (hasPartialFirstWeek && dateAtMidnight < firstSunday) {
+  if (hasPartialFirstWeek && dateDayNum < firstSundayDayNum) {
     index = 0;
     start = new Date(yearStart);
   } else {
-    index = (hasPartialFirstWeek ? 1 : 0) + Math.floor((dateAtMidnight - firstSunday) / (7 * dayMs));
+    index = (hasPartialFirstWeek ? 1 : 0) + Math.floor((dateDayNum - firstSundayDayNum) / 7);
     start = new Date(firstSunday);
     start.setDate(start.getDate() + (index - (hasPartialFirstWeek ? 1 : 0)) * 7);
   }
   const end = hasPartialFirstWeek && index === 0
-    ? new Date(firstSunday.getFullYear(), firstSunday.getMonth(), firstSunday.getDate() - 1, 23, 59, 59, 999)
+    ? createCalendarDate(firstSunday.getFullYear(), firstSunday.getMonth(), firstSunday.getDate() - 1, 23, 59, 59, 999)
     : new Date(start);
   if (!(hasPartialFirstWeek && index === 0)) {
     end.setDate(end.getDate() + 6);
@@ -179,7 +218,7 @@ export function getYearWeekBlock(date) {
   }
   if (end > yearEnd) end.setTime(yearEnd.getTime());
   const firstWeekCount = hasPartialFirstWeek ? 1 : 0;
-  const regularWeekCount = Math.ceil((yearEnd.getTime() - firstSunday.getTime() + 1) / (7 * dayMs));
+  const regularWeekCount = Math.ceil((yearEndDayNum - firstSundayDayNum + 1) / 7);
   return { year, index, total: firstWeekCount + regularWeekCount, start, end };
 }
 
@@ -193,7 +232,8 @@ export function getYearWeekRange(date) {
  * boundary weeks such as week 53 at year-end or week 1 at year-start.
  */
 export function shiftYearWeek(date, delta = 1) {
-  let cursor = new Date(date);
+  const minDate = createCalendarDate(1, 0, 1);
+  let cursor = clampToMinCalendarDate(new Date(date));
   const step = delta >= 0 ? 1 : -1;
   const count = Math.abs(Math.trunc(delta));
   for (let i = 0; i < count; i += 1) {
@@ -201,6 +241,10 @@ export function shiftYearWeek(date, delta = 1) {
     const pivot = new Date(step > 0 ? weekEnd : weekStart);
     pivot.setHours(0, 0, 0, 0);
     pivot.setDate(pivot.getDate() + step);
+    if (pivot < minDate) {
+      cursor = new Date(minDate);
+      break;
+    }
     const [nextStart, nextEnd] = getYearWeekRange(pivot);
     const candidate = new Date(cursor);
     candidate.setDate(candidate.getDate() + step * 7);
@@ -209,10 +253,10 @@ export function shiftYearWeek(date, delta = 1) {
     } else {
       cursor = step > 0
         ? new Date(nextStart)
-        : new Date(nextEnd.getFullYear(), nextEnd.getMonth(), nextEnd.getDate());
+        : createCalendarDate(nextEnd.getFullYear(), nextEnd.getMonth(), nextEnd.getDate());
     }
   }
-  return cursor;
+  return clampToMinCalendarDate(cursor);
 }
 
 /** One-based fixed seven-day Activity Week within its calendar year. */
@@ -440,7 +484,53 @@ export function getYearLonth(date) {
   };
 }
 
-export const getYearCycle = getYearLonth;
+function toLocalDate({ year, month, day }, endOfDayFlag = false) {
+  const d = new Date(0);
+  d.setFullYear(year, month - 1, day);
+  if (endOfDayFlag) d.setHours(23, 59, 59, 999);
+  else d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+/**
+ * Returns the exact 28-day Base-0 Cycle block containing `date`.
+ * Rule: 1 Cycle = 28 days (4 Sunday–Saturday weeks), 1 Cycle Year = 13 Cycles (364 days),
+ * continuous from Epoch 0 (Sunday 0000-12-31) with zero gaps and no Dec 31 reset.
+ */
+export function getYearCycle(date) {
+  const safeDate = date instanceof Date && !Number.isNaN(date.getTime()) ? date : new Date();
+  const info = getCycleYearFromDate(safeDate);
+  const grid = buildBase0CycleGrid(info.cycleYear, info.cycle);
+  const weeks = grid.weeks.map((week) => {
+    const days = week.days.map((cell) => toLocalDate(cell.gregorian, false));
+    return {
+      start: toLocalDate(week.days[0].gregorian, false),
+      end: toLocalDate(week.days[week.days.length - 1].gregorian, true),
+      dayCount: days.length,
+      days
+    };
+  });
+  const start = weeks[0].start;
+  const end = weeks[weeks.length - 1].end;
+  const id = `C${info.cycle}`;
+  return {
+    id,
+    lonthId: id,
+    lonthNumber: info.cycle,
+    cycle: info.cycle,
+    cycleYear: info.cycleYear,
+    year: info.cycleYear,
+    totalLonths: info.cycleYear === 0 ? 1 : 13,
+    totalCycles: info.cycleYear === 0 ? 1 : 13,
+    cycleNumber: info.cycle,
+    start,
+    end,
+    dayCount: grid.dayCount,
+    isStandard28: grid.dayCount === 28,
+    weeks,
+    weekCount: weeks.length
+  };
+}
 
 /** e.g. "26 กรกฎาคม สัปดาห์ที่ 31/52 ของปี" (th) or "26 July, week 31/52 of the year" (en) — the first day of the week containing `date`. */
 export function formatWeekLabel(date, lang = DEFAULT_LANGUAGE) {
@@ -476,8 +566,8 @@ export function getMonthCycle(date) {
   const anchor = new Date(date);
   const year = anchor.getFullYear();
   const month = anchor.getMonth();
-  const monthStart = new Date(year, month, 1, 0, 0, 0, 0);
-  const monthEnd = new Date(year, month + 1, 0, 23, 59, 59, 999);
+  const monthStart = createCalendarDate(year, month, 1, 0, 0, 0, 0);
+  const monthEnd = createCalendarDate(year, month + 1, 0, 23, 59, 59, 999);
   const [gridStart] = getWeekRange(monthStart);
   const [, gridEnd] = getWeekRange(monthEnd);
   const weeks = [];

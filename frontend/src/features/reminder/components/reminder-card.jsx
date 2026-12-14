@@ -46,7 +46,7 @@ function typeIcon(type) {
 export default function ReminderCard({
   reminder, nowTick, t, groups, typeOptions, daysOfWeek, cardMenu,
   onFocusTimeline, onStartEdit, onTriggerAnchor, onAdvanceRoutine,
-  onToggleStopwatch, onResetStopwatch, onResetCountdown, onToggleReminder, onToggleWeeklyDay,
+  onToggleStopwatch, onResetStopwatch, onResetCountdown, onUpdateUtilityReminder, onToggleReminder, onToggleWeeklyDay,
   onToggleMenu, onCloseMenu, onMarkCompleted, onDelete
 }) {
   const typeLabel = t(typeOptions.find((option) => option.type === reminder.type)?.labelKey || "reminder.type.interval");
@@ -126,14 +126,10 @@ export default function ReminderCard({
       <ReminderCountdownCard
         reminder={reminder}
         nowTick={nowTick}
-        groups={groups}
         typeLabel={typeLabel}
-        cardMenu={cardMenu}
-        onStartEdit={onStartEdit}
         onToggleReminder={onToggleReminder}
         onResetCountdown={onResetCountdown}
-        onToggleMenu={onToggleMenu}
-        onCloseMenu={onCloseMenu}
+        onUpdateUtilityReminder={onUpdateUtilityReminder}
       />
     );
   }
@@ -142,14 +138,10 @@ export default function ReminderCard({
       <ReminderStopwatchCard
         reminder={reminder}
         nowTick={nowTick}
-        groups={groups}
         typeLabel={typeLabel}
-        cardMenu={cardMenu}
-        onStartEdit={onStartEdit}
         onToggleStopwatch={onToggleStopwatch}
         onResetStopwatch={onResetStopwatch}
-        onToggleMenu={onToggleMenu}
-        onCloseMenu={onCloseMenu}
+        onUpdateUtilityReminder={onUpdateUtilityReminder}
       />
     );
   }

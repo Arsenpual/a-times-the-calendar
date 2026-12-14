@@ -16,6 +16,7 @@ export default function MonthNavBar({
   onToggleFullscreen,
   onNavigate,
   onSelectDate,
+  onPickCycleDate = null,
   onAddActivity,
   viewMode = "month",
   onSelectViewMode = null,
@@ -33,6 +34,7 @@ export default function MonthNavBar({
   const currentYear = today.getFullYear();
   const currentMonth = today.getMonth();
   const isCurrentMonth = activeYear === currentYear && activeMonth === currentMonth;
+  const isAtMinMonth = activeYear <= 1 && activeMonth === 0;
 
   const locale = language === "th" ? "th-TH-u-ca-gregory" : "en-US";
   const activeMonthName = anchor.toLocaleDateString(locale, { month: "long" });
@@ -71,6 +73,8 @@ export default function MonthNavBar({
         <ActivityViewModeSwitch
           viewMode={viewMode}
           onSelectViewMode={onSelectViewMode}
+          selectedDate={anchor}
+          onPickCycleDate={onPickCycleDate}
         />
       </div>
 
@@ -95,7 +99,9 @@ export default function MonthNavBar({
         <div className="week-spine-view-step-group" role="group" aria-label="เปลี่ยนเดือน">
           <button
             type="button"
-            onClick={() => onNavigate?.(-1)}
+            disabled={isAtMinMonth}
+            className={isAtMinMonth ? "is-muted" : undefined}
+            onClick={() => !isAtMinMonth && onNavigate?.(-1)}
             aria-label="เดือนก่อนหน้า"
             title="เดือนก่อนหน้า"
           >

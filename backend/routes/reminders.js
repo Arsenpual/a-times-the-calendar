@@ -5,7 +5,7 @@ const { isValidFirestoreDocId } = require("../lib/validation.js");
 
 const router = express.Router();
 const HHMM_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-const MAX_DURATION_MS = 1000 * 60 * 60 * 1000;
+const MAX_DURATION_MS = 1000 * 24 * 60 * 60 * 1000; // รองรับสูงสุด 999 วัน 23:59:59 (~2.7 ปี)
 const MAX_AMOUNT = 100_000;
 
 /**

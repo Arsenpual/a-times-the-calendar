@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { formatWeekLabel, getYearCycle, getYearWeekRange } from "../../../shared/lib/date-utils.js";
+import { clampToMinCalendarDate, createCalendarDate, formatWeekLabel, getYearCycle, getYearWeekRange } from "../../../shared/lib/date-utils.js";
 
 function formatCycleLabel(date) {
   const cycle = getYearCycle(date);
@@ -32,7 +32,7 @@ export function useActivityView({ cursorDate, selectWeek, closeDay, userId = nul
       setSummaryPanelMode("cycle");
     }
     if (nextView === "month") {
-      setMonthAnchorDate(new Date(cursorDate.getFullYear(), cursorDate.getMonth(), 1));
+      setMonthAnchorDate(createCalendarDate(cursorDate.getFullYear(), cursorDate.getMonth(), 1));
       setSummaryPanelMode("cycle");
     }
     if (nextView === "week") setSummaryPanelMode("week");
@@ -41,22 +41,24 @@ export function useActivityView({ cursorDate, selectWeek, closeDay, userId = nul
   }, [cursorDate]);
   const navigateCycle = useCallback((direction) => {
     const currentCycle = getYearCycle(cycleAnchorDate);
+    if (direction < 0 && currentCycle.cycleYear <= 1 && currentCycle.cycle <= 1) return;
     const pivot = new Date(direction > 0 ? currentCycle.end : currentCycle.start);
     pivot.setDate(pivot.getDate() + (direction > 0 ? 1 : -1));
-    const nextCycle = getYearCycle(pivot);
+    const nextCycle = getYearCycle(clampToMinCalendarDate(pivot));
     // Browsing another Cycle must not silently change the user's focused
     // week. The focus only changes after they deliberately click a week
     // inside the Cycle; returning to 7-day view then restores that focus.
     setCycleAnchorDate(nextCycle.start);
   }, [cycleAnchorDate]);
   const navigateMonth = useCallback((direction) => {
-    setMonthAnchorDate((current) => new Date(current.getFullYear(), current.getMonth() + direction, 1));
+    setMonthAnchorDate((current) => clampToMinCalendarDate(createCalendarDate(current.getFullYear(), current.getMonth() + direction, 1)));
   }, []);
   const selectMonthDate = useCallback((date) => {
-    setMonthAnchorDate(new Date(date.getFullYear(), date.getMonth(), 1));
+    const safe = clampToMinCalendarDate(date);
+    setMonthAnchorDate(createCalendarDate(safe.getFullYear(), safe.getMonth(), 1));
   }, []);
   const selectCycleDate = useCallback((date) => {
-    const nextCycle = getYearCycle(date);
+    const nextCycle = getYearCycle(clampToMinCalendarDate(date));
     setCycleAnchorDate(nextCycle.start);
   }, []);
   const openCycleWeekEditor = useCallback((date, range = null) => {
