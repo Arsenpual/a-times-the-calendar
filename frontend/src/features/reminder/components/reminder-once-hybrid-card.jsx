@@ -5,7 +5,6 @@ import ReminderHybridMergePreview from "./reminder-hybrid-merge-preview.jsx";
 import {
   Bell,
   BellOff,
-  BellPlus,
   Calendar,
   Check,
   CheckCircle2,
@@ -23,6 +22,10 @@ import {
 const THAI_MONTHS_SHORT = [
   "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
   "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."
+];
+
+const THAI_WEEKDAYS = [
+  "วันอาทิตย์", "วันจันทร์", "วันอังคาร", "วันพุธ", "วันพฤหัสบดี", "วันศุกร์", "วันเสาร์"
 ];
 
 const MAX_VISIBLE_DOTS = 10;
@@ -79,6 +82,7 @@ export default function ReminderOnceHybridCard({
   onResetHybridRoutine,
   onReorderHybridSteps,
   onInsertHybridStep,
+  onRemoveHybridStep,
   onToggleTelegramMute,
   onSnoozeHybrid,
   onCancelHybridSnooze,
@@ -88,9 +92,9 @@ export default function ReminderOnceHybridCard({
   const [dragOver, setDragOver] = useState(null);
   const [insertAtIdx, setInsertAtIdx] = useState(null);
   const [newStepLabel, setNewStepLabel] = useState("");
-  const [snoozePopover, setSnoozePopover] = useState(null);
+  const [cardNotice, setCardNotice] = useState("");
   const inputRef = useRef(null);
-  const snoozePopoverRef = useRef(null);
+  const noticeTimerRef = useRef(null);
 
   const steps = Array.isArray(reminder.steps) ? reminder.steps : [];
   const totalSteps = steps.length;
@@ -119,6 +123,7 @@ export default function ReminderOnceHybridCard({
   const targetDate = Number.isFinite(targetMs) ? new Date(targetMs) : null;
   const monthLabel = targetDate ? THAI_MONTHS_SHORT[targetDate.getMonth()] : "--";
   const dayLabel = targetDate ? String(targetDate.getDate()) : "--";
+  const weekdayLabel = targetDate ? THAI_WEEKDAYS[targetDate.getDay()] : "";
   const timeShort = targetDate ? formatHHMM(targetMs) : "--:--";
   const originalTimeShort = Number.isFinite(reminder.atMs) ? formatHHMM(reminder.atMs) : timeShort;
   const remainingMs = !isCompleted && Number.isFinite(targetMs) ? targetMs - nowTick : null;
@@ -145,39 +150,21 @@ export default function ReminderOnceHybridCard({
   useEffect(() => {
     if (insertAtIdx !== null) {
       inputRef.current?.focus();
+      inputRef.current?.scrollIntoView?.({ block: "nearest" });
     }
   }, [insertAtIdx]);
 
-  useEffect(() => {
-    if (!snoozePopover) return undefined;
-    const handlePointerDown = (event) => {
-      if (snoozePopoverRef.current?.contains(event.target)) return;
-      setSnoozePopover(null);
-    };
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") setSnoozePopover(null);
-    };
-    window.addEventListener("pointerdown", handlePointerDown);
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("pointerdown", handlePointerDown);
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [snoozePopover]);
+  useEffect(() => () => {
+    if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
+  }, []);
 
-  const handleToggleSnoozePopover = (event) => {
-    event.stopPropagation();
-    if (snoozePopover) {
-      setSnoozePopover(null);
-      return;
-    }
-    const rect = event.currentTarget.getBoundingClientRect();
-    const popoverWidth = 224;
-    const popoverHeight = isSnoozed ? 112 : 76;
-    const x = Math.max(8, Math.min(rect.right - popoverWidth, window.innerWidth - popoverWidth - 8));
-    const preferTop = rect.top - popoverHeight - 6;
-    const y = preferTop >= 8 ? preferTop : Math.min(rect.bottom + 6, window.innerHeight - popoverHeight - 8);
-    setSnoozePopover({ x, y });
+  const showCardNotice = (message) => {
+    setCardNotice(message);
+    if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = window.setTimeout(() => {
+      setCardNotice("");
+      noticeTimerRef.current = null;
+    }, 2000);
   };
 
   const handleOpenInsert = (index) => {
@@ -202,34 +189,32 @@ export default function ReminderOnceHybridCard({
     handleCloseInsert();
   };
 
-  const tgNote = muted ? " · ปิด Telegram" : "";
-
-  let heroKicker = "เริ่มในอีก (Once-At)";
+  let heroKicker = "เริ่มในอีก";
   let heroMain = formatThaiCountdown(remainingMs);
-  let heroSub = `เริ่ม ${timeShort} น. · พร้อมทำ ${totalSteps} ขั้น${tgNote}`;
+  let heroSub = `${timeShort} น. · ${totalSteps} ขั้น`;
+
+  const showInlineSnooze = !isCompleted && (isDue || isSnoozed);
 
   if (phase === "waiting") {
     if (isSnoozed) {
-      heroKicker = `Snooze Timer · เตือนเวลา ${timeShort} น.`;
+      heroKicker = `เลื่อนถึง ${timeShort}`;
       heroMain = formatSnoozeClock(remainingMs);
-      heroSub = `เวลาเดิม ${originalTimeShort} น. · พร้อมทำ ${totalSteps} ขั้น${tgNote}`;
+      heroSub = `เดิม ${originalTimeShort}`;
     } else if (isDue) {
-      heroKicker = "ถึงเวลาเริ่มแล้ว (Once-At)";
-      heroMain = "พร้อมเริ่มทำ";
-      heroSub = `กำหนด ${timeShort} น. · ${totalSteps} ขั้นตอน${tgNote}`;
+      heroKicker = "ถึงเวลาแล้ว";
+      heroMain = "พร้อมเริ่ม";
+      heroSub = `${timeShort} น.`;
     } else if (!reminder.enabled) {
-      heroKicker = "หยุดชั่วคราว (Once-At)";
+      heroKicker = "พักไว้";
     }
   } else if (phase === "in-progress") {
-    heroKicker = `ขั้นที่ ${currentIndex + 1} จาก ${totalSteps}`;
+    heroKicker = `ขั้น ${currentIndex + 1}/${totalSteps}`;
     heroMain = steps[currentIndex] || reminder.title;
-    heroSub = muted
-      ? `เริ่มแล้ว ${timeShort} น. · ปิด Telegram`
-      : `เริ่มแล้ว ${timeShort} น. · เหลือ ${totalSteps - currentIndex} ขั้น`;
+    heroSub = `เหลือ ${totalSteps - currentIndex} ขั้น`;
   } else {
-    heroKicker = "สถานะ Routine";
+    heroKicker = "เสร็จแล้ว";
     heroMain = "เสร็จสิ้น ✓";
-    heroSub = `ทำครบทั้ง ${totalSteps} ขั้นตอนแล้ว`;
+    heroSub = `ครบ ${totalSteps} ขั้นแล้ว`;
   }
 
   const handleEditTrigger = () => onStartEdit(reminder);
@@ -269,34 +254,7 @@ export default function ReminderOnceHybridCard({
       >
         <span className="stub-month">{monthLabel}</span>
         <span className="stub-day">{dayLabel}</span>
-        <span className="stub-time">{timeShort}</span>
-        <span className="stub-state">
-          {phase === "waiting" && (
-            isSnoozed ? (
-              <>
-                <span className="pulse-dot" aria-hidden="true" />
-                <span>Snooze</span>
-              </>
-            ) : (
-              <>
-                <Clock size={10} aria-hidden="true" />
-                <span>{isDue ? "ถึงเวลา" : "รอเริ่ม"}</span>
-              </>
-            )
-          )}
-          {phase === "in-progress" && (
-            <>
-              <span className="pulse-dot" aria-hidden="true" />
-              <span>กำลังทำ</span>
-            </>
-          )}
-          {phase === "completed" && (
-            <>
-              <Check size={10} aria-hidden="true" />
-              <span>ครบแล้ว</span>
-            </>
-          )}
-        </span>
+        <span className="stub-weekday">{weekdayLabel}</span>
       </button>
 
       <div className="hybrid-body">
@@ -317,29 +275,90 @@ export default function ReminderOnceHybridCard({
             >
               {reminder.title}
             </button>
+            <span className="stub-state">
+              {phase === "waiting" && (
+                isSnoozed ? (
+                  <>
+                    <span className="pulse-dot" aria-hidden="true" />
+                    <span>Snooze</span>
+                  </>
+                ) : (
+                  <>
+                    <Clock size={10} aria-hidden="true" />
+                    <span>{isDue ? "ถึงเวลา" : "รอเริ่ม"}</span>
+                  </>
+                )
+              )}
+              {phase === "in-progress" && (
+                <>
+                  <span className="pulse-dot" aria-hidden="true" />
+                  <span>กำลังทำ</span>
+                </>
+              )}
+              {phase === "completed" && (
+                <>
+                  <Check size={10} aria-hidden="true" />
+                  <span>ครบแล้ว</span>
+                </>
+              )}
+            </span>
           </div>
 
-          <div
-            className={`hero-box${phase === "waiting" && isSnoozed ? " is-snooze-timer" : ""}`}
-            role="button"
-            tabIndex={0}
-            onClick={handleEditTrigger}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                handleEditTrigger();
-              }
-            }}
-            title="คลิกเพื่อแก้ไข Reminder"
-          >
-            <span className="hero-kicker">{heroKicker}</span>
-            <span className={`hero-main${phase === "waiting" && isSnoozed ? " is-mono" : ""}`} title={heroMain}>{heroMain}</span>
-            {phase === "waiting" && snoozeRemainingPct !== null && (
-              <div className="hybrid-snooze-track" aria-hidden="true">
-                <div className="hybrid-snooze-fill" style={{ width: `${snoozeRemainingPct}%` }} />
+          <div className="hero-stack">
+            <div
+              className={`hero-box${showInlineSnooze ? " is-compact" : ""}${phase === "waiting" && isSnoozed ? " is-snooze-timer" : ""}`}
+              role="button"
+              tabIndex={0}
+              onClick={handleEditTrigger}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  handleEditTrigger();
+                }
+              }}
+              title="คลิกเพื่อแก้ไข Reminder"
+            >
+              <span className="hero-kicker">{heroKicker}</span>
+              <span className={`hero-main${phase === "waiting" && isSnoozed ? " is-mono" : ""}`} title={heroMain}>{heroMain}</span>
+              {phase === "waiting" && snoozeRemainingPct !== null && (
+                <div className="hybrid-snooze-track" aria-hidden="true">
+                  <div className="hybrid-snooze-fill" style={{ width: `${snoozeRemainingPct}%` }} />
+                </div>
+              )}
+              <span className="hero-sub" title={heroSub}>{heroSub}</span>
+            </div>
+
+            {showInlineSnooze && (
+              <div className="hybrid-snooze-bar" role="group" aria-label="เลื่อนเวลา Snooze Timer">
+                {SNOOZE_PRESET_MINUTES.map((mins) => (
+                  <button
+                    key={mins}
+                    type="button"
+                    className="hybrid-snooze-preset-btn"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onSnoozeHybrid(reminder.id, mins);
+                    }}
+                  >
+                    +{mins}น.
+                  </button>
+                ))}
+                {isSnoozed && onCancelHybridSnooze && (
+                  <button
+                    type="button"
+                    className="hybrid-snooze-cancel-btn"
+                    title="ยกเลิก Snooze Timer"
+                    aria-label="ยกเลิก Snooze Timer"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onCancelHybridSnooze(reminder.id);
+                    }}
+                  >
+                    <X size={11} aria-hidden="true" />
+                  </button>
+                )}
               </div>
             )}
-            <span className="hero-sub" title={heroSub}>{heroSub}</span>
           </div>
 
           <div className="left-footer">
@@ -361,72 +380,14 @@ export default function ReminderOnceHybridCard({
               {phase !== "completed" && (
                 <button
                   type="button"
-                  className={`tiny-icon-btn${isSnoozed ? " is-active" : ""}`}
-                  onClick={handleToggleSnoozePopover}
-                  aria-haspopup="true"
-                  aria-expanded={Boolean(snoozePopover)}
-                  title={isSnoozed
-                    ? `Snooze Timer เหลือ ${formatSnoozeClock(remainingMs)} (คลิกเพื่อเพิ่มเวลาหรือยกเลิก)`
-                    : "ตั้ง Snooze Timer เลื่อนเตือนชั่วคราว"}
-                  aria-label="ตั้ง Snooze Timer"
-                >
-                  <BellPlus size={12} aria-hidden="true" />
-                </button>
-              )}
-
-              {snoozePopover && createPortal(
-                <div
-                  ref={snoozePopoverRef}
-                  className="hybrid-snooze-popover"
-                  role="dialog"
-                  aria-label="ตั้งเวลา Snooze Timer"
-                  onPointerDown={(event) => event.stopPropagation()}
-                  style={{ left: `${snoozePopover.x}px`, top: `${snoozePopover.y}px` }}
-                >
-                  <div className="hybrid-snooze-popover-head">
-                    <span className="hybrid-snooze-popover-title">
-                      <Clock size={12} aria-hidden="true" />
-                      <span>{isSnoozed ? `Snooze เหลือ ${formatSnoozeClock(remainingMs)}` : "Snooze Timer"}</span>
-                    </span>
-                  </div>
-                  <div className="hybrid-snooze-presets">
-                    {SNOOZE_PRESET_MINUTES.map((mins) => (
-                      <button
-                        key={mins}
-                        type="button"
-                        className="hybrid-snooze-preset-btn"
-                        onClick={() => {
-                          onSnoozeHybrid(reminder.id, mins);
-                          setSnoozePopover(null);
-                        }}
-                      >
-                        +{mins} น.
-                      </button>
-                    ))}
-                  </div>
-                  {isSnoozed && onCancelHybridSnooze && (
-                    <button
-                      type="button"
-                      className="hybrid-snooze-cancel-btn"
-                      onClick={() => {
-                        onCancelHybridSnooze(reminder.id);
-                        setSnoozePopover(null);
-                      }}
-                    >
-                      ยกเลิก Snooze Timer
-                    </button>
-                  )}
-                </div>,
-                document.body
-              )}
-
-              {phase !== "completed" && (
-                <button
-                  type="button"
                   className={`tiny-icon-btn${muted ? " is-muted" : ""}`}
                   onClick={(event) => {
                     event.stopPropagation();
+                    const nextMuted = !muted;
                     onToggleTelegramMute(reminder.id);
+                    showCardNotice(
+                      nextMuted ? "ปิดการแจ้งเตือน Telegram แล้ว" : "เปิดการแจ้งเตือน Telegram แล้ว"
+                    );
                   }}
                   aria-pressed={muted}
                   aria-label={muted ? "เปิดเสียงแจ้งเตือนผ่าน Telegram" : "ปิดเสียงแจ้งเตือนผ่าน Telegram"}
@@ -497,151 +458,180 @@ export default function ReminderOnceHybridCard({
           </div>
 
           <div className={`steps-list${dragFromIdx !== null ? " is-dragging-active" : ""}`}>
-            {totalSteps === 0 ? (
-              <div className="hybrid-steps-empty">
-                ยังไม่มีขั้นตอน — กด + เพื่อเพิ่ม
-              </div>
-            ) : (
-              steps.map((stepLabel, idx) => {
-                const stepState = phase === "completed"
-                  ? "done"
-                  : phase === "in-progress"
-                    ? (idx < currentIndex ? "done" : idx === currentIndex ? "current" : "todo")
-                    : "todo";
-                const isDragging = dragFromIdx === idx;
-                const isOverTop = dragOver?.idx === idx && dragOver.position === "top";
-                const isOverBottom = dragOver?.idx === idx && dragOver.position === "bottom";
+            {steps.map((stepLabel, idx) => {
+              const stepState = phase === "completed"
+                ? "done"
+                : phase === "in-progress"
+                  ? (idx < currentIndex ? "done" : idx === currentIndex ? "current" : "todo")
+                  : "todo";
+              const isDragging = dragFromIdx === idx;
+              const isOverTop = dragOver?.idx === idx && dragOver.position === "top";
+              const isOverBottom = dragOver?.idx === idx && dragOver.position === "bottom";
 
-                return (
-                  <div
-                    key={`${idx}-${stepLabel}`}
-                    className={`step-item${stepState === "current" ? " is-current" : ""}${stepState === "done" ? " is-done" : ""}${isDragging ? " is-dragging" : ""}${isOverTop ? " is-drag-over-top" : ""}${isOverBottom ? " is-drag-over-bottom" : ""}`}
-                    draggable
-                    onDragStart={(event) => {
-                      setDragFromIdx(idx);
-                      event.dataTransfer.effectAllowed = "move";
-                      event.dataTransfer.setData("text/plain", String(idx));
-                    }}
-                    onDragOver={(event) => {
-                      if (dragFromIdx === null || dragFromIdx === idx) return;
-                      event.preventDefault();
-                      const rect = event.currentTarget.getBoundingClientRect();
-                      const position = event.clientY < rect.top + rect.height / 2 ? "top" : "bottom";
-                      setDragOver({ idx, position });
-                    }}
-                    onDragLeave={() => {
-                      setDragOver((prev) => (prev?.idx === idx ? null : prev));
-                    }}
-                    onDrop={(event) => {
-                      event.preventDefault();
-                      if (dragFromIdx === null || dragFromIdx === idx) {
-                        setDragFromIdx(null);
-                        setDragOver(null);
-                        return;
-                      }
-                      const rect = event.currentTarget.getBoundingClientRect();
-                      const insertBefore = event.clientY < rect.top + rect.height / 2;
-                      const toIndex = idx + (insertBefore ? 0 : 1);
-                      onReorderHybridSteps(reminder.id, dragFromIdx, toIndex);
+              return (
+                <div
+                  key={`${idx}-${stepLabel}`}
+                  className={`step-item${stepState === "current" ? " is-current" : ""}${stepState === "done" ? " is-done" : ""}${isDragging ? " is-dragging" : ""}${isOverTop ? " is-drag-over-top" : ""}${isOverBottom ? " is-drag-over-bottom" : ""}`}
+                  draggable
+                  onDragStart={(event) => {
+                    setDragFromIdx(idx);
+                    event.dataTransfer.effectAllowed = "move";
+                    event.dataTransfer.setData("text/plain", String(idx));
+                  }}
+                  onDragOver={(event) => {
+                    if (dragFromIdx === null || dragFromIdx === idx) return;
+                    event.preventDefault();
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    const position = event.clientY < rect.top + rect.height / 2 ? "top" : "bottom";
+                    setDragOver({ idx, position });
+                  }}
+                  onDragLeave={() => {
+                    setDragOver((prev) => (prev?.idx === idx ? null : prev));
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    if (dragFromIdx === null || dragFromIdx === idx) {
                       setDragFromIdx(null);
                       setDragOver(null);
-                    }}
-                    onDragEnd={() => {
-                      setDragFromIdx(null);
-                      setDragOver(null);
-                    }}
-                    onClick={() => {
-                      if (phase !== "in-progress") return;
-                      if (idx === currentIndex) onAdvanceHybridStep(reminder.id);
-                      else if (idx < currentIndex) onAdvanceHybridStep(reminder.id, idx);
-                    }}
-                  >
-                    <GripVertical size={11} className="step-grip" aria-hidden="true" />
-                    {stepState === "done" ? (
-                      <CheckCircle2 size={12} className="step-icon-done" aria-hidden="true" />
-                    ) : stepState === "current" ? (
-                      <Play size={10} className="step-icon-current" fill="currentColor" aria-hidden="true" />
-                    ) : (
-                      <Circle size={12} className="step-icon-todo" aria-hidden="true" />
-                    )}
-                    <span className="step-item-label" title={stepLabel}>
-                      {phase === "waiting" ? `${idx + 1}. ${stepLabel}` : stepLabel}
-                    </span>
-                    {stepState === "current" && (
-                      <span className="step-now-dot">ตอนนี้</span>
-                    )}
-                    <button
-                      type="button"
-                      className="step-insert-btn"
-                      title={totalSteps >= MAX_ROUTINE_STEPS
-                        ? `ครบจำกัดสูงสุด ${MAX_ROUTINE_STEPS} ขั้นตอนแล้ว`
-                        : "แทรกขั้นตอนต่อจากขั้นนี้"}
-                      aria-label={`แทรกขั้นตอนต่อจาก ${stepLabel}`}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        handleOpenInsert(idx + 1);
-                      }}
-                    >
-                      +
-                    </button>
-                  </div>
-                );
-              })
-            )}
-          </div>
-
-          {insertAtIdx !== null ? (
-            <form className="hybrid-inline-add-step" onSubmit={handleSubmitInsert}>
-              <input
-                ref={inputRef}
-                type="text"
-                className="hybrid-inline-add-input"
-                value={newStepLabel}
-                onChange={(event) => setNewStepLabel(event.target.value)}
-                placeholder={`เพิ่มที่ขั้นที่ ${Math.min(insertAtIdx, totalSteps) + 1}...`}
-                maxLength={200}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") {
-                    event.stopPropagation();
-                    handleCloseInsert();
-                  }
-                }}
-              />
-              <button type="submit" className="hybrid-inline-add-submit" title="เพิ่มขั้นตอน">
-                <Plus size={12} aria-hidden="true" />
-              </button>
-              <button type="button" className="hybrid-inline-add-cancel" onClick={handleCloseInsert} title="ยกเลิก">
-                <X size={12} aria-hidden="true" />
-              </button>
-            </form>
-          ) : (
-            <div className="right-footer">
-              <div className="step-dots" aria-hidden="true">
-                {Array.from({ length: visibleDotCount }, (_, offset) => {
-                  const stepIdx = dotWindowStart + offset;
-                  const cls = phase === "completed" || (phase === "in-progress" && stepIdx < currentIndex)
-                    ? "step-dot is-done"
-                    : (phase === "in-progress" && stepIdx === currentIndex ? "step-dot is-current" : "step-dot");
-                  return <span key={stepIdx} className={cls} />;
-                })}
-              </div>
-
-              {phase === "waiting" && (
-                <button
-                  type="button"
-                  className="cta-btn"
-                  disabled={totalSteps === 0}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onStartHybridRoutine(reminder.id);
+                      return;
+                    }
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    const insertBefore = event.clientY < rect.top + rect.height / 2;
+                    const toIndex = idx + (insertBefore ? 0 : 1);
+                    onReorderHybridSteps(reminder.id, dragFromIdx, toIndex);
+                    setDragFromIdx(null);
+                    setDragOver(null);
+                  }}
+                  onDragEnd={() => {
+                    setDragFromIdx(null);
+                    setDragOver(null);
+                  }}
+                  onClick={() => {
+                    if (phase !== "in-progress") return;
+                    if (idx === currentIndex) onAdvanceHybridStep(reminder.id);
+                    else if (idx < currentIndex) onAdvanceHybridStep(reminder.id, idx);
                   }}
                 >
-                  <Play size={11} fill="currentColor" aria-hidden="true" />
-                  <span>เริ่มทำ</span>
+                  <GripVertical size={11} className="step-grip" aria-hidden="true" />
+                  {stepState === "done" ? (
+                    <CheckCircle2 size={12} className="step-icon-done" aria-hidden="true" />
+                  ) : stepState === "current" ? (
+                    <Play size={10} className="step-icon-current" fill="currentColor" aria-hidden="true" />
+                  ) : (
+                    <Circle size={12} className="step-icon-todo" aria-hidden="true" />
+                  )}
+                  <span className="step-item-label" title={stepLabel}>
+                    {phase === "waiting" ? `${idx + 1}. ${stepLabel}` : stepLabel}
+                  </span>
+                  {stepState === "current" && (
+                    <span className="step-now-dot">ตอนนี้</span>
+                  )}
+                  {onRemoveHybridStep && (
+                    <button
+                      type="button"
+                      className="step-delete-btn"
+                      title={`ลบขั้นตอน "${stepLabel}"`}
+                      aria-label={`ลบขั้นตอน ${stepLabel}`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onRemoveHybridStep(reminder.id, idx);
+                      }}
+                    >
+                      <X size={10} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+            {insertAtIdx !== null && (
+              <form
+                className="hybrid-inline-add-step"
+                onSubmit={handleSubmitInsert}
+                onClick={(event) => event.stopPropagation()}
+              >
+                <input
+                  ref={inputRef}
+                  type="text"
+                  className="hybrid-inline-add-input"
+                  value={newStepLabel}
+                  onChange={(event) => setNewStepLabel(event.target.value)}
+                  placeholder={`เพิ่มขั้นตอนที่ ${Math.min(insertAtIdx, totalSteps) + 1}...`}
+                  maxLength={200}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      event.stopPropagation();
+                      handleCloseInsert();
+                    }
+                  }}
+                />
+                <button type="submit" className="hybrid-inline-add-submit" title="เพิ่มขั้นตอน" aria-label="เพิ่มขั้นตอน">
+                  <Plus size={12} aria-hidden="true" />
                 </button>
-              )}
+                <button type="button" className="hybrid-inline-add-cancel" onClick={handleCloseInsert} title="ยกเลิก" aria-label="ยกเลิก">
+                  <X size={12} aria-hidden="true" />
+                </button>
+              </form>
+            )}
+            <button
+              type="button"
+              className="steps-list-add-btn"
+              onClick={(event) => {
+                event.stopPropagation();
+                if (insertAtIdx !== null) {
+                  inputRef.current?.focus();
+                } else {
+                  handleOpenInsert(totalSteps);
+                }
+              }}
+              title={totalSteps >= MAX_ROUTINE_STEPS
+                ? `ครบจำกัดสูงสุด ${MAX_ROUTINE_STEPS} ขั้นตอนแล้ว`
+                : "เพิ่มขั้นตอนใหม่"}
+            >
+              <Plus size={11} aria-hidden="true" />
+              <span>เพิ่มขั้นตอน</span>
+            </button>
+          </div>
 
-              {phase === "in-progress" && (
+          <div className="right-footer">
+            <div className="step-dots" aria-hidden="true">
+              {Array.from({ length: visibleDotCount }, (_, offset) => {
+                const stepIdx = dotWindowStart + offset;
+                const cls = phase === "completed" || (phase === "in-progress" && stepIdx < currentIndex)
+                  ? "step-dot is-done"
+                  : (phase === "in-progress" && stepIdx === currentIndex ? "step-dot is-current" : "step-dot");
+                return <span key={stepIdx} className={cls} />;
+              })}
+            </div>
+
+            {phase === "waiting" && (
+              <button
+                type="button"
+                className="cta-btn"
+                disabled={totalSteps === 0}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onStartHybridRoutine(reminder.id);
+                }}
+              >
+                <Play size={11} fill="currentColor" aria-hidden="true" />
+                <span>เริ่มทำ</span>
+              </button>
+            )}
+
+            {phase === "in-progress" && (
+              <div className="right-cta-group">
+                <button
+                  type="button"
+                  className="cta-reset-btn"
+                  title={isDue ? "ทำใหม่ตั้งแต่ขั้นที่ 1" : "กลับเข้าสู่โหมดรอ"}
+                  aria-label={isDue ? "ทำใหม่ตั้งแต่ขั้นที่ 1" : "กลับเข้าสู่โหมดรอ"}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onResetHybridRoutine(reminder.id);
+                  }}
+                >
+                  <RotateCcw size={12} aria-hidden="true" />
+                </button>
                 <button
                   type="button"
                   className="cta-btn"
@@ -653,25 +643,32 @@ export default function ReminderOnceHybridCard({
                   <Check size={12} aria-hidden="true" />
                   <span>ทำขั้นนี้แล้ว</span>
                 </button>
-              )}
+              </div>
+            )}
 
-              {phase === "completed" && (
-                <button
-                  type="button"
-                  className="cta-btn"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onResetHybridRoutine(reminder.id);
-                  }}
-                >
-                  <RotateCcw size={11} aria-hidden="true" />
-                  <span>รีเซ็ต</span>
-                </button>
-              )}
-            </div>
-          )}
+            {phase === "completed" && (
+              <button
+                type="button"
+                className="cta-btn"
+                title={isDue ? "ทำใหม่ตั้งแต่ขั้นที่ 1" : "กลับเข้าสู่โหมดรอ"}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onResetHybridRoutine(reminder.id);
+                }}
+              >
+                <RotateCcw size={11} aria-hidden="true" />
+                <span>{isDue ? "ทำใหม่" : "รีเซ็ต"}</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
+
+      {cardNotice && (
+        <div className="hybrid-card-notice" role="status" aria-live="polite">
+          {cardNotice}
+        </div>
+      )}
 
       {isCompleted && (
         <div className="reminder-once-stamp" aria-hidden="true">

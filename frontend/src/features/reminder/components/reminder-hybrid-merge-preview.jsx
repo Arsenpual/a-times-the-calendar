@@ -6,6 +6,10 @@ const THAI_MONTHS_SHORT = [
   "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."
 ];
 
+const THAI_WEEKDAYS = [
+  "วันอาทิตย์", "วันจันทร์", "วันอังคาร", "วันพุธ", "วันพฤหัสบดี", "วันศุกร์", "วันเสาร์"
+];
+
 function formatHHMM(timestamp) {
   const date = new Date(timestamp);
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
@@ -29,6 +33,7 @@ export default function ReminderHybridMergePreview({
   const targetDate = Number.isFinite(targetMs) ? new Date(targetMs) : null;
   const monthLabel = targetDate ? THAI_MONTHS_SHORT[targetDate.getMonth()] : "--";
   const dayLabel = targetDate ? String(targetDate.getDate()) : "--";
+  const weekdayLabel = targetDate ? THAI_WEEKDAYS[targetDate.getDay()] : "";
   const timeShort = targetDate ? formatHHMM(targetMs) : "--:--";
 
   const rawSteps = Array.isArray(routineReminder?.steps) ? routineReminder.steps : [];
@@ -48,11 +53,7 @@ export default function ReminderHybridMergePreview({
       <div className="stub" aria-hidden="true">
         <span className="stub-month">{monthLabel}</span>
         <span className="stub-day">{dayLabel}</span>
-        <span className="stub-time">{timeShort}</span>
-        <span className="stub-state">
-          <Clock size={10} aria-hidden="true" />
-          <span>พรีวิว</span>
-        </span>
+        <span className="stub-weekday">{weekdayLabel}</span>
       </div>
 
       <div className="hybrid-body">
@@ -62,6 +63,10 @@ export default function ReminderHybridMergePreview({
               <Calendar size={11} aria-hidden="true" />
             </span>
             <span className="card-title">{onceReminder?.title || "Once-At"}</span>
+            <span className="stub-state">
+              <Clock size={10} aria-hidden="true" />
+              <span>พรีวิว</span>
+            </span>
           </div>
 
           <div className="hero-box">

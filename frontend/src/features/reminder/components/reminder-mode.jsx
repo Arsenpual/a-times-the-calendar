@@ -188,6 +188,7 @@ export default function ReminderDashboard({
     resetHybridRoutine,
     reorderHybridSteps,
     insertHybridStep,
+    removeHybridStep,
     toggleTelegramMute,
     snoozeHybridOnce,
     cancelHybridSnooze
@@ -352,6 +353,7 @@ export default function ReminderDashboard({
         onResetHybridRoutine={resetHybridRoutine}
         onReorderHybridSteps={reorderHybridSteps}
         onInsertHybridStep={insertHybridStep}
+        onRemoveHybridStep={removeHybridStep}
         onToggleTelegramMute={toggleTelegramMute}
         onSnoozeHybrid={snoozeHybridOnce}
         onCancelHybridSnooze={cancelHybridSnooze}

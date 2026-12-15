@@ -138,21 +138,39 @@ export function useReminderActions({ updateReminders, onWarning }) {
     let trimmedByLimit = false;
     updateReminders((previous) => {
       const routine = previous.find((item) => item.id === routineReminderId && item.type === REMINDER_TYPE.ROUTINE);
-      if (!routine) return previous;
+      const targetOnce = previous.find((item) => item.id === onceReminderId && item.type === REMINDER_TYPE.ONCE_AT);
+      if (!routine || !targetOnce) return previous;
+      const previousRoutineId = targetOnce.routineId && targetOnce.routineId !== routine.id
+        ? targetOnce.routineId
+        : null;
+      const previousHybridSteps = previousRoutineId && Array.isArray(targetOnce.steps)
+        ? [...targetOnce.steps]
+        : null;
       const rawSteps = Array.isArray(routine.steps)
         ? routine.steps.map((step) => String(step).trim()).filter(Boolean)
         : [];
       if (rawSteps.length > MAX_ROUTINE_STEPS) trimmedByLimit = true;
       const copiedSteps = rawSteps.slice(0, MAX_ROUTINE_STEPS);
       return previous.map((reminder) => {
-        if (reminder.id !== onceReminderId || reminder.type !== REMINDER_TYPE.ONCE_AT) return reminder;
-        return {
-          ...reminder,
-          routineId: routine.id,
-          steps: copiedSteps,
-          currentIndex: 0,
-          routineStarted: false
-        };
+        if (reminder.id === onceReminderId && reminder.type === REMINDER_TYPE.ONCE_AT) {
+          return {
+            ...reminder,
+            routineId: routine.id,
+            steps: copiedSteps,
+            currentIndex: 0,
+            routineStarted: false
+          };
+        }
+        if (previousRoutineId && reminder.id === previousRoutineId && reminder.type === REMINDER_TYPE.ROUTINE && previousHybridSteps) {
+          return {
+            ...reminder,
+            steps: previousHybridSteps,
+            currentIndex: previousHybridSteps.length > 0
+              ? Math.min(reminder.currentIndex || 0, previousHybridSteps.length - 1)
+              : 0
+          };
+        }
+        return reminder;
       });
     });
     if (trimmedByLimit) {
@@ -161,16 +179,33 @@ export function useReminderActions({ updateReminders, onWarning }) {
   }, [onWarning, updateReminders]);
 
   const detachRoutineFromOnce = useCallback((onceReminderId) => {
-    updateReminders((previous) => previous.map((reminder) => {
-      if (reminder.id !== onceReminderId || reminder.type !== REMINDER_TYPE.ONCE_AT) return reminder;
-      return {
-        ...reminder,
-        routineId: null,
-        steps: [],
-        currentIndex: 0,
-        routineStarted: false
-      };
-    }));
+    updateReminders((previous) => {
+      const targetOnce = previous.find((item) => item.id === onceReminderId && item.type === REMINDER_TYPE.ONCE_AT);
+      if (!targetOnce) return previous;
+      const detachedRoutineId = targetOnce.routineId || null;
+      const syncedSteps = Array.isArray(targetOnce.steps) ? [...targetOnce.steps] : null;
+      return previous.map((reminder) => {
+        if (reminder.id === onceReminderId && reminder.type === REMINDER_TYPE.ONCE_AT) {
+          return {
+            ...reminder,
+            routineId: null,
+            steps: [],
+            currentIndex: 0,
+            routineStarted: false
+          };
+        }
+        if (detachedRoutineId && reminder.id === detachedRoutineId && reminder.type === REMINDER_TYPE.ROUTINE && syncedSteps) {
+          return {
+            ...reminder,
+            steps: syncedSteps,
+            currentIndex: syncedSteps.length > 0
+              ? Math.min(reminder.currentIndex || 0, syncedSteps.length - 1)
+              : 0
+          };
+        }
+        return reminder;
+      });
+    });
   }, [updateReminders]);
 
   const startHybridRoutine = useCallback((reminderId) => {
@@ -229,61 +264,89 @@ export function useReminderActions({ updateReminders, onWarning }) {
     const now = Date.now();
     updateReminders((previous) => previous.map((reminder) => {
       if (reminder.id !== reminderId || reminder.type !== REMINDER_TYPE.ONCE_AT || !reminder.routineId) return reminder;
+      const isSnoozed =
+        reminder.snoozedUntil === reminder.nextDueAt &&
+        Number.isFinite(reminder.snoozedUntil) &&
+        reminder.snoozedUntil > now;
+      const targetMs = isSnoozed
+        ? reminder.snoozedUntil
+        : (Number.isFinite(reminder.atMs) ? reminder.atMs : null);
+      const hasReachedScheduledTime = Number.isFinite(targetMs) && targetMs <= now;
       const resetItem = {
         ...reminder,
         completedAt: null,
-        routineStarted: false,
+        routineStarted: hasReachedScheduledTime,
         currentIndex: 0,
         enabled: true,
-        snoozedUntil: null
+        snoozedUntil: isSnoozed ? reminder.snoozedUntil : null,
+        snoozeDurationMs: isSnoozed ? reminder.snoozeDurationMs : null
       };
       return {
         ...resetItem,
-        nextDueAt: computeNextDueAt(resetItem, now)
+        nextDueAt: isSnoozed ? reminder.snoozedUntil : computeNextDueAt(resetItem, now)
       };
     }));
   }, [updateReminders]);
 
   const reorderHybridSteps = useCallback((reminderId, fromIndex, toIndex) => {
-    updateReminders((previous) => previous.map((reminder) => {
-      if (reminder.id !== reminderId || reminder.type !== REMINDER_TYPE.ONCE_AT || !reminder.routineId) return reminder;
-      const steps = Array.isArray(reminder.steps) ? [...reminder.steps] : [];
-      if (fromIndex < 0 || fromIndex >= steps.length || toIndex < 0 || toIndex > steps.length) return reminder;
-      const currentIdx = Math.min(Math.max(0, reminder.currentIndex || 0), Math.max(0, steps.length - 1));
+    updateReminders((previous) => {
+      const target = previous.find(
+        (item) => item.id === reminderId && item.type === REMINDER_TYPE.ONCE_AT && Boolean(item.routineId)
+      );
+      if (!target) return previous;
+      const steps = Array.isArray(target.steps) ? [...target.steps] : [];
+      if (fromIndex < 0 || fromIndex >= steps.length || toIndex < 0 || toIndex > steps.length) return previous;
+      const currentIdx = Math.min(Math.max(0, target.currentIndex || 0), Math.max(0, steps.length - 1));
       const currentLabel = steps[currentIdx];
       const [moved] = steps.splice(fromIndex, 1);
       let insertAt = toIndex;
       if (fromIndex < insertAt) insertAt -= 1;
       insertAt = Math.max(0, Math.min(insertAt, steps.length));
-      if (insertAt === fromIndex) return reminder;
+      if (insertAt === fromIndex) return previous;
       steps.splice(insertAt, 0, moved);
-      let nextCurrentIndex = reminder.currentIndex || 0;
-      if (reminder.routineStarted && !reminder.completedAt && currentLabel !== undefined) {
+      let nextCurrentIndex = target.currentIndex || 0;
+      if (target.routineStarted && !target.completedAt && currentLabel !== undefined) {
         const relocated = steps.indexOf(currentLabel);
         if (relocated !== -1) nextCurrentIndex = relocated;
       }
-      return { ...reminder, steps, currentIndex: nextCurrentIndex };
-    }));
+      const linkedRoutineId = target.routineId;
+      return previous.map((reminder) => {
+        if (reminder.id === reminderId) {
+          return { ...reminder, steps, currentIndex: nextCurrentIndex };
+        }
+        if (reminder.id === linkedRoutineId && reminder.type === REMINDER_TYPE.ROUTINE) {
+          return {
+            ...reminder,
+            steps: [...steps],
+            currentIndex: steps.length > 0 ? Math.min(reminder.currentIndex || 0, steps.length - 1) : 0
+          };
+        }
+        return reminder;
+      });
+    });
   }, [updateReminders]);
 
   const insertHybridStep = useCallback((reminderId, insertIndex, rawLabel) => {
     const label = String(rawLabel || "").trim();
     if (!label) return;
     let limitReached = false;
-    updateReminders((previous) => previous.map((reminder) => {
-      if (reminder.id !== reminderId || reminder.type !== REMINDER_TYPE.ONCE_AT || !reminder.routineId) return reminder;
-      const steps = Array.isArray(reminder.steps) ? [...reminder.steps] : [];
+    updateReminders((previous) => {
+      const target = previous.find(
+        (item) => item.id === reminderId && item.type === REMINDER_TYPE.ONCE_AT && Boolean(item.routineId)
+      );
+      if (!target) return previous;
+      const steps = Array.isArray(target.steps) ? [...target.steps] : [];
       if (steps.length >= MAX_ROUTINE_STEPS) {
         limitReached = true;
-        return reminder;
+        return previous;
       }
       const insertAt = Math.max(0, Math.min(Number(insertIndex) || 0, steps.length));
       steps.splice(insertAt, 0, label);
-      let nextCompletedAt = reminder.completedAt ?? null;
-      let nextEnabled = reminder.enabled;
-      let nextRoutineStarted = Boolean(reminder.routineStarted);
-      let nextCurrentIndex = reminder.currentIndex || 0;
-      if (reminder.completedAt) {
+      let nextCompletedAt = target.completedAt ?? null;
+      let nextEnabled = target.enabled;
+      let nextRoutineStarted = Boolean(target.routineStarted);
+      let nextCurrentIndex = target.currentIndex || 0;
+      if (target.completedAt) {
         nextCompletedAt = null;
         nextEnabled = true;
         nextRoutineStarted = true;
@@ -291,19 +354,73 @@ export function useReminderActions({ updateReminders, onWarning }) {
       } else if (nextRoutineStarted && insertAt <= nextCurrentIndex) {
         nextCurrentIndex = insertAt;
       }
-      return {
-        ...reminder,
-        steps,
-        completedAt: nextCompletedAt,
-        enabled: nextEnabled,
-        routineStarted: nextRoutineStarted,
-        currentIndex: nextCurrentIndex
-      };
-    }));
+      const linkedRoutineId = target.routineId;
+      return previous.map((reminder) => {
+        if (reminder.id === reminderId) {
+          return {
+            ...reminder,
+            steps,
+            completedAt: nextCompletedAt,
+            enabled: nextEnabled,
+            routineStarted: nextRoutineStarted,
+            currentIndex: nextCurrentIndex
+          };
+        }
+        if (reminder.id === linkedRoutineId && reminder.type === REMINDER_TYPE.ROUTINE) {
+          return {
+            ...reminder,
+            steps: [...steps],
+            currentIndex: steps.length > 0 ? Math.min(reminder.currentIndex || 0, steps.length - 1) : 0
+          };
+        }
+        return reminder;
+      });
+    });
     if (limitReached) {
       onWarning?.(`Routine จำกัดสูงสุด ${MAX_ROUTINE_STEPS} ขั้นตอนแล้ว ไม่สามารถเพิ่มขั้นตอนได้อีก`);
     }
   }, [onWarning, updateReminders]);
+
+  const removeHybridStep = useCallback((reminderId, stepIndex) => {
+    updateReminders((previous) => {
+      const target = previous.find(
+        (item) => item.id === reminderId && item.type === REMINDER_TYPE.ONCE_AT && Boolean(item.routineId)
+      );
+      if (!target) return previous;
+      const steps = Array.isArray(target.steps) ? [...target.steps] : [];
+      if (!Number.isInteger(stepIndex) || stepIndex < 0 || stepIndex >= steps.length) return previous;
+      steps.splice(stepIndex, 1);
+      let nextCurrentIndex = target.currentIndex || 0;
+      let nextRoutineStarted = Boolean(target.routineStarted);
+      if (steps.length === 0) {
+        nextCurrentIndex = 0;
+        nextRoutineStarted = false;
+      } else if (stepIndex < nextCurrentIndex) {
+        nextCurrentIndex = Math.max(0, nextCurrentIndex - 1);
+      } else if (nextCurrentIndex >= steps.length) {
+        nextCurrentIndex = steps.length - 1;
+      }
+      const linkedRoutineId = target.routineId;
+      return previous.map((reminder) => {
+        if (reminder.id === reminderId) {
+          return {
+            ...reminder,
+            steps,
+            currentIndex: nextCurrentIndex,
+            routineStarted: nextRoutineStarted
+          };
+        }
+        if (reminder.id === linkedRoutineId && reminder.type === REMINDER_TYPE.ROUTINE) {
+          return {
+            ...reminder,
+            steps: [...steps],
+            currentIndex: steps.length > 0 ? Math.min(reminder.currentIndex || 0, steps.length - 1) : 0
+          };
+        }
+        return reminder;
+      });
+    });
+  }, [updateReminders]);
 
   const toggleTelegramMute = useCallback((reminderId) => {
     updateReminders((previous) => previous.map((reminder) => {
@@ -370,6 +487,7 @@ export function useReminderActions({ updateReminders, onWarning }) {
     resetHybridRoutine,
     reorderHybridSteps,
     insertHybridStep,
+    removeHybridStep,
     toggleTelegramMute,
     snoozeHybridOnce,
     cancelHybridSnooze

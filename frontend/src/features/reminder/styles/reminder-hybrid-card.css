@@ -130,33 +130,33 @@
   font-variant-numeric: tabular-nums;
 }
 
-.hybrid-card .stub-time {
-  margin-top: 2px;
-  font-family: var(--hc-font-mono);
-  font-size: 10.5px;
-  font-weight: 600;
-  padding: 1.5px 6px;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 78%);
-  color: var(--ro-text-primary);
+.hybrid-card .stub-weekday {
+  font-size: 11px;
+  color: var(--ro-text-secondary);
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .hybrid-card .stub-state {
-  margin-top: 2px;
+  margin-left: auto;
   font-size: 10px;
-  font-weight: 500;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--ro-fill-accent);
+  color: var(--ro-on-accent);
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   white-space: nowrap;
-  color: var(--ro-text-secondary);
+  flex-shrink: 0;
 }
 
 .hybrid-card .pulse-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--ro-fill-accent);
+  background: var(--ro-on-accent);
   animation: hybrid-pulse 1.5s infinite;
 }
 
@@ -236,6 +236,13 @@
   text-decoration: underline;
 }
 
+.hybrid-card .hero-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
 /* Matches .reminder-once-dhm-box (--ro-box-bg, rounded-7) */
 .hybrid-card .hero-box {
   padding: 10px;
@@ -246,6 +253,11 @@
   gap: 2px;
   min-width: 0;
   cursor: pointer;
+  transition: background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.hybrid-card .hero-box.is-compact {
+  padding: 7px 9px;
 }
 
 .hybrid-card .hero-kicker {
@@ -253,6 +265,9 @@
   font-weight: 500;
   color: var(--ro-text-secondary);
   line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .hybrid-card .hero-main {
@@ -579,16 +594,13 @@
   flex-shrink: 0;
 }
 
-.hybrid-card .step-insert-btn {
+.hybrid-card .step-delete-btn {
   width: 16px;
   height: 16px;
   border-radius: 4px;
   border: 0;
   background: var(--ro-box-bg);
   color: var(--ro-text-secondary);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -600,15 +612,41 @@
   transition: opacity 0.12s ease, color 0.12s ease, background 0.12s ease;
 }
 
-.hybrid-card .step-item:hover .step-insert-btn,
-.hybrid-card .step-insert-btn:focus-visible {
+.hybrid-card .step-item:hover .step-delete-btn,
+.hybrid-card .step-delete-btn:focus-visible {
   opacity: 1;
   pointer-events: auto;
 }
 
-.hybrid-card .step-insert-btn:hover {
-  color: var(--ro-on-accent);
-  background: var(--ro-fill-accent);
+.hybrid-card .step-delete-btn:hover {
+  color: #ffffff;
+  background: #dc2626;
+}
+
+.hybrid-card .steps-list-add-btn {
+  margin-top: 2px;
+  width: 100%;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px dashed var(--ro-switch-off);
+  background: transparent;
+  color: var(--ro-text-secondary);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.hybrid-card .steps-list-add-btn:hover {
+  background: var(--ro-box-bg);
+  border-color: var(--ro-stub-border);
+  color: var(--ro-text-primary);
 }
 
 .hybrid-card .right-footer {
@@ -617,6 +655,37 @@
   justify-content: space-between;
   gap: 6px;
   flex-shrink: 0;
+}
+
+.hybrid-card .right-cta-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.hybrid-card .cta-reset-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 8px;
+  border: 0;
+  background: var(--ro-box-bg);
+  color: var(--ro-text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, transform 0.1s ease;
+}
+
+.hybrid-card .cta-reset-btn:hover {
+  background: var(--ro-stub-bg);
+}
+
+.hybrid-card .cta-reset-btn:active {
+  transform: scale(0.95);
 }
 
 /* Matches .reminder-routine-dots pattern (done fill, current hollow ring, pending soft) */
@@ -684,19 +753,20 @@
   color: var(--ro-on-accent);
 }
 
-/* Inline Add Step Bar inside Right Footer */
+/* Inline Add Step Bar inside steps-list (replaces dashed button spot, pushing button below) */
 .hybrid-card .hybrid-inline-add-step {
   display: flex;
   align-items: center;
   gap: 4px;
+  margin-top: 2px;
   flex-shrink: 0;
 }
 
 .hybrid-card .hybrid-inline-add-input {
   flex: 1 1 auto;
   min-width: 0;
-  height: 26px;
-  padding: 0 8px;
+  height: 24px;
+  padding: 0 7px;
   border-radius: 6px;
   border: 1px solid var(--ro-stub-border);
   background: var(--ro-surface-2);
@@ -712,8 +782,8 @@
 
 .hybrid-card .hybrid-inline-add-submit,
 .hybrid-card .hybrid-inline-add-cancel {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 6px;
   border: 0;
   display: inline-flex;
@@ -732,6 +802,30 @@
 .hybrid-card .hybrid-inline-add-cancel {
   background: var(--ro-box-bg);
   color: var(--ro-text-secondary);
+}
+
+/* Transient centered notice inside Hybrid Card (e.g. Telegram mute feedback) */
+.hybrid-card .hybrid-card-notice {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgb(112 26 117 / 92%);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgb(112 26 117 / 28%);
+  animation: hybridNoticePop 160ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+
+@keyframes hybridNoticePop {
+  from { opacity: 0; transform: translate(-50%, -44%) scale(0.95); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
 
 /* Completed Rubber Stamp inside Hybrid Card */
@@ -1008,80 +1102,56 @@ html[data-theme="dark"] .routine-picker-step-count {
 }
 
 /* ============================================================
-   SNOOZE TIMER POPOVER (Once-At --ro-* palette)
+   INLINE SNOOZE TIMER BAR (below hero-box when due / snoozed)
    ============================================================ */
-.hybrid-snooze-popover {
-  position: fixed;
-  z-index: 1200;
-  width: 224px;
-  padding: 10px;
-  border-radius: 12px;
-  background: #fdf4ff;
-  border: 1px solid #e9d5ff;
-  box-shadow: 0 8px 24px rgb(112 26 117 / 16%);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-family: var(--font-sans, "Noto Sans Thai", sans-serif);
-}
-
-.hybrid-snooze-popover-head {
+.hybrid-card .hybrid-snooze-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-}
-
-.hybrid-snooze-popover-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #701a75;
-  font-variant-numeric: tabular-nums;
-}
-
-.hybrid-snooze-presets {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
   gap: 4px;
+  flex-shrink: 0;
 }
 
-.hybrid-snooze-preset-btn {
-  height: 28px;
-  padding: 0 4px;
+.hybrid-card .hybrid-snooze-preset-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 22px;
+  padding: 0 2px;
   border: 0;
-  border-radius: 7px;
-  background: #f3e8ff;
-  color: #701a75;
+  border-radius: 6px;
+  background: var(--ro-box-bg);
+  color: var(--ro-text-primary);
   font-family: inherit;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
   transition: background-color 0.14s ease, color 0.14s ease;
 }
 
-.hybrid-snooze-preset-btn:hover {
-  background: #a855f7;
-  color: #ffffff;
+.hybrid-card .hybrid-snooze-preset-btn:hover {
+  background: var(--ro-fill-accent);
+  color: var(--ro-on-accent);
 }
 
-.hybrid-snooze-cancel-btn {
-  height: 26px;
+.hybrid-card .hybrid-snooze-cancel-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
   border: 0;
-  border-radius: 7px;
-  background: #ffffff;
-  color: #86198f;
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 600;
+  border-radius: 6px;
+  background: var(--ro-stub-bg);
+  color: var(--ro-text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
-  transition: background-color 0.14s ease;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, color 0.14s ease;
 }
 
-.hybrid-snooze-cancel-btn:hover {
-  background: #e9d5ff;
+.hybrid-card .hybrid-snooze-cancel-btn:hover {
+  background: #dc2626;
+  color: #ffffff;
 }
 
 /* ============================================================

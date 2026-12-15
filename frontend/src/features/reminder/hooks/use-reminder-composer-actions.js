@@ -85,7 +85,22 @@ export function useReminderComposerActions({
     }
 
     if (editingId) {
-      updateReminders((prev) => prev.map((r) => (r.id === editingId ? { ...r, ...newReminder } : r)));
+      updateReminders((prev) => prev.map((r) => {
+        if (r.id === editingId) return { ...r, ...newReminder };
+        if (
+          newReminder.type === REMINDER_TYPE.ROUTINE &&
+          r.type === REMINDER_TYPE.ONCE_AT &&
+          r.routineId === editingId
+        ) {
+          const syncedSteps = Array.isArray(newReminder.steps) ? [...newReminder.steps] : [];
+          return {
+            ...r,
+            steps: syncedSteps,
+            currentIndex: syncedSteps.length > 0 ? Math.min(r.currentIndex || 0, syncedSteps.length - 1) : 0
+          };
+        }
+        return r;
+      }));
       setEditingId(null);
     } else {
       updateReminders((prev) => [...prev, newReminder]);

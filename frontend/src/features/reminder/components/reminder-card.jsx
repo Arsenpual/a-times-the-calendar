@@ -50,7 +50,7 @@ export default function ReminderCard({
   onToggleStopwatch, onResetStopwatch, onResetCountdown, onUpdateUtilityReminder, onToggleReminder, onToggleWeeklyDay,
   onToggleMenu, onCloseMenu, onMarkCompleted, onDelete,
   onOpenRoutinePicker, onDetachRoutine, onStartHybridRoutine, onAdvanceHybridStep,
-  onResetHybridRoutine, onReorderHybridSteps, onInsertHybridStep, onToggleTelegramMute, onSnoozeHybrid, onCancelHybridSnooze,
+  onResetHybridRoutine, onReorderHybridSteps, onInsertHybridStep, onRemoveHybridStep, onToggleTelegramMute, onSnoozeHybrid, onCancelHybridSnooze,
   activeMergeDrag = null, onStartMergeDrag, consumeJustDragged
 }) {
   const typeLabel = t(typeOptions.find((option) => option.type === reminder.type)?.labelKey || "reminder.type.interval");
@@ -115,6 +115,7 @@ export default function ReminderCard({
           onResetHybridRoutine={onResetHybridRoutine}
           onReorderHybridSteps={onReorderHybridSteps}
           onInsertHybridStep={onInsertHybridStep}
+          onRemoveHybridStep={onRemoveHybridStep}
           onToggleTelegramMute={onToggleTelegramMute}
           onSnoozeHybrid={onSnoozeHybrid}
           onCancelHybridSnooze={onCancelHybridSnooze}

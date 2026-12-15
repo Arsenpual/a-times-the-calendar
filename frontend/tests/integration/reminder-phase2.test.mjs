@@ -119,6 +119,14 @@ assert.ok(Number.isFinite(hybrid.completedAt));
 await act(async () => actions.resetHybridRoutine("past"));
 hybrid = reminders.find((item) => item.id === "past");
 assert.equal(hybrid.completedAt, null);
+// Because past.atMs (999999) <= now (1_000_250), reset restarts from step 1 (in-progress)
+assert.equal(hybrid.routineStarted, true);
+assert.equal(hybrid.currentIndex, 0);
+
+// When scheduled time is still in the future, reset returns to waiting mode
+reminders = reminders.map((item) => (item.id === "past" ? { ...item, atMs: 2_000_000 } : item));
+await act(async () => actions.resetHybridRoutine("past"));
+hybrid = reminders.find((item) => item.id === "past");
 assert.equal(hybrid.routineStarted, false);
 assert.equal(hybrid.currentIndex, 0);
 
@@ -133,10 +141,19 @@ await act(async () => actions.insertHybridStep("past", 15, "step-16"));
 assert.equal(reminders.find((item) => item.id === "past").steps.length, 15);
 assert.equal(warnings.length, warningsBeforeLimit + 1);
 
+await act(async () => actions.removeHybridStep("past", 0));
+assert.equal(reminders.find((item) => item.id === "past").steps.length, 14);
+assert.deepEqual(
+  reminders.find((item) => item.id === "routine").steps,
+  reminders.find((item) => item.id === "past").steps
+);
+
+const stepsBeforeDetach = [...reminders.find((item) => item.id === "past").steps];
 await act(async () => actions.detachRoutineFromOnce("past"));
 hybrid = reminders.find((item) => item.id === "past");
 assert.equal(hybrid.routineId, null);
 assert.deepEqual(hybrid.steps, []);
+assert.deepEqual(reminders.find((item) => item.id === "routine").steps, stepsBeforeDetach);
 
 await act(async () => view.unmount());
 Date.now = originalNow;
