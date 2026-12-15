@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { combineDateAndTime } from "../../../shared/lib/date-utils.js";
-import { describeRepeat, RRULE_WEEKDAYS } from "../lib/rrule-utils.js";
+import { countRepeatOccurrences, describeRepeat, MIN_REPEAT_OCCURRENCES, RRULE_WEEKDAYS } from "../lib/rrule-utils.js";
 
 const WEEKDAY_SHORT = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
 
@@ -283,7 +283,9 @@ export function ActivityRepeatFields({
       <span className="field-label">ทำซ้ำ</span>
       {isSeries && isEditing && (
         <p className="allday-hint" style={{ marginBottom: "6px" }}>
-          ℹ การบันทึกการแก้ไขทั้งชุดจะคืนค่าทุกครั้งกลับมารวมเป็นชุดเดียวกัน และล้างการแก้ไข/การลบรายครั้งก่อนหน้าทั้งหมด
+          {repeat.mode === "custom" && countRepeatOccurrences(repeat, combineDateAndTime(date, startTime || "00:00")) >= MIN_REPEAT_OCCURRENCES
+            ? "ℹ การบันทึกการแก้ไขทั้งชุดจะคืนค่าทุกครั้งกลับมารวมเป็นชุดเดียวกัน และล้างการแก้ไข/การลบรายครั้งก่อนหน้าทั้งหมด"
+            : "ℹ กำลังยกเลิกการทำซ้ำ — การบันทึกจะปลดกิจกรรมนี้ออกจากชุดทำซ้ำเป็นกิจกรรมเดี่ยว (ไม่ใช้กฎรีเซ็ตทั้งชุด)"}
         </p>
       )}
       {wasUnlimitedRepeat && (
@@ -367,7 +369,7 @@ export function ActivityRepeatFields({
                 onChange={(event) => setRepeat((previous) => ({ ...previous, until: event.target.value > repeatMaximumUntil ? repeatMaximumUntil : event.target.value }))}
               />
             </div>
-            <p className="repeat-limit-note">จำกัดกิจกรรมทำซ้ำสูงสุด {maxRepeatCount} ครั้งต่อชุด{repeat.end === "until" ? ` · เลือกได้ไม่เกิน ${repeatMaximumUntil}` : ""}</p>
+            <p className="repeat-limit-note">จำกัดกิจกรรมทำซ้ำ {MIN_REPEAT_OCCURRENCES}–{maxRepeatCount} ครั้งต่อชุด (ลดเหลือ 1 ครั้งจะยกเลิกการทำซ้ำอัตโนมัติ){repeat.end === "until" ? ` · เลือกได้ไม่เกิน ${repeatMaximumUntil}` : ""}</p>
           </div>
 
           <p className="repeat-preview">{describeRepeat(repeat, combineDateAndTime(date, startTime || "00:00"))}</p>

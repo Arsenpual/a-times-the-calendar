@@ -7,6 +7,7 @@
 import { getYearWeekRange } from "../../../shared/lib/date-utils.js";
 
 const RRULE_WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+export const MIN_REPEAT_OCCURRENCES = 2;
 export const MAX_REPEAT_OCCURRENCES = 28;
 export const MAX_DAILY_ON_OFF_DAYS = 14;
 
@@ -306,18 +307,31 @@ export function defaultRepeatState(startDate) {
 }
 
 /**
+ * Counts how many concrete occurrences a RepeatState produces from `startDate`.
+ * A recurring activity must have at least MIN_REPEAT_OCCURRENCES (2) occurrences.
+ */
+export function countRepeatOccurrences(state, startDate = new Date()) {
+  if (!state || state.mode !== "custom") return 1;
+  const start = startDate instanceof Date && !Number.isNaN(startDate.getTime()) ? startDate : new Date();
+  const end = new Date(start.getTime() + 60 * 60000);
+  return expandRepeatOccurrences(state, start, end, MAX_REPEAT_OCCURRENCES).length;
+}
+
+/**
  * Builds a single RRULE or standalone RDATE string from a RepeatState,
- * strictly capped at MAX_REPEAT_OCCURRENCES (28).
+ * strictly bounded to MIN_REPEAT_OCCURRENCES (2) .. MAX_REPEAT_OCCURRENCES (28).
+ * Returns null if the repeat rule resolves to fewer than 2 occurrences.
  */
 export function buildRRule(state, startDate = new Date(), options = {}) {
   if (!state || state.mode !== "custom") return null;
+  if (countRepeatOccurrences(state, startDate) < MIN_REPEAT_OCCURRENCES) return null;
   const { isAllDay = false } = options;
   const alignedStart = alignStartToRepeatRule(state, startDate);
 
   if (usesDailyRdate(state)) {
     const offsets = computeDailyOnOffOffsets(state, alignedStart, MAX_REPEAT_OCCURRENCES);
-    if (offsets.length <= 1) {
-      return "RRULE:FREQ=DAILY;COUNT=1";
+    if (offsets.length < MIN_REPEAT_OCCURRENCES) {
+      return null;
     }
     const extraDates = offsets.slice(1).map((dayOffset) => {
       const occ = new Date(alignedStart);
@@ -354,6 +368,7 @@ export function buildRRule(state, startDate = new Date(), options = {}) {
     else parts.push(`COUNT=${MAX_REPEAT_OCCURRENCES}`);
   } else {
     const safeCount = Math.min(MAX_REPEAT_OCCURRENCES, Math.max(1, Number(state.count) || MAX_REPEAT_OCCURRENCES));
+    if (safeCount < MIN_REPEAT_OCCURRENCES) return null;
     parts.push(`COUNT=${safeCount}`);
   }
   return `RRULE:${parts.join(";")}`;
@@ -620,6 +635,9 @@ function formatThaiDate(dateStr) {
  */
 export function describeRepeat(state, startDate) {
   if (!state || state.mode !== "custom") return "";
+  if (countRepeatOccurrences(state, startDate) < MIN_REPEAT_OCCURRENCES) {
+    return "ℹ เหลือเพียง 1 ครั้ง — จะยกเลิกการทำซ้ำและบันทึกเป็นกิจกรรมเดี่ยวอัตโนมัติ (ต้องทำซ้ำอย่างน้อย 2 ครั้ง)";
+  }
 
   const effectiveStart = alignStartToRepeatRule(state, startDate);
   const startLabel = formatThaiDate(toIsoDate(effectiveStart));

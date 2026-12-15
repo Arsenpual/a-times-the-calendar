@@ -688,19 +688,21 @@ html[data-theme="dark"] .week-spine-view-add-btn {
   gap: 5px;
   height: 34px;
   padding: 0 12px;
-  border: 1px solid var(--today, #2d4fe8);
+  border: 1px solid #1c1b18;
   border-radius: 8px;
-  background: var(--today, #2d4fe8);
-  color: #fff;
+  background: #1c1b18;
+  color: #ffffff;
   font: inherit;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: filter 140ms ease, background-color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 .reminder-unified-header .add-reminder-btn:hover {
-  filter: brightness(0.93);
+  background: #2e2c27;
+  border-color: #2e2c27;
+  color: #ffffff;
 }
 .reminder-unified-header .add-reminder-btn.is-open {
   background: var(--bg-muted, #f4f7fb);
@@ -787,70 +789,6 @@ html[data-theme="dark"] .week-spine-view-header.reminder-unified-header {
   border-color: #c9b99c;
   color: #181715;
 }
-.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .activity-view-mode-switch.activity-app-mode-switch {
-  background: #efe7d8;
-  border-color: #d9cbb3;
-  box-shadow: inset 0 1px 2px rgb(24 23 21 / 6%);
-}
-.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .activity-app-mode-switch-btn {
-  color: #5c574f;
-}
-.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .activity-app-mode-switch-btn:hover {
-  background: #e4d8c2;
-  color: #181715;
-}
-.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .activity-app-mode-switch-btn.is-active {
-  background: #181715;
-  border-color: #181715;
-  color: #ffffff;
-}
-.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .activity-view-mode-trigger {
-  background: #faf6ee;
-  border-color: #dfd3be;
-  color: #181715;
-}
-.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .activity-view-mode-trigger:hover {
-  background: #ebe1ce;
-  border-color: #c9b99c;
-}
-.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .activity-view-mode-trigger-icon {
-  color: #181715;
-}
-.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .activity-view-mode-trigger-chevron {
-  color: #5c574f;
-}
-.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .activity-view-mode-menu {
-  background: #ffffff;
-  border-color: #dfd3be;
-  box-shadow: 0 12px 28px rgb(24 23 21 / 12%);
-}
-.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .activity-view-mode-option {
-  color: #181715;
-}
-.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .activity-view-mode-option:hover,
-.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .activity-view-mode-option:focus-visible {
-  background: #faf6ee;
-}
-.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .activity-view-mode-option.is-active {
-  background: #ebe1ce;
-  color: #181715;
-}
-.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .header-right-utilities .tag-search-wrap {
-  background: #faf6ee;
-  border-color: #dfd3be;
-  color: #181715;
-}
-.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .header-right-utilities .tag-search-trigger {
-  color: #5c574f;
-}
-.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .header-right-utilities .tag-search-trigger:hover {
-  background: #ebe1ce;
-  color: #181715;
-}
-.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .header-right-utilities .tag-search-wrap.is-expanded {
-  background: #ffffff;
-  border-color: #181715;
-}
 html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) {
   background: #1c1b18;
   border-bottom-color: #36322b;
@@ -887,16 +825,6 @@ html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="
   border-color: #544d41;
   color: #f5efe2;
 }
-html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-add-btn {
-  background: #181715;
-  border-color: #181715;
-  color: #ffffff;
-}
-html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-add-btn:hover {
-  background: #2e2c28;
-  border-color: #2e2c28;
-  filter: none;
-}
 html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-step-group button {
   background: #25221c;
   border-color: #3c372f;
@@ -920,8 +848,6 @@ html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header
   border-bottom-color: #2e312c;
   color: #f2f1ed;
 }
-html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .brand-wordmark .brand-wordmark-light { display: none; }
-html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .brand-wordmark .brand-wordmark-dark { display: block; }
 html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .header-reminder-theme-toggle {
   background: #2a2d28;
   border-color: #3c403a;
@@ -1652,14 +1578,6 @@ html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header
 }
 
 /* Header & shared controls inside 7-day view */
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .brand-wordmark .brand-wordmark-light {
-  display: none;
-}
-
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .brand-wordmark .brand-wordmark-dark {
-  display: block;
-}
-
 .activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-view-header {
   background: var(--dv-surface);
   border-bottom-color: var(--dv-border);
@@ -1689,16 +1607,6 @@ html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header
   color: var(--text-primary);
 }
 
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .activity-day-view-archive-toggle {
-  --dv-surface: #1b1a17;
-  --dv-surface-subtle: #24221e;
-  --dv-hover: #2b2924;
-  --dv-border: #2c2a25;
-  --dv-border-strong: #3d3a33;
-  --text-primary: #f2efe9;
-  --text-secondary: #a8a398;
-}
-
 .activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-view-step-group button {
   background: var(--dv-surface);
   border-color: var(--dv-border);
@@ -1708,22 +1616,6 @@ html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header
 .activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-view-step-group button:hover {
   background: var(--dv-hover);
   border-color: var(--dv-border-strong);
-}
-
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .activity-view-mode-menu {
-  background: var(--dv-surface-elevated);
-  border-color: var(--dv-border-strong);
-  box-shadow: 0 14px 32px rgb(0 0 0 / 50%);
-}
-
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .account-menu {
-  background: var(--dv-surface-elevated);
-  border-color: var(--dv-border-strong);
-  box-shadow: 0 16px 36px rgb(0 0 0 / 52%);
-}
-
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .account-menu-actions .is-danger {
-  color: #f87171;
 }
 
 /* Keep the shared Archive Panel (คลัง) in light mode with a clean divider */

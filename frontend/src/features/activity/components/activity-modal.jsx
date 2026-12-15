@@ -11,9 +11,11 @@ import {
   parseRRule,
   isRuleEditable,
   describeRepeat,
+  countRepeatOccurrences,
   resolveDailyOnOff,
   RRULE_WEEKDAYS,
   MAX_REPEAT_OCCURRENCES,
+  MIN_REPEAT_OCCURRENCES,
   MAX_DAILY_ON_OFF_DAYS,
   maxRepeatUntil
 } from "../lib/rrule-utils.js";
@@ -25,7 +27,7 @@ import {
   normalizeActivityRepeatState
 } from "../lib/activity-modal-logic.js";
 import {
-  detectScheduleConstraintViolation,
+  detectScheduleConstraintDetail,
   formatScheduleConstraintError,
   isReminderModeSuggestedError
 } from "../../../shared/lib/timeline-layout.js";
@@ -585,7 +587,8 @@ export default function ActivityModal({
       repeat
     });
 
-    const shouldResetSeries = Boolean(isSeries && isEditing && recurrenceEditable);
+    const willRemainRecurring = repeat.mode === "custom" && countRepeatOccurrences(repeat, durationStart) >= MIN_REPEAT_OCCURRENCES;
+    const shouldResetSeries = Boolean(isSeries && isEditing && recurrenceEditable && willRemainRecurring);
 
     const builtBody = buildActivityCalendarBody({
       title: effectiveTitle,
@@ -611,7 +614,7 @@ export default function ActivityModal({
       end: { dateTime: durationEnd.toISOString() },
       ...(builtBody.recurrence ? { recurrence: builtBody.recurrence } : {})
     };
-    const scheduleViolation = detectScheduleConstraintViolation(
+    const scheduleViolation = detectScheduleConstraintDetail(
       overlapEntriesFromActivities(activeActivities),
       activitySaveCandidateEntries({
         activities: activeActivities,
@@ -1010,7 +1013,9 @@ export default function ActivityModal({
           <div className="aah-repeat-stack">
             {isSeries && isEditing && (
               <p className="aah-subtle-note">
-                ℹ กำลังแก้ไขทั้งชุด — การบันทึกจะปรับทุกครั้งในชุดให้เป็นกฎเดียวกัน และล้างการแก้ไข/การลบรายครั้งก่อนหน้า
+                {repeat.mode === "custom" && countRepeatOccurrences(repeat, combineDateAndTime(date, startTime || "00:00")) >= MIN_REPEAT_OCCURRENCES
+                  ? "ℹ กำลังแก้ไขทั้งชุด — การบันทึกจะปรับทุกครั้งในชุดให้เป็นกฎเดียวกัน และล้างการแก้ไข/การลบรายครั้งก่อนหน้า"
+                  : "ℹ กำลังยกเลิกการทำซ้ำ — การบันทึกจะปลดกิจกรรมนี้ออกจากชุดทำซ้ำเป็นกิจกรรมเดี่ยว (ไม่ใช้กฎรีเซ็ตทั้งชุด)"}
               </p>
             )}
             {wasUnlimitedRepeat && (
@@ -1153,7 +1158,7 @@ export default function ActivityModal({
                   </div>
                   <p className="aah-repeat-summary">
                     {describeRepeat(repeat, combineDateAndTime(date, startTime || "00:00"))}
-                    {" · "}สูงสุด {MAX_REPEAT_COUNT} ครั้ง
+                    {" · "}ขั้นต่ำ {MIN_REPEAT_OCCURRENCES} ครั้ง · สูงสุด {MAX_REPEAT_COUNT} ครั้ง
                   </p>
                 </>
               );

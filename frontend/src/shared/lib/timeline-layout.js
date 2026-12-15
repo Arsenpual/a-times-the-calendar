@@ -45,8 +45,25 @@ export function exceedsOverlapLimit(entries, limit = MAX_OVERLAP_STACKS) {
   return false;
 }
 
-/** Reject only overcrowding that the proposed change actually introduces. */
-export function introducesOverlapLimitViolation(existingEntries, proposedEntries, limit = MAX_OVERLAP_STACKS) {
+function collectEntryTitles(entries, predicate, limit = 3) {
+  const titles = [];
+  for (const entry of entries) {
+    if (entry?.isAllDay) continue;
+    if (!predicate(entry)) continue;
+    const label = String(entry?.title || entry?.summary || "").trim();
+    if (label && !titles.includes(label)) {
+      titles.push(label);
+      if (titles.length >= limit) break;
+    }
+  }
+  return titles;
+}
+
+/**
+ * Returns the first overlap-limit violation detail introduced by `proposedEntries`,
+ * including exact timestamp (`at`), stack count (`count`), and conflicting titles.
+ */
+export function findOverlapLimitViolationDetail(existingEntries, proposedEntries, limit = MAX_OVERLAP_STACKS) {
   const edges = new Map();
   for (const [entries, key] of [[existingEntries, "before"], [proposedEntries, "after"]]) {
     for (const entry of entries) {
@@ -66,9 +83,21 @@ export function introducesOverlapLimitViolation(existingEntries, proposedEntries
     const edge = edges.get(time);
     before += edge.before;
     after += edge.after;
-    if (after > limit && after > before) return true;
+    if (after > limit && after > before) {
+      const conflictingTitles = collectEntryTitles(existingEntries, (entry) => {
+        const start = entry?.start instanceof Date ? entry.start.getTime() : NaN;
+        const end = entry?.end instanceof Date ? entry.end.getTime() : NaN;
+        return Number.isFinite(start) && Number.isFinite(end) && start <= time && end > time;
+      });
+      return { rule: "overlap-limit", at: new Date(time), count: after, conflictingTitles };
+    }
   }
-  return false;
+  return null;
+}
+
+/** Reject only overcrowding that the proposed change actually introduces. */
+export function introducesOverlapLimitViolation(existingEntries, proposedEntries, limit = MAX_OVERLAP_STACKS) {
+  return Boolean(findOverlapLimitViolationDetail(existingEntries, proposedEntries, limit));
 }
 
 /**
@@ -97,7 +126,7 @@ export function hasSameStartTimeCollision(entries) {
  * collisions elsewhere on the calendar (or untouched while editing metadata)
  * do not block unrelated operations.
  */
-export function introducesSameStartTimeViolation(existingEntries, proposedEntries) {
+export function findSameStartTimeViolationDetail(existingEntries, proposedEntries) {
   const counts = new Map();
   for (const [entries, key] of [[existingEntries, "before"], [proposedEntries, "after"]]) {
     for (const entry of entries) {
@@ -110,10 +139,31 @@ export function introducesSameStartTimeViolation(existingEntries, proposedEntrie
       counts.get(bucket)[key] += 1;
     }
   }
-  for (const { before, after } of counts.values()) {
-    if (after > 1 && after > before) return true;
+  for (const [bucket, { before, after }] of counts.entries()) {
+    if (after > 1 && after > before) {
+      const conflictingTitles = collectEntryTitles(existingEntries, (entry) => (
+        startMinuteBucket(entry?.start) === bucket
+      ));
+      return { rule: "same-start-time", at: new Date(bucket * 60000), count: after, conflictingTitles };
+    }
   }
-  return false;
+  return null;
+}
+
+export function introducesSameStartTimeViolation(existingEntries, proposedEntries) {
+  return Boolean(findSameStartTimeViolationDetail(existingEntries, proposedEntries));
+}
+
+/**
+ * Evaluates both Activity Mode scheduling limits and returns detailed context
+ * (`{ rule, at, count, conflictingTitles }`) or `null` when valid.
+ */
+export function detectScheduleConstraintDetail(existingEntries, proposedEntries, limit = MAX_OVERLAP_STACKS) {
+  return (
+    findOverlapLimitViolationDetail(existingEntries, proposedEntries, limit) ||
+    findSameStartTimeViolationDetail(existingEntries, proposedEntries) ||
+    null
+  );
 }
 
 /**
@@ -123,17 +173,41 @@ export function introducesSameStartTimeViolation(existingEntries, proposedEntrie
  * Returns the violated rule key, or `null` when valid.
  */
 export function detectScheduleConstraintViolation(existingEntries, proposedEntries, limit = MAX_OVERLAP_STACKS) {
-  if (introducesOverlapLimitViolation(existingEntries, proposedEntries, limit)) return "overlap-limit";
-  if (introducesSameStartTimeViolation(existingEntries, proposedEntries)) return "same-start-time";
-  return null;
+  return detectScheduleConstraintDetail(existingEntries, proposedEntries, limit)?.rule || null;
 }
 
-export function formatScheduleConstraintError(violation, actionLabel = "บันทึกไม่ได้") {
+export function formatScheduleConstraintError(violationOrDetail, actionLabel = "บันทึกไม่ได้", detailArg = null) {
+  const detail = violationOrDetail && typeof violationOrDetail === "object"
+    ? violationOrDetail
+    : detailArg;
+  const violation = typeof violationOrDetail === "string" ? violationOrDetail : detail?.rule;
+  if (!violation) return "";
+
+  let whenText = "";
+  if (detail?.at instanceof Date && Number.isFinite(detail.at.getTime())) {
+    const dateLabel = detail.at.toLocaleDateString("th-TH-u-ca-gregory", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric"
+    });
+    const timeLabel = detail.at.toLocaleTimeString("th-TH", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false
+    });
+    whenText = ` ใน${dateLabel} เวลา ${timeLabel}`;
+  }
+  const conflictText = detail?.conflictingTitles?.length
+    ? ` (ชนกับ: ${detail.conflictingTitles.join(", ")})`
+    : "";
+
   if (violation === "overlap-limit") {
-    return `${actionLabel}: ช่วงเวลานี้มีกิจกรรมซ้อนกันเกิน ${MAX_OVERLAP_STACKS} รายการ (ซ้อนกันได้สูงสุด ${MAX_OVERLAP_STACKS} กิจกรรม) — ${REMINDER_MODE_RECOMMENDATION}`;
+    const stackText = detail?.count ? ` (ซ้อนกัน ${detail.count} รายการ)` : "";
+    return `${actionLabel}: ผิดกฎซ้อนกันเกิน ${MAX_OVERLAP_STACKS} ชั้น${stackText}${whenText}${conflictText} (ซ้อนกันได้สูงสุด ${MAX_OVERLAP_STACKS} กิจกรรม) — ${REMINDER_MODE_RECOMMENDATION}`;
   }
   if (violation === "same-start-time") {
-    return `${actionLabel}: ห้ามมีกิจกรรมที่มีเวลาเริ่มพร้อมกัน กรุณาปรับเวลาเริ่มให้ต่างกัน — ${REMINDER_MODE_RECOMMENDATION}`;
+    return `${actionLabel}: ผิดกฎเวลาเริ่มพร้อมกัน${whenText}${conflictText} กรุณาปรับเวลาเริ่มให้ต่างกัน — ${REMINDER_MODE_RECOMMENDATION}`;
   }
   return "";
 }

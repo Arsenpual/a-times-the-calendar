@@ -13,6 +13,7 @@ function isAllDayShape(item) {
 export function overlapEntriesFromActivities(items) {
   return items.map((activity) => ({
     id: activity.id,
+    title: activity.summary || activity.title || "",
     start: activityDate(activity.start),
     end: activityDate(activity.end),
     isAllDay: isAllDayShape(activity)

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  detectScheduleConstraintDetail,
   detectScheduleConstraintViolation,
   formatScheduleConstraintError,
   introducesOverlapLimitViolation,
@@ -167,5 +168,31 @@ assert.equal(
   null,
   "Editing a series must exclude its own occurrences from conflict checks"
 );
+
+// Detailed violation reporting includes rule, date, time, and conflicting activity titles
+const existingNamed = [
+  { id: "a", title: "ประชุมทีม", start: new Date("2026-12-19T09:00:00"), end: new Date("2026-12-19T11:00:00") },
+  { id: "b", title: "รีวิวงาน", start: new Date("2026-12-19T09:15:00"), end: new Date("2026-12-19T11:00:00") },
+  { id: "c", title: "โฟกัสโค้ด", start: new Date("2026-12-19T09:30:00"), end: new Date("2026-12-19T11:00:00") }
+];
+const overlapDetail = detectScheduleConstraintDetail(existingNamed, [
+  ...existingNamed,
+  { id: "d", title: "งานใหม่", start: new Date("2026-12-19T09:45:00"), end: new Date("2026-12-19T10:30:00") }
+]);
+assert.equal(overlapDetail.rule, "overlap-limit");
+assert.equal(overlapDetail.count, 4);
+const overlapMsg = formatScheduleConstraintError(overlapDetail, "บันทึกไม่ได้");
+assert.ok(overlapMsg.includes("ซ้อนกันเกิน 3 ชั้น"), "Message should name the overlap rule");
+assert.ok(overlapMsg.includes("19") && overlapMsg.includes("09:45"), "Message should include date and time");
+assert.ok(overlapMsg.includes("ประชุมทีม"), "Message should include conflicting activity title");
+
+const sameStartDetail = detectScheduleConstraintDetail(existingNamed, [
+  ...existingNamed,
+  { id: "e", title: "ชนเวลาเริ่ม", start: new Date("2026-12-19T09:00:00"), end: new Date("2026-12-19T09:10:00") }
+]);
+const sameStartMsg = formatScheduleConstraintError(sameStartDetail, "บันทึกไม่ได้");
+assert.ok(sameStartMsg.includes("เวลาเริ่มพร้อมกัน"), "Message should name same-start-time rule");
+assert.ok(sameStartMsg.includes("19") && sameStartMsg.includes("09:00"), "Message should include date and time");
+assert.ok(sameStartMsg.includes("ประชุมทีม"), "Message should include conflicting activity title");
 
 console.log("PASS: Activity mutation overlap, same-start-time, copy naming, duplicate and timed/all-day move payloads");

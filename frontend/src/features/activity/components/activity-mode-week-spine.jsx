@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { createCalendarDate, formatTime, getMonthCycle, getWeekRange, getYearWeekRange, getYearCycle, isSameDay, shiftYearWeek, weekdayShortLabels, weekOfYear } from "../../../shared/lib/date-utils.js";
+import { clampToMinCalendarDate, createCalendarDate, formatTime, getMonthCycle, getWeekRange, getYearWeekRange, getYearCycle, isBeforeMinCalendarDate, isSameDay, shiftYearWeek, weekdayShortLabels, weekOfYear } from "../../../shared/lib/date-utils.js";
 import { buildWeekSpineData } from "../lib/week-spine-data.js";
 import { useLanguage } from "../../../shared/i18n/i18n.jsx";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
@@ -160,10 +160,8 @@ function WeekSpineContent({
   const weekStart = weekRangeOverride?.start instanceof Date ? weekRangeOverride.start : defaultWeekStart;
   const weekEnd = weekRangeOverride?.end instanceof Date ? weekRangeOverride.end : defaultWeekEnd;
   const activeWeekTabKey = toWeekTabKey(weekStart);
-  const visibleYearStart = useMemo(() => createCalendarDate(anchorDate.getFullYear(), 0, 1), [anchorDate.getFullYear()]);
-  const visibleYearEnd = useMemo(() => createCalendarDate(anchorDate.getFullYear(), 11, 31, 23, 59, 59, 999), [anchorDate.getFullYear()]);
-  const visibleWeekStart = weekStart < visibleYearStart ? visibleYearStart : weekStart;
-  const visibleWeekEnd = weekEnd > visibleYearEnd ? visibleYearEnd : weekEnd;
+  const visibleWeekStart = weekStart;
+  const visibleWeekEnd = weekEnd;
   const cycle = getYearCycle(cycleStartDate || anchorDate);
   const monthCycle = useMemo(() => getMonthCycle(monthAnchorDate || anchorDate), [monthAnchorDate, anchorDate]);
   const {
@@ -1481,7 +1479,7 @@ function WeekSpineContent({
         </button>
         <div className="week-spine-days">
           {weekDays.map((day, index) => {
-            const isOutsideVisibleYear = day < weekStart || day > weekEnd;
+            const isOutsideVisibleYear = isBeforeMinCalendarDate(day);
             const daySegments = timelineSegments.filter((segment) => isSameDay(segment.day, day));
             const dayEnd = new Date(day);
             dayEnd.setDate(dayEnd.getDate() + 1);

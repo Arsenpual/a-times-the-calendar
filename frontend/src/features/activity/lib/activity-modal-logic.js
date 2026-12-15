@@ -2,7 +2,9 @@ import { combineDateAndTime, toDateInputValue } from "../../../shared/lib/date-u
 import {
   alignStartToRepeatRule,
   buildRRule,
-  mergeRecurrenceWithPreservedLines
+  countRepeatOccurrences,
+  mergeRecurrenceWithPreservedLines,
+  MIN_REPEAT_OCCURRENCES
 } from "./rrule-utils.js";
 
 export function normalizeActivityRepeatState(state, maxRepeatCount) {
@@ -40,7 +42,7 @@ export function computeActivityStartEnd({ date, startTime, endDate, endTime, rep
   if (rawEnd <= rawStart && endDate === date) {
     rawEnd = new Date(rawEnd.getTime() + 24 * 60 * 60000);
   }
-  if (!repeat || repeat.mode !== "custom") {
+  if (!repeat || repeat.mode !== "custom" || countRepeatOccurrences(repeat, rawStart) < MIN_REPEAT_OCCURRENCES) {
     return { start: rawStart, end: rawEnd };
   }
   const durationMs = rawEnd.getTime() - rawStart.getTime();
@@ -96,10 +98,12 @@ export function buildActivityCalendarBody({
     if (repeat?.mode === "custom" && startDate && endDateExclusive) {
       const rawStart = combineDateAndTime(startDate, "00:00");
       const rawEnd = combineDateAndTime(endDateExclusive, "00:00");
-      const durationDays = Math.max(1, Math.round((rawEnd.getTime() - rawStart.getTime()) / 86400000));
-      const alignedStart = alignStartToRepeatRule(repeat, rawStart);
-      startDate = toDateInputValue(alignedStart);
-      endDateExclusive = activityDatePlusDays(startDate, durationDays);
+      if (countRepeatOccurrences(repeat, rawStart) >= MIN_REPEAT_OCCURRENCES) {
+        const durationDays = Math.max(1, Math.round((rawEnd.getTime() - rawStart.getTime()) / 86400000));
+        const alignedStart = alignStartToRepeatRule(repeat, rawStart);
+        startDate = toDateInputValue(alignedStart);
+        endDateExclusive = activityDatePlusDays(startDate, durationDays);
+      }
     }
     body.start = { date: startDate };
     body.end = { date: endDateExclusive };

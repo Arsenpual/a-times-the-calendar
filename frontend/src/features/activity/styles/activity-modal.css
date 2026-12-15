@@ -353,6 +353,12 @@
 /* ── Hybrid Add/Edit Activity Modal (Quick Popover + Expandable Drawer w/ 24h Timeline) ── */
 .aah-modal-root {
   color-scheme: light;
+  --bg: #F2F1ED;
+  --bg-muted: #FCFBF8;
+  --border: #D7D6CD;
+  --hover: #EAE9E2;
+  --text-primary: #1C1C1A;
+  --text-secondary: #686960;
   --aah-ink: #1f2a37;
   --aah-mute: #6b7685;
   --aah-line: #e3e7ec;
@@ -1117,8 +1123,34 @@
   line-height: 1.45;
 }
 
+.aah-sheet-wrap {
+  color-scheme: light;
+  --bg: #F2F1ED;
+  --bg-muted: #ffffff;
+  --border: var(--aah-line);
+  --text-primary: var(--aah-ink);
+  --text-secondary: var(--aah-mute);
+}
+
 .aah-sheet-wrap .modal-sheet-label {
   display: none;
+}
+
+.aah-sheet-wrap .modal-sheet-input,
+.aah-sheet-wrap .modal-sheet-rename-input {
+  background: var(--aah-card);
+  border-color: var(--aah-line);
+  color: var(--aah-ink);
+}
+
+.aah-sheet-wrap .modal-sheet-add-btn {
+  background: #0f9d58;
+  color: #ffffff;
+}
+
+.aah-sheet-wrap .modal-sheet-drive-btn {
+  background: #f4fbf7;
+  color: #0b7a43;
 }
 
 .aah-acts {

@@ -5066,55 +5066,7 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
    1-day and 7-day views.
    ========================================================================== */
 
-.activity-day-view-step-group button.activity-day-view-theme-toggle,
-.week-spine-view-step-group button.activity-day-view-theme-toggle,
-.activity-dashboard .lonth-nav-bar .week-spine-view-step-group button.activity-day-view-theme-toggle,
-button.activity-day-view-theme-toggle {
-  background: #1c1b18;
-  border-color: #1c1b18;
-  color: #ffffff;
-}
-
-.activity-day-view-step-group button.activity-day-view-theme-toggle:hover,
-.week-spine-view-step-group button.activity-day-view-theme-toggle:hover,
-.activity-dashboard .lonth-nav-bar .week-spine-view-step-group button.activity-day-view-theme-toggle:hover,
-button.activity-day-view-theme-toggle:hover {
-  background: #2e2c27;
-  border-color: #2e2c27;
-  color: #ffffff;
-}
-
-.activity-day-view-step-group button.activity-day-view-theme-toggle.is-dark,
-.week-spine-view-step-group button.activity-day-view-theme-toggle.is-dark,
-.activity-dashboard .lonth-nav-bar .week-spine-view-step-group button.activity-day-view-theme-toggle.is-dark,
-html[data-theme="dark"] .activity-day-view-step-group button.activity-day-view-theme-toggle,
-html[data-theme="dark"] .week-spine-view-step-group button.activity-day-view-theme-toggle,
-html[data-theme="dark"] .activity-dashboard .lonth-nav-bar .week-spine-view-step-group button.activity-day-view-theme-toggle,
-html[data-reminder-theme="dark"] .week-spine-view-step-group button.activity-day-view-theme-toggle,
-.activity-day-view.is-dark .activity-day-view-step-group button.activity-day-view-theme-toggle,
-button.activity-day-view-theme-toggle.is-dark {
-  background: #ffffff;
-  border-color: #ffffff;
-  color: #1c1b18;
-}
-
-.activity-day-view-step-group button.activity-day-view-theme-toggle.is-dark:hover,
-.week-spine-view-step-group button.activity-day-view-theme-toggle.is-dark:hover,
-.activity-dashboard .lonth-nav-bar .week-spine-view-step-group button.activity-day-view-theme-toggle.is-dark:hover,
-html[data-theme="dark"] .activity-day-view-step-group button.activity-day-view-theme-toggle:hover,
-html[data-theme="dark"] .week-spine-view-step-group button.activity-day-view-theme-toggle:hover,
-html[data-theme="dark"] .activity-dashboard .lonth-nav-bar .week-spine-view-step-group button.activity-day-view-theme-toggle:hover,
-html[data-reminder-theme="dark"] .week-spine-view-step-group button.activity-day-view-theme-toggle:hover,
-.activity-day-view.is-dark .activity-day-view-step-group button.activity-day-view-theme-toggle:hover,
-button.activity-day-view-theme-toggle.is-dark:hover {
-  background: #f0ede6;
-  border-color: #f0ede6;
-  color: #1c1b18;
-}
-
-.activity-day-view-theme-toggle svg {
-  display: block;
-}
+/* Theme toggle button styles are unified in shared/styles/portal-theme.css */
 
 .app-main:has(.activity-day-view.is-dark),
 .activity-dashboard.has-summary-hero:has(.activity-day-view.is-dark),
@@ -5146,16 +5098,9 @@ button.activity-day-view-theme-toggle.is-dark:hover {
   --archive-accent-soft: #24221e;
 }
 
-/* Header & shared header controls inside 1-day view */
-.activity-day-view.is-dark .brand-wordmark .brand-wordmark-light {
-  display: none;
-}
-
-.activity-day-view.is-dark .brand-wordmark .brand-wordmark-dark {
-  display: block;
-}
-
-.activity-day-view.is-dark .activity-day-view-archive-toggle {
+/* Header & shared header controls inside 1-day and 7-day dark views */
+.activity-day-view.is-dark .activity-day-view-archive-toggle,
+.week-spine-list-grid.is-dark .activity-day-view-archive-toggle {
   --dv-surface: #1b1a17;
   --dv-surface-subtle: #24221e;
   --dv-hover: #2b2924;

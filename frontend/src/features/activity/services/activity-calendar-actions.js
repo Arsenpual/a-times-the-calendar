@@ -2,7 +2,7 @@ import { applyTimeDraft } from "../lib/planner-time-draft.js";
 import { activityDate, isBeforeMinCalendarDate, toDateInputValue } from "../../../shared/lib/date-utils.js";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
 import {
-  detectScheduleConstraintViolation,
+  detectScheduleConstraintDetail,
   formatScheduleConstraintError
 } from "../../../shared/lib/timeline-layout.js";
 import {
@@ -143,7 +143,7 @@ export function createActivityCalendarActions({
     }
 
     const candidateEntries = activitySaveCandidateEntries({ activities, existingId, activityBody });
-    const violation = detectScheduleConstraintViolation(overlapEntriesFromActivities(activities), candidateEntries);
+    const violation = detectScheduleConstraintDetail(overlapEntriesFromActivities(activities), candidateEntries);
     if (violation) {
       throw new Error(formatScheduleConstraintError(violation, "บันทึกไม่ได้"));
     }
@@ -275,7 +275,7 @@ export function createActivityCalendarActions({
       throw new Error("แผนมีวันเวลาที่ไม่ถูกต้อง");
     }
     const existingEntries = overlapEntriesFromActivities(activities);
-    const planViolation = detectScheduleConstraintViolation(existingEntries, [...existingEntries, ...plannedEntries]);
+    const planViolation = detectScheduleConstraintDetail(existingEntries, [...existingEntries, ...plannedEntries]);
     if (planViolation) {
       throw new Error(formatScheduleConstraintError(planViolation, "สร้างแผนไม่ได้"));
     }
@@ -327,7 +327,7 @@ export function createActivityCalendarActions({
         .filter((change) => !existingIds.has(change.id))
         .map((change) => ({ id: change.id, start: change.start, end: change.end, isAllDay: Boolean(change.isAllDay) }))
     ];
-    const timeViolation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
+    const timeViolation = detectScheduleConstraintDetail(existingEntries, candidateEntries);
     if (timeViolation) {
       setError(formatScheduleConstraintError(timeViolation, "บันทึกไม่ได้"));
       return false;
@@ -491,7 +491,24 @@ export function createActivityCalendarActions({
         await setActivityLocked(normalizedId, false).catch(() => {});
       }
     }
-    await loadActivities();
+    if (isRecurringOccurrence && deletedActivity?.recurringEventId && typeof fetchRecurringInstances === "function") {
+      try {
+        const remaining = await fetchRecurringInstances(calendarAccessToken, deletedActivity.recurringEventId);
+        if (Array.isArray(remaining) && remaining.length === 1) {
+          const last = remaining[0];
+          await updateActivity(calendarAccessToken, deletedActivity.recurringEventId, {
+            summary: last.summary || deletedActivity.summary || "(ไม่มีชื่อ)",
+            description: last.description ?? null,
+            start: last.start,
+            end: last.end,
+            recurrence: []
+          });
+        }
+      } catch {
+        // Non-blocking: the occurrence deletion itself already succeeded.
+      }
+    }
+    await loadActivities({ silent: true });
     refreshTagSearchIfActive();
     return true;
   };
@@ -608,7 +625,7 @@ export function createActivityCalendarActions({
     }
     const existingEntries = overlapEntriesFromActivities(scopeActivities);
     const candidateEntries = activitySaveCandidateEntries({ activities: scopeActivities, existingId: null, activityBody: body });
-    const duplicateViolation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
+    const duplicateViolation = detectScheduleConstraintDetail(existingEntries, candidateEntries);
     if (duplicateViolation) {
       const message = formatScheduleConstraintError(duplicateViolation, "ทำสำเนาไม่ได้");
       setError(message);
@@ -718,7 +735,7 @@ export function createActivityCalendarActions({
     });
     const initialViolation = isAllDay
       ? null
-      : detectScheduleConstraintViolation(existingEntries, candidateEntries);
+      : detectScheduleConstraintDetail(existingEntries, candidateEntries);
     let moveViolation = initialViolation;
     if (moveViolation && allowAutoSlotOnConflict) {
       const fallbackBody = findAvailableMoveSlotOnDay({
@@ -734,7 +751,7 @@ export function createActivityCalendarActions({
           existingId: activity.id,
           activityBody: body
         });
-        moveViolation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
+        moveViolation = detectScheduleConstraintDetail(existingEntries, candidateEntries);
       }
     }
     if (moveViolation) {
@@ -764,7 +781,7 @@ export function createActivityCalendarActions({
       ok: true,
       activity: resolvedActivity,
       hadConflict: Boolean(initialViolation),
-      conflictReason: initialViolation || null,
+      conflictReason: initialViolation?.rule || initialViolation || null,
       requestedStart: preferredBody?.start?.dateTime ? new Date(preferredBody.start.dateTime) : null,
       requestedEnd: preferredBody?.end?.dateTime ? new Date(preferredBody.end.dateTime) : null
     };
@@ -874,7 +891,7 @@ export function createActivityCalendarActions({
         }
       }
       const ruleLine = buildRRule(repeatState, updatedStart, { isAllDay: isMasterAllDay });
-      if (ruleLine) nextRecurrence = [ruleLine];
+      nextRecurrence = ruleLine ? [ruleLine] : [];
     }
 
     const body = {
@@ -886,7 +903,7 @@ export function createActivityCalendarActions({
       end: isMasterAllDay
         ? { date: toDateInputValue(updatedEnd) }
         : { dateTime: updatedEnd.toISOString(), timeZone },
-      ...(nextRecurrence ? { recurrence: nextRecurrence } : {})
+      ...(nextRecurrence !== undefined ? { recurrence: nextRecurrence } : {})
     };
 
     await handleSaveActivity({
@@ -895,7 +912,7 @@ export function createActivityCalendarActions({
       tags: activityTagMap[normalizedSeriesId] || [],
       sheets: activitySheetMap?.[normalizedSeriesId] || [],
       existingId: master.id,
-      resetSeriesExceptions: Boolean(canRewriteRule && nextRecurrence)
+      resetSeriesExceptions: Boolean(canRewriteRule && Array.isArray(nextRecurrence) && nextRecurrence.length > 0)
     });
     return true;
   };

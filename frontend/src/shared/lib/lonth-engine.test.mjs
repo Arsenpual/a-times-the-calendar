@@ -8,7 +8,7 @@ import {
   formatLonthRange,
   getDaysInYear
 } from "./lonth-engine.js";
-import { shiftYearWeek, weekOfYear } from "./date-utils.js";
+import { shiftYearWeek, totalWeeksInYear, weekOfYear } from "./date-utils.js";
 
 test("TIMES-CAL-001 Section 5: Exact 2026 Lonth specification", () => {
   const lonths2026 = buildYearLonths(2026);
@@ -152,33 +152,21 @@ test("Format Lonth readable range", () => {
   assert.ok(formattedEn.includes("Jan"), "Includes English month");
 });
 
-test("shiftYearWeek steps through partial boundary weeks without skipping week 53 or week 1", () => {
-  // 2026 Week 52 (Dec 20-26), Week 53 (Dec 27-31) -> 2027 Week 1 (Jan 1-2), Week 2 (Jan 3-9)
-  let cursor = new Date(2026, 11, 25); // Friday in Week 52
-  assert.equal(weekOfYear(cursor), 52);
+test("shiftYearWeek steps continuously across Dec 31 / Jan 1 with full 7-day Cycle Year weeks", () => {
+  // Dec 27, 2026 (Sun) – Jan 2, 2027 (Sat) is a continuous 7-day week in Cycle Year 2033
+  let cursor = new Date(2026, 11, 25); // Friday Dec 25, 2026
+  const weekBefore = weekOfYear(cursor);
+  assert.equal(totalWeeksInYear(2026), 52);
 
-  cursor = shiftYearWeek(cursor, 1);
-  assert.equal(cursor.getFullYear(), 2026);
-  assert.equal(weekOfYear(cursor), 53);
-
-  cursor = shiftYearWeek(cursor, 1);
+  cursor = shiftYearWeek(cursor, 1); // Jan 1, 2027 (Friday in the continuous Dec 27 - Jan 2 week)
   assert.equal(cursor.getFullYear(), 2027);
-  assert.equal(weekOfYear(cursor), 1);
+  assert.equal(cursor.getMonth(), 0);
+  assert.equal(cursor.getDate(), 1);
+  assert.equal(weekOfYear(cursor), weekBefore + 1);
 
-  cursor = shiftYearWeek(cursor, 1);
-  assert.equal(cursor.getFullYear(), 2027);
-  assert.equal(weekOfYear(cursor), 2);
-
-  // Step backwards from Week 2 of 2027 -> Week 1 (2027) -> Week 53 (2026) -> Week 52 (2026)
-  cursor = shiftYearWeek(cursor, -1);
-  assert.equal(cursor.getFullYear(), 2027);
-  assert.equal(weekOfYear(cursor), 1);
-
-  cursor = shiftYearWeek(cursor, -1);
+  cursor = shiftYearWeek(cursor, -1); // Back to Dec 25, 2026
   assert.equal(cursor.getFullYear(), 2026);
-  assert.equal(weekOfYear(cursor), 53);
-
-  cursor = shiftYearWeek(cursor, -1);
-  assert.equal(cursor.getFullYear(), 2026);
-  assert.equal(weekOfYear(cursor), 52);
+  assert.equal(cursor.getMonth(), 11);
+  assert.equal(cursor.getDate(), 25);
+  assert.equal(weekOfYear(cursor), weekBefore);
 });

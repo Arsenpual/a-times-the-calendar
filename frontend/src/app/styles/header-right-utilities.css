@@ -6,13 +6,27 @@
 }
 
 .header-right-utilities .tag-search-wrap {
+  color-scheme: light;
+  --bg: #ffffff;
+  --bg-muted: #f4f7fb;
+  --dv-bg: #f4f7fb;
+  --dv-surface: #ffffff;
+  --dv-surface-subtle: #f5f3ed;
+  --dv-hover: #eef2f8;
+  --dv-border: #e3e8f0;
+  --dv-active-bg: #1c1b18;
+  --border: #e3e8f0;
+  --hover: #eef2f8;
+  --text-primary: #0f1a2e;
+  --text-secondary: #5b677c;
+  --today: #D85A30;
   display: inline-flex;
   align-items: center;
   min-height: 34px;
-  border: 1px solid var(--dv-border, var(--border, #dce3ef));
+  border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--dv-bg, var(--bg-muted, #f4f7fb));
-  color: var(--text-primary, #0f1a2e);
+  background: var(--bg-muted);
+  color: var(--text-primary);
   transition: width 160ms ease, background-color 140ms ease, border-color 140ms ease;
 }
 
@@ -126,49 +140,4 @@
   top: calc(100% + 8px);
   right: 0;
   z-index: 8600;
-}
-
-/* Keep tag-search-wrap in light-mode colors even when dark mode is active */
-html[data-theme="dark"] .header-right-utilities .tag-search-wrap,
-html[data-reminder-theme="dark"] .header-right-utilities .tag-search-wrap,
-.activity-day-view.is-dark .header-right-utilities .tag-search-wrap {
-  color-scheme: light;
-  --bg: #ffffff;
-  --bg-muted: #f4f7fb;
-  --dv-surface: #ffffff;
-  --dv-surface-subtle: #f5f3ed;
-  --dv-hover: #f1efe8;
-  --dv-border: #ece9e1;
-  --border: #e3e8f0;
-  --hover: #eef2f8;
-  --text-primary: #0f1a2e;
-  --text-secondary: #5b677c;
-  background: #f4f7fb;
-  border-color: #e3e8f0;
-  color: #0f1a2e;
-}
-
-html[data-theme="dark"] .header-right-utilities .tag-search-wrap.is-expanded,
-html[data-reminder-theme="dark"] .header-right-utilities .tag-search-wrap.is-expanded,
-.activity-day-view.is-dark .header-right-utilities .tag-search-wrap.is-expanded {
-  background: #ffffff;
-}
-
-html[data-theme="dark"] .header-right-utilities .tag-search-trigger,
-html[data-reminder-theme="dark"] .header-right-utilities .tag-search-trigger,
-.activity-day-view.is-dark .header-right-utilities .tag-search-trigger {
-  color: #5b677c;
-}
-
-html[data-theme="dark"] .header-right-utilities .tag-search-trigger:hover,
-html[data-reminder-theme="dark"] .header-right-utilities .tag-search-trigger:hover,
-.activity-day-view.is-dark .header-right-utilities .tag-search-trigger:hover {
-  background: #eef2f8;
-  color: #0f1a2e;
-}
-
-html[data-theme="dark"] .header-right-utilities .tag-search-input,
-html[data-reminder-theme="dark"] .header-right-utilities .tag-search-input,
-.activity-day-view.is-dark .header-right-utilities .tag-search-input {
-  color: #0f1a2e;
 }

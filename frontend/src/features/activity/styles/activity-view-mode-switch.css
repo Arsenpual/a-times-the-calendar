@@ -1,4 +1,21 @@
 .activity-view-mode-switch {
+  color-scheme: light;
+  --bg: #ffffff;
+  --bg-muted: #f4f7fb;
+  --dv-bg: #fbfaf7;
+  --dv-surface: #ffffff;
+  --dv-surface-elevated: #ffffff;
+  --dv-surface-subtle: #f5f3ed;
+  --dv-hover: #f1efe8;
+  --dv-border: #dce3ef;
+  --dv-border-strong: #dcd8cd;
+  --dv-active-bg: #1c1b18;
+  --dv-active-text: #ffffff;
+  --border: #dce3ef;
+  --hover: #eef2f8;
+  --text-primary: #0f1a2e;
+  --text-secondary: #5b677c;
+  --today: #D85A30;
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -12,10 +29,10 @@
   height: 34px;
   padding: 0 12px 0 13px;
   box-sizing: border-box;
-  border: 1px solid var(--dv-border, var(--border, #dce3ef));
+  border: 1px solid var(--dv-border);
   border-radius: 999px;
-  background: var(--dv-bg, var(--bg-muted, #f4f7fb));
-  color: var(--text-primary, #0f1a2e);
+  background: var(--dv-surface);
+  color: var(--text-primary);
   font: inherit;
   font-size: 12.5px;
   font-weight: 600;
@@ -99,9 +116,14 @@
 }
 
 .activity-view-mode-option.is-active {
-  background: color-mix(in srgb, var(--dv-active-bg, var(--today, #2d4fe8)) 12%, transparent);
-  color: var(--dv-active-bg, var(--today, #2d4fe8));
+  background: transparent;
+  color: var(--dv-active-bg, #1c1b18);
   font-weight: 700;
+}
+
+.activity-view-mode-option.is-active:hover,
+.activity-view-mode-option.is-active:focus-visible {
+  background: var(--dv-hover, #f1efe8);
 }
 
 .activity-view-mode-option-check {
@@ -141,6 +163,7 @@ html[data-reminder-theme="dark"] .unified-header-center,
   --bg-muted: #f4f7fb;
   --dv-bg: #fbfaf7;
   --dv-surface: #ffffff;
+  --dv-surface-elevated: #ffffff;
   --dv-surface-subtle: #f5f3ed;
   --dv-hover: #f1efe8;
   --dv-border: #ece9e1;
@@ -154,25 +177,11 @@ html[data-reminder-theme="dark"] .unified-header-center,
   --today: #D85A30;
 }
 
-html[data-theme="dark"] .activity-view-mode-trigger,
-html[data-reminder-theme="dark"] .activity-view-mode-trigger,
-.activity-day-view.is-dark .activity-view-mode-trigger,
-.week-spine-list-grid.is-dark .activity-view-mode-trigger {
-  background: #ffffff;
-  border-color: #dce3ef;
-  color: #0f1a2e;
-  filter: none;
-}
-
-html[data-theme="dark"] .activity-view-mode-trigger:hover,
-html[data-reminder-theme="dark"] .activity-view-mode-trigger:hover,
-.activity-day-view.is-dark .activity-view-mode-trigger:hover,
-.week-spine-list-grid.is-dark .activity-view-mode-trigger:hover {
-  background: #f1efe8;
-}
-
-/* 3-gang tactile symbol-only app mode switch (light-switch style) */
+/* 3-gang tactile symbol-only app mode switch (single source of truth across all views and themes) */
 .activity-view-mode-switch.activity-app-mode-switch {
+  color-scheme: light;
+  --portal-action: #B74623;
+  --today: #D85A30;
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -252,7 +261,7 @@ html[data-reminder-theme="dark"] .activity-view-mode-trigger:hover,
   pointer-events: none;
 }
 
-/* App mode switch stays in light-mode colors across both light and dark modes. */
+/* App mode switch uses the single style set above across all views and themes. */
 
 /* Left-of-view-switch Base-0 Cycle Year Date Picker (strictly monochrome black & white) */
 .activity-view-mode-cluster {
