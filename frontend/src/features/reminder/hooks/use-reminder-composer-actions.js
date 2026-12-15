@@ -1,4 +1,5 @@
 import { applyReminderTypeFields, buildReminderBase } from "../lib/reminder-composer-payload.js";
+import { MAX_ROUTINE_STEPS } from "../lib/reminder-config.js";
 import { REMINDER_TYPE, computeNextDueAt } from "../lib/reminder-due-logic.js";
 import { logReminderEvent } from "../lib/reminder-telemetry.js";
 import { isBeforeMinCalendarDate } from "../../../shared/lib/date-utils.js";
@@ -37,6 +38,17 @@ export function useReminderComposerActions({
       ? reminders.find((reminder) => reminder.id === editingId)
       : null;
     const newReminder = buildReminderBase({ draft, editingId, existingReminder });
+
+    if (draft.type === REMINDER_TYPE.ROUTINE) {
+      const parsedSteps = String(draft.routineSteps || "")
+        .split(",")
+        .map((step) => step.trim())
+        .filter(Boolean);
+      if (parsedSteps.length > MAX_ROUTINE_STEPS) {
+        alert(`Routine จำกัดสูงสุด ${MAX_ROUTINE_STEPS} ขั้นตอน (ตอนนี้มี ${parsedSteps.length} ขั้นตอน) กรุณาลดจำนวนขั้นตอนก่อนบันทึก`);
+        return;
+      }
+    }
 
     if (draft.type === REMINDER_TYPE.ONCE_AT) {
       if (!draft.atDate || !draft.atTime) {

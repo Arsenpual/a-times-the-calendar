@@ -52,6 +52,8 @@ const ALLOWED_FIELDS = [
   // routes/activity-categories.js ทำ) ไม่ใช่ในฟังก์ชัน sync นี้
   "groupId",
   "activityId",
+  "routineId",
+  "telegramMuted",
   // เฟส 5: Cloud Scheduler ต้อง query reminder ที่ถึงกำหนดได้โดยไม่พึ่ง
   // localStorage ของ browser จึง mirror due-date นี้เป็นข้อยกเว้น
   "nextDueAt",
@@ -95,7 +97,7 @@ const REMINDER_TYPES = [
 // ทางธุรกิจแบบเต็มรูป (ยังไม่เช็ค field ย่อยภายใน step object แต่ละอัน)
 const MAX_DAYS = 7; // ไม่มีทางเกิน 7 วันต่อสัปดาห์อยู่แล้วโดยธรรมชาติ
 const MAX_WEEKLY_TIMES = 12;
-const MAX_STEPS = 50; // routine หนึ่งชุดไม่ควรมีมากกว่านี้ในทางปฏิบัติ
+const MAX_STEPS = 15; // จำกัด routine สูงสุด 15 ขั้นตอน (ทั้งแบบปกติและ hybrid)
 const MAX_STEP_JSON_LENGTH = 20000; // กันแต่ละ step object ใหญ่ผิดปกติ (เช่น title ยาวเป็นหมื่นตัวอักษร)
 const MAX_STEP_TEXT_LENGTH = 500; // รูปแบบ checklist ปัจจุบันของ frontend คือ string[]
 const MAX_STRING_FIELD_LENGTH = 200; // เพดานความยาวสำหรับ string field ทั่วไป (title, eventName, unit, lineColor, afterUnit)
@@ -198,6 +200,18 @@ function sanitizeReminderFields(body) {
     body.activityId !== null &&
     !isValidFirestoreDocId(body.activityId)
   ) {
+    return null;
+  }
+
+  if (
+    body.routineId !== undefined &&
+    body.routineId !== null &&
+    !isValidFirestoreDocId(body.routineId)
+  ) {
+    return null;
+  }
+
+  if (body.telegramMuted !== undefined && typeof body.telegramMuted !== "boolean") {
     return null;
   }
 

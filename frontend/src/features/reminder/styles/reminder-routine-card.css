@@ -24,7 +24,13 @@
   border-radius: 14px;
   background: var(--rr-bg-accent);
   box-shadow: none;
+  cursor: grab;
   transition: opacity 0.15s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.reminder-app-container .reminder-card.reminder-card--routine.is-dragging {
+  opacity: 0.25;
+  cursor: grabbing;
 }
 
 .reminder-app-container .reminder-card.reminder-card--routine.active {

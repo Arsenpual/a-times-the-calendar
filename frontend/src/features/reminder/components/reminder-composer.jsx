@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { REMINDER_TYPE } from "../lib/reminder-due-logic.js";
-import { COZY_REMINDER_ROOMS } from "../lib/reminder-config.js";
+import { COZY_REMINDER_ROOMS, MAX_ROUTINE_STEPS } from "../lib/reminder-config.js";
 import { useLanguage } from "../../../shared/i18n/i18n.jsx";
 
 const TYPE_CARD_META = {
@@ -92,7 +92,12 @@ export default function ReminderComposer({
   const isNearQuota = !isOverQuota && !isFullQuota && totalQuota >= quota.limit * 0.9;
   const countdownNum = Number(draft.countdownMinutes);
   const countdownInvalid = draft.type === REMINDER_TYPE.COUNTDOWN && !(countdownNum >= 1 && countdownNum <= 59999);
-  const canSave = !pickingType && Boolean(draft.title.trim()) && !countdownInvalid;
+  const routineStepCount = draft.type === REMINDER_TYPE.ROUTINE
+    ? String(draft.routineSteps || "").split(",").map((step) => step.trim()).filter(Boolean).length
+    : 0;
+  const routineAtLimit = draft.type === REMINDER_TYPE.ROUTINE && routineStepCount === MAX_ROUTINE_STEPS;
+  const routineOverLimit = draft.type === REMINDER_TYPE.ROUTINE && routineStepCount > MAX_ROUTINE_STEPS;
+  const canSave = !pickingType && Boolean(draft.title.trim()) && !countdownInvalid && !routineOverLimit;
   const summaryText = preview.fields.map((f) => `${f.label}: ${f.value}`).join(" · ");
   const times = draft.times || [draft.time];
 
@@ -348,12 +353,25 @@ export default function ReminderComposer({
                     <label htmlFor="reminder-routine-steps" className="arc__lbl">{t("reminder.steps")}</label>
                     <input
                       id="reminder-routine-steps"
-                      className="arc__in"
+                      className={`arc__in${routineOverLimit ? " arc__in--bad" : ""}`}
                       style={{ flex: 1, minWidth: 180 }}
                       value={draft.routineSteps}
                       onChange={(event) => update({ routineSteps: event.target.value })}
                       placeholder={t("reminder.stepsPlaceholder")}
                     />
+                    <span className="arc__lbl" style={{ fontVariantNumeric: "tabular-nums" }}>
+                      {routineStepCount}/{MAX_ROUTINE_STEPS} ขั้นตอน
+                    </span>
+                    {routineAtLimit && (
+                      <span className="arc__banner arc__banner--warn" role="status" style={{ width: "100%" }}>
+                        ⚠ ครบจำกัดสูงสุด {MAX_ROUTINE_STEPS} ขั้นตอนแล้ว
+                      </span>
+                    )}
+                    {routineOverLimit && (
+                      <span className="arc__err" role="alert" style={{ width: "100%" }}>
+                        ⚠ จำกัดสูงสุด {MAX_ROUTINE_STEPS} ขั้นตอน (เกินมา {routineStepCount - MAX_ROUTINE_STEPS} ขั้นตอน) กรุณาลดจำนวนขั้นตอนก่อนบันทึก
+                      </span>
+                    )}
                   </div>
                 )}
 

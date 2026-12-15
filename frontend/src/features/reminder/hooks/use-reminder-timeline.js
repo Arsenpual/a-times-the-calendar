@@ -279,9 +279,33 @@ export function useReminderTimeline({
     const pixelsPerMinute = ROW_HEIGHT_PX / minutesPerRow;
 
     return reminders.flatMap((reminder) => {
-      if (!reminder.enabled || reminder.completedAt || !reminder.startedAt ||
+      if (!reminder.enabled || reminder.completedAt ||
           (activeTypeFilter && reminder.type !== activeTypeFilter) ||
           (activeGroupFilter && reminder.groupId !== activeGroupFilter)) return [];
+
+      // Snooze Timer แฝงของ Once-At (Hybrid): แสดงแถบนับถอยหลังบน Timeline เหมือน Timer
+      const isActiveSnoozeTimer =
+        reminder.type === REMINDER_TYPE.ONCE_AT &&
+        Boolean(reminder.routineId) &&
+        reminder.snoozedUntil === reminder.nextDueAt &&
+        Number.isFinite(reminder.snoozedUntil) &&
+        reminder.snoozedUntil > nowTick;
+
+      if (isActiveSnoozeTimer) {
+        const startMs = Math.max(nowTick, dayStartMs);
+        const endMs = Math.min(reminder.snoozedUntil, dayEndMs);
+        if (endMs <= startMs) return [];
+        return [{
+          id: `${reminder.id}:snooze`,
+          title: `Snooze · ${reminder.title}`,
+          type: REMINDER_TYPE.COUNTDOWN,
+          top: SPACER_HEIGHT_PX + ((startMs - dayStartMs) / 60000) * pixelsPerMinute,
+          height: Math.max(4, ((endMs - startMs) / 60000) * pixelsPerMinute),
+          color: "#a855f7"
+        }];
+      }
+
+      if (!reminder.startedAt) return [];
       const isCountdown = reminder.type === REMINDER_TYPE.COUNTDOWN;
       const isStopwatch = reminder.type === REMINDER_TYPE.STOPWATCH;
       if (!isCountdown && !isStopwatch) return [];

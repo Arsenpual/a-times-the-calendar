@@ -8,6 +8,7 @@ const { act } = Renderer;
 const asDataUrl = (value) => "data:text/javascript;base64," + Buffer.from(value).toString("base64");
 const source = readFileSync(new URL("../../src/features/reminder/hooks/use-reminder-actions.js", import.meta.url), "utf8")
   .replace('from "react"', `from "${reactUrl}"`)
+  .replace('import { MAX_ROUTINE_STEPS } from "../lib/reminder-config.js";', 'const MAX_ROUTINE_STEPS = 15;')
   .replace('import { REMINDER_TYPE, computeNextDueAt } from "../lib/reminder-due-logic.js";', 'const REMINDER_TYPE = { INTERVAL: "interval", WEEKLY: "weekly", COUNTDOWN: "countdown", ONCE_AT: "once-at", ROUTINE: "routine", STOPWATCH: "stopwatch" }; const computeNextDueAt = (_, now) => now + 60000;')
   .replace('import { logReminderEvent } from "../lib/reminder-telemetry.js";', 'const logReminderEvent = (...event) => globalThis.events.push(event);');
 const { useReminderActions } = await import(asDataUrl(source));
@@ -61,6 +62,82 @@ await act(async () => actions.toggleWeeklyDay("weekly", 3));
 assert.deepEqual(reminders.find((item) => item.id === "weekly").days, [5]);
 await act(async () => actions.toggleWeeklyDay("weekly", 5));
 assert.deepEqual(reminders.find((item) => item.id === "weekly").days, [5]);
+
+// Hybrid Once-At + Routine actions
+await act(async () => actions.attachRoutineToOnce("past", "routine"));
+let hybrid = reminders.find((item) => item.id === "past");
+assert.equal(hybrid.routineId, "routine");
+assert.deepEqual(hybrid.steps, ["first", "last"]);
+assert.equal(hybrid.routineStarted, false);
+assert.equal(hybrid.currentIndex, 0);
+
+await act(async () => actions.startHybridRoutine("past"));
+hybrid = reminders.find((item) => item.id === "past");
+assert.equal(hybrid.routineStarted, true);
+assert.equal(hybrid.currentIndex, 0);
+
+await act(async () => actions.insertHybridStep("past", 1, "middle"));
+hybrid = reminders.find((item) => item.id === "past");
+assert.deepEqual(hybrid.steps, ["first", "middle", "last"]);
+
+await act(async () => actions.reorderHybridSteps("past", 2, 0));
+hybrid = reminders.find((item) => item.id === "past");
+assert.deepEqual(hybrid.steps, ["last", "first", "middle"]);
+assert.equal(hybrid.currentIndex, 1);
+
+await act(async () => actions.toggleTelegramMute("past"));
+assert.equal(reminders.find((item) => item.id === "past").telegramMuted, true);
+
+await act(async () => actions.snoozeHybridOnce("past", 15));
+hybrid = reminders.find((item) => item.id === "past");
+assert.equal(hybrid.routineStarted, false);
+assert.equal(hybrid.snoozedUntil, 1_000_250 + 15 * 60 * 1000);
+assert.equal(hybrid.snoozeDurationMs, 15 * 60 * 1000);
+
+await act(async () => actions.snoozeHybridOnce("past", 5));
+hybrid = reminders.find((item) => item.id === "past");
+assert.equal(hybrid.snoozedUntil, 1_000_250 + 20 * 60 * 1000);
+assert.equal(hybrid.snoozeDurationMs, 20 * 60 * 1000);
+
+await act(async () => actions.cancelHybridSnooze("past"));
+hybrid = reminders.find((item) => item.id === "past");
+assert.equal(hybrid.snoozedUntil, null);
+assert.equal(hybrid.snoozeDurationMs, null);
+
+await act(async () => actions.snoozeHybridOnce("past", 10));
+await act(async () => actions.startHybridRoutine("past"));
+hybrid = reminders.find((item) => item.id === "past");
+assert.equal(hybrid.snoozedUntil, null);
+assert.equal(hybrid.routineStarted, true);
+await act(async () => actions.advanceHybridStep("past"));
+await act(async () => actions.advanceHybridStep("past"));
+await act(async () => actions.advanceHybridStep("past"));
+hybrid = reminders.find((item) => item.id === "past");
+assert.equal(hybrid.enabled, false);
+assert.ok(Number.isFinite(hybrid.completedAt));
+
+await act(async () => actions.resetHybridRoutine("past"));
+hybrid = reminders.find((item) => item.id === "past");
+assert.equal(hybrid.completedAt, null);
+assert.equal(hybrid.routineStarted, false);
+assert.equal(hybrid.currentIndex, 0);
+
+// Enforce MAX_ROUTINE_STEPS (15) limit with warning on 16th step
+const warningsBeforeLimit = warnings.length;
+for (let stepNum = hybrid.steps.length + 1; stepNum <= 15; stepNum += 1) {
+  await act(async () => actions.insertHybridStep("past", stepNum, `step-${stepNum}`));
+}
+assert.equal(reminders.find((item) => item.id === "past").steps.length, 15);
+assert.equal(warnings.length, warningsBeforeLimit);
+await act(async () => actions.insertHybridStep("past", 15, "step-16"));
+assert.equal(reminders.find((item) => item.id === "past").steps.length, 15);
+assert.equal(warnings.length, warningsBeforeLimit + 1);
+
+await act(async () => actions.detachRoutineFromOnce("past"));
+hybrid = reminders.find((item) => item.id === "past");
+assert.equal(hybrid.routineId, null);
+assert.deepEqual(hybrid.steps, []);
+
 await act(async () => view.unmount());
 Date.now = originalNow;
 console.log("PASS: reminder actions retain routine stats, stopwatch accumulation, countdown restart and one-shot safeguards");

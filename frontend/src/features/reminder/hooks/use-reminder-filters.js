@@ -67,9 +67,17 @@ export function useReminderFilters(reminders, { tagSearchTerms = [], tagSearchDr
 
 
   const isAlwaysEnabledClock = (r) => r.type === "countdown" || r.type === "stopwatch";
-  const enabledReminders = reminders.filter((r) => (r.enabled && !r.completedAt) || isAlwaysEnabledClock(r));
-  const pausedReminders = reminders.filter((r) => !r.enabled && !r.completedAt && !isAlwaysEnabledClock(r));
-  const completedReminders = reminders.filter((r) => !!r.completedAt && !isAlwaysEnabledClock(r));
+  // Routine ที่ถูกรวมร่างเข้ากับ Once-At แล้ว จะอยู่ใน Hybrid Card จนกว่าจะแยกออก
+  // จึงไม่แสดงเป็น Routine Card ซ้ำแยกอีกใบในรายการ
+  const mergedRoutineIds = new Set(
+    reminders
+      .filter((r) => r.type === "once-at" && Boolean(r.routineId))
+      .map((r) => r.routineId)
+  );
+  const isStandaloneVisible = (r) => !(r.type === "routine" && mergedRoutineIds.has(r.id));
+  const enabledReminders = reminders.filter((r) => isStandaloneVisible(r) && ((r.enabled && !r.completedAt) || isAlwaysEnabledClock(r)));
+  const pausedReminders = reminders.filter((r) => isStandaloneVisible(r) && !r.enabled && !r.completedAt && !isAlwaysEnabledClock(r));
+  const completedReminders = reminders.filter((r) => isStandaloneVisible(r) && !!r.completedAt && !isAlwaysEnabledClock(r));
   const filterByType = (list) => (activeTypeFilter ? list.filter((r) => r.type === activeTypeFilter) : list);
   const filterByGroup = (list) => (activeGroupFilter ? list.filter((r) => r.groupId === activeGroupFilter) : list);
   const effectiveTagTerms = [...tagSearchTerms, tagSearchDraft.trim()]

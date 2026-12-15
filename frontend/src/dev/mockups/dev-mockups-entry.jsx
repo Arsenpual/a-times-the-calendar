@@ -11,6 +11,7 @@ const MOCKUP_LABELS = {
   "cozy-desk-hud-controls-mockup": "Cozy Desk · HUD & Controls",
   "reminder-mode-add-reminder-mockup": "Reminder · Add Reminder",
   "reminder-mode-cards-showcase-mockup": "Reminder · All 6 Cards",
+  "reminder-mode-once-routine-hybrid-mockup": "Reminder · Hybrid (Once-At + Routine)",
 };
 
 const ACTIVITY_MODE_MOCKUPS = Object.entries(
@@ -154,6 +155,17 @@ export function useDevMockupShortcut() {
           navigateInTab(null);
         } else {
           navigateInTab("reminder-mode-cards-showcase-mockup");
+        }
+        return;
+      }
+
+      if (event.code === "KeyU") {
+        event.preventDefault();
+        const currentMockup = new URLSearchParams(window.location.search).get("mockup");
+        if (isDevMockupRequest() && currentMockup === "reminder-mode-once-routine-hybrid-mockup") {
+          navigateInTab(null);
+        } else {
+          navigateInTab("reminder-mode-once-routine-hybrid-mockup");
         }
         return;
       }

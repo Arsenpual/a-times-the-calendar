@@ -22,8 +22,8 @@ export function useReminderMenus() {
     setCardMenu({
       id: reminderId,
       position: {
-        x: Math.max(8, Math.min(bounds.right - 118, window.innerWidth - 126)),
-        y: Math.max(8, Math.min(bounds.bottom + 4, window.innerHeight - 142))
+        x: Math.max(8, Math.min(bounds.right - 196, window.innerWidth - 210)),
+        y: Math.max(8, Math.min(bounds.bottom + 4, window.innerHeight - 210))
       }
     });
   };

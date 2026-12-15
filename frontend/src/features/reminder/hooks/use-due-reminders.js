@@ -108,7 +108,7 @@ export function useDueReminders({
               createdAt: now
             });
           }
-          if (!areTelegramNotificationsEnabled(firebaseUser?.uid) || sentTelegramReminderKeysRef.current.has(key)) return;
+          if (reminder.telegramMuted || !areTelegramNotificationsEnabled(firebaseUser?.uid) || sentTelegramReminderKeysRef.current.has(key)) return;
           const existing = pendingTelegramRemindersRef.current.get(key);
           pendingTelegramRemindersRef.current.set(key, {
             reminderId: reminder.id,

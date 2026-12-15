@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import BrandWordmark from "../../shared/ui/brand-wordmark.jsx";
+import BrandWordmark from "../../../shared/ui/brand-wordmark.jsx";
 import "./login-concept-cozy-window.css";
 
 const BASE_COZY_IMG = `${import.meta.env.BASE_URL}cozy-desk/images/`;

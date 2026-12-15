@@ -1,0 +1,1292 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reminder Hybrid Card (Span 2 · 158px) — Once-At + Routine</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.42.0/dist/tabler-icons.min.css">
+  <style>
+    :root {
+      --page-bg: #f4f2ec;
+      --panel-bg: #ffffff;
+      --card-bg: #ffffff;
+      --card-border: #e6e2d8;
+      --card-shadow: 0 3px 12px rgb(28 27 24 / 7%);
+      --ink: #1c1b18;
+      --ink-sub: #646058;
+      --ink-muted: #938e83;
+      --surface-soft: #faf8f4;
+      --surface-hover: #f2efe7;
+      --line: #ece8de;
+      --notch-bg: #ffffff;
+
+      /* Once-At (Rose) */
+      --once-bg: #fff1f2;
+      --once-border: #fecdd3;
+      --once-accent: #e11d48;
+      --once-ink: #9f1239;
+
+      /* Routine (Warm Orange) */
+      --routine-bg: #fff7ed;
+      --routine-border: #fed7aa;
+      --routine-accent: #ea580c;
+      --routine-ink: #9a3412;
+
+      /* Completed (Emerald) */
+      --done-bg: #ecfdf5;
+      --done-border: #a7f3d0;
+      --done-accent: #059669;
+      --done-ink: #065f46;
+
+      --font-sans: "Noto Sans Thai", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    [data-theme="dark"] {
+      --page-bg: #141311;
+      --panel-bg: #1a1916;
+      --card-bg: #22201c;
+      --card-border: #36332c;
+      --card-shadow: 0 6px 18px rgb(0 0 0 / 36%);
+      --ink: #f3f1eb;
+      --ink-sub: #b4afa4;
+      --ink-muted: #7f7a70;
+      --surface-soft: #2a2823;
+      --surface-hover: #33302a;
+      --line: #34312b;
+      --notch-bg: #1a1916;
+
+      --once-bg: #2e1920;
+      --once-border: #622637;
+      --once-accent: #fb7185;
+      --once-ink: #fecdd3;
+
+      --routine-bg: #2e2014;
+      --routine-border: #663c1a;
+      --routine-accent: #fb923c;
+      --routine-ink: #fed7aa;
+
+      --done-bg: #122921;
+      --done-border: #1e5742;
+      --done-accent: #34d399;
+      --done-ink: #a7f3d0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--page-bg);
+      color: var(--ink);
+      padding: 20px 14px 28px;
+      display: flex;
+      justify-content: center;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .stage {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Top controls */
+    .stage-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .stage-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .stage-desc {
+      font-size: 11.5px;
+      color: var(--ink-sub);
+      margin-top: 2px;
+    }
+
+    .stage-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ctrl-btn {
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--card-border);
+      background: var(--card-bg);
+      color: var(--ink);
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    .ctrl-btn:hover { background: var(--surface-hover); }
+
+    .phase-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 4px;
+      border-radius: 10px;
+      background: var(--surface-soft);
+      border: 1px solid var(--card-border);
+    }
+
+    .phase-tab {
+      border: 0;
+      background: transparent;
+      color: var(--ink-sub);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .phase-tab.is-active {
+      background: var(--card-bg);
+      color: var(--ink);
+      box-shadow: 0 1px 4px rgb(0 0 0 / 8%);
+    }
+
+    .phase-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* ============================================================
+       HYBRID CARD — Exact size of 2 Reminder Cards (~400px × 158px)
+       ============================================================ */
+    .hybrid-card {
+      width: 100%;
+      height: 158px;
+      min-width: 0;
+      position: relative;
+      display: flex;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      box-shadow: var(--card-shadow);
+      overflow: hidden;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .hybrid-card[data-phase="in-progress"] {
+      border-color: var(--routine-border);
+    }
+
+    .hybrid-card[data-phase="completed"] {
+      border-color: var(--done-border);
+    }
+
+    /* 1) Left Ticket Stub (Once-At date/time anchor) */
+    .stub {
+      position: relative;
+      width: 56px;
+      height: 100%;
+      flex-shrink: 0;
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.5px;
+      text-align: center;
+      background: var(--once-bg);
+      color: var(--once-ink);
+      border-right: 1.5px dashed var(--once-border);
+      transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .hybrid-card[data-phase="in-progress"] .stub {
+      background: var(--routine-bg);
+      color: var(--routine-ink);
+      border-right-color: var(--routine-border);
+    }
+
+    .hybrid-card[data-phase="completed"] .stub {
+      background: var(--done-bg);
+      color: var(--done-ink);
+      border-right-color: var(--done-border);
+    }
+
+    .stub::before,
+    .stub::after {
+      content: "";
+      position: absolute;
+      right: -5px;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--notch-bg);
+      border: 1px solid var(--card-border);
+      z-index: 2;
+    }
+
+    .stub::before { top: -5px; }
+    .stub::after { bottom: -5px; }
+
+    .stub-month {
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    .stub-day {
+      font-size: 21px;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stub-time {
+      margin-top: 2px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1.5px 5px;
+      border-radius: 999px;
+      background: rgb(255 255 255 / 72%);
+      color: inherit;
+    }
+
+    [data-theme="dark"] .stub-time {
+      background: rgb(0 0 0 / 28%);
+    }
+
+    .stub-state {
+      margin-top: 3px;
+      font-size: 8px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      opacity: 0.9;
+    }
+
+    .pulse-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--routine-accent);
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.45); opacity: 0.45; }
+    }
+
+    /* 2) Main Dual-Column Body (Left = Once-At Info, Right = Routine Checklist) */
+    .hybrid-body {
+      flex: 1;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      overflow: hidden;
+    }
+
+    /* Left Pane: Title, Hybrid Badge, Countdown / Current Hero, Footer chips */
+    .pane-left {
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 3px;
+      border-right: 1px solid var(--line);
+      overflow: hidden;
+    }
+
+    .head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .card-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .hybrid-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 7px 2px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      background: #e5effb;
+      color: #1757ac;
+      border: 0.5px solid #bad6f5;
+      flex-shrink: 0;
+    }
+
+    [data-theme="dark"] .hybrid-badge {
+      background: #1a2531;
+      color: #6aabf1;
+      border-color: #1d3958;
+    }
+
+    .hybrid-badge .ic-once,
+    .hybrid-badge .ic-routine {
+      font-size: 11px;
+      color: inherit;
+    }
+
+    .hybrid-badge .ic-plus {
+      opacity: 0.5;
+      font-size: 10px;
+      line-height: 1;
+    }
+
+    .hero-box {
+      padding: 5px 7px;
+      border-radius: 7px;
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 1.5px;
+      min-width: 0;
+    }
+
+    .hybrid-card[data-phase="in-progress"] .hero-box {
+      background: var(--routine-bg);
+      border-color: var(--routine-border);
+    }
+
+    .hybrid-card[data-phase="completed"] .hero-box {
+      background: var(--done-bg);
+      border-color: var(--done-border);
+    }
+
+    .hero-kicker {
+      font-size: 8.5px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      line-height: 1.1;
+    }
+
+    .hybrid-card[data-phase="in-progress"] .hero-kicker { color: var(--routine-ink); opacity: 0.85; }
+    .hybrid-card[data-phase="completed"] .hero-kicker { color: var(--done-ink); opacity: 0.85; }
+
+    .hero-main {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--ink);
+      line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hybrid-card[data-phase="in-progress"] .hero-main { color: var(--routine-ink); }
+    .hybrid-card[data-phase="completed"] .hero-main { color: var(--done-ink); }
+
+    .hero-sub {
+      font-size: 8.5px;
+      color: var(--ink-sub);
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .left-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .group-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+      font-size: 9px;
+      font-weight: 600;
+      color: var(--ink-sub);
+    }
+
+    .group-indicator-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #10b981;
+      flex-shrink: 0;
+    }
+
+    .group-indicator-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tiny-icon-btn {
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      border: 1px solid var(--line);
+      background: var(--surface-soft);
+      color: var(--ink-sub);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .tiny-icon-btn:hover { background: var(--surface-hover); color: var(--ink); }
+
+    .tiny-icon-btn.is-active {
+      background: var(--once-bg);
+      border-color: var(--once-border);
+      color: var(--once-accent);
+    }
+
+    .tiny-icon-btn.is-muted {
+      background: #fee2e2;
+      border-color: #fca5a5;
+      color: #dc2626;
+    }
+
+    [data-theme="dark"] .tiny-icon-btn.is-muted {
+      background: #3f1d24;
+      border-color: #7f1d1d;
+      color: #fca5a5;
+    }
+
+    .left-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+
+    /* Signature Once-At rubber stamp on completion */
+    .reminder-once-stamp {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-14deg);
+      border: 3px solid #dc2626;
+      color: #dc2626;
+      font-size: 17px;
+      font-weight: 700;
+      padding: 5px 14px;
+      border-radius: 8px;
+      background: rgb(255 255 255 / 82%);
+      letter-spacing: 0.8px;
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 5;
+      display: none;
+      box-shadow: 0 4px 14px rgb(220 38 38 / 16%);
+      animation: stamp-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    [data-theme="dark"] .reminder-once-stamp {
+      background: rgb(24 22 20 / 84%);
+      border-color: #f87171;
+      color: #f87171;
+    }
+
+    .hybrid-card[data-phase="completed"] .reminder-once-stamp {
+      display: block;
+    }
+
+    @keyframes stamp-in {
+      from { transform: translate(-50%, -50%) rotate(-18deg) scale(1.28); opacity: 0; }
+      to { transform: translate(-50%, -50%) rotate(-14deg) scale(1); opacity: 1; }
+    }
+
+    /* Right Pane: Routine Steps List + Progress + Primary CTA */
+    .pane-right {
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 3px;
+      background: var(--surface-soft);
+      overflow: hidden;
+    }
+
+    .right-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .right-title {
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--ink-sub);
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .right-progress-text {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--routine-ink);
+    }
+
+    .hybrid-card[data-phase="completed"] .right-progress-text { color: var(--done-ink); }
+    .hybrid-card[data-phase="waiting"] .right-progress-text { color: var(--ink-muted); }
+
+    .progress-track {
+      height: 3px;
+      flex-shrink: 0;
+      border-radius: 999px;
+      background: var(--line);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--routine-accent);
+      transition: width 0.25s ease, background 0.2s ease;
+    }
+
+    .hybrid-card[data-phase="completed"] .progress-fill { background: var(--done-accent); }
+
+    .steps-list {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+
+    .step-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1.5px 4px;
+      border-radius: 5px;
+      font-size: 9.5px;
+      line-height: 1.2;
+      color: var(--ink-sub);
+      cursor: grab;
+      border: 1px solid transparent;
+      transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+    }
+
+    .step-item:active {
+      cursor: grabbing;
+    }
+
+    .step-item.is-dragging {
+      opacity: 0.35;
+    }
+
+    .step-item.is-drag-over-top {
+      border-top: 2px solid var(--routine-accent);
+    }
+
+    .step-item.is-drag-over-bottom {
+      border-bottom: 2px solid var(--routine-accent);
+    }
+
+    .step-grip {
+      font-size: 10px;
+      color: var(--ink-muted);
+      opacity: 0.45;
+      flex-shrink: 0;
+      transition: opacity 0.12s ease;
+    }
+
+    .step-item:hover .step-grip {
+      opacity: 0.9;
+    }
+
+    .step-insert-btn {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+      background: var(--card-bg);
+      color: var(--ink-muted);
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      flex-shrink: 0;
+      transition: opacity 0.12s ease, color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .step-item:hover .step-insert-btn,
+    .step-insert-btn:focus-visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .step-insert-btn:hover {
+      color: var(--routine-accent);
+      border-color: var(--routine-border);
+      background: var(--routine-bg);
+    }
+
+    /* Inline Add / Insert Step Bar (below the 4-col grid so card stays 158px) */
+    .add-step-panel {
+      display: none;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--surface-soft);
+      border: 1px solid var(--routine-border);
+    }
+
+    .add-step-panel.is-open {
+      display: flex;
+    }
+
+    .add-step-input,
+    .add-step-select {
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 7px;
+      border: 1px solid var(--card-border);
+      background: var(--card-bg);
+      color: var(--ink);
+      font: inherit;
+      font-size: 11.5px;
+      outline: none;
+    }
+
+    .add-step-input {
+      flex: 1 1 160px;
+      min-width: 140px;
+    }
+
+    .add-step-input:focus,
+    .add-step-select:focus {
+      border-color: var(--routine-accent);
+    }
+
+    .add-step-submit {
+      height: 28px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: 7px;
+      background: var(--routine-accent);
+      color: #ffffff;
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .add-step-cancel {
+      height: 28px;
+      padding: 0 8px;
+      border: 1px solid var(--card-border);
+      border-radius: 7px;
+      background: var(--card-bg);
+      color: var(--ink-sub);
+      font: inherit;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .toast-msg {
+      font-size: 11px;
+      color: var(--ink-sub);
+      min-height: 16px;
+      text-align: right;
+    }
+
+    .step-item:hover { background: var(--card-bg); }
+
+    .step-item.is-current {
+      background: var(--card-bg);
+      border-color: var(--routine-border);
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .step-item.is-done {
+      color: var(--ink-muted);
+      text-decoration: line-through;
+      opacity: 0.78;
+    }
+
+    .step-item-label {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .step-now-dot {
+      font-size: 7.5px;
+      font-weight: 700;
+      padding: 0.5px 4px;
+      border-radius: 999px;
+      background: var(--routine-accent);
+      color: #ffffff;
+      flex-shrink: 0;
+    }
+
+    .right-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .step-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .step-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--card-border);
+    }
+
+    .step-dot.is-done { background: var(--done-accent); }
+    .step-dot.is-current {
+      background: var(--routine-accent);
+      box-shadow: 0 0 0 1.5px var(--routine-border);
+    }
+
+    .cta-btn {
+      height: 21px;
+      padding: 0 8px;
+      border-radius: 5px;
+      border: 0;
+      background: var(--ink);
+      color: var(--card-bg);
+      font: inherit;
+      font-size: 9.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.15s ease, transform 0.1s ease;
+    }
+
+    .cta-btn:hover { opacity: 0.9; }
+    .cta-btn:active { transform: scale(0.97); }
+
+    .hybrid-card[data-phase="in-progress"] .cta-btn {
+      background: var(--routine-accent);
+      color: #ffffff;
+    }
+
+    .hybrid-card[data-phase="completed"] .cta-btn {
+      background: var(--done-accent);
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="stage-bar">
+      <div>
+        <h1 class="stage-title">Hybrid Reminder · Once-At + Routine (ขนาดเท่ากับ 2 การ์ดรวมกัน)</h1>
+        <p class="stage-desc">grid-column: span 2 · height: 158px — ซ้ายแสดงเวลาเริ่ม (Once-At) · ขวาแสดงขั้นตอนที่ต้องทำ (Routine)</p>
+      </div>
+      <div class="stage-actions">
+        <button id="themeBtn" type="button" class="ctrl-btn">
+          <i class="ti ti-moon" aria-hidden="true"></i>
+          <span>โหมดมืด</span>
+        </button>
+        <button id="resetBtn" type="button" class="ctrl-btn">
+          <i class="ti ti-rotate" aria-hidden="true"></i>
+          <span>รีเซ็ต</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="phase-tabs" role="tablist" aria-label="สถานะการทำงานของการ์ด">
+      <button type="button" class="phase-tab is-active" data-set-phase="waiting">
+        <span class="phase-dot" style="background: var(--once-accent);"></span>
+        1. รอถึงเวลาเริ่ม
+      </button>
+      <button type="button" class="phase-tab" data-set-phase="in-progress">
+        <span class="phase-dot" style="background: var(--routine-accent);"></span>
+        2. กำลังทำ Routine
+      </button>
+      <button type="button" class="phase-tab" data-set-phase="completed">
+        <span class="phase-dot" style="background: var(--done-accent);"></span>
+        3. เสร็จสิ้น
+      </button>
+    </div>
+
+    <!-- Hybrid Card Only (2-card width × 158px height) -->
+    <article id="card" class="hybrid-card" data-phase="waiting">
+          <aside class="stub" aria-label="เวลาเริ่มจาก Once-At">
+            <span class="stub-month">ธ.ค.</span>
+            <span class="stub-day">15</span>
+            <span class="stub-time">07:00</span>
+            <span id="stubState" class="stub-state">รอเริ่ม</span>
+          </aside>
+
+          <div class="hybrid-body">
+            <!-- Left half: Once-At info -->
+            <div class="pane-left">
+              <div class="head-row">
+                <span class="card-title" title="กิจวัตรเช้า">กิจวัตรเช้า</span>
+                <span class="hybrid-badge" title="ครั้งเดียว + กิจวัตร">
+                  <i class="ti ti-calendar-event ic-once" aria-hidden="true"></i>
+                  <span class="ic-plus">+</span>
+                  <i class="ti ti-list-check ic-routine" aria-hidden="true"></i>
+                </span>
+              </div>
+
+              <div class="hero-box">
+                <span id="heroKicker" class="hero-kicker">เริ่มในอีก</span>
+                <span id="heroMain" class="hero-main">6 ชม. 54 น.</span>
+                <span id="heroSub" class="hero-sub">กำหนดเริ่ม 07:00 น. · 5 ขั้นตอน</span>
+              </div>
+
+              <div class="left-footer">
+                <span class="group-indicator" title="กลุ่ม: morning routine">
+                  <span class="group-indicator-dot" aria-hidden="true"></span>
+                  <span class="group-indicator-name">morning routine</span>
+                </span>
+                <div class="left-actions">
+                  <button id="snoozeBtn" type="button" class="tiny-icon-btn" title="เลื่อนเตือน Once-At +15 นาที" aria-label="เลื่อนเตือน">
+                    <i class="ti ti-bell-pause" style="font-size: 11.5px;" aria-hidden="true"></i>
+                  </button>
+                  <button id="muteBtn" type="button" class="tiny-icon-btn" title="ปิดเสียงแจ้งเตือน Once-At" aria-label="ปิดเสียงแจ้งเตือน" aria-pressed="false">
+                    <i id="muteIcon" class="ti ti-bell" style="font-size: 11.5px;" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right half: Routine checklist -->
+            <div class="pane-right">
+              <div class="right-head">
+                <span class="right-title"><i class="ti ti-list-check" aria-hidden="true"></i> ขั้นตอน Routine</span>
+                <span id="rightProgress" class="right-progress-text">0/5</span>
+              </div>
+
+              <div class="progress-track">
+                <div id="progressFill" class="progress-fill" style="width: 0%;"></div>
+              </div>
+
+              <div id="stepsList" class="steps-list"></div>
+
+              <div class="right-footer">
+                <div id="stepDots" class="step-dots" aria-hidden="true"></div>
+                <button id="mainBtn" type="button" class="cta-btn"></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Signature Once-At Completed Stamp -->
+          <div class="reminder-once-stamp" aria-hidden="true">เสร็จสิ้น ✓</div>
+        </article>
+
+    <!-- Inline Add / Insert Step Composer -->
+    <form id="addStepPanel" class="add-step-panel">
+      <input id="addStepInput" type="text" class="add-step-input" placeholder="พิมพ์ชื่อขั้นตอนใหม่ เช่น ดื่มน้ำอุ่น 1 แก้ว..." autocomplete="off">
+      <select id="addStepPos" class="add-step-select" aria-label="ตำแหน่งที่จะแทรกขั้นตอน"></select>
+      <button type="submit" class="add-step-submit">+ เพิ่มขั้นตอน</button>
+      <button id="addStepCancel" type="button" class="add-step-cancel">ยกเลิก</button>
+    </form>
+    <div id="toastMsg" class="toast-msg" role="status"></div>
+  </div>
+
+  <script>
+    (() => {
+      const DEFAULT_STEPS = ["แปรงฟัน", "ยืดตัว", "กินวิตามิน", "อาบน้ำ", "กินข้าวเช้า"];
+      let steps = [...DEFAULT_STEPS];
+      let phase = "waiting";
+      let step = 0;
+      let dark = false;
+      let snoozeMinutes = 0;
+      let muted = false;
+
+      const card = document.getElementById("card");
+      const stubTime = document.querySelector(".stub-time");
+      const stubState = document.getElementById("stubState");
+      const heroKicker = document.getElementById("heroKicker");
+      const heroMain = document.getElementById("heroMain");
+      const heroSub = document.getElementById("heroSub");
+      const snoozeBtn = document.getElementById("snoozeBtn");
+      const muteBtn = document.getElementById("muteBtn");
+      const muteIcon = document.getElementById("muteIcon");
+      const addStepPanel = document.getElementById("addStepPanel");
+      const addStepInput = document.getElementById("addStepInput");
+      const addStepPos = document.getElementById("addStepPos");
+      const addStepCancel = document.getElementById("addStepCancel");
+      const toastMsg = document.getElementById("toastMsg");
+      const rightProgress = document.getElementById("rightProgress");
+      const progressFill = document.getElementById("progressFill");
+      const stepsList = document.getElementById("stepsList");
+      const stepDots = document.getElementById("stepDots");
+      const mainBtn = document.getElementById("mainBtn");
+      const themeBtn = document.getElementById("themeBtn");
+      const resetBtn = document.getElementById("resetBtn");
+      const phaseTabs = Array.from(document.querySelectorAll("[data-set-phase]"));
+
+      let dragFromIdx = null;
+
+      let toastTimer = 0;
+      function showToast(text) {
+        toastMsg.textContent = text;
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => { toastMsg.textContent = ""; }, 2600);
+      }
+
+      function formatStartTime() {
+        const totalMin = 7 * 60 + snoozeMinutes;
+        const h = Math.floor(totalMin / 60) % 24;
+        const m = totalMin % 60;
+        return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+      }
+
+      function formatCountdown() {
+        if (snoozeMinutes > 0) {
+          return `${snoozeMinutes} น.`;
+        }
+        return "6 ชม. 54 น.";
+      }
+
+      function populateInsertPositions(defaultIdx = steps.length) {
+        const options = [
+          `<option value="${steps.length}">ต่อท้ายสุด (ขั้นที่ ${steps.length + 1})</option>`,
+          `<option value="0">แทรกบนสุด (ก่อน "${steps[0] || "ขั้นที่ 1"}")</option>`,
+          ...steps.map((s, i) => `<option value="${i + 1}">แทรกหลังขั้นที่ ${i + 1} (${s})</option>`)
+        ];
+        addStepPos.innerHTML = options.join("");
+        addStepPos.value = String(Math.min(Math.max(0, defaultIdx), steps.length));
+      }
+
+      function openAddStep(insertIndex = steps.length) {
+        populateInsertPositions(insertIndex);
+        addStepPanel.classList.add("is-open");
+        addStepInput.focus();
+      }
+
+      function closeAddStep() {
+        addStepPanel.classList.remove("is-open");
+        addStepInput.value = "";
+      }
+
+      function render() {
+        card.setAttribute("data-phase", phase);
+        stubTime.textContent = formatStartTime();
+        phaseTabs.forEach((tab) => {
+          tab.classList.toggle("is-active", tab.getAttribute("data-set-phase") === phase);
+        });
+
+        snoozeBtn.classList.toggle("is-active", snoozeMinutes > 0);
+        snoozeBtn.title = snoozeMinutes > 0
+          ? `เลื่อนเตือนแล้ว +${snoozeMinutes} น. (คลิกเพื่อเพิ่มอีก 15 น.)`
+          : "เลื่อนเตือน Once-At +15 นาที";
+
+        muteBtn.classList.toggle("is-muted", muted);
+        muteBtn.setAttribute("aria-pressed", String(muted));
+        muteBtn.title = muted
+          ? "ปิดแจ้งเตือนผ่าน Telegram อยู่ (Reminder และป้ายบน Timeline ยังทำงานปกติ)"
+          : "ปิดแจ้งเตือนผ่าน Telegram (ไม่กระทบ Reminder และป้ายบน Timeline)";
+        muteIcon.className = muted ? "ti ti-bell-off" : "ti ti-bell";
+
+        stepDots.innerHTML = steps.map((_, idx) => {
+          const cls = phase === "completed" || (phase === "in-progress" && idx < step)
+            ? "step-dot is-done"
+            : (phase === "in-progress" && idx === step ? "step-dot is-current" : "step-dot");
+          return `<span class="${cls}"></span>`;
+        }).join("");
+
+        if (phase === "waiting") {
+          stubState.innerHTML = snoozeMinutes > 0
+            ? `<i class="ti ti-bell-pause" aria-hidden="true"></i> เลื่อนแล้ว`
+            : `<i class="ti ti-clock" aria-hidden="true"></i> รอเริ่ม`;
+          heroKicker.textContent = snoozeMinutes > 0
+            ? `แจ้งเตือนถัดไปใน (Snooze)`
+            : "เริ่มในอีก (Once-At)";
+          heroMain.textContent = formatCountdown();
+          const tgNote = muted ? " · ปิด Telegram" : "";
+          heroSub.textContent = snoozeMinutes > 0
+            ? `เลื่อนป้ายบน Timeline → ${formatStartTime()} น.${tgNote}`
+            : `เริ่ม ${formatStartTime()} น. · พร้อมทำ ${steps.length} ขั้น${tgNote}`;
+          snoozeBtn.style.display = "none";
+          muteBtn.style.display = "inline-flex";
+          rightProgress.textContent = `0/${steps.length}`;
+          progressFill.style.width = "0%";
+          mainBtn.innerHTML = `<i class="ti ti-player-play-filled" aria-hidden="true"></i> เริ่มทำ`;
+          mainBtn.onclick = () => { phase = "in-progress"; step = 0; render(); };
+
+          stepsList.innerHTML = steps.map((s, i) => `
+            <div class="step-item" draggable="true" data-step-idx="${i}">
+              <i class="ti ti-grip-vertical step-grip" aria-hidden="true"></i>
+              <i class="ti ti-circle" style="font-size:11px;color:var(--card-border);flex-shrink:0;" aria-hidden="true"></i>
+              <span class="step-item-label">${i + 1}. ${s}</span>
+              <button type="button" class="step-insert-btn" data-insert-after="${i + 1}" title="แทรกขั้นตอนต่อจากขั้นนี้">+</button>
+            </div>
+          `).join("");
+        } else if (phase === "in-progress") {
+          const pct = Math.round((step / steps.length) * 100);
+          stubState.innerHTML = `<span class="pulse-dot"></span> กำลังทำ`;
+          heroKicker.textContent = `ขั้นที่ ${step + 1} จาก ${steps.length}`;
+          heroMain.textContent = steps[step];
+          heroSub.textContent = muted
+            ? `เริ่มแล้ว ${formatStartTime()} น. · ปิด Telegram`
+            : `เริ่มแล้ว ${formatStartTime()} น. · เหลือ ${steps.length - step} ขั้น`;
+          snoozeBtn.style.display = "inline-flex";
+          muteBtn.style.display = "inline-flex";
+          rightProgress.textContent = `${step}/${steps.length}`;
+          progressFill.style.width = `${pct}%`;
+          mainBtn.innerHTML = `<i class="ti ti-check" aria-hidden="true"></i> ทำขั้นนี้แล้ว`;
+          mainBtn.onclick = advanceStep;
+
+          stepsList.innerHTML = steps.map((s, i) => {
+            const state = i < step ? "done" : (i === step ? "current" : "todo");
+            const icon = state === "done"
+              ? `<i class="ti ti-circle-check-filled" style="font-size:11px;color:var(--done-accent);flex-shrink:0;" aria-hidden="true"></i>`
+              : state === "current"
+                ? `<i class="ti ti-player-play-filled" style="font-size:9.5px;color:var(--routine-accent);flex-shrink:0;" aria-hidden="true"></i>`
+                : `<i class="ti ti-circle" style="font-size:11px;color:var(--card-border);flex-shrink:0;" aria-hidden="true"></i>`;
+            return `
+              <div class="step-item ${state === "current" ? "is-current" : state === "done" ? "is-done" : ""}" draggable="true" data-step-idx="${i}">
+                <i class="ti ti-grip-vertical step-grip" aria-hidden="true"></i>
+                ${icon}
+                <span class="step-item-label">${s}</span>
+                ${state === "current" ? `<span class="step-now-dot">ตอนนี้</span>` : ""}
+                <button type="button" class="step-insert-btn" data-insert-after="${i + 1}" title="แทรกขั้นตอนต่อจากขั้นนี้">+</button>
+              </div>
+            `;
+          }).join("");
+
+          stepsList.querySelectorAll("[data-step-idx]").forEach((row) => {
+            row.addEventListener("click", (event) => {
+              if (event.target.closest("[data-insert-after]")) return;
+              const idx = Number(row.getAttribute("data-step-idx"));
+              if (idx === step) advanceStep();
+              else if (idx < step) { step = idx; render(); }
+            });
+          });
+        } else {
+          stubState.innerHTML = `<i class="ti ti-check" aria-hidden="true"></i> ครบแล้ว`;
+          heroKicker.textContent = "สถานะ Routine";
+          heroMain.textContent = "เสร็จสิ้น ✓";
+          heroSub.textContent = `ทำครบทั้ง ${steps.length} ขั้นตอนแล้ว`;
+          snoozeBtn.style.display = "none";
+          muteBtn.style.display = "none";
+          rightProgress.textContent = `${steps.length}/${steps.length}`;
+          progressFill.style.width = "100%";
+          mainBtn.innerHTML = `<i class="ti ti-rotate" aria-hidden="true"></i> รีเซ็ต`;
+          mainBtn.onclick = reset;
+
+          stepsList.innerHTML = steps.map((s, i) => `
+            <div class="step-item is-done" draggable="true" data-step-idx="${i}">
+              <i class="ti ti-grip-vertical step-grip" aria-hidden="true"></i>
+              <i class="ti ti-circle-check-filled" style="font-size:11px;color:var(--done-accent);flex-shrink:0;" aria-hidden="true"></i>
+              <span class="step-item-label">${s}</span>
+              <button type="button" class="step-insert-btn" data-insert-after="${i + 1}" title="แทรกขั้นตอนต่อจากขั้นนี้">+</button>
+            </div>
+          `).join("");
+        }
+
+        // Bind drag-and-drop reordering on all step rows
+        stepsList.querySelectorAll("[data-step-idx]").forEach((row) => {
+          row.addEventListener("dragstart", (event) => {
+            dragFromIdx = Number(row.getAttribute("data-step-idx"));
+            row.classList.add("is-dragging");
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setData("text/plain", String(dragFromIdx));
+          });
+
+          row.addEventListener("dragover", (event) => {
+            if (dragFromIdx === null) return;
+            event.preventDefault();
+            const targetIdx = Number(row.getAttribute("data-step-idx"));
+            if (targetIdx === dragFromIdx) return;
+            const rect = row.getBoundingClientRect();
+            const isTopHalf = event.clientY < rect.top + rect.height / 2;
+            row.classList.toggle("is-drag-over-top", isTopHalf);
+            row.classList.toggle("is-drag-over-bottom", !isTopHalf);
+          });
+
+          row.addEventListener("dragleave", () => {
+            row.classList.remove("is-drag-over-top", "is-drag-over-bottom");
+          });
+
+          row.addEventListener("drop", (event) => {
+            event.preventDefault();
+            const targetIdx = Number(row.getAttribute("data-step-idx"));
+            const rect = row.getBoundingClientRect();
+            const insertBefore = event.clientY < rect.top + rect.height / 2;
+            row.classList.remove("is-drag-over-top", "is-drag-over-bottom");
+            if (dragFromIdx === null || dragFromIdx === targetIdx) return;
+
+            const currentLabel = steps[step];
+            const [moved] = steps.splice(dragFromIdx, 1);
+            let insertAt = targetIdx + (insertBefore ? 0 : 1);
+            if (dragFromIdx < insertAt) insertAt -= 1;
+            steps.splice(insertAt, 0, moved);
+
+            if (phase === "in-progress") {
+              const newStepIdx = steps.indexOf(currentLabel);
+              if (newStepIdx !== -1) step = newStepIdx;
+            }
+            dragFromIdx = null;
+            showToast(`ย้าย "${moved}" ไปไว้ขั้นที่ ${insertAt + 1} แล้ว`);
+            render();
+          });
+
+          row.addEventListener("dragend", () => {
+            dragFromIdx = null;
+            stepsList.querySelectorAll(".step-item").forEach((el) => {
+              el.classList.remove("is-dragging", "is-drag-over-top", "is-drag-over-bottom");
+            });
+          });
+        });
+
+        stepsList.querySelectorAll("[data-insert-after]").forEach((btn) => {
+          btn.addEventListener("click", (event) => {
+            event.stopPropagation();
+            openAddStep(Number(btn.getAttribute("data-insert-after")));
+          });
+        });
+
+        if (addStepPanel.classList.contains("is-open")) {
+          populateInsertPositions(Number(addStepPos.value || steps.length));
+        }
+      }
+
+      function advanceStep() {
+        step += 1;
+        if (step >= steps.length) phase = "completed";
+        render();
+      }
+
+      function reset() {
+        steps = [...DEFAULT_STEPS];
+        phase = "waiting";
+        step = 0;
+        snoozeMinutes = 0;
+        muted = false;
+        closeAddStep();
+        render();
+      }
+
+      snoozeBtn.addEventListener("click", () => {
+        snoozeMinutes += 15;
+        phase = "waiting";
+        showToast(`เลื่อนป้ายบน Timeline และแจ้งเตือนถัดไปเป็น ${formatStartTime()} น. (+${snoozeMinutes} น.)`);
+        render();
+      });
+
+      muteBtn.addEventListener("click", () => {
+        muted = !muted;
+        showToast(muted
+          ? "ปิดแจ้งเตือนผ่าน Telegram แล้ว (Reminder และป้ายบน Timeline ยังทำงานปกติ)"
+          : "เปิดแจ้งเตือนผ่าน Telegram แล้ว");
+        render();
+      });
+
+      addStepCancel.addEventListener("click", closeAddStep);
+
+      addStepPanel.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const label = addStepInput.value.trim();
+        if (!label) return;
+        const insertAt = Math.min(Math.max(0, Number(addStepPos.value)), steps.length);
+        steps.splice(insertAt, 0, label);
+        if (phase === "completed") {
+          phase = "in-progress";
+          step = insertAt;
+        } else if (phase === "in-progress" && insertAt <= step) {
+          step = insertAt;
+        }
+        closeAddStep();
+        showToast(`เพิ่ม "${label}" ที่ขั้นที่ ${insertAt + 1} แล้ว`);
+        render();
+      });
+
+      phaseTabs.forEach((tab) => {
+        tab.addEventListener("click", () => {
+          phase = tab.getAttribute("data-set-phase");
+          if (phase === "in-progress" && step >= steps.length) step = 0;
+          render();
+        });
+      });
+
+      themeBtn.addEventListener("click", () => {
+        dark = !dark;
+        document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+        themeBtn.innerHTML = dark
+          ? `<i class="ti ti-sun" aria-hidden="true"></i><span>โหมดสว่าง</span>`
+          : `<i class="ti ti-moon" aria-hidden="true"></i><span>โหมดมืด</span>`;
+      });
+
+      resetBtn.addEventListener("click", reset);
+      render();
+    })();
+  </script>
+</body>
+</html>

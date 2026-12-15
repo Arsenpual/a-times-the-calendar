@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
-import ReminderCard from "../../features/reminder/components/reminder-card.jsx";
-import { REMINDER_TYPE } from "../../features/reminder/lib/reminder-due-logic.js";
-import { DAYS_OF_WEEK, TYPE_FILTER_OPTIONS } from "../../features/reminder/lib/reminder-config.js";
-import "../../features/reminder/styles/reminder-mode.css";
+import ReminderCard from "../../../features/reminder/components/reminder-card.jsx";
+import { REMINDER_TYPE } from "../../../features/reminder/lib/reminder-due-logic.js";
+import { DAYS_OF_WEEK, TYPE_FILTER_OPTIONS } from "../../../features/reminder/lib/reminder-config.js";
+import "../../../features/reminder/styles/reminder-mode.css";
 
 const DEMO_GROUPS = [
   { id: "health", name: "สุขภาพ", color: "#22c55e" },

@@ -23,6 +23,8 @@ const SCHEDULE_FIELD_KEYS = [
   // 1:1 link กับ Google Calendar activity; Activity เป็นเจ้าของ title/เวลา
   // ร่วม ส่วน reminder เก็บกติกาการแจ้งเตือนของตัวเอง
   "activityId",
+  "routineId",
+  "telegramMuted",
   "nextDueAt",
   // การ Snooze เป็นข้อยกเว้นชั่วคราวของตารางปกติ (โดยเฉพาะ weekly ที่
   // อาจเลื่อนข้ามวันได้) จึงต้อง mirror คู่กับ nextDueAt ด้วย มิฉะนั้น

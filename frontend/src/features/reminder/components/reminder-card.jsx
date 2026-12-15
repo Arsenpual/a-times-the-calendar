@@ -7,6 +7,7 @@ import ReminderWeeklyCard from "./reminder-weekly-card.jsx";
 import ReminderIntervalCard from "./reminder-interval-card.jsx";
 import ReminderRoutineCard from "./reminder-routine-card.jsx";
 import ReminderOnceCard from "./reminder-once-card.jsx";
+import ReminderOnceHybridCard from "./reminder-once-hybrid-card.jsx";
 import ReminderCountdownCard from "./reminder-countdown-card.jsx";
 import ReminderStopwatchCard from "./reminder-stopwatch-card.jsx";
 
@@ -44,10 +45,13 @@ function typeIcon(type) {
 
 /** Presentational card; all state mutations remain in ReminderDashboard hooks. */
 export default function ReminderCard({
-  reminder, nowTick, t, groups, typeOptions, daysOfWeek, cardMenu,
+  reminder, nowTick, t, groups, routineReminders = [], typeOptions, daysOfWeek, cardMenu,
   onFocusTimeline, onStartEdit, onTriggerAnchor, onAdvanceRoutine,
   onToggleStopwatch, onResetStopwatch, onResetCountdown, onUpdateUtilityReminder, onToggleReminder, onToggleWeeklyDay,
-  onToggleMenu, onCloseMenu, onMarkCompleted, onDelete
+  onToggleMenu, onCloseMenu, onMarkCompleted, onDelete,
+  onOpenRoutinePicker, onDetachRoutine, onStartHybridRoutine, onAdvanceHybridStep,
+  onResetHybridRoutine, onReorderHybridSteps, onInsertHybridStep, onToggleTelegramMute, onSnoozeHybrid, onCancelHybridSnooze,
+  activeMergeDrag = null, onStartMergeDrag, consumeJustDragged
 }) {
   const typeLabel = t(typeOptions.find((option) => option.type === reminder.type)?.labelKey || "reminder.type.interval");
   if (reminder.type === REMINDER_TYPE.INTERVAL) {
@@ -64,6 +68,9 @@ export default function ReminderCard({
         onToggleMenu={onToggleMenu}
         onCloseMenu={onCloseMenu}
         onDelete={onDelete}
+        onStartMergeDrag={onStartMergeDrag}
+        activeMergeDrag={activeMergeDrag}
+        consumeJustDragged={consumeJustDragged}
       />
     );
   }
@@ -80,10 +87,41 @@ export default function ReminderCard({
         onToggleMenu={onToggleMenu}
         onCloseMenu={onCloseMenu}
         onDelete={onDelete}
+        onStartMergeDrag={onStartMergeDrag}
+        activeMergeDrag={activeMergeDrag}
+        consumeJustDragged={consumeJustDragged}
       />
     );
   }
   if (reminder.type === REMINDER_TYPE.ONCE_AT) {
+    if (reminder.routineId) {
+      return (
+        <ReminderOnceHybridCard
+          reminder={reminder}
+          nowTick={nowTick}
+          groups={groups}
+          routineReminders={routineReminders}
+          cardMenu={cardMenu}
+          onFocusTimeline={onFocusTimeline}
+          onStartEdit={onStartEdit}
+          onToggleMenu={onToggleMenu}
+          onCloseMenu={onCloseMenu}
+          onMarkCompleted={onMarkCompleted}
+          onDelete={onDelete}
+          onOpenRoutinePicker={onOpenRoutinePicker}
+          onDetachRoutine={onDetachRoutine}
+          onStartHybridRoutine={onStartHybridRoutine}
+          onAdvanceHybridStep={onAdvanceHybridStep}
+          onResetHybridRoutine={onResetHybridRoutine}
+          onReorderHybridSteps={onReorderHybridSteps}
+          onInsertHybridStep={onInsertHybridStep}
+          onToggleTelegramMute={onToggleTelegramMute}
+          onSnoozeHybrid={onSnoozeHybrid}
+          onCancelHybridSnooze={onCancelHybridSnooze}
+          activeMergeDrag={activeMergeDrag}
+        />
+      );
+    }
     return (
       <ReminderOnceCard
         reminder={reminder}
@@ -98,6 +136,10 @@ export default function ReminderCard({
         onCloseMenu={onCloseMenu}
         onMarkCompleted={onMarkCompleted}
         onDelete={onDelete}
+        onOpenRoutinePicker={onOpenRoutinePicker}
+        onStartMergeDrag={onStartMergeDrag}
+        activeMergeDrag={activeMergeDrag}
+        consumeJustDragged={consumeJustDragged}
       />
     );
   }
@@ -118,6 +160,9 @@ export default function ReminderCard({
         onToggleMenu={onToggleMenu}
         onCloseMenu={onCloseMenu}
         onDelete={onDelete}
+        onStartMergeDrag={onStartMergeDrag}
+        activeMergeDrag={activeMergeDrag}
+        consumeJustDragged={consumeJustDragged}
       />
     );
   }

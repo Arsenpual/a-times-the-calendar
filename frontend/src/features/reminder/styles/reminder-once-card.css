@@ -26,7 +26,17 @@
   background: var(--ro-bg);
   box-shadow: none;
   overflow: hidden;
+  cursor: grab;
   transition: opacity 0.15s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.reminder-app-container .reminder-card.reminder-card--once.is-dragging {
+  opacity: 0.25;
+  cursor: grabbing;
+}
+
+.reminder-app-container .reminder-card.reminder-card--once.is-completed {
+  cursor: default;
 }
 
 .reminder-app-container .reminder-card.reminder-card--once.active {

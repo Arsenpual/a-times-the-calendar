@@ -6,6 +6,8 @@ import { useDueReminders } from "../hooks/use-due-reminders.js";
 import { useReminderComposerState } from "../hooks/use-reminder-composer-state.js";
 import { useReminderComposerActions } from "../hooks/use-reminder-composer-actions.js";
 import { useReminderActions } from "../hooks/use-reminder-actions.js";
+import { useRoutineMergeDrag } from "../hooks/use-routine-merge-drag.js";
+import { Calendar, ClipboardList } from "lucide-react";
 import { useReminderComposerPreview } from "../hooks/use-reminder-composer-preview.js";
 import { useReminderGroups } from "../hooks/use-reminder-groups.js";
 import { useReminderStore } from "../hooks/use-reminder-store.js";
@@ -14,6 +16,8 @@ import { useReminderFilters } from "../hooks/use-reminder-filters.js";
 import ReminderSidebar from "./reminder-sidebar.jsx";
 import ReminderCard from "./reminder-card.jsx";
 import ReminderListPanel from "./reminder-list-panel.jsx";
+import ReminderRoutinePickerModal from "./reminder-routine-picker-modal.jsx";
+import { REMINDER_TYPE } from "../lib/reminder-due-logic.js";
 import ReminderTimelinePanel, { readInitialTimelineWidth } from "./reminder-timeline-panel.jsx";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
 import { PopupLayerItem } from "../../../shared/ui/popup-layer.jsx";
@@ -169,11 +173,45 @@ export default function ReminderDashboard({
   });
 
   const {
-    triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, resetCountdown, updateUtilityReminder, toggleReminder, toggleWeeklyDay
+    triggerAnchorEvent,
+    advanceRoutine,
+    toggleStopwatch,
+    resetStopwatch,
+    resetCountdown,
+    updateUtilityReminder,
+    toggleReminder,
+    toggleWeeklyDay,
+    attachRoutineToOnce,
+    detachRoutineFromOnce,
+    startHybridRoutine,
+    advanceHybridStep,
+    resetHybridRoutine,
+    reorderHybridSteps,
+    insertHybridStep,
+    toggleTelegramMute,
+    snoozeHybridOnce,
+    cancelHybridSnooze
   } = useReminderActions({
     updateReminders,
     onWarning: (message) => window.alert(message)
   });
+
+  const [routinePickerTargetId, setRoutinePickerTargetId] = useState(null);
+  const { activeMergeDrag, startMergeDrag, consumeJustDragged } = useRoutineMergeDrag({
+    onMergeRoutine: attachRoutineToOnce
+  });
+  const routineReminders = reminders.filter((item) => item.type === REMINDER_TYPE.ROUTINE);
+  const mergedRoutineIds = new Set(
+    reminders
+      .filter((item) => item.type === REMINDER_TYPE.ONCE_AT && Boolean(item.routineId))
+      .map((item) => item.routineId)
+  );
+  const routinePickerTarget = routinePickerTargetId
+    ? reminders.find((item) => item.id === routinePickerTargetId && item.type === REMINDER_TYPE.ONCE_AT) || null
+    : null;
+  const pickerRoutineReminders = routineReminders.filter(
+    (item) => !mergedRoutineIds.has(item.id) || item.id === routinePickerTarget?.routineId
+  );
 
   const { toggleDayInDraft, submitReminderForm, deleteReminder, deleteEditingReminder, startEdit, cancelEditing, toggleComposer } = useReminderComposerActions({
     draft, setDraft, editingId, setEditingId, isComposerOpen, setIsComposerOpen,
@@ -273,32 +311,56 @@ export default function ReminderDashboard({
 
 
 
-  const renderReminder = (reminder) => (
-    <ReminderCard
-      key={reminder.id}
-      reminder={reminder}
-      nowTick={nowTick}
-      t={t}
-      groups={groups}
-      typeOptions={REMINDER_DISPLAY_TYPE_OPTIONS}
-      daysOfWeek={DAYS_OF_WEEK}
-      cardMenu={cardMenu}
-      onFocusTimeline={focusReminderOnTimeline}
-      onStartEdit={startEdit}
-      onTriggerAnchor={triggerAnchorEvent}
-      onAdvanceRoutine={advanceRoutine}
-      onToggleStopwatch={toggleStopwatch}
-      onResetStopwatch={resetStopwatch}
-      onResetCountdown={resetCountdown}
-      onUpdateUtilityReminder={updateUtilityReminder}
-      onToggleReminder={toggleReminder}
-      onToggleWeeklyDay={toggleWeeklyDay}
-      onToggleMenu={toggleCardMenu}
-      onCloseMenu={closeCardMenu}
-      onMarkCompleted={markCompleted}
-      onDelete={deleteReminder}
-    />
-  );
+  const renderReminder = (reminder) => {
+    // ขณะ hover เป้าหมายรวมร่าง ให้นำการ์ดต้นทางออกจาก grid ชั่วคราว (ส่วนการ์ดเป้าหมาย
+    // แทนที่ด้วยพรีวิว Hybrid 2 เท่า) เพื่อไม่ให้การ์ดเดิมดันพรีวิวขยับหนี pointer
+    if (
+      activeMergeDrag?.hoveredTargetId &&
+      activeMergeDrag.sourceId === reminder.id
+    ) {
+      return null;
+    }
+    return (
+      <ReminderCard
+        key={reminder.id}
+        reminder={reminder}
+        nowTick={nowTick}
+        t={t}
+        groups={groups}
+        routineReminders={routineReminders}
+        typeOptions={REMINDER_DISPLAY_TYPE_OPTIONS}
+        daysOfWeek={DAYS_OF_WEEK}
+        cardMenu={cardMenu}
+        onFocusTimeline={focusReminderOnTimeline}
+        onStartEdit={startEdit}
+        onTriggerAnchor={triggerAnchorEvent}
+        onAdvanceRoutine={advanceRoutine}
+        onToggleStopwatch={toggleStopwatch}
+        onResetStopwatch={resetStopwatch}
+        onResetCountdown={resetCountdown}
+        onUpdateUtilityReminder={updateUtilityReminder}
+        onToggleReminder={toggleReminder}
+        onToggleWeeklyDay={toggleWeeklyDay}
+        onToggleMenu={toggleCardMenu}
+        onCloseMenu={closeCardMenu}
+        onMarkCompleted={markCompleted}
+        onDelete={deleteReminder}
+        onOpenRoutinePicker={setRoutinePickerTargetId}
+        onDetachRoutine={detachRoutineFromOnce}
+        onStartHybridRoutine={startHybridRoutine}
+        onAdvanceHybridStep={advanceHybridStep}
+        onResetHybridRoutine={resetHybridRoutine}
+        onReorderHybridSteps={reorderHybridSteps}
+        onInsertHybridStep={insertHybridStep}
+        onToggleTelegramMute={toggleTelegramMute}
+        onSnoozeHybrid={snoozeHybridOnce}
+        onCancelHybridSnooze={cancelHybridSnooze}
+        activeMergeDrag={activeMergeDrag}
+        onStartMergeDrag={startMergeDrag}
+        consumeJustDragged={consumeJustDragged}
+      />
+    );
+  };
   const topbarNode = (
     <ReminderTopbar
       headerTarget={headerTarget} inline={headerTarget === undefined} isVisible={isVisible}
@@ -311,7 +373,7 @@ export default function ReminderDashboard({
 
   return (
     <div
-      className="reminder-app-container"
+      className={`reminder-app-container${activeMergeDrag ? " is-dragging-routine" : ""}`}
       style={{
         "--timeline-now-color": timelineColors?.nowIndicator || "#ea4335"
       }}
@@ -495,6 +557,84 @@ export default function ReminderDashboard({
             onToggleLock={(isLocked) => onToggleActivityLock?.(normalizeActivityId(activityContextMenu.block.activity.id), isLocked)}
             restrictedToLock
           />
+        )}
+        <ReminderRoutinePickerModal
+          open={Boolean(routinePickerTarget)}
+          targetReminder={routinePickerTarget}
+          routineReminders={pickerRoutineReminders}
+          groups={groups}
+          onSelectRoutine={(routineId) => {
+            if (routinePickerTarget) {
+              attachRoutineToOnce(routinePickerTarget.id, routineId);
+            }
+            setRoutinePickerTargetId(null);
+          }}
+          onCreateRoutine={() => {
+            setEditingId(null);
+            setDraft({ ...createBlankDraft(), type: REMINDER_TYPE.ROUTINE });
+            setIsComposerOpen(true);
+          }}
+          onClose={() => setRoutinePickerTargetId(null)}
+        />
+        {activeMergeDrag && createPortal(
+          activeMergeDrag.sourceKind === "routine" ? (
+            <div
+              className={`routine-merge-drag-ghost${activeMergeDrag.hoveredTargetId ? " is-hidden-in-preview" : ""}`}
+              style={{
+                left: `${Math.round(activeMergeDrag.clientX - activeMergeDrag.width / 2)}px`,
+                top: `${Math.round(activeMergeDrag.clientY - activeMergeDrag.height / 2)}px`,
+                width: `${activeMergeDrag.width}px`
+              }}
+              aria-hidden="true"
+            >
+              <div className="routine-merge-drag-ghost-head">
+                <span className="routine-merge-drag-ghost-icon">
+                  <ClipboardList size={12} aria-hidden="true" />
+                </span>
+                <strong className="routine-merge-drag-ghost-title">
+                  {activeMergeDrag.sourceReminder.title}
+                </strong>
+                <span className="routine-merge-drag-ghost-count">
+                  {(activeMergeDrag.sourceReminder.steps || []).length} ขั้น
+                </span>
+              </div>
+              {(activeMergeDrag.sourceReminder.steps || []).length > 0 && (
+                <div className="routine-merge-drag-ghost-steps">
+                  {activeMergeDrag.sourceReminder.steps.slice(0, 3).map((step, index) => (
+                    <span key={`${index}-${step}`} className="routine-merge-drag-ghost-step">
+                      {index + 1}. {step}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <span className="routine-merge-drag-ghost-hint">
+                ลากไปวางบนการ์ดครั้งเดียว (Once-At) เพื่อรวมร่าง
+              </span>
+            </div>
+          ) : (
+            <div
+              className={`once-merge-drag-ghost${activeMergeDrag.hoveredTargetId ? " is-hidden-in-preview" : ""}`}
+              style={{
+                left: `${Math.round(activeMergeDrag.clientX - activeMergeDrag.width / 2)}px`,
+                top: `${Math.round(activeMergeDrag.clientY - activeMergeDrag.height / 2)}px`,
+                width: `${activeMergeDrag.width}px`
+              }}
+              aria-hidden="true"
+            >
+              <div className="once-merge-drag-ghost-head">
+                <span className="once-merge-drag-ghost-icon">
+                  <Calendar size={12} aria-hidden="true" />
+                </span>
+                <strong className="once-merge-drag-ghost-title">
+                  {activeMergeDrag.sourceReminder.title}
+                </strong>
+              </div>
+              <span className="once-merge-drag-ghost-hint">
+                ลากไปวางบนการ์ด Routine เพื่อรวมร่างเป็น 2 เท่า
+              </span>
+            </div>
+          ),
+          document.body
         )}
       </div>
     </div>

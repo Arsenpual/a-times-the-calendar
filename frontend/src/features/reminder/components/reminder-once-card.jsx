@@ -1,5 +1,6 @@
 import { createPortal } from "react-dom";
 import { MoreVertical } from "lucide-react";
+import ReminderHybridMergePreview from "./reminder-hybrid-merge-preview.jsx";
 
 const THAI_MONTHS_SHORT = [
   "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
@@ -47,7 +48,11 @@ export default function ReminderOnceCard({
   onToggleMenu,
   onCloseMenu,
   onMarkCompleted,
-  onDelete
+  onDelete,
+  onOpenRoutinePicker,
+  onStartMergeDrag,
+  activeMergeDrag = null,
+  consumeJustDragged
 }) {
   const group = reminder.groupId ? groups.find((item) => item.id === reminder.groupId) : null;
   const isMenuOpen = cardMenu?.id === reminder.id;
@@ -71,16 +76,43 @@ export default function ReminderOnceCard({
   const showCountdown = !isCompleted && remainingMs !== null && remainingMs > 0;
   const dhm = showCountdown ? splitRemainingDHM(remainingMs) : null;
 
-  const handleEditTrigger = () => onStartEdit(reminder);
+  const isDraggingOnce = activeMergeDrag?.sourceKind === "once" && activeMergeDrag.sourceId === reminder.id;
+  const isMergeEligible = Boolean(activeMergeDrag?.sourceKind === "routine" && !isCompleted);
+  const isMergeHovered = isMergeEligible && activeMergeDrag.hoveredTargetId === reminder.id;
+
+  if (isMergeHovered) {
+    return (
+      <ReminderHybridMergePreview
+        onceReminder={reminder}
+        routineReminder={activeMergeDrag.sourceReminder}
+        groups={groups}
+        targetKind="once"
+        targetId={reminder.id}
+      />
+    );
+  }
+
+  const handleEditTrigger = () => {
+    if (consumeJustDragged?.()) return;
+    onStartEdit(reminder);
+  };
+
+  const handleFocusTimeline = () => {
+    if (consumeJustDragged?.()) return;
+    onFocusTimeline(reminder);
+  };
 
   return (
     <div
-      className={`reminder-card reminder-card--once${isCompleted ? " is-completed" : reminder.enabled ? " active" : " is-paused"}${isMenuOpen ? " menu-open" : ""}`}
+      data-merge-target-kind={!isCompleted ? "once" : undefined}
+      data-merge-target-id={!isCompleted ? reminder.id : undefined}
+      className={`reminder-card reminder-card--once${isCompleted ? " is-completed" : reminder.enabled ? " active" : " is-paused"}${isMenuOpen ? " menu-open" : ""}${isDraggingOnce ? " is-dragging" : ""}${isMergeEligible ? " is-merge-drop-candidate" : ""}`}
+      onPointerDown={!isCompleted && onStartMergeDrag ? (event) => onStartMergeDrag(event, reminder) : undefined}
     >
       <button
         type="button"
         className="reminder-once-stub"
-        onClick={() => onFocusTimeline(reminder)}
+        onClick={handleFocusTimeline}
         title="เลื่อน Timeline มาที่เวลาของ Reminder"
         aria-label={`เลื่อน Timeline มาที่ ${reminder.title}`}
       >
@@ -176,6 +208,11 @@ export default function ReminderOnceCard({
                 <button type="button" role="menuitem" onClick={() => { onCloseMenu(); onStartEdit(reminder); }}>
                   ✏️ แก้ไข
                 </button>
+                {onOpenRoutinePicker && (
+                  <button type="button" role="menuitem" onClick={() => { onCloseMenu(); onOpenRoutinePicker(reminder.id); }}>
+                    📋 เพิ่ม Routine Reminder
+                  </button>
+                )}
                 {!isCompleted && (
                   <button type="button" role="menuitem" onClick={() => { onCloseMenu(); onMarkCompleted(reminder.id); }}>
                     ✓ ทำเสร็จแล้ว

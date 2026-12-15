@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { MAX_ROUTINE_STEPS } from "../lib/reminder-config.js";
 import { REMINDER_TYPE, computeNextDueAt } from "../lib/reminder-due-logic.js";
 import { logReminderEvent } from "../lib/reminder-telemetry.js";
 
@@ -133,5 +134,244 @@ export function useReminderActions({ updateReminders, onWarning }) {
     }));
   }, [updateReminders]);
 
-  return { triggerAnchorEvent, advanceRoutine, toggleStopwatch, resetStopwatch, resetCountdown, updateUtilityReminder, toggleReminder, toggleWeeklyDay };
+  const attachRoutineToOnce = useCallback((onceReminderId, routineReminderId) => {
+    let trimmedByLimit = false;
+    updateReminders((previous) => {
+      const routine = previous.find((item) => item.id === routineReminderId && item.type === REMINDER_TYPE.ROUTINE);
+      if (!routine) return previous;
+      const rawSteps = Array.isArray(routine.steps)
+        ? routine.steps.map((step) => String(step).trim()).filter(Boolean)
+        : [];
+      if (rawSteps.length > MAX_ROUTINE_STEPS) trimmedByLimit = true;
+      const copiedSteps = rawSteps.slice(0, MAX_ROUTINE_STEPS);
+      return previous.map((reminder) => {
+        if (reminder.id !== onceReminderId || reminder.type !== REMINDER_TYPE.ONCE_AT) return reminder;
+        return {
+          ...reminder,
+          routineId: routine.id,
+          steps: copiedSteps,
+          currentIndex: 0,
+          routineStarted: false
+        };
+      });
+    });
+    if (trimmedByLimit) {
+      onWarning?.(`Routine จำกัดสูงสุด ${MAX_ROUTINE_STEPS} ขั้นตอน ระบบได้ตัดให้เหลือ ${MAX_ROUTINE_STEPS} ขั้นตอนแรก`);
+    }
+  }, [onWarning, updateReminders]);
+
+  const detachRoutineFromOnce = useCallback((onceReminderId) => {
+    updateReminders((previous) => previous.map((reminder) => {
+      if (reminder.id !== onceReminderId || reminder.type !== REMINDER_TYPE.ONCE_AT) return reminder;
+      return {
+        ...reminder,
+        routineId: null,
+        steps: [],
+        currentIndex: 0,
+        routineStarted: false
+      };
+    }));
+  }, [updateReminders]);
+
+  const startHybridRoutine = useCallback((reminderId) => {
+    const now = Date.now();
+    updateReminders((previous) => previous.map((reminder) => {
+      if (reminder.id !== reminderId || reminder.type !== REMINDER_TYPE.ONCE_AT || !reminder.routineId) return reminder;
+      const next = {
+        ...reminder,
+        routineStarted: true,
+        currentIndex: 0,
+        completedAt: null,
+        enabled: true,
+        snoozedUntil: null,
+        snoozeDurationMs: null
+      };
+      return {
+        ...next,
+        nextDueAt: computeNextDueAt(next, now)
+      };
+    }));
+  }, [updateReminders]);
+
+  const advanceHybridStep = useCallback((reminderId, targetStepIndex = null) => {
+    updateReminders((previous) => previous.map((reminder) => {
+      if (reminder.id !== reminderId || reminder.type !== REMINDER_TYPE.ONCE_AT || !reminder.routineId) return reminder;
+      const steps = Array.isArray(reminder.steps) ? reminder.steps : [];
+      if (steps.length === 0) return reminder;
+      if (typeof targetStepIndex === "number" && Number.isInteger(targetStepIndex)) {
+        const clamped = Math.max(0, Math.min(targetStepIndex, steps.length - 1));
+        return {
+          ...reminder,
+          routineStarted: true,
+          currentIndex: clamped,
+          completedAt: null,
+          enabled: true
+        };
+      }
+      const nextIndex = (reminder.currentIndex || 0) + 1;
+      if (nextIndex < steps.length) {
+        return { ...reminder, routineStarted: true, currentIndex: nextIndex };
+      }
+      logReminderEvent("reminder_completed", { reminder_type: reminder.type });
+      return {
+        ...reminder,
+        routineStarted: true,
+        currentIndex: steps.length,
+        completedAt: Date.now(),
+        enabled: false,
+        nextDueAt: Infinity,
+        snoozedUntil: null
+      };
+    }));
+  }, [updateReminders]);
+
+  const resetHybridRoutine = useCallback((reminderId) => {
+    const now = Date.now();
+    updateReminders((previous) => previous.map((reminder) => {
+      if (reminder.id !== reminderId || reminder.type !== REMINDER_TYPE.ONCE_AT || !reminder.routineId) return reminder;
+      const resetItem = {
+        ...reminder,
+        completedAt: null,
+        routineStarted: false,
+        currentIndex: 0,
+        enabled: true,
+        snoozedUntil: null
+      };
+      return {
+        ...resetItem,
+        nextDueAt: computeNextDueAt(resetItem, now)
+      };
+    }));
+  }, [updateReminders]);
+
+  const reorderHybridSteps = useCallback((reminderId, fromIndex, toIndex) => {
+    updateReminders((previous) => previous.map((reminder) => {
+      if (reminder.id !== reminderId || reminder.type !== REMINDER_TYPE.ONCE_AT || !reminder.routineId) return reminder;
+      const steps = Array.isArray(reminder.steps) ? [...reminder.steps] : [];
+      if (fromIndex < 0 || fromIndex >= steps.length || toIndex < 0 || toIndex > steps.length) return reminder;
+      const currentIdx = Math.min(Math.max(0, reminder.currentIndex || 0), Math.max(0, steps.length - 1));
+      const currentLabel = steps[currentIdx];
+      const [moved] = steps.splice(fromIndex, 1);
+      let insertAt = toIndex;
+      if (fromIndex < insertAt) insertAt -= 1;
+      insertAt = Math.max(0, Math.min(insertAt, steps.length));
+      if (insertAt === fromIndex) return reminder;
+      steps.splice(insertAt, 0, moved);
+      let nextCurrentIndex = reminder.currentIndex || 0;
+      if (reminder.routineStarted && !reminder.completedAt && currentLabel !== undefined) {
+        const relocated = steps.indexOf(currentLabel);
+        if (relocated !== -1) nextCurrentIndex = relocated;
+      }
+      return { ...reminder, steps, currentIndex: nextCurrentIndex };
+    }));
+  }, [updateReminders]);
+
+  const insertHybridStep = useCallback((reminderId, insertIndex, rawLabel) => {
+    const label = String(rawLabel || "").trim();
+    if (!label) return;
+    let limitReached = false;
+    updateReminders((previous) => previous.map((reminder) => {
+      if (reminder.id !== reminderId || reminder.type !== REMINDER_TYPE.ONCE_AT || !reminder.routineId) return reminder;
+      const steps = Array.isArray(reminder.steps) ? [...reminder.steps] : [];
+      if (steps.length >= MAX_ROUTINE_STEPS) {
+        limitReached = true;
+        return reminder;
+      }
+      const insertAt = Math.max(0, Math.min(Number(insertIndex) || 0, steps.length));
+      steps.splice(insertAt, 0, label);
+      let nextCompletedAt = reminder.completedAt ?? null;
+      let nextEnabled = reminder.enabled;
+      let nextRoutineStarted = Boolean(reminder.routineStarted);
+      let nextCurrentIndex = reminder.currentIndex || 0;
+      if (reminder.completedAt) {
+        nextCompletedAt = null;
+        nextEnabled = true;
+        nextRoutineStarted = true;
+        nextCurrentIndex = insertAt;
+      } else if (nextRoutineStarted && insertAt <= nextCurrentIndex) {
+        nextCurrentIndex = insertAt;
+      }
+      return {
+        ...reminder,
+        steps,
+        completedAt: nextCompletedAt,
+        enabled: nextEnabled,
+        routineStarted: nextRoutineStarted,
+        currentIndex: nextCurrentIndex
+      };
+    }));
+    if (limitReached) {
+      onWarning?.(`Routine จำกัดสูงสุด ${MAX_ROUTINE_STEPS} ขั้นตอนแล้ว ไม่สามารถเพิ่มขั้นตอนได้อีก`);
+    }
+  }, [onWarning, updateReminders]);
+
+  const toggleTelegramMute = useCallback((reminderId) => {
+    updateReminders((previous) => previous.map((reminder) => {
+      if (reminder.id !== reminderId) return reminder;
+      return { ...reminder, telegramMuted: !reminder.telegramMuted };
+    }));
+  }, [updateReminders]);
+
+  const snoozeHybridOnce = useCallback((reminderId, minutes = 15) => {
+    const now = Date.now();
+    const addMs = Math.max(1, Number(minutes) || 15) * 60 * 1000;
+    updateReminders((previous) => previous.map((reminder) => {
+      if (reminder.id !== reminderId || reminder.type !== REMINDER_TYPE.ONCE_AT) return reminder;
+      const hasActiveSnooze =
+        reminder.snoozedUntil === reminder.nextDueAt &&
+        Number.isFinite(reminder.snoozedUntil) &&
+        reminder.snoozedUntil > now;
+      const baseMs = hasActiveSnooze ? reminder.snoozedUntil : now;
+      const snoozedUntil = baseMs + addMs;
+      const snoozeDurationMs = hasActiveSnooze
+        ? (Number.isFinite(reminder.snoozeDurationMs) ? reminder.snoozeDurationMs : (reminder.snoozedUntil - now)) + addMs
+        : addMs;
+      logReminderEvent("reminder_snoozed", { reminder_type: reminder.type, snooze_minutes: minutes });
+      return {
+        ...reminder,
+        enabled: true,
+        routineStarted: false,
+        nextDueAt: snoozedUntil,
+        snoozedUntil,
+        snoozeDurationMs
+      };
+    }));
+  }, [updateReminders]);
+
+  const cancelHybridSnooze = useCallback((reminderId) => {
+    const now = Date.now();
+    updateReminders((previous) => previous.map((reminder) => {
+      if (reminder.id !== reminderId || reminder.type !== REMINDER_TYPE.ONCE_AT) return reminder;
+      const restored = {
+        ...reminder,
+        snoozedUntil: null,
+        snoozeDurationMs: null
+      };
+      return {
+        ...restored,
+        nextDueAt: computeNextDueAt(restored, now)
+      };
+    }));
+  }, [updateReminders]);
+
+  return {
+    triggerAnchorEvent,
+    advanceRoutine,
+    toggleStopwatch,
+    resetStopwatch,
+    resetCountdown,
+    updateUtilityReminder,
+    toggleReminder,
+    toggleWeeklyDay,
+    attachRoutineToOnce,
+    detachRoutineFromOnce,
+    startHybridRoutine,
+    advanceHybridStep,
+    resetHybridRoutine,
+    reorderHybridSteps,
+    insertHybridStep,
+    toggleTelegramMute,
+    snoozeHybridOnce,
+    cancelHybridSnooze
+  };
 }

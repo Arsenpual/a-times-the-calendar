@@ -1,4 +1,5 @@
 import { REMINDER_TYPE } from "./reminder-due-logic.js";
+import { MAX_ROUTINE_STEPS } from "./reminder-config.js";
 
 export function buildReminderBase({ draft, editingId, existingReminder }) {
   return {
@@ -24,7 +25,7 @@ export function applyReminderTypeFields(reminder, { draft, editingId, existingRe
   } else if (draft.type === REMINDER_TYPE.EVENT_ANCHORED) {
     reminder.eventName = draft.eventName || "เหตุการณ์หลัก"; reminder.afterAmount = parseInt(draft.afterAmount, 10) || 1; reminder.afterUnit = draft.afterUnit; reminder.lastTriggeredAt = null; reminder.enabled = false;
   } else if (draft.type === REMINDER_TYPE.ROUTINE) {
-    reminder.steps = draft.routineSteps.split(",").map((s) => s.trim()).filter(Boolean); reminder.currentIndex = 0;
+    reminder.steps = draft.routineSteps.split(",").map((s) => s.trim()).filter(Boolean).slice(0, MAX_ROUTINE_STEPS); reminder.currentIndex = 0;
   } else if (draft.type === REMINDER_TYPE.ONCE_AT) {
     reminder.atMs = new Date(`${draft.atDate}T${draft.atTime}:00`).getTime();
   } else if (draft.type === REMINDER_TYPE.COUNTDOWN) {
@@ -34,6 +35,10 @@ export function applyReminderTypeFields(reminder, { draft, editingId, existingRe
     reminder.accumulatedMs = editingId ? existingReminder?.accumulatedMs || 0 : 0;
     reminder.startedAt = editingId ? existingReminder?.startedAt || null : null;
     reminder.enabled = editingId ? existingReminder?.enabled || false : false;
+  }
+
+  if (draft.type !== REMINDER_TYPE.ONCE_AT && existingReminder?.routineId) {
+    reminder.routineId = null;
   }
 
   return reminder;

@@ -1,5 +1,6 @@
 import { createPortal } from "react-dom";
 import { Check, ClipboardList, MoreVertical } from "lucide-react";
+import ReminderHybridMergePreview from "./reminder-hybrid-merge-preview.jsx";
 
 const MAX_VISIBLE_DOTS = 10;
 
@@ -14,7 +15,10 @@ export default function ReminderRoutineCard({
   onToggleReminder,
   onToggleMenu,
   onCloseMenu,
-  onDelete
+  onDelete,
+  onStartMergeDrag,
+  activeMergeDrag = null,
+  consumeJustDragged
 }) {
   const sourceReminder = reminder.sourceReminder || reminder;
   const group = reminder.groupId ? groups.find((item) => item.id === reminder.groupId) : null;
@@ -42,11 +46,33 @@ export default function ReminderRoutineCard({
     ? Math.max(0, Math.min(currentIndex - Math.floor(MAX_VISIBLE_DOTS / 2), totalSteps - MAX_VISIBLE_DOTS))
     : 0;
 
-  const handleEditTrigger = () => onStartEdit(sourceReminder);
+  const isDraggingRoutine = activeMergeDrag?.sourceKind === "routine" && activeMergeDrag.sourceId === reminder.id;
+  const isMergeEligible = activeMergeDrag?.sourceKind === "once";
+  const isMergeHovered = isMergeEligible && activeMergeDrag.hoveredTargetId === reminder.id;
+
+  if (isMergeHovered) {
+    return (
+      <ReminderHybridMergePreview
+        onceReminder={activeMergeDrag.sourceReminder}
+        routineReminder={sourceReminder}
+        groups={groups}
+        targetKind="routine"
+        targetId={reminder.id}
+      />
+    );
+  }
+
+  const handleEditTrigger = () => {
+    if (consumeJustDragged?.()) return;
+    onStartEdit(sourceReminder);
+  };
 
   return (
     <div
-      className={`reminder-card reminder-card--routine${reminder.enabled ? " active" : " is-paused"}${isMenuOpen ? " menu-open" : ""}`}
+      data-merge-target-kind="routine"
+      data-merge-target-id={reminder.id}
+      className={`reminder-card reminder-card--routine${reminder.enabled ? " active" : " is-paused"}${isMenuOpen ? " menu-open" : ""}${isDraggingRoutine ? " is-dragging" : ""}${isMergeEligible ? " is-merge-drop-candidate" : ""}`}
+      onPointerDown={onStartMergeDrag ? (event) => onStartMergeDrag(event, sourceReminder) : undefined}
     >
       <div className="reminder-routine-header">
         <div className="reminder-routine-title-wrap">

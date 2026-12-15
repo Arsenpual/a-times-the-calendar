@@ -12,6 +12,9 @@ export const REMINDER_STATUS_TAB = Object.freeze({
 // ตัวเลือก snooze บน due-banner (migration plan v2 เฟส 1.3)
 export const SNOOZE_OPTIONS_MINUTES = [5, 10, 15, 30];
 
+// จำกัดจำนวนขั้นตอนสูงสุดของ Routine Reminder (ทั้งแบบปกติและแบบรวมกับ Once-At)
+export const MAX_ROUTINE_STEPS = 15;
+
 // ตัวเลือกตัวกรองประเภทใน left nav (migration plan v2 เฟส 2) — module-level
 // เพื่อให้ใช้ label เดียวกันได้ทั้งใน nav list และหัวข้อ toolbar เมื่อกรองอยู่
 // ไม่ต้อง duplicate ข้อความ
