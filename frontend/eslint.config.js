@@ -6,8 +6,10 @@ import reactHooks from "eslint-plugin-react-hooks";
 export default [
   {
     files: [
-      "src/features/activity/assistant/**/*.{js,jsx}",
-      "src/features/settings/components/assistant-preference-candidate.jsx",
+      "src/shared/lib/daily-summary-chat.js",
+      "src/shared/config/assistant-shortcuts.js",
+      "src/app/hooks/use-cozy-activity-bridge.js",
+      "src/features/settings/components/**/*.{js,jsx}",
     ],
     ignores: ["**/tests/**"],
     languageOptions: {
@@ -24,7 +26,11 @@ export default [
     },
   },
   {
-    files: ["src/features/activity/assistant/**/*.js"],
+    files: [
+      "src/shared/lib/daily-summary-chat.js",
+      "src/shared/config/assistant-shortcuts.js",
+      "src/app/hooks/use-cozy-activity-bridge.js",
+    ],
     ignores: ["**/tests/**"],
     rules: {
       "no-unused-vars": [
