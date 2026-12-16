@@ -40,17 +40,18 @@ const {
   buildDeterministicSleepSummary,
 } = require("../lib/cozy-desk-sleep.js");
 const {
-  PROPOSE_GOOGLE_TASK_TOOL,
   classifyGeminiError,
   buildMinaSystemInstruction,
 } = require("../lib/cozy-desk-prompts.js");
 const { isValidFirestoreDocId } = require("../lib/validation.js");
-const { matchTimesQuestion } = require("../skills/activity-creation/times-knowledge.js");
+const { answerTimesQuestion, matchTimesQuestion } = require("../lib/times-knowledge.js");
+const { MINA_TOOL_DECLARATIONS, createMinaToolExecutor } = require("../lib/mina-tools.js");
+const { redactSensitiveOutput } = require("../lib/mina-tool-security.js");
 
 const MAX_SLEEP_IMAGE_BASE64_LENGTH = 5_500_000; // ~4 MB decoded image max
 const MID_TIER_SLEEP_MODEL = "gemini-3.6-flash";
 const MINA_DOMAIN_OVERRIDE_PATTERN =
-  /google\s*tasks?|pinboard|กระดานโน้ต|งานค้าง|มอบหมาย|สั่งให้มีน่า|การนอน|นอนหลับ|sleep\s*log|sleep\s*score|huawei\s*health/i;
+  /google\s*tasks?|pinboard|กระดานโน้ต|งานค้าง|มอบหมาย|สั่งให้มีน่า|การนอน|นอนหลับ|sleep\s*log|sleep\s*score|huawei\s*health|วันนี้|พรุ่งนี้|เมื่อวาน|สัปดาห์นี้|สัปดาห์หน้า|เดือนนี้|ว่างกี่โมง|เวลาว่าง|เช็กตาราง|ดูตาราง|ดูกิจกรรม|มีกิจกรรม|มีนัด|มีประชุม|(?:มี|ดู|เช็ก)\s*reminder|ของฉัน|ของผม/i;
 
 function matchMinaProductKnowledge(text, matchKnowledgeFn) {
   const cleanText = String(text || "").trim();
@@ -81,6 +82,7 @@ function createCozyDeskRouter({
   generateContent,
   sleepLogsCol = (...args) => require("../lib/firestore-db.js").cozySleepLogsCol(...args),
   cozyGoogleOAuth = require("../lib/cozy-google-oauth.js"),
+  createToolExecutor = createMinaToolExecutor,
   claimGlobalAiUsage,
   matchKnowledge = matchTimesQuestion,
   env = process.env,
@@ -1149,33 +1151,106 @@ function createCozyDeskRouter({
         body.sleepLogsContext
       );
 
-      const payload = await resolvedGenerateContent(
-        {
-          systemInstruction: { parts: [{ text: systemInstruction }] },
-          contents: sanitizedMessages,
-          generationConfig: { maxOutputTokens: 2048 },
-          thinkingLevel: "LOW",
-        },
-        { env }
-      );
+      const toolExecutor = createToolExecutor({
+        userId: req.userId,
+        localDate,
+        cozyGoogleOAuth,
+        getSleepLogsCol: sleepLogsCol,
+      });
 
-      const parts = payload?.candidates?.[0]?.content?.parts || [];
+      const MAX_TOOL_ROUNDS = 3;
+      const MAX_TOOL_CALLS = 6;
+      const conversationContents = sanitizedMessages.map((m) => ({
+        role: m.role,
+        parts: m.parts.map((p) => ({ ...p })),
+      }));
+
+      let totalToolCalls = 0;
+      let totalTokensFromApi = 0;
+      let hasApiTokenCount = false;
       let emittedText = "";
 
-      for (const part of parts) {
-        if (typeof part.text === "string" && !part.thought) {
-          emittedText += part.text;
+      for (let round = 0; round <= MAX_TOOL_ROUNDS; round += 1) {
+        const allowToolsThisRound = round < MAX_TOOL_ROUNDS && totalToolCalls < MAX_TOOL_CALLS;
+        const payload = await resolvedGenerateContent(
+          {
+            systemInstruction: { parts: [{ text: systemInstruction }] },
+            contents: conversationContents,
+            ...(allowToolsThisRound
+              ? { tools: [{ functionDeclarations: MINA_TOOL_DECLARATIONS }] }
+              : {}),
+            generationConfig: { maxOutputTokens: 2048 },
+            thinkingLevel: "LOW",
+          },
+          { env }
+        );
+
+        if (typeof payload?.usageMetadata?.totalTokenCount === "number") {
+          totalTokensFromApi += payload.usageMetadata.totalTokenCount;
+          hasApiTokenCount = true;
         }
+
+        const parts = payload?.candidates?.[0]?.content?.parts || [];
+        const functionCalls = [];
+        for (const part of parts) {
+          if (part?.functionCall && typeof part.functionCall.name === "string") {
+            functionCalls.push(part.functionCall);
+          }
+        }
+        if (functionCalls.length === 0 && Array.isArray(payload?.functionCalls)) {
+          for (const fc of payload.functionCalls) {
+            if (fc && typeof fc.name === "string") {
+              functionCalls.push(fc);
+            }
+          }
+        }
+
+        if (functionCalls.length > 0 && allowToolsThisRound) {
+          const callsToRun = functionCalls.slice(0, MAX_TOOL_CALLS - totalToolCalls);
+          const modelParts = parts.length > 0
+            ? parts
+            : callsToRun.map((fc) => ({ functionCall: { name: fc.name, args: fc.args || {} } }));
+          conversationContents.push({ role: "model", parts: modelParts });
+
+          const responseParts = [];
+          for (const fc of callsToRun) {
+            totalToolCalls += 1;
+            const statusLabel = toolExecutor.getStatusLabel(fc.name);
+            res.write(
+              `data: ${JSON.stringify({ type: "tool_status", tool: fc.name, label: statusLabel })}\n\n`
+            );
+            const result = await toolExecutor.executeTool(fc.name, fc.args || {});
+            responseParts.push({
+              functionResponse: {
+                name: fc.name,
+                response: { result },
+              },
+            });
+          }
+          conversationContents.push({ role: "user", parts: responseParts });
+          continue;
+        }
+
+        for (const part of parts) {
+          if (typeof part.text === "string" && !part.thought) {
+            emittedText += part.text;
+          }
+        }
+        break;
       }
 
-      if (emittedText.trim()) {
-        res.write(`data: ${JSON.stringify({ type: "chunk", text: emittedText })}\n\n`);
+      // Layer 5 Security: always redact any leaked secrets or internal paths before SSE output
+      const safeOutput = redactSensitiveOutput(emittedText, env);
+
+      if (safeOutput.trim()) {
+        res.write(`data: ${JSON.stringify({ type: "chunk", text: safeOutput })}\n\n`);
       }
 
       const inputChars =
         systemInstruction.length + sanitizedMessages.reduce((acc, m) => acc + m.parts[0].text.length, 0);
-      const usedTokens =
-        payload?.usageMetadata?.totalTokenCount ?? estimateFallbackTokens(inputChars, emittedText.length);
+      const usedTokens = hasApiTokenCount
+        ? totalTokensFromApi
+        : estimateFallbackTokens(inputChars, safeOutput.length);
       recordTokenUsage(req.userId, usedTokens);
 
       res.write(`data: ${JSON.stringify({ type: "usage", tokensUsed: usedTokens })}\n\n`);
@@ -1433,6 +1508,21 @@ function createCozyDeskRouter({
       console.error("[cozy-desk] Failed to disconnect Cozy Google OAuth:", err);
       res.status(500).json({ error: "ไม่สามารถตัดการเชื่อมต่อบัญชี Google ได้" });
     }
+  });
+
+  router.post("/product-knowledge", (req, res) => {
+    const text = req.body?.text;
+    if (typeof text !== "string" || !text.trim() || text.length > 1200) {
+      return res.status(400).json({ error: "กรุณาระบุคำถามไม่เกิน 1200 ตัวอักษร" });
+    }
+    const reply = answerTimesQuestion(text);
+    return res.json({
+      reply: reply || "ผมยังไม่มีข้อมูลยืนยันเกี่ยวกับส่วนนั้นใน T.i.M.E.S. ครับ",
+      ready: false,
+      draft: null,
+      source: "knowledge",
+      found: Boolean(reply),
+    });
   });
 
   return router;

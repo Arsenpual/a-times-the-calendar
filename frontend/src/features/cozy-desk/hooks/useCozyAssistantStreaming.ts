@@ -6,7 +6,7 @@ import { soundEngine } from '../lib/sound';
 import { createTask, fetchAllTaskListsWithTasks, GoogleTasksApiError } from '../api/tasksApi';
 import { cozyApiFetch } from '../api/cozyApi';
 import { applyMinaKnowledgeMeta, executeMinaGeneralQuestion } from '../api/productKnowledgeApi';
-import { executeMinaActivityCreation, executeMinaDailySummary } from '../lib/minaActivityCreator';
+import { executeMinaDailySummary } from '../lib/minaDailySummary';
 import { summarizeMinaTask } from '../lib/cozyDeskDefaults';
 import { isMinaLocalhostAllowed, MINA_LOCALHOST_ONLY_MESSAGE } from '../lib/minaAvailability';
 
@@ -428,6 +428,16 @@ export function useCozyAssistantStreaming(ctx: any) {
 
             if (parsed.type === 'error') throw new Error(parsed.error || 'เกิดข้อผิดพลาดระหว่างรับคำตอบจาก Gemini API');
             if (parsed.type === 'usage') continue;
+            if (parsed.type === 'tool_status' && typeof parsed.label === 'string' && parsed.label.trim()) {
+              showMinaBubble(parsed.label.trim(), 4500);
+              handleUpdateCharacterActivity('mina', {
+                busy: true,
+                taskLabel: parsed.label.trim(),
+                errorReason: null,
+                errorCode: null,
+              });
+              continue;
+            }
             if (parsed.type === 'meta' && parsed.source === 'knowledge') {
               setMessages((prev) =>
                 applyMinaKnowledgeMeta(prev, assistantMsgId, latestUserMessage?.id, parsed.matchedQuestion, latestUserMessage?.content || '')
@@ -705,12 +715,6 @@ export function useCozyAssistantStreaming(ctx: any) {
     [showMinaBubble]
   );
 
-  const runActivityCreation = (text: string, history: ChatMessage[]) =>
-    void executeMinaActivityCreation({
-      text, history, bridge: cozyActivityAssistantBridge,
-      setMessages, setIsStreaming, setApiError, setAssistantMood, showMinaBubble,
-    });
-
   const guardMinaLocalhost = () => {
     if (isMinaLocalhostAllowed()) return true;
     setApiError(MINA_LOCALHOST_ONLY_MESSAGE);
@@ -723,17 +727,7 @@ export function useCozyAssistantStreaming(ctx: any) {
     const userMsg: ChatMessage = { id: `user-${Date.now()}`, role: 'user', content: text, mode: workMode, createdAt: Date.now() };
     const nextHistory = [...messages, userMsg];
     setMessages(nextHistory);
-    if (workMode === 'activity' && cozyActivityAssistantBridge) return runActivityCreation(text, nextHistory);
     void streamAssistantResponse(nextHistory, workMode);
-  };
-
-  const handleSendActivityShortcut = (text: string) => {
-    if (!guardMinaLocalhost() || !cozyActivityAssistantBridge || isStreaming) return;
-    soundEngine.playMessageSent();
-    const userMsg: ChatMessage = { id: `user-${Date.now()}`, role: 'user', content: text, mode: 'activity', createdAt: Date.now() };
-    const nextHistory = [...messages, userMsg];
-    setMessages(nextHistory);
-    runActivityCreation(text, nextHistory);
   };
 
   const handleRunDailySummary = () => {
@@ -756,7 +750,6 @@ export function useCozyAssistantStreaming(ctx: any) {
     if (lastUserMsg?.source === 'knowledge') {
       return void executeMinaGeneralQuestion({ question: lastUserMsg.content, workMode, isStreaming, skipUserMessage: true, abortControllerRef, setMessages, setIsStreaming, setApiError, setAssistantMood, showMinaBubble });
     }
-    if (lastUserMsg?.mode === 'activity' && cozyActivityAssistantBridge) return runActivityCreation(lastUserMsg.content, trimmedHistory);
     void streamAssistantResponse(trimmedHistory, workMode);
   };
 
@@ -783,7 +776,7 @@ export function useCozyAssistantStreaming(ctx: any) {
     syncGmailUnreadStatus, handleMarkMailRead, handleMarkAllMailRead, effectiveMailboxUnreadCount,
     syncGoogleTasksForMina, handleToggleWorkspace, handleToggleMute, streamAssistantResponse,
     handleConfirmChatTask, handleCancelChatTask, handleMinaMissionEvent,
-    handleSendMessage, handleSendActivityShortcut, handleRunDailySummary, handleSendGeneralQuestion,
+    handleSendMessage, handleRunDailySummary, handleSendGeneralQuestion,
     handleRetryLast, handleClearChat, handleSaveDraft, handleDeleteDraft,
   };
 }

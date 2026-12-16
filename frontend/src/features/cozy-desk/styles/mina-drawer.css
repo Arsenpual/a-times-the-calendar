@@ -1,5 +1,25 @@
 /* Floating 3-level Cozy Desk drawer for Mina (adapted from czd__panel template) */
 
+.mina-activity-portal {
+  position: fixed;
+  inset: 0;
+  z-index: 8700;
+  pointer-events: none;
+}
+
+.mina-activity-portal .czd__panel {
+  pointer-events: auto;
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+}
+
+.mina-activity-portal .czd__panel--2,
+.mina-activity-portal .czd__panel--3 {
+  height: calc(100vh - 84px);
+  max-height: calc(100vh - 84px);
+}
+
 .czd__panel {
   --paper: #fbf7f0;
   --paper2: #f1eadd;

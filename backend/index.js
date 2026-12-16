@@ -20,8 +20,6 @@ const calendarRouter = require("./routes/calendar.js");
 const telegramRouter = require("./routes/telegram.js");
 const { telegramFetch } = require("./lib/telegram-fetch.js");
 const announcementRouter = require("./routes/announcement.js");
-const aiActivityDraftRouter = require("./routes/ai-activity-draft.js");
-const assistantPreferencesRouter = require("./routes/assistant-preferences.js");
 const cozyDeskRouter = require("./routes/cozy-desk.js");
 const { firestoreQuotaExhaustedPayload } = require("./lib/firestore-quota.js");
 const { startStartupTask } = require("./lib/startup-task.js");
@@ -181,31 +179,8 @@ app.use("/api/fcm-tokens", requireAuth, mutationLimiter, fcmTokensRouter);
 app.use("/api/calendar-auth", requireAuth, mutationLimiter, calendarAuthRouter);
 app.use("/api/calendar", requireAuth, mutationLimiter, calendarRouter);
 app.use("/api/announcement", requireAuth, announcementRouter);
-app.use("/api/assistant-preferences", requireAuth, mutationLimiter, assistantPreferencesRouter);
 app.use("/api/cozy-desk", requireAuth, cozyDeskRouter);
-// Gemini is used only to propose a draft. The client still confirms before
-// saving anything to Google Calendar.
-const aiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 20,
-  standardHeaders: true,
-  legacyHeaders: false,
-  keyGenerator: (req) => req.userId || req.ip || "anonymous",
-  validate: false,
-  skip: (req) => isLocalhostRequest(req) || req.method === "GET" || req.path === "/product-knowledge" || req.path === "/activity-validate",
-  handler: (req, res, next, options) => {
-    const resetAt = req.rateLimit?.resetTime?.getTime?.() || Date.now() + options.windowMs;
-    const retryAfterSeconds = Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));
-    res.set("Retry-After", String(retryAfterSeconds));
-    res.status(options.statusCode).json({
-      error: "เรียกผู้ช่วย AI ถี่เกินไป",
-      retryAfterSeconds,
-      retryAfterAt: new Date(resetAt).toISOString()
-    });
-  }
-});
 // Weather forecasting (/weather) and news (/news) are Telegram-only features.
-app.use("/api/ai", requireAuth, aiLimiter, aiActivityDraftRouter);
 // Telegram ไม่มี Firebase token; ยืนยันด้วย secret header ที่ setWebhook
 // กำหนดไว้แทน จึงต้องประกาศก่อน 404 handler.
 app.post("/api/telegram/webhook", telegramWebhookLimiter, telegramRouter.webhook);

@@ -16,9 +16,6 @@ const { createAiWeatherPlanRouter } = require("../routes/ai-weather-plan.js");
 const { createWeatherController } = require("../lib/telegram-weather.js");
 const { createTelegramWebhookHandlers } = require("../lib/telegram-webhook.js");
 const { PRODUCT_QUESTION_NODES, productQuestionResponse, productQuestionKeyboard } = require("../lib/telegram-product-questions.js");
-const { normalizeObservationCorrections } = require("../skills/activity-creation/preferences.js");
-const assistantPreferencesRouter = require("../routes/assistant-preferences.js");
-const { createAssistantPreferencesRouter } = assistantPreferencesRouter;
 const { createActivityCategoriesRouter } = require("../routes/activity-categories.js");
 const { createCategoriesRouter } = require("../routes/categories.js");
 const { createReminderGroupsRouter } = require("../routes/reminder-groups.js");
@@ -310,60 +307,7 @@ test("SEC-20: Google Weather rejects dot-segment path traversal addresses before
 // =========================================================================
 // 3. SEC-12: Prototype-key allowlist bypass & nested delete fix
 // =========================================================================
-test("SEC-12: prototype keys (toString, constructor, __proto__) rejected on assistant-preferences, ai-weather-plan, Telegram product & weather", async () => {
-  // 3a. preferences helper
-  for (const protoKey of ["toString", "constructor", "__proto__", "valueOf"]) {
-    assert.throws(
-      () => normalizeObservationCorrections([{ key: protoKey, value: "18:30" }]),
-      (err) => err.status === 400
-    );
-  }
-  assert.equal(({}).homeworkDefaultStart, undefined);
-
-  // 3b. assistant-preferences router (prototype keys -> 400, nested FieldValue.delete on DELETE)
-  const prefWrites = [];
-  const prefRouter = createAssistantPreferencesRouter({
-    assistantPreferencesDoc: () => ({
-      async get() { return { data: () => ({}) }; },
-      async set(data, opts) { prefWrites.push({ data, opts }); }
-    })
-  });
-  await withServer(prefRouter, async (baseUrl) => {
-    for (const protoKey of ["toString", "constructor", "__proto__"]) {
-      const putRes = await fetch(`${baseUrl}/${protoKey}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ value: "18:30", enabled: true })
-      });
-      assert.equal(putRes.status, 400);
-
-      const delCandRes = await fetch(`${baseUrl}/candidates/${protoKey}`, { method: "DELETE" });
-      assert.equal(delCandRes.status, 400);
-
-      const delValRes = await fetch(`${baseUrl}/${protoKey}`, { method: "DELETE" });
-      assert.equal(delValRes.status, 400);
-
-      const obsRes = await fetch(`${baseUrl}/observations`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ corrections: [{ key: protoKey, value: "18:30" }] })
-      });
-      assert.equal(obsRes.status, 400);
-    }
-    assert.equal(prefWrites.length, 0);
-
-    // Valid DELETE uses nested object map, NOT dotted top-level keys
-    const delCandOk = await fetch(`${baseUrl}/candidates/homeworkDefaultStart`, { method: "DELETE" });
-    assert.equal(delCandOk.status, 200);
-    assert.ok(prefWrites[0].data.candidateCorrections?.homeworkDefaultStart);
-    assert.equal(Object.hasOwn(prefWrites[0].data, "candidateCorrections.homeworkDefaultStart"), false);
-
-    const delValOk = await fetch(`${baseUrl}/homeworkDefaultStart`, { method: "DELETE" });
-    assert.equal(delValOk.status, 200);
-    assert.ok(prefWrites[1].data.values?.homeworkDefaultStart);
-    assert.equal(Object.hasOwn(prefWrites[1].data, "values.homeworkDefaultStart"), false);
-  });
-
+test("SEC-12: prototype keys (toString, constructor, __proto__) rejected on ai-weather-plan, Telegram product & weather", async () => {
   // 3c. ai-weather-plan router
   let weatherClaimCalled = false;
   const weatherRouter = createAiWeatherPlanRouter({

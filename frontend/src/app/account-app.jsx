@@ -13,7 +13,6 @@ import SettingsDrawer from "../features/settings/components/settings-drawer.jsx"
 import ThemeToggleButton from "../shared/ui/theme-toggle-button.jsx";
 import { useActivityWorkspace } from "../features/activity/hooks/use-activity-workspace.js";
 import { useCozyActivityBridge } from "./hooks/use-cozy-activity-bridge.js";
-import { useAssistantPreferences } from "../shared/hooks/use-assistant-preferences.js";
 import { useAnnouncementMessage } from "../features/announcements/hooks/use-announcement-message.js";
 import { useActivityTelegramNotifications } from "../features/notifications/hooks/use-activity-telegram-notifications.js";
 import { usePushNotifications } from "../features/notifications/hooks/use-push-notifications.js";
@@ -97,7 +96,6 @@ export default function AccountApp({ auth }) {
     handleDisconnectCalendar,
     CALENDAR_TOKEN_EXPIRES_AT_STORAGE_KEY
   } = auth;
-  const assistantPreferences = useAssistantPreferences(firebaseUser?.uid);
   const { isEnabled: isPushEnabled, unregisterOnLogout: unregisterPushOnLogout } = usePushNotifications({ firebaseUser });
   const { mode, setMode, settingsOpen, setSettingsOpen } = useAppNavigation();
   const telegramIntegration = useTelegramConnection(firebaseUser);
@@ -198,7 +196,6 @@ export default function AccountApp({ auth }) {
     handleUpdateCategoryColor,
     handleDeleteCategory,
     handleSaveActivity,
-    handleSaveActivityPlan,
     handleSaveTimes,
     handleFetchSeriesCount,
     handleDeleteActivity,
@@ -236,20 +233,11 @@ export default function AccountApp({ auth }) {
   }, [error, setError, setAuthError]);
 
   const {
-    saveActivityWithAssistantLearning,
     cozyActivityAssistantBridge
   } = useCozyActivityBridge({
     calendarAccessToken,
     archivedActivityIds,
-    calendarActivities,
-    visibleActivities,
-    categories,
-    activityTagMap,
-    lockedActivities,
-    assistantPreferences,
     openAddActivity,
-    handleSaveActivity,
-    handleSaveActivityPlan,
     handleReauthCalendar
   });
 
@@ -356,6 +344,8 @@ export default function AccountApp({ auth }) {
     }
   };
 
+  const [activityMinaOpen, setActivityMinaOpen] = useState(false);
+
   const headerRightUtilities = (
     <HeaderRightUtilities
       firebaseUser={firebaseUser}
@@ -368,6 +358,8 @@ export default function AccountApp({ auth }) {
       setAccountMenuOpen={setAccountMenuOpen}
       setSettingsOpen={setSettingsOpen}
       handleLogout={handleLogout}
+      onToggleMinaChat={() => setActivityMinaOpen((open) => !open)}
+      minaChatOpen={activityMinaOpen}
     />
   );
 
@@ -545,6 +537,8 @@ export default function AccountApp({ auth }) {
             cozyReminderBridge={mergedCozyReminderBridge}
             onSwitchToActivityMode={() => setMode("activity")}
             onSwitchToReminderMode={() => setMode("reminder")}
+            floatingChatOpen={mode === "activity" && activityMinaOpen}
+            onCloseFloatingChat={() => setActivityMinaOpen(false)}
           />
         )}
 
@@ -738,7 +732,7 @@ export default function AccountApp({ auth }) {
         onCreateCategory={handleCreateCategory}
         onUpdateCategoryColor={handleUpdateCategoryColor}
         onDeleteCategory={handleDeleteCategory}
-        onSave={saveActivityWithAssistantLearning}
+        onSave={handleSaveActivity}
         onDelete={handleDeleteActivity}
         onEditSeries={handleEditSeries}
         onDeleteSeries={handleDeleteSeries}
@@ -759,12 +753,6 @@ export default function AccountApp({ auth }) {
         onClose={() => setSettingsOpen(false)}
         reminderTimelineColors={reminderTimelineColors}
         onReminderTimelineColorsChange={setReminderTimelineColors}
-        assistantPreferences={assistantPreferences.values}
-        assistantPreferenceCandidates={assistantPreferences.candidates}
-        assistantPreferencesLoading={assistantPreferences.loading}
-        onSaveAssistantPreference={assistantPreferences.save}
-        onDeleteAssistantPreference={assistantPreferences.remove}
-        onDismissAssistantPreferenceCandidate={assistantPreferences.dismissCandidate}
         calendarConnected={calendarConnectionState === "connected"}
         onDisconnectCalendar={async () => {
           const disconnected = await handleDisconnectCalendar();

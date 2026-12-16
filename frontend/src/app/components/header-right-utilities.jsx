@@ -12,6 +12,8 @@ export default function HeaderRightUtilities({
   setAccountMenuOpen,
   setSettingsOpen,
   handleLogout,
+  onToggleMinaChat = null,
+  minaChatOpen = false,
 }) {
   const [searchExpanded, setSearchExpanded] = useState(false);
   const inputRef = useRef(null);
@@ -26,6 +28,21 @@ export default function HeaderRightUtilities({
 
   return (
     <div className="header-right-utilities">
+      {onToggleMinaChat && (
+        <button
+          type="button"
+          className={`header-mina-chat-btn${minaChatOpen ? " is-active" : ""}`}
+          onClick={onToggleMinaChat}
+          aria-expanded={minaChatOpen}
+          aria-label={minaChatOpen ? "ปิดแชทผู้ช่วย AI มีน่า" : "เปิดแชทผู้ช่วย AI มีน่า"}
+          title="คุยกับมีน่า (AI ผู้ช่วย)"
+        >
+          <svg className="header-mina-chat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 3l1.9 4.8L19 9.5l-4.2 3.1 1.4 5.1L12 14.8l-4.2 2.9 1.4-5.1L5 9.5l5.1-1.7L12 3z" />
+          </svg>
+          <span>มีน่า</span>
+        </button>
+      )}
       {setTagSearchTerms && setTagSearchDraft && (
         <div
           className={`tag-search-wrap${isSearchExpanded ? " is-expanded" : " is-collapsed"}`}

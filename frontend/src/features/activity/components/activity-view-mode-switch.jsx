@@ -21,10 +21,18 @@ export default function ActivityViewModeSwitch({
   const [cyclePickerOpen, setCyclePickerOpen] = useState(false);
   const containerRef = useRef(null);
   const triggerRef = useRef(null);
+  const normalizedMode = viewMode === "lonth" ? "four-weeks" : viewMode;
+  const isLonthView = normalizedMode === "four-weeks";
   const activeCycleInfo = useMemo(
-    () => (onPickCycleDate ? getCycleYearFromDate(selectedDate || new Date()) : null),
-    [onPickCycleDate, selectedDate]
+    () => (isLonthView && onPickCycleDate ? getCycleYearFromDate(selectedDate || new Date()) : null),
+    [isLonthView, onPickCycleDate, selectedDate]
   );
+
+  useEffect(() => {
+    if (!isLonthView && cyclePickerOpen) {
+      setCyclePickerOpen(false);
+    }
+  }, [isLonthView, cyclePickerOpen]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -48,7 +56,6 @@ export default function ActivityViewModeSwitch({
   }, [open]);
 
   if (!onSelectViewMode) return null;
-  const normalizedMode = viewMode === "lonth" ? "four-weeks" : viewMode;
   const activeOption = VIEW_MODES.find((option) => option.id === normalizedMode) || VIEW_MODES[1];
 
   const switchControl = (
@@ -108,7 +115,7 @@ export default function ActivityViewModeSwitch({
     </div>
   );
 
-  if (!onPickCycleDate || !activeCycleInfo) return switchControl;
+  if (!isLonthView || !onPickCycleDate || !activeCycleInfo) return switchControl;
 
   return (
     <div className="activity-view-mode-cluster">

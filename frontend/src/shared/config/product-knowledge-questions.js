@@ -1,6 +1,6 @@
-// Shared product-knowledge preset questions used by both MR.Zettascale (AI Mode)
-// and Mina (Cozy Desk). Every question here is answered deterministically by
-// POST /api/ai/product-knowledge without consuming personal data or AI quota.
+// Shared product-knowledge preset questions used by Mina (Cozy Desk).
+// Every question here is answered deterministically by
+// POST /api/cozy-desk/product-knowledge without consuming personal data or AI quota.
 
 export const PRODUCT_KNOWLEDGE_ROOT_QUESTIONS = [
   "T.i.M.E.S. คืออะไร?",
@@ -8,13 +8,6 @@ export const PRODUCT_KNOWLEDGE_ROOT_QUESTIONS = [
 ];
 
 export const PRODUCT_KNOWLEDGE_FOLLOW_UPS = {
-  "mr.zettascale ทำอะไรได้บ้าง?": [
-    "หาเวลาว่างทำงานอย่างไร?",
-    "วางแผนหลายกิจกรรมอย่างไร?",
-    "แบ่งงานและเวลาพักอย่างไร?",
-    "คำสั่งไหนใช้ AI quota?"
-  ],
-  "ตั้งค่าความชอบของผู้ช่วยอย่างไร?": ["ผู้ช่วยเรียนรู้ความชอบเองไหม?"],
   "คำถามทั่วไปใช้ ai ไหม?": ["คำสั่งไหนใช้ AI quota?"],
   "t.i.m.e.s. คืออะไร?": [
     "Activity Mode คืออะไร?",
@@ -36,7 +29,6 @@ export const PRODUCT_KNOWLEDGE_FOLLOW_UPS = {
     "Refresh Token ช่วยอะไร?"
   ],
   "t.i.m.e.s. มีฟีเจอร์อะไรบ้าง?": [
-    "MR.Zettascale ทำอะไรได้บ้าง?",
     "ฟีเจอร์วางแผนกิจกรรมมีอะไรบ้าง?",
     "ฟีเจอร์ Reminder และการแจ้งเตือนมีอะไรบ้าง?",
     "ฟีเจอร์การเชื่อมต่อและการตั้งค่ามีอะไรบ้าง?"
@@ -51,7 +43,6 @@ export const PRODUCT_KNOWLEDGE_FOLLOW_UPS = {
     "Telegram แจ้งเตือนแยกตามอุปกรณ์อย่างไร?"
   ],
   "ฟีเจอร์การเชื่อมต่อและการตั้งค่ามีอะไรบ้าง?": [
-    "ตั้งค่าความชอบของผู้ช่วยอย่างไร?",
     "คำถามทั่วไปใช้ AI ไหม?",
     "Google Calendar เชื่อมต่ออย่างไร?",
     "ข้อมูลซิงก์ข้ามอุปกรณ์อย่างไร?",

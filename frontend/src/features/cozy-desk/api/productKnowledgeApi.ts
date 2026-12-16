@@ -46,12 +46,12 @@ export async function fetchCozyProductKnowledge(
   text: string,
   signal?: AbortSignal
 ): Promise<ProductKnowledgeResponse> {
-  const res = await apiRequest('/api/ai/product-knowledge', {
+  const res = await apiRequest('/api/cozy-desk/product-knowledge', {
     method: 'POST',
     body: JSON.stringify({ text }),
     ...(signal ? { signal } : {}),
   });
-  return handleResponse(res, 'POST /api/ai/product-knowledge') as Promise<ProductKnowledgeResponse>;
+  return handleResponse(res, 'POST /api/cozy-desk/product-knowledge') as Promise<ProductKnowledgeResponse>;
 }
 
 export interface ExecuteMinaGeneralQuestionParams {

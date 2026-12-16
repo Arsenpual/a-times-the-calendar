@@ -10,7 +10,6 @@ shared/
 │   ├── google-calendar.js
 │   └── in-flight-reads.js
 ├── config/
-│   ├── assistant-preference-fields.js
 │   ├── firebase-auth.js
 │   └── firebase-config.js
 ├── hooks/

@@ -4,7 +4,7 @@ export type RoomZone = 'living' | 'office' | 'kitchen' | 'bathroom' | 'entryway'
 
 export type TimeOfDay = 'morning' | 'afternoon' | 'evening';
 
-export type WorkMode = 'qa' | 'activity' | 'brainstorm' | 'draft';
+export type WorkMode = 'qa' | 'brainstorm' | 'draft';
 
 export type AssistantMood = 'idle' | 'greeting' | 'thinking' | 'speaking' | 'pinning';
 
@@ -586,46 +586,9 @@ export interface TelegramMirrorMessage {
   readAt?: number;
 }
 
-export interface CozyActivityDraft {
-  title: string;
-  startLocal: string;
-  endLocal: string;
-  allDay?: boolean;
-  notes?: string;
-  categoryName?: string | null;
-  tags?: string[];
-  [key: string]: unknown;
-}
-
-export interface CozyActivityScheduleOption {
-  startLocal: string;
-  endLocal: string;
-  draft?: CozyActivityDraft;
-}
-
-export interface CozyActivityConversationResult {
-  reply?: string;
-  ready?: boolean;
-  source?: string;
-  draft?: CozyActivityDraft | null;
-  scheduling?: {
-    options?: CozyActivityScheduleOption[];
-  } | null;
-  planning?: {
-    drafts?: CozyActivityDraft[];
-  } | null;
-}
-
 export interface CozyActivityAssistantBridge {
-  continueActivityConversation: (
-    text: string,
-    history: Array<{ role: 'user' | 'assistant'; text: string }>
-  ) => Promise<CozyActivityConversationResult>;
-  getAssistantStatus?: () => Promise<{ aiChat?: { enabled?: boolean; allowed?: boolean } }>;
   fetchDailySummaryChat?: () => Promise<string>;
   openNewActivityForm?: () => void;
-  openActivityDraftForm: (draft: CozyActivityDraft) => void;
-  confirmActivityPlan: (drafts: CozyActivityDraft[]) => Promise<unknown>;
   reauthCalendar?: () => void;
 }
 
@@ -638,9 +601,6 @@ export interface ChatMessage {
   source?: 'ai' | 'knowledge' | 'system';
   followUpQuestions?: string[];
   taskProposal?: ChatTaskProposal;
-  activityDraft?: CozyActivityDraft;
-  activityScheduleOptions?: CozyActivityScheduleOption[];
-  activityPlanDrafts?: CozyActivityDraft[];
   calendarReauthNeeded?: boolean;
 }
 

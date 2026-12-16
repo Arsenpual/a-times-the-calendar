@@ -1,5 +1,5 @@
 const { normalizeAnnouncementConfig } = require("./announcement-config.js");
-const { answerTimesQuestion } = require("../skills/activity-creation/times-knowledge.js");
+const { answerTimesQuestion } = require("./times-knowledge.js");
 
 const GENERAL_QUESTION_BUTTONS = Object.freeze([
   ["times", "T.i.M.E.S. คืออะไร?"],

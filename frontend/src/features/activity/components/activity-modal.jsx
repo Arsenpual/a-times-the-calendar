@@ -660,14 +660,6 @@ export default function ActivityModal({
         sheets: finalSheets,
         existingId: initialActivity?.id || null,
         resetSeriesExceptions: shouldResetSeries,
-        assistantProposal:
-          initialDraft?.assistantOrigin === "mr-zettascale"
-            ? {
-                title: initialDraft.title,
-                startLocal: initialDraft.startLocal,
-                endLocal: initialDraft.endLocal
-              }
-            : null,
         knownUpdated: initialActivity?.updated || null
       });
       onClose();

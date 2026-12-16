@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { User } from 'firebase/auth';
 import { Footprints, MessageSquare } from 'lucide-react';
 import { GameCanvas } from './components/GameCanvas';
@@ -83,6 +84,8 @@ export interface CozyDeskAppProps {
   onSwitchToReminderMode?: () => void;
   navigationExpanded?: boolean;
   onToggleNavigation?: () => void;
+  floatingChatOpen?: boolean;
+  onCloseFloatingChat?: () => void;
 }
 
 export default function CozyDeskApp({
@@ -107,12 +110,34 @@ export default function CozyDeskApp({
   onSwitchToReminderMode,
   navigationExpanded = false,
   onToggleNavigation,
+  floatingChatOpen = false,
+  onCloseFloatingChat,
 }: CozyDeskAppProps) {
   const [gameState, setGameState] = useState<GameState>('TITLE_MENU');
   const [zone, setZone] = useState<RoomZone>('living');
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('afternoon');
   const [muted, setMuted] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [floatingPortalTarget, setFloatingPortalTarget] = useState<Element | null>(() => {
+    if (typeof document === 'undefined') return null;
+    const doc = document as Document & { webkitFullscreenElement?: Element | null };
+    return doc.fullscreenElement || doc.webkitFullscreenElement || document.body;
+  });
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const doc = document as Document & { webkitFullscreenElement?: Element | null };
+    const syncPortalTarget = () => {
+      setFloatingPortalTarget(doc.fullscreenElement || doc.webkitFullscreenElement || document.body);
+    };
+    syncPortalTarget();
+    document.addEventListener('fullscreenchange', syncPortalTarget);
+    document.addEventListener('webkitfullscreenchange', syncPortalTarget);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncPortalTarget);
+      document.removeEventListener('webkitfullscreenchange', syncPortalTarget);
+    };
+  }, []);
 
   const [nearestInteractable, setNearestInteractable] =
     useState<InteractableObject | null>(null);
@@ -320,7 +345,6 @@ export default function CozyDeskApp({
     handleCancelChatTask,
     handleMinaMissionEvent,
     handleSendMessage,
-    handleSendActivityShortcut,
     handleRunDailySummary,
     handleSendGeneralQuestion,
     handleRetryLast,
@@ -390,19 +414,76 @@ export default function CozyDeskApp({
     }
   }, [openTelegramTabNonce]);
 
+  const isWorking = gameState === 'WORKING';
+  const renderWorkspacePanel = (closeHandler: () => void) => (
+    <WorkspacePanel
+      messages={messages}
+      drafts={drafts}
+      workMode={workMode}
+      assistantMood={assistantMood}
+      isStreaming={isStreaming}
+      error={apiError}
+      googleUser={googleUser}
+      accessToken={youtubeToken}
+      isSigningInGoogle={isSigningInGoogle}
+      googleAuthError={googleAuthError}
+      onGoogleSignIn={() => void handleGoogleSignIn()}
+      onChangeWorkMode={setWorkMode}
+      onSendMessage={handleSendMessage}
+      onRunDailySummary={handleRunDailySummary}
+      onCreateActivity={cozyActivityAssistantBridge?.openNewActivityForm}
+      onReauthCalendar={cozyActivityAssistantBridge?.reauthCalendar}
+      onSendGeneralQuestion={handleSendGeneralQuestion}
+      onRetryLast={handleRetryLast}
+      onClearChat={handleClearChat}
+      onSaveDraft={handleSaveDraft}
+      onDeleteDraft={handleDeleteDraft}
+      onConfirmChatTask={handleConfirmChatTask}
+      onCancelChatTask={handleCancelChatTask}
+      onSaveToDrive={(payload) => {
+        soundEngine.playInteract();
+        setSaveToDriveRequest(payload);
+      }}
+      telegramConnected={telegramConnected}
+      telegramMessages={telegramMessages}
+      reminderDueNotifications={cozyReminderBridge?.dueNotifications ?? []}
+      telegramUnreadCount={telegramUnreadCount}
+      telegramError={telegramError}
+      openTelegramTabNonce={openTelegramTabNonce}
+      onSendTelegramMessage={onSendTelegramMessage}
+      onClearTelegramMessages={onClearTelegramMessages}
+      onMarkTelegramRead={onMarkTelegramRead}
+      onOpenPinboard={() => {
+        soundEngine.playInteract();
+        setIsPinboardOpen(true);
+      }}
+      onCloseWorkspace={closeHandler}
+    />
+  );
+  const floatingChatPortal =
+    !isVisible && floatingChatOpen && floatingPortalTarget
+      ? createPortal(
+          <div className="mina-activity-portal">
+            {renderWorkspacePanel(() => onCloseFloatingChat?.())}
+          </div>,
+          floatingPortalTarget
+        )
+      : null;
+
   if (gameState === 'TITLE_MENU') {
     return (
-      <div className="cozy-desk-mode flex h-full w-full flex-col overflow-hidden bg-[#1C1917] text-[#F5EFE6]">
-        <TitleScreen
-          onStart={handleStartGame}
-          navigationExpanded={navigationExpanded}
-          onToggleNavigation={onToggleNavigation}
-        />
-      </div>
+      <>
+        <div className="cozy-desk-mode flex h-full w-full flex-col overflow-hidden bg-[#1C1917] text-[#F5EFE6]">
+          <TitleScreen
+            onStart={handleStartGame}
+            navigationExpanded={navigationExpanded}
+            onToggleNavigation={onToggleNavigation}
+          />
+        </div>
+        {floatingChatPortal}
+      </>
     );
   }
-
-  const isWorking = gameState === 'WORKING';
 
   return (
     <div
@@ -595,55 +676,9 @@ export default function CozyDeskApp({
         </main>
 
         {/* Floating 3-level Home Office AI Workspace Drawer (czd__panel) */}
-        {isWorking && (
-          <WorkspacePanel
-            messages={messages}
-            drafts={drafts}
-            workMode={workMode}
-            assistantMood={assistantMood}
-            isStreaming={isStreaming}
-            error={apiError}
-            googleUser={googleUser}
-            accessToken={youtubeToken}
-            isSigningInGoogle={isSigningInGoogle}
-            googleAuthError={googleAuthError}
-            onGoogleSignIn={() => void handleGoogleSignIn()}
-            onChangeWorkMode={setWorkMode}
-            onSendMessage={handleSendMessage}
-            onSendActivityShortcut={handleSendActivityShortcut}
-            onRunDailySummary={handleRunDailySummary}
-            onCreateActivity={cozyActivityAssistantBridge?.openNewActivityForm}
-            onReauthCalendar={cozyActivityAssistantBridge?.reauthCalendar}
-            onSendGeneralQuestion={handleSendGeneralQuestion}
-            onRetryLast={handleRetryLast}
-            onClearChat={handleClearChat}
-            onSaveDraft={handleSaveDraft}
-            onDeleteDraft={handleDeleteDraft}
-            onConfirmChatTask={handleConfirmChatTask}
-            onCancelChatTask={handleCancelChatTask}
-            onSaveToDrive={(payload) => {
-              soundEngine.playInteract();
-              setSaveToDriveRequest(payload);
-            }}
-            onOpenActivityDraftForm={cozyActivityAssistantBridge?.openActivityDraftForm}
-            onConfirmActivityPlan={cozyActivityAssistantBridge?.confirmActivityPlan}
-            telegramConnected={telegramConnected}
-            telegramMessages={telegramMessages}
-            reminderDueNotifications={cozyReminderBridge?.dueNotifications ?? []}
-            telegramUnreadCount={telegramUnreadCount}
-            telegramError={telegramError}
-            openTelegramTabNonce={openTelegramTabNonce}
-            onSendTelegramMessage={onSendTelegramMessage}
-            onClearTelegramMessages={onClearTelegramMessages}
-            onMarkTelegramRead={onMarkTelegramRead}
-            onOpenPinboard={() => {
-              soundEngine.playInteract();
-              setIsPinboardOpen(true);
-            }}
-            onCloseWorkspace={handleToggleWorkspace}
-          />
-        )}
+        {isWorking && renderWorkspacePanel(handleToggleWorkspace)}
       </div>
+      {floatingChatPortal}
       <CozyModalsLayer
         isTvOpen={isTvOpen}
         setIsTvOpen={setIsTvOpen}

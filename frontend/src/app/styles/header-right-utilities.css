@@ -5,6 +5,65 @@
   flex: 0 0 auto;
 }
 
+.header-right-utilities .header-mina-chat-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--dv-border, var(--border, #dce3ef));
+  border-radius: 999px;
+  background: var(--dv-bg, var(--bg-muted, #f4f7fb));
+  color: var(--text-primary, #0f1a2e);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.header-right-utilities .header-mina-chat-btn:hover {
+  background: var(--dv-hover, var(--hover, #eef2f8));
+}
+
+.header-right-utilities .header-mina-chat-btn.is-active {
+  background: #2f6f6a;
+  border-color: #2f6f6a;
+  color: #fff;
+}
+
+.header-right-utilities .header-mina-chat-btn:focus-visible {
+  outline: 2px solid #2f6f6a;
+  outline-offset: 2px;
+}
+
+.header-right-utilities .header-mina-chat-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: #2f6f6a;
+}
+
+.header-right-utilities .header-mina-chat-btn.is-active .header-mina-chat-icon {
+  color: #fff;
+}
+
+html[data-theme="dark"] .header-right-utilities .header-mina-chat-btn:not(.is-active) {
+  background: #131d2e;
+  border-color: #33445c;
+  color: #f1f5f9;
+}
+
+html[data-theme="dark"] .header-right-utilities .header-mina-chat-btn:not(.is-active):hover {
+  background: #1e2d45;
+}
+
+html[data-theme="dark"] .header-right-utilities .header-mina-chat-btn:not(.is-active) .header-mina-chat-icon {
+  color: #5eead4;
+}
+
 .header-right-utilities .tag-search-wrap {
   color-scheme: light;
   --bg: #ffffff;

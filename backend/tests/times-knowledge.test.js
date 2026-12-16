@@ -3,11 +3,11 @@ const assert = require("node:assert/strict");
 const { existsSync } = require("node:fs");
 const { resolve } = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { TOPICS, answerTimesQuestion } = require("../skills/activity-creation/times-knowledge");
+const { TOPICS, answerTimesQuestion } = require("../lib/times-knowledge");
 
 test("reviewed answers match their exact questions and reference existing implementations", () => {
   const reviewed = TOPICS.filter((topic) => topic.question);
-  assert.equal(reviewed.length, 8);
+  assert.equal(reviewed.length, 2);
   for (const topic of reviewed) {
     assert.equal(answerTimesQuestion(topic.question), topic.answer);
     for (const source of topic.sources) assert.ok(existsSync(resolve(__dirname, "../..", source)), source);

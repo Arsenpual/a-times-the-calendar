@@ -1,80 +1,20 @@
 import { useCallback, useMemo } from "react";
 import { toDateInputValue } from "../../shared/lib/date-utils.js";
 import { fetchActivities } from "../../shared/api/google-calendar.js";
-import {
-  continueActivityAssistant,
-  getActivityAssistantStatus
-} from "../../shared/api/activity-assistant-api.js";
-import {
-  buildAssistantScheduleContext,
-  collectUserTags
-} from "../../shared/lib/activity-schedule-context.js";
-import { collectPreferenceCorrections } from "../../shared/lib/preference-corrections.js";
 import { buildDailySummaryChat } from "../../shared/lib/daily-summary-chat.js";
 import { fetchDailySummary } from "../../features/activity/api/summary.js";
 
 /**
- * Owns the bridge between Activity Mode / Google Calendar saves and Mina's
- * workspace in Cozy Desk (activity drafting, planning, Calendar queries,
- * daily summary chat, and preference learning).
+ * Owns the lightweight bridge between Activity Mode / Google Calendar and
+ * Mina's workspace in Cozy Desk (daily summary chat, manual new-activity form,
+ * and Calendar re-authentication).
  */
 export function useCozyActivityBridge({
   calendarAccessToken,
   archivedActivityIds,
-  calendarActivities,
-  visibleActivities,
-  categories,
-  activityTagMap,
-  lockedActivities,
-  assistantPreferences,
   openAddActivity,
-  handleSaveActivity,
-  handleSaveActivityPlan,
   handleReauthCalendar
 }) {
-  const saveActivityWithAssistantLearning = useCallback(async (payload) => {
-    const saved = await handleSaveActivity(payload);
-    const corrections = collectPreferenceCorrections(payload);
-    // Preference learning is never allowed to make a Calendar save look as if
-    // it failed. It is an optional follow-up and has its own visible UI.
-    if (corrections.length) assistantPreferences.recordCorrections(corrections).catch(() => {});
-    return saved;
-  }, [assistantPreferences, handleSaveActivity]);
-
-  const saveAssistantPlan = useCallback(async (drafts) => {
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const items = drafts.map((draft) => {
-      const start = new Date(draft.startLocal || "");
-      const end = new Date(draft.endLocal || "");
-      if (!draft.title?.trim() || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
-        throw new Error("แผนมีชื่อหรือวันเวลาที่ไม่ถูกต้อง");
-      }
-      const categoryId = categories.find((category) => category.name === draft.categoryName)?.id || null;
-      return {
-        activityBody: {
-          summary: draft.title.trim(),
-          description: draft.notes?.trim() || null,
-          start: { dateTime: start.toISOString(), timeZone },
-          end: { dateTime: end.toISOString(), timeZone }
-        },
-        categoryId,
-        tags: Array.isArray(draft.tags) ? draft.tags : []
-      };
-    });
-    return handleSaveActivityPlan(items);
-  }, [categories, handleSaveActivityPlan]);
-
-  const openActivityDraftForm = useCallback((draft) => {
-    const start = new Date(draft.startLocal || new Date());
-    const end = new Date(draft.endLocal || start.getTime() + 60 * 60000);
-    openAddActivity(start, {
-      preserveTime: true,
-      end,
-      title: draft.title || "",
-      initialDraft: { ...draft, assistantOrigin: "mr-zettascale" }
-    });
-  }, [openAddActivity]);
-
   const openNewActivityForm = useCallback(() => {
     openAddActivity(new Date());
   }, [openAddActivity]);
@@ -109,46 +49,16 @@ export function useCozyActivityBridge({
   }, [calendarAccessToken, archivedActivityIds]);
 
   const cozyActivityAssistantBridge = useMemo(() => ({
-    continueActivityConversation: (text, history) => {
-      const referenceDate = toDateInputValue(new Date());
-      const userTags = collectUserTags(activityTagMap).slice(0, 60);
-      return continueActivityAssistant({
-        text,
-        history,
-        referenceDate,
-        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        categories: categories.map((category) => category.name),
-        userTags,
-        assistantPreferences: assistantPreferences.values,
-        scheduleContext: buildAssistantScheduleContext(
-          calendarActivities.length > 0 ? calendarActivities : visibleActivities,
-          lockedActivities,
-          referenceDate
-        )
-      });
-    },
-    getAssistantStatus: () => getActivityAssistantStatus(),
     fetchDailySummaryChat,
     openNewActivityForm,
-    openActivityDraftForm,
-    confirmActivityPlan: saveAssistantPlan,
     reauthCalendar: handleReauthCalendar
   }), [
-    activityTagMap,
-    assistantPreferences.values,
-    calendarActivities,
-    categories,
     fetchDailySummaryChat,
     handleReauthCalendar,
-    lockedActivities,
-    openActivityDraftForm,
-    openNewActivityForm,
-    saveAssistantPlan,
-    visibleActivities
+    openNewActivityForm
   ]);
 
   return {
-    saveActivityWithAssistantLearning,
     cozyActivityAssistantBridge
   };
 }

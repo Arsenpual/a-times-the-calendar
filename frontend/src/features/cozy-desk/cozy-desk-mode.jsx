@@ -115,18 +115,20 @@ export default function CozyDeskMode({
   onSwitchToReminderMode,
   navigationExpanded = false,
   onToggleNavigation,
+  floatingChatOpen = false,
+  onCloseFloatingChat = null,
 }) {
   // Mount lazily on first visit to Cozy Desk mode, then stay mounted while hidden
   // (like Reminder Mode) so scheduled Mina tasks, character positions, and TV state persist.
-  const [hasActivated, setHasActivated] = useState(Boolean(isVisible));
+  const [hasActivated, setHasActivated] = useState(Boolean(isVisible || floatingChatOpen));
   const [retryAttempt, setRetryAttempt] = useState(0);
   const LazyCozyDeskApp = useMemo(() => createLazyCozyDeskApp(), [retryAttempt]);
 
   useEffect(() => {
-    if (isVisible && !hasActivated) {
+    if ((isVisible || floatingChatOpen) && !hasActivated) {
       setHasActivated(true);
     }
-  }, [isVisible, hasActivated]);
+  }, [isVisible, floatingChatOpen, hasActivated]);
 
   if (!hasActivated) return null;
 
@@ -170,6 +172,8 @@ export default function CozyDeskMode({
             onSwitchToReminderMode={onSwitchToReminderMode}
             navigationExpanded={navigationExpanded}
             onToggleNavigation={onToggleNavigation}
+            floatingChatOpen={floatingChatOpen}
+            onCloseFloatingChat={onCloseFloatingChat}
           />
         </Suspense>
       </CozyDeskErrorBoundary>

@@ -21,7 +21,6 @@ import '../styles/mina-drawer-overlays.css';
 import type {
   AssistantMood,
   ChatMessage,
-  CozyActivityDraft,
   CozyReminderDueNotification,
   SavedDraft,
   TaskAssistantId,
@@ -30,7 +29,6 @@ import type {
 } from '../types/game';
 import { ASSETS } from '../types/game';
 import { isMinaLocalhostAllowed, MINA_LOCALHOST_ONLY_MESSAGE } from '../lib/minaAvailability';
-import { MinaActivityDraftCard } from './MinaActivityDraftCard';
 import {
   MinaDrawerLayers,
   type DrawerConfirmKind,
@@ -57,7 +55,6 @@ interface WorkspacePanelProps {
   onGoogleSignIn: () => void;
   onChangeWorkMode: (mode: WorkMode) => void;
   onSendMessage: (text: string) => void;
-  onSendActivityShortcut?: (text: string, commandTone?: string) => void;
   onRunDailySummary?: () => void;
   onCreateActivity?: () => void;
   onReauthCalendar?: () => void;
@@ -79,8 +76,6 @@ interface WorkspacePanelProps {
   ) => Promise<void>;
   onCancelChatTask: (messageId: string) => void;
   onSaveToDrive?: (payload: { content: string; title?: string; assistantName: string }) => void;
-  onOpenActivityDraftForm?: (draft: CozyActivityDraft) => void;
-  onConfirmActivityPlan?: (drafts: CozyActivityDraft[]) => Promise<unknown>;
   telegramConnected?: boolean;
   telegramMessages?: TelegramMirrorMessage[];
   reminderDueNotifications?: CozyReminderDueNotification[];
@@ -96,7 +91,6 @@ interface WorkspacePanelProps {
 
 const SLASH_COMMANDS = [
   { id: 'qa', cmd: '/งาน', label: 'โหมดถาม-ตอบ (Google Tasks)' },
-  { id: 'activity', cmd: '/กิจกรรม', label: 'โหมดสร้างกิจกรรม (Calendar)' },
   { id: 'general', cmd: '/คำสั่งลัด', label: 'เปิดคำสั่งลัด & คำถามทั่วไป' },
   { id: 'tg', cmd: '/telegram', label: 'เปิดแชท Telegram 2 ทาง' },
   { id: 'drafts', cmd: '/ดราฟต์', label: 'เปิดดราฟต์ที่บันทึกไว้' },
@@ -126,8 +120,6 @@ export function WorkspacePanel({
   onConfirmChatTask,
   onCancelChatTask,
   onSaveToDrive,
-  onOpenActivityDraftForm,
-  onConfirmActivityPlan,
   telegramConnected = false,
   telegramMessages = [],
   reminderDueNotifications = [],
@@ -159,7 +151,7 @@ export function WorkspacePanel({
   levelRef.current = level;
 
   const minaAllowed = isMinaLocalhostAllowed();
-  const activeModeKey: 'qa' | 'activity' = workMode === 'activity' ? 'activity' : 'qa';
+  const activeModeKey = 'qa' as const;
   const hasConversationMessages = messages.some(
     (m) => m.role !== 'system' && m.source !== 'system'
   );
@@ -223,8 +215,8 @@ export function WorkspacePanel({
   };
 
   const runSlashCommand = (id: (typeof SLASH_COMMANDS)[number]['id']) => {
-    if (id === 'qa' || id === 'activity') {
-      onChangeWorkMode(id);
+    if (id === 'qa') {
+      onChangeWorkMode('qa');
       if (level === 1) setLevel(2);
       setLayer(null);
     } else if (id === 'tg' || id === 'drafts' || id === 'general') {
@@ -308,7 +300,6 @@ export function WorkspacePanel({
     !minaAllowed ? 'ใช้งานได้เฉพาะ localhost / สภาพแวดล้อมทดสอบ'
     : assistantMood === 'pinning' ? 'กำลังเดินไปปักหมุดงานที่กระดานโน้ต...'
     : assistantMood === 'thinking' ? 'กำลังคิดและพิมพ์คำตอบ...'
-    : activeModeKey === 'activity' ? 'สร้างกิจกรรม · Calendar'
     : 'ถาม-ตอบ · Google Tasks';
 
   return (
@@ -434,10 +425,6 @@ export function WorkspacePanel({
 
                   {!isUser && Boolean(msg.followUpQuestions?.length) && !isLastStreaming && (
                     <MinaKnowledgeFollowUps questions={msg.followUpQuestions ?? []} disabled={isStreaming} onSelectQuestion={onSendGeneralQuestion} />
-                  )}
-
-                  {!isUser && (msg.activityDraft || Boolean(msg.activityScheduleOptions?.length) || Boolean(msg.activityPlanDrafts?.length)) && (
-                    <MinaActivityDraftCard draft={msg.activityDraft} scheduleOptions={msg.activityScheduleOptions} planDrafts={msg.activityPlanDrafts} onOpenActivityDraftForm={onOpenActivityDraftForm} onConfirmActivityPlan={onConfirmActivityPlan} />
                   )}
 
                   {!isUser && msg.taskProposal && (
