@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { REMINDER_TYPE, computeNextDueAt, isReminderDue, isOneShotType } from "../lib/reminder-due-logic.js";
 import { formatReminderNotificationPath, formatReminderNotificationText } from "../lib/reminder-notification-format.js";
-import { intervalScheduleMinutes } from "../lib/interval-schedule.js";
+import { resolveIntervalSlotsOnDate } from "../lib/reminder-time-conflict.js";
 import { localDateKey } from "../lib/reminder-date-view.js";
 import { logReminderEvent } from "../lib/reminder-telemetry.js";
 
 // Interval stays outside the actionable due/snooze checklist, while still
 // emitting standard `reminder/ทำซ้ำเป็นช่วง/...` notifications identically
 // across every environment (AI Studio, localhost, public app) and Telegram.
-function getIntervalNotificationSlot(reminder, nowMs) {
+function getIntervalNotificationSlot(reminder, nowMs, reminders, activities) {
   if (!reminder.enabled || reminder.completedAt || reminder.type !== REMINDER_TYPE.INTERVAL) return null;
   const now = new Date(nowMs);
   const minute = now.getHours() * 60 + now.getMinutes();
-  const slots = intervalScheduleMinutes(reminder);
+  const slots = resolveIntervalSlotsOnDate(reminder, now, { reminders, activities });
   const scheduleSignature = `${reminder.amount}:${reminder.unit}:${reminder.windowStart || "all-day"}:${reminder.windowEnd || "all-day"}`;
   const active = slots.includes(minute);
   return { active, scheduleSignature, slotKey: active ? `${scheduleSignature}:${localDateKey(now)}:${minute}` : "idle" };
@@ -23,6 +23,7 @@ function getIntervalNotificationSlot(reminder, nowMs) {
  */
 export function useDueReminders({
   reminders,
+  activities = [],
   groups = [],
   setReminders,
   updateReminders,
@@ -158,7 +159,7 @@ export function useDueReminders({
         // and Telegram whenever a new active slot begins.
         const activeIntervalIds = new Set();
         reminders.forEach((reminder) => {
-          const slot = getIntervalNotificationSlot(reminder, now);
+          const slot = getIntervalNotificationSlot(reminder, now, reminders, activities);
           if (!slot) return;
           activeIntervalIds.add(reminder.id);
           const previousSlot = intervalTelegramSlotRef.current.get(reminder.id);
@@ -258,7 +259,7 @@ export function useDueReminders({
         window.removeEventListener("online", syncImmediately);
       }
     };
-  }, [reminders, groups, firebaseUser?.uid]);
+  }, [reminders, activities, groups, firebaseUser?.uid]);
 
 
   /**

@@ -47,13 +47,14 @@ export default function ReminderRoutineCard({
     : 0;
 
   const isDraggingRoutine = activeMergeDrag?.sourceKind === "routine" && activeMergeDrag.sourceId === reminder.id;
-  const isMergeEligible = activeMergeDrag?.sourceKind === "once";
+  const isMergeEligible = activeMergeDrag?.sourceKind === "once" || activeMergeDrag?.sourceKind === "weekly";
   const isMergeHovered = isMergeEligible && activeMergeDrag.hoveredTargetId === reminder.id;
 
   if (isMergeHovered) {
     return (
       <ReminderHybridMergePreview
-        onceReminder={activeMergeDrag.sourceReminder}
+        onceReminder={activeMergeDrag.sourceKind === "once" ? activeMergeDrag.sourceReminder : null}
+        weeklyReminder={activeMergeDrag.sourceKind === "weekly" ? activeMergeDrag.sourceReminder : null}
         routineReminder={sourceReminder}
         groups={groups}
         targetKind="routine"

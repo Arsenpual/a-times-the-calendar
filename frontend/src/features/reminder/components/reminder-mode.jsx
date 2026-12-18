@@ -7,7 +7,7 @@ import { useReminderComposerState } from "../hooks/use-reminder-composer-state.j
 import { useReminderComposerActions } from "../hooks/use-reminder-composer-actions.js";
 import { useReminderActions } from "../hooks/use-reminder-actions.js";
 import { useRoutineMergeDrag } from "../hooks/use-routine-merge-drag.js";
-import { Calendar, ClipboardList } from "lucide-react";
+import { Calendar, CalendarSync, ClipboardList } from "lucide-react";
 import { useReminderComposerPreview } from "../hooks/use-reminder-composer-preview.js";
 import { useReminderGroups } from "../hooks/use-reminder-groups.js";
 import { useReminderStore } from "../hooks/use-reminder-store.js";
@@ -30,6 +30,8 @@ import { STORAGE_KEY, REMINDER_STATUS_TAB, TYPE_FILTER_OPTIONS, REMINDER_DISPLAY
 import { extractScheduleFields } from "../lib/reminder-sync-fields.js";
 import { createBlankDraft, DEFAULT_REMINDERS } from "../lib/reminder-defaults.js";
 import { describeReminder, formatDurationClock } from "../lib/reminder-formatters.js";
+import { reminderSlotsOnDate } from "../lib/reminder-date-view.js";
+import { resolveIntervalSlotsOnDate } from "../lib/reminder-time-conflict.js";
 import { formatReminderNotificationText } from "../lib/reminder-notification-format.js";
 import ReminderTimelineRows from "./reminder-timeline-rows.jsx";
 import ReminderTopbar from "./reminder-topbar.jsx";
@@ -102,6 +104,7 @@ export default function ReminderDashboard({
     markCompleted
   } = useDueReminders({
     reminders,
+    activities,
     groups,
     setReminders,
     updateReminders,
@@ -204,11 +207,15 @@ export default function ReminderDashboard({
   const routineReminders = reminders.filter((item) => item.type === REMINDER_TYPE.ROUTINE);
   const mergedRoutineIds = new Set(
     reminders
-      .filter((item) => item.type === REMINDER_TYPE.ONCE_AT && Boolean(item.routineId))
+      .filter((item) => (item.type === REMINDER_TYPE.ONCE_AT || item.type === REMINDER_TYPE.WEEKLY) && Boolean(item.routineId))
       .map((item) => item.routineId)
   );
   const routinePickerTarget = routinePickerTargetId
-    ? reminders.find((item) => item.id === routinePickerTargetId && item.type === REMINDER_TYPE.ONCE_AT) || null
+    ? reminders.find(
+      (item) =>
+        item.id === routinePickerTargetId &&
+        (item.type === REMINDER_TYPE.ONCE_AT || item.type === REMINDER_TYPE.WEEKLY)
+    ) || null
     : null;
   const pickerRoutineReminders = routineReminders.filter(
     (item) => !mergedRoutineIds.has(item.id) || item.id === routinePickerTarget?.routineId
@@ -229,14 +236,16 @@ export default function ReminderDashboard({
     scheduleNext,
     advanceRoutine,
     toggleReminder,
-    updateReminders
+    updateReminders,
+    startEdit
   });
   cozyBridgeActionsRef.current = {
     markCompleted,
     scheduleNext,
     advanceRoutine,
     toggleReminder,
-    updateReminders
+    updateReminders,
+    startEdit
   };
   const bridgeMarkCompleted = useCallback((reminderId) => {
     cozyBridgeActionsRef.current.markCompleted(reminderId);
@@ -250,6 +259,9 @@ export default function ReminderDashboard({
   const bridgeToggleReminder = useCallback((reminderId) => {
     cozyBridgeActionsRef.current.toggleReminder(reminderId);
   }, []);
+  const bridgeStartEdit = useCallback((reminder) => {
+    cozyBridgeActionsRef.current.startEdit?.(reminder);
+  }, []);
   const bridgeAssignRoom = useCallback((reminderId, roomId) => {
     const normalizedRoom = roomId || null;
     cozyBridgeActionsRef.current.updateReminders((prev) =>
@@ -260,6 +272,15 @@ export default function ReminderDashboard({
   const bridgeFormatNotificationText = useCallback(
     (reminder) => formatReminderNotificationText(reminder, groups),
     [groups]
+  );
+
+  const bridgeGetSlotsOnDate = useCallback(
+    (reminder, date) => (
+      reminder?.type === REMINDER_TYPE.INTERVAL
+        ? resolveIntervalSlotsOnDate(reminder, date, { reminders, activities })
+        : reminderSlotsOnDate(reminder, date)
+    ),
+    [reminders, activities]
   );
 
   useEffect(() => {
@@ -273,6 +294,8 @@ export default function ReminderDashboard({
       assignRoom: bridgeAssignRoom,
       advanceRoutine: bridgeAdvanceRoutine,
       toggleReminder: bridgeToggleReminder,
+      startEdit: bridgeStartEdit,
+      getSlotsOnDate: bridgeGetSlotsOnDate,
       describeReminder,
       formatNotificationText: bridgeFormatNotificationText
     });
@@ -286,6 +309,8 @@ export default function ReminderDashboard({
     bridgeAssignRoom,
     bridgeAdvanceRoutine,
     bridgeToggleReminder,
+    bridgeStartEdit,
+    bridgeGetSlotsOnDate,
     bridgeFormatNotificationText
   ]);
 
@@ -433,14 +458,15 @@ export default function ReminderDashboard({
           ใช้ตัวเดียวร่วมกันทั้งสองระบบเมนู (migration plan v2 เฟส 1.3/1.4)
           เพราะเปิดได้ทีละเมนูอยู่แล้วในทางปฏิบัติ ไม่ต้อง portal/listener
           แยกต่างหาก */}
+      {/* Popup alert banners disabled: due & interval reminders notify directly inside Mina's AI chat */}
       <ReminderAlerts
         t={t}
         groups={groups}
         cardMenu={cardMenu}
         snoozeMenuForId={snoozeMenuForId}
         closeAllMenus={closeAllMenus}
-        dueReminders={dueReminders}
-        intervalNotifications={intervalNotifications}
+        dueReminders={[]}
+        intervalNotifications={[]}
         onDismissIntervalNotification={dismissIntervalNotification}
         toggleSnoozeMenu={toggleSnoozeMenu}
         scheduleNext={scheduleNext}
@@ -610,7 +636,29 @@ export default function ReminderDashboard({
                 </div>
               )}
               <span className="routine-merge-drag-ghost-hint">
-                ลากไปวางบนการ์ดครั้งเดียว (Once-At) เพื่อรวมร่าง
+                ลากไปวางบนการ์ดครั้งเดียว หรือ รายสัปดาห์ เพื่อรวมร่าง
+              </span>
+            </div>
+          ) : activeMergeDrag.sourceKind === "weekly" ? (
+            <div
+              className={`weekly-merge-drag-ghost${activeMergeDrag.hoveredTargetId ? " is-hidden-in-preview" : ""}`}
+              style={{
+                left: `${Math.round(activeMergeDrag.clientX - activeMergeDrag.width / 2)}px`,
+                top: `${Math.round(activeMergeDrag.clientY - activeMergeDrag.height / 2)}px`,
+                width: `${activeMergeDrag.width}px`
+              }}
+              aria-hidden="true"
+            >
+              <div className="weekly-merge-drag-ghost-head">
+                <span className="weekly-merge-drag-ghost-icon">
+                  <CalendarSync size={12} aria-hidden="true" />
+                </span>
+                <strong className="weekly-merge-drag-ghost-title">
+                  {activeMergeDrag.sourceReminder.title}
+                </strong>
+              </div>
+              <span className="weekly-merge-drag-ghost-hint">
+                ลากไปวางบนการ์ด Routine เพื่อรวมร่างเป็นปฏิทิน 2 เท่า
               </span>
             </div>
           ) : (

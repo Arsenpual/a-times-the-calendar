@@ -612,12 +612,155 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   justify-content: space-between;
   gap: 8px;
   min-height: 34px;
-  padding: 0 8px 0 0;
+  padding: 0 6px 0 0;
   border: 0;
   border-bottom: 1px solid var(--dv-border);
   border-radius: 0;
   background: #ffffff;
-  z-index: 20;
+  z-index: var(--activity-z-schedule-bar, 120);
+}
+
+.activity-day-view-schedule-bar-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.activity-day-view-schedule-bar-more-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.activity-day-view-schedule-bar-more {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.activity-day-view-schedule-bar-more:hover,
+.activity-day-view-schedule-bar-more.is-open {
+  background: var(--dv-hover);
+  color: var(--text-primary);
+}
+
+.activity-day-view-schedule-bar-more.has-active::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #d85a30;
+}
+
+.activity-day-view-schedule-bar-more:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-primary) 24%, transparent);
+}
+
+.activity-day-view-schedule-bar-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: var(--activity-z-schedule-bar-menu, 200);
+  min-width: 228px;
+  padding: 5px;
+  border: 1px solid var(--dv-border-strong, var(--dv-border));
+  border-radius: 12px;
+  background: var(--dv-surface, #ffffff);
+  box-shadow: 0 12px 28px rgb(15 26 46 / 16%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.activity-day-view.is-dark .activity-day-view-schedule-bar-menu {
+  background: var(--dv-surface-elevated, #23211d);
+  border-color: var(--dv-border-strong, #3d3a33);
+  box-shadow: 0 14px 32px rgb(0 0 0 / 52%);
+}
+
+.activity-day-view-schedule-bar-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.activity-day-view-schedule-bar-menu-item:hover,
+.activity-day-view-schedule-bar-menu-item:focus-visible {
+  outline: none;
+  background: var(--dv-hover);
+}
+
+.activity-day-view-schedule-bar-menu-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.activity-day-view-schedule-bar-switch {
+  position: relative;
+  width: 30px;
+  height: 17px;
+  border-radius: 999px;
+  background: var(--dv-border-strong, #d5d1c7);
+  flex-shrink: 0;
+  transition: background-color 140ms ease;
+}
+
+.activity-day-view-schedule-bar-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 24%);
+  transition: transform 140ms ease;
+}
+
+.activity-day-view-schedule-bar-switch.is-on {
+  background: #1c1b18;
+}
+
+.activity-day-view.is-dark .activity-day-view-schedule-bar-switch.is-on {
+  background: #f0ede6;
+}
+
+.activity-day-view.is-dark .activity-day-view-schedule-bar-switch.is-on::after {
+  background: #1c1b18;
+}
+
+.activity-day-view-schedule-bar-switch.is-on::after {
+  transform: translateX(13px);
 }
 
 .activity-day-view-tabs-row {
@@ -1062,8 +1205,8 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   position: sticky;
   left: 0;
   z-index: 15;
-  border-right: 1px solid var(--dv-border);
-  background: #ffffff;
+  border-right: 1px solid #ccc9c0;
+  background: #e6e4de;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -1072,10 +1215,15 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   position: absolute;
   right: 8px;
   transform: translateY(-50%);
-  color: var(--dv-text-muted);
+  color: #2a2824;
   font-size: 11px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1;
+}
+
+.activity-day-view-hour-label.is-subhour {
+  color: #59564f;
 }
 
 .activity-day-view-hour-label:first-child {
@@ -1086,6 +1234,85 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   position: relative;
   min-width: 0;
   background: #ffffff;
+}
+
+/* Dedicated frosted-glass Reminder overlay layer (full timeline, above activities) */
+.activity-day-view-reminder-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  background: rgb(255 255 255 / 56%);
+  backdrop-filter: blur(2.5px);
+  -webkit-backdrop-filter: blur(2.5px);
+  pointer-events: auto;
+}
+
+.activity-day-view.is-dark .activity-day-view-reminder-layer {
+  background: rgb(20 19 17 / 62%);
+}
+
+/* Reminder event-chip-group overlay (matching Reminder Timeline) */
+.activity-day-view-reminder-chip-group.event-chip-group {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.activity-day-view-reminder-chip-group .event-chip {
+  border: 1px solid #d8d0c0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  background: #f3efe6;
+  color: #1c1b18;
+  padding: 3px 10px;
+  border-radius: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  pointer-events: auto;
+  box-shadow: 0 1px 2px rgb(28 27 24 / 10%);
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.activity-day-view-reminder-chip-group .event-chip:hover,
+.activity-day-view-reminder-chip-group .event-chip:focus-visible {
+  background: #e7dfd0;
+  outline: 2px solid #1c1b18;
+  outline-offset: 2px;
+}
+
+.activity-day-view-reminder-chip-group .event-chip.disabled {
+  background: #efeae0;
+  color: #7d7567;
+}
+
+.activity-day-view-reminder-chip-group .chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #1c1b18;
+  flex-shrink: 0;
+}
+
+.activity-day-view-reminder-chip-group .event-chip.disabled .chip-dot {
+  background: #7d7567;
+}
+
+.activity-day-view.is-dark .activity-day-view-reminder-chip-group .event-chip {
+  box-shadow: 0 2px 6px rgb(0 0 0 / 38%);
 }
 
 .activity-day-view-hour-slot {
@@ -2738,7 +2965,7 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
 
 .activity-day-view-sheet-popover {
   position: fixed;
-  z-index: 90;
+  z-index: var(--activity-z-popover, 2100);
   width: 316px;
   max-width: calc(100vw - 24px);
   padding: 12px;
@@ -3201,7 +3428,7 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
 .activity-day-view-trash-confirm-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 10010;
+  z-index: var(--activity-z-confirm-dialog, 9600);
   display: grid;
   place-items: center;
   padding: 16px;
@@ -4038,7 +4265,7 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
 
 .activity-link-drag-ghost {
   position: fixed;
-  z-index: 10001;
+  z-index: var(--activity-z-link-drag-ghost, 10010);
   pointer-events: none;
   user-select: none;
   display: inline-flex;
@@ -4335,7 +4562,7 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
 
 .activity-day-view-drag-ghost {
   position: fixed;
-  z-index: 9999;
+  z-index: var(--activity-z-drag-ghost, 10000);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -4384,7 +4611,7 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
 
 .activity-day-view-archive-drag-ghost {
   position: fixed;
-  z-index: 10000;
+  z-index: var(--activity-z-drag-ghost, 10000);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -5216,7 +5443,16 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
 
 /* Hourly Grid, Hours Gutter, Canvas & Now Line */
 .activity-day-view.is-dark .activity-day-view-hours {
-  background: var(--dv-surface);
+  background: #e6e4de;
+  border-right-color: #ccc9c0;
+}
+
+.activity-day-view.is-dark .activity-day-view-hour-label {
+  color: #2a2824;
+}
+
+.activity-day-view.is-dark .activity-day-view-hour-label.is-subhour {
+  color: #59564f;
 }
 
 .activity-day-view.is-dark .activity-day-view-canvas {

@@ -55,6 +55,7 @@ export default function ActivityDayView({
   onSelectAppMode = null,
   cozyUnreadCount = 0,
   headerUtilities = null,
+  reminderTimelineBridge = null,
   language = "th",
   timedSegments = [],
   allDayActivities = [],
@@ -102,6 +103,20 @@ export default function ActivityDayView({
   const zoomToastTimerRef = useRef(null);
   const [zoomIndex, setZoomIndex] = useState(0);
   const [showZoomIndicator, setShowZoomIndicator] = useState(false);
+  const [showReminderChips, setShowReminderChips] = useState(() => {
+    try {
+      return window.localStorage.getItem("times-activity-day-view-show-reminder-chips") === "1";
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("times-activity-day-view-show-reminder-chips", showReminderChips ? "1" : "0");
+    } catch {
+      // ignore storage errors
+    }
+  }, [showReminderChips]);
   const [isPointerInArchiveSlot, setIsPointerInArchiveSlot] = useState(false);
   const [lockedAgendaShimmer, setLockedAgendaShimmer] = useState(null);
   const todayTabKey = toDayTabKey(today);
@@ -161,6 +176,36 @@ export default function ActivityDayView({
   const activeZoom = DAY_VIEW_ZOOM_SCALES[zoomIndex] || DAY_VIEW_ZOOM_SCALES[0];
   const hourHeight = getHourHeightForZoom(zoomIndex);
   const timeSlots = useMemo(() => buildTimeSlots(activeZoom.minutes), [activeZoom.minutes]);
+  const reminderChipGroups = useMemo(() => {
+    if (!showReminderChips) return [];
+    const reminders = reminderTimelineBridge?.reminders;
+    const getSlotsOnDate = reminderTimelineBridge?.getSlotsOnDate;
+    if (!Array.isArray(reminders) || reminders.length === 0 || typeof getSlotsOnDate !== "function") return [];
+    const targetDay = fromDayTabKey(activeTabKey);
+    const slotStep = activeZoom.minutes || 60;
+    const reminderSlots = reminders
+      .filter((r) => r && r.enabled && !r.completedAt)
+      .map((r) => ({ reminder: r, minutes: getSlotsOnDate(r, targetDay) || [] }))
+      .filter((item) => item.minutes.length > 0);
+    if (reminderSlots.length === 0) return [];
+    const groups = [];
+    for (const startMin of timeSlots) {
+      const endMin = startMin + slotStep;
+      const flags = [];
+      for (const { reminder, minutes } of reminderSlots) {
+        for (const slotMinute of minutes) {
+          if (slotMinute >= startMin && slotMinute < endMin) {
+            flags.push(reminder);
+            break;
+          }
+        }
+      }
+      if (flags.length > 0) {
+        groups.push({ startMin, flags });
+      }
+    }
+    return groups;
+  }, [showReminderChips, reminderTimelineBridge, activeTabKey, timeSlots, activeZoom.minutes]);
   const locale = language === "th" ? "th-TH-u-ca-gregory" : "en-US";
   const isToday = isSameDay(day, today);
 
@@ -1132,6 +1177,8 @@ export default function ActivityDayView({
             onAddTab={handleAddDayTab}
             onReorderTabs={(src, dst, pos) => setOpenTabKeys((cur) => reorderDayTabKeys(cur, src, dst, pos))}
             onSortTabs={() => setOpenTabKeys((cur) => [...cur].sort())}
+            showReminderChips={showReminderChips}
+            onToggleReminderChips={() => setShowReminderChips((prev) => !prev)}
           />
 
           {showZoomIndicator && (
@@ -1194,6 +1241,38 @@ export default function ActivityDayView({
                     aria-hidden="true"
                   >
                     <span className="activity-day-view-now-pill">{minuteLabel(nowMinutes)}</span>
+                  </div>
+                )}
+
+                {showReminderChips && (
+                  <div
+                    className="activity-day-view-reminder-layer"
+                    role="region"
+                    aria-label="ชั้นแสดง Reminder บน Timeline"
+                  >
+                    {reminderChipGroups.map(({ startMin, flags }) => (
+                      <span
+                        key={`reminder-chips-${startMin}`}
+                        className="event-chip-group activity-day-view-reminder-chip-group"
+                        style={{ top: `${(startMin / 60) * hourHeight + 3}px` }}
+                      >
+                        {flags.map((r) => (
+                          <button
+                            key={r.id}
+                            type="button"
+                            className={`event-chip${r.enabled ? "" : " disabled"}`}
+                            title={`แก้ไข: ${r.title}${reminderTimelineBridge?.describeReminder ? ` · ${reminderTimelineBridge.describeReminder(r, nowMs)}` : ""}`}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              reminderTimelineBridge?.onEditReminder?.(r);
+                            }}
+                          >
+                            <span className="chip-dot" />
+                            {r.title}
+                          </button>
+                        ))}
+                      </span>
+                    ))}
                   </div>
                 )}
 

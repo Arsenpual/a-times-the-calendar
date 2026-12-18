@@ -37,7 +37,11 @@ export function applyReminderTypeFields(reminder, { draft, editingId, existingRe
     reminder.enabled = editingId ? existingReminder?.enabled || false : false;
   }
 
-  if (draft.type !== REMINDER_TYPE.ONCE_AT && existingReminder?.routineId) {
+  if (
+    draft.type !== REMINDER_TYPE.ONCE_AT &&
+    draft.type !== REMINDER_TYPE.WEEKLY &&
+    existingReminder?.routineId
+  ) {
     reminder.routineId = null;
   }
 

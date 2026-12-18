@@ -11,6 +11,11 @@ const {
   redactSensitiveOutput,
   sanitizeToolError,
 } = require("../lib/mina-tool-security.js");
+const {
+  buildMinimalPythonEnv,
+  renderDailyOverviewSvg,
+  validateStaticSvg,
+} = require("../lib/python-visual-renderer.js");
 
 async function withServer(router, fn, userId = "alice-uid") {
   const app = express();
@@ -294,9 +299,13 @@ test("End-to-end /assistant/chat runs bounded Function Calling loop, streams too
       .filter((line) => line.startsWith("data: "))
       .map((line) => JSON.parse(line.slice(6)));
 
-    assert.equal(executedTools.length, 1);
     assert.equal(executedTools[0].userId, "alice-uid");
     assert.equal(executedTools[0].name, "get_reminders");
+    assert.ok(executedTools.every((t) => t.userId === "alice-uid"));
+
+    const visualEvent = events.find((e) => e.type === "visual_overview");
+    assert.ok(visualEvent);
+    assert.ok(visualEvent.svg.startsWith("<svg") && visualEvent.svg.endsWith("</svg>"));
 
     const statusEvent = events.find((e) => e.type === "tool_status");
     assert.ok(statusEvent);
@@ -310,6 +319,77 @@ test("End-to-end /assistant/chat runs bounded Function Calling loop, streams too
 
     const usageEvent = events.find((e) => e.type === "usage");
     assert.equal(usageEvent.tokensUsed, 300); // 120 + 180
+  });
+});
+
+test("Python SVG daily overview renderer escapes XSS payloads, isolates env secrets, and returns valid static SVG", async () => {
+  const pyEnv = buildMinimalPythonEnv();
+  assert.equal("GEMINI_API_KEY" in pyEnv, false);
+  assert.equal("GOOGLE_OAUTH_CLIENT_SECRET" in pyEnv, false);
+  assert.equal("TELEGRAM_BOT_TOKEN" in pyEnv, false);
+
+  const svg = await renderDailyOverviewSvg({
+    date: "2026-12-16",
+    calendarConnected: true,
+    events: [
+      {
+        title: "ประชุมทีม <script>alert(1)</script>",
+        start: "2026-12-16T09:00:00+07:00",
+        end: "2026-12-16T10:30:00+07:00",
+        allDay: false,
+        locked: true,
+      },
+    ],
+    freeSlots: [{ start: "10:30", end: "14:00", durationMinutes: 210 }],
+    reminders: [
+      {
+        title: "กินยาหลังอาหาร",
+        type: "weekly",
+        status: "active",
+        scheduledTimes: ["08:30"],
+        isDueOnTargetDate: true,
+      },
+    ],
+  });
+
+  assert.ok(validateStaticSvg(svg));
+  assert.match(svg, /ประชุมทีม/);
+  assert.match(svg, /กินยาหลังอาหาร/);
+  assert.doesNotMatch(svg, /Google Tasks/);
+  assert.doesNotMatch(svg, /<script/i);
+  assert.match(svg, /&lt;script&gt;/);
+});
+
+test("GET /api/cozy-desk/visual-overview/daily renders user-scoped overview with zero AI calls", async () => {
+  const queriedUids = [];
+  let aiCalled = false;
+
+  const router = createCozyDeskRouter({
+    env: { COZY_DESK_ALLOW_NON_LOCALHOST_MINA: "1" },
+    generateContent: async () => {
+      aiCalled = true;
+      throw new Error("AI should not be called for quick visual overview");
+    },
+    createToolExecutor: ({ userId }) => ({
+      getStatusLabel: () => "checking...",
+      executeTool: async (name) => {
+        queriedUids.push(`${userId}:${name}`);
+        if (name === "get_calendar_events") return { status: "ok", events: [] };
+        if (name === "get_free_slots") return { status: "ok", freeSlots: [], conflicts: [], summaryCounts: { totalBusyMinutes: 0 } };
+        if (name === "get_reminders") return { status: "ok", reminders: [] };
+        return { status: "ok", tasks: [] };
+      },
+    }),
+  });
+
+  await withServer(router, async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/cozy-desk/visual-overview/daily?date=2026-12-16`);
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(aiCalled, false);
+    assert.equal(data.date, "2026-12-16");
+    assert.ok(data.svg.startsWith("<svg") && data.svg.endsWith("</svg>"));
+    assert.ok(queriedUids.every((entry) => entry.startsWith("alice-uid:")));
   });
 });
 

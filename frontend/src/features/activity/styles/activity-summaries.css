@@ -204,13 +204,13 @@ html[data-theme="dark"] .activity-dashboard.has-summary-hero:is([data-view="mont
 .activity-dashboard.is-assistant-daily-summary::before {
   content: "";
   position: fixed;
-  z-index: 8999;
+  z-index: var(--activity-z-assistant-backdrop, 8990);
   inset: 0;
   pointer-events: none;
   background: color-mix(in srgb, var(--text-primary) 16%, transparent);
 }
 
-.summary-column.is-assistant-daily-summary { position: relative; z-index: 9000; }
+.summary-column.is-assistant-daily-summary { position: relative; z-index: var(--activity-z-assistant-focus, 9000); }
 
 .summary-label {
   font-size: 13px;

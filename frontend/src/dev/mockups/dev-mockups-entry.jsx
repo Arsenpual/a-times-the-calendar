@@ -12,6 +12,7 @@ const MOCKUP_LABELS = {
   "reminder-mode-add-reminder-mockup": "Reminder · Add Reminder",
   "reminder-mode-cards-showcase-mockup": "Reminder · All 6 Cards",
   "reminder-mode-once-routine-hybrid-mockup": "Reminder · Hybrid (Once-At + Routine)",
+  "reminder-mode-weekly-routine-hybrid-mockup": "Reminder · Hybrid (Weekly + Routine)",
 };
 
 const ACTIVITY_MODE_MOCKUPS = Object.entries(
@@ -166,6 +167,17 @@ export function useDevMockupShortcut() {
           navigateInTab(null);
         } else {
           navigateInTab("reminder-mode-once-routine-hybrid-mockup");
+        }
+        return;
+      }
+
+      if (event.code === "KeyK") {
+        event.preventDefault();
+        const currentMockup = new URLSearchParams(window.location.search).get("mockup");
+        if (isDevMockupRequest() && currentMockup === "reminder-mode-weekly-routine-hybrid-mockup") {
+          navigateInTab(null);
+        } else {
+          navigateInTab("reminder-mode-weekly-routine-hybrid-mockup");
         }
         return;
       }

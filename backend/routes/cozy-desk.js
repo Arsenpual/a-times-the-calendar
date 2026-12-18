@@ -46,7 +46,11 @@ const {
 const { isValidFirestoreDocId } = require("../lib/validation.js");
 const { answerTimesQuestion, matchTimesQuestion } = require("../lib/times-knowledge.js");
 const { MINA_TOOL_DECLARATIONS, createMinaToolExecutor } = require("../lib/mina-tools.js");
-const { redactSensitiveOutput } = require("../lib/mina-tool-security.js");
+const { redactSensitiveOutput, isValidIsoDate } = require("../lib/mina-tool-security.js");
+const {
+  buildDailyVisualOverview,
+  renderDailyOverviewSvg,
+} = require("../lib/python-visual-renderer.js");
 
 const MAX_SLEEP_IMAGE_BASE64_LENGTH = 5_500_000; // ~4 MB decoded image max
 const MID_TIER_SLEEP_MODEL = "gemini-3.6-flash";
@@ -83,6 +87,7 @@ function createCozyDeskRouter({
   sleepLogsCol = (...args) => require("../lib/firestore-db.js").cozySleepLogsCol(...args),
   cozyGoogleOAuth = require("../lib/cozy-google-oauth.js"),
   createToolExecutor = createMinaToolExecutor,
+  renderVisualSvg = renderDailyOverviewSvg,
   claimGlobalAiUsage,
   matchKnowledge = matchTimesQuestion,
   env = process.env,
@@ -1169,6 +1174,14 @@ function createCozyDeskRouter({
       let totalTokensFromApi = 0;
       let hasApiTokenCount = false;
       let emittedText = "";
+      const collectedToolResults = {};
+      let visualTargetDate = localDate;
+      let shouldAttachDailyVisual = false;
+      const VISUAL_TRIGGER_TOOLS = new Set([
+        "get_calendar_events",
+        "get_free_slots",
+        "get_reminders",
+      ]);
 
       for (let round = 0; round <= MAX_TOOL_ROUNDS; round += 1) {
         const allowToolsThisRound = round < MAX_TOOL_ROUNDS && totalToolCalls < MAX_TOOL_CALLS;
@@ -1220,6 +1233,14 @@ function createCozyDeskRouter({
               `data: ${JSON.stringify({ type: "tool_status", tool: fc.name, label: statusLabel })}\n\n`
             );
             const result = await toolExecutor.executeTool(fc.name, fc.args || {});
+            if (VISUAL_TRIGGER_TOOLS.has(fc.name)) {
+              shouldAttachDailyVisual = true;
+              collectedToolResults[fc.name] = result;
+              const argDate = fc.args?.date || fc.args?.startDate;
+              if (isValidIsoDate(argDate)) {
+                visualTargetDate = argDate;
+              }
+            }
             responseParts.push({
               functionResponse: {
                 name: fc.name,
@@ -1244,6 +1265,29 @@ function createCozyDeskRouter({
 
       if (safeOutput.trim()) {
         res.write(`data: ${JSON.stringify({ type: "chunk", text: safeOutput })}\n\n`);
+      }
+
+      // Attach a Python-rendered static SVG daily overview for the user whenever schedule/reminder/task tools ran
+      if (shouldAttachDailyVisual) {
+        try {
+          const visual = await buildDailyVisualOverview({
+            toolExecutor,
+            date: visualTargetDate,
+            collectedResults: collectedToolResults,
+            env,
+            renderSvg: renderVisualSvg,
+          });
+          res.write(
+            `data: ${JSON.stringify({
+              type: "visual_overview",
+              date: visual.date,
+              title: visual.title,
+              svg: visual.svg,
+            })}\n\n`
+          );
+        } catch (visualErr) {
+          console.warn("[cozy-desk] Python visual overview skipped:", visualErr?.message || visualErr);
+        }
       }
 
       const inputChars =
@@ -1507,6 +1551,33 @@ function createCozyDeskRouter({
     } catch (err) {
       console.error("[cozy-desk] Failed to disconnect Cozy Google OAuth:", err);
       res.status(500).json({ error: "ไม่สามารถตัดการเชื่อมต่อบัญชี Google ได้" });
+    }
+  });
+
+  router.get("/visual-overview/daily", cozySleepReadLimiter, async (req, res) => {
+    try {
+      const requestedDate = typeof req.query?.date === "string" ? req.query.date.trim() : "";
+      const targetDate = isValidIsoDate(requestedDate)
+        ? requestedDate
+        : new Date().toISOString().slice(0, 10);
+      const toolExecutor = createToolExecutor({
+        userId: req.userId,
+        localDate: targetDate,
+        cozyGoogleOAuth,
+        getSleepLogsCol: sleepLogsCol,
+      });
+      const visual = await buildDailyVisualOverview({
+        toolExecutor,
+        date: targetDate,
+        env,
+        renderSvg: renderVisualSvg,
+      });
+      return res.json(visual);
+    } catch (err) {
+      console.error("[cozy-desk] /visual-overview/daily failed:", err?.message || err);
+      return res.status(503).json({
+        error: "ไม่สามารถสร้างภาพรวมประจำวันได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง",
+      });
     }
   });
 

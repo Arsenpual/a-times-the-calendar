@@ -1,0 +1,1818 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reminder Hybrid Card (Weekly + Routine · Calendar Style)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.42.0/dist/tabler-icons.min.css">
+  <style>
+    :root {
+      --page-bg: #f4f2ec;
+      --ctrl-bg: #ffffff;
+      --ctrl-border: #e3dfd5;
+      --ctrl-hover: #f2efe7;
+      --ctrl-ink: #1c1b18;
+      --ctrl-sub: #646058;
+
+      /* Weekly Blue Calendar Tokens (matched to reminder-weekly-card.css & reminder-hybrid-card.css) */
+      --rw-bg: #eef5fd;
+      --rw-surface-2: #ffffff;
+      --rw-box-bg: #e5effb;
+      --rw-tint: #eef5fd;
+      --rw-tint-strong: #d4e6fa;
+      --rw-header-bg: #257de0;
+      --rw-header-bg-end: #1b64be;
+      --rw-border: #c5dcf7;
+      --rw-border-strong: #93c5fd;
+      --rw-fill-accent: #257de0;
+      --rw-fill-hover: #1b64be;
+      --rw-on-accent: #ffffff;
+      --rw-accent: #257de0;
+      --rw-text-primary: #1757ac;
+      --rw-text-secondary: #2b6cb0;
+      --rw-ink: #1757ac;
+      --rw-sub: #476c99;
+      --rw-line: #e2ecf8;
+      --rw-switch-off: #b8c4d4;
+      --rw-text-muted: #878787;
+      --rw-muted: #64748b;
+
+      /* Routine Orange Tokens */
+      --rt-bg: #fff7ed;
+      --rt-border: #fed7aa;
+      --rt-accent: #ea580c;
+      --rt-ink: #9a3412;
+
+      /* Round Completed Emerald Tokens */
+      --done-bg: #ecfdf5;
+      --done-border: #a7f3d0;
+      --done-accent: #059669;
+      --done-ink: #065f46;
+
+      --font-sans: "Noto Sans Thai", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      --font-mono: "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    [data-theme="dark"] {
+      --page-bg: #141311;
+      --ctrl-bg: #22201c;
+      --ctrl-border: #36332c;
+      --ctrl-hover: #2f2d27;
+      --ctrl-ink: #f3f1eb;
+      --ctrl-sub: #a8a398;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--page-bg);
+      color: var(--ctrl-ink);
+      padding: 20px 14px 36px;
+      display: flex;
+      justify-content: center;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .stage {
+      width: 100%;
+      max-width: 560px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .stage-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .stage-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .stage-desc {
+      font-size: 11px;
+      color: var(--ctrl-sub);
+      margin-top: 2px;
+    }
+
+    .stage-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ctrl-btn {
+      height: 28px;
+      padding: 0 9px;
+      border-radius: 8px;
+      border: 1px solid var(--ctrl-border);
+      background: var(--ctrl-bg);
+      color: var(--ctrl-ink);
+      font: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    .ctrl-btn:hover { background: var(--ctrl-hover); }
+
+    .phase-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 4px;
+      border-radius: 10px;
+      background: var(--ctrl-bg);
+      border: 1px solid var(--ctrl-border);
+    }
+
+    .phase-tab {
+      border: 0;
+      background: transparent;
+      color: var(--ctrl-sub);
+      font: inherit;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 6px 5px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .phase-tab.is-active {
+      background: #e5effb;
+      color: var(--rw-ink);
+    }
+
+    .phase-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* ============================================================
+       WEEKLY + ROUTINE HYBRID CARD — CALENDAR SILHOUETTE (232px)
+       No ticket stub! Top calendar header bar with binding rings +
+       clean 2-column calendar page below.
+       ============================================================ */
+    .cal-hybrid-card {
+      width: 100%;
+      height: 232px;
+      min-width: 0;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background: var(--rw-bg);
+      color: var(--rw-ink);
+      border: 1px solid var(--rw-border);
+      border-radius: 14px;
+      box-shadow: 0 4px 16px rgb(23 87 172 / 11%);
+      overflow: hidden;
+      transition: opacity 0.15s ease, border-color 0.2s ease, box-shadow 0.16s ease;
+    }
+
+    .cal-hybrid-card.is-paused { opacity: 0.72; }
+    .cal-hybrid-card[data-phase="in-progress"] { border-color: var(--rt-border); }
+    .cal-hybrid-card[data-phase="round-done"] { border-color: var(--done-border); }
+
+    /* Calendar Top Header Bar (with subtle calendar binder rings) */
+    .cal-header {
+      position: relative;
+      height: 40px;
+      flex-shrink: 0;
+      padding: 0 12px;
+      background: linear-gradient(135deg, var(--rw-header-bg), var(--rw-header-bg-end));
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      transition: background 0.2s ease;
+    }
+
+    .cal-hybrid-card[data-phase="in-progress"] .cal-header {
+      background: linear-gradient(135deg, #ea580c, #c2410c);
+    }
+
+    .cal-hybrid-card[data-phase="round-done"] .cal-header {
+      background: linear-gradient(135deg, #059669, #047857);
+    }
+
+    /* Subtle calendar punch holes / binder rings along top edge */
+    .cal-rings {
+      position: absolute;
+      top: 4px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 64px;
+      pointer-events: none;
+    }
+
+    .cal-ring {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgb(255 255 255 / 26%);
+      box-shadow: inset 0 1px 2px rgb(0 0 0 / 22%);
+    }
+
+    .cal-header-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .cal-icon-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      border: 0;
+      background: rgb(255 255 255 / 20%);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.12s ease;
+    }
+
+    .cal-icon-btn:hover { background: rgb(255 255 255 / 32%); }
+
+    .card-title {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      text-align: left;
+      font: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+
+    .hybrid-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      background: rgb(255 255 255 / 20%);
+      color: #ffffff;
+      border: 0.5px solid rgb(255 255 255 / 34%);
+      flex-shrink: 0;
+    }
+
+    .hybrid-badge .ic-plus { opacity: 0.7; font-size: 9.5px; }
+
+    .cal-header-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .rounds-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgb(255 255 255 / 20%);
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .status-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #ffffff;
+      color: var(--rw-ink);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .cal-hybrid-card[data-phase="in-progress"] .status-pill { color: var(--rt-ink); }
+    .cal-hybrid-card[data-phase="round-done"] .status-pill { color: var(--done-ink); }
+
+    .pulse-dot {
+      width: 5.5px;
+      height: 5.5px;
+      border-radius: 50%;
+      background: var(--rt-accent);
+      animation: pulse 1.5s infinite;
+    }
+
+    .cal-hybrid-card[data-snoozed="true"] .pulse-dot { background: var(--rw-accent); }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.45); opacity: 0.45; }
+    }
+
+    /* Calendar Page Body (2 columns below header, matched to ReminderOnceHybridCard) */
+    .cal-body {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      overflow: hidden;
+    }
+
+    /* Left Calendar Sheet: Clock + Countdown/Snooze + 7-Day Week Grid + Footer */
+    .pane-left {
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      background: var(--rw-tint);
+      border-right: 1px solid var(--rw-line);
+      overflow: hidden;
+    }
+
+    /* Hero Stack + Inline Snooze Timer */
+    .hero-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .hero-box {
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1px solid var(--rw-line);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .hero-box.is-compact { padding: 5px 9px; gap: 1px; }
+    .hero-box.is-snooze-timer { border-color: var(--rw-accent); background: #f0f7ff; }
+    .cal-hybrid-card[data-phase="in-progress"] .hero-box { background: var(--rt-bg); border-color: var(--rt-border); }
+    .cal-hybrid-card[data-phase="round-done"] .hero-box { background: var(--done-bg); border-color: var(--done-border); }
+
+    .hero-top-line {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .hero-kicker {
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--rw-sub);
+    }
+
+    .cal-hybrid-card[data-phase="in-progress"] .hero-kicker { color: var(--rt-ink); opacity: 0.85; }
+    .cal-hybrid-card[data-phase="round-done"] .hero-kicker { color: var(--done-ink); opacity: 0.85; }
+
+    .hero-clock-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--rw-ink);
+      background: var(--rw-tint);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .hero-main {
+      font-size: 16.5px;
+      font-weight: 800;
+      color: var(--rw-ink);
+      line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hero-box.is-compact .hero-main { font-size: 14.5px; }
+    .hero-main.is-mono { font-family: var(--font-mono); letter-spacing: 0.02em; }
+    .cal-hybrid-card[data-phase="in-progress"] .hero-main { color: var(--rt-ink); }
+    .cal-hybrid-card[data-phase="round-done"] .hero-main { color: var(--done-ink); }
+
+    .hero-sub {
+      font-size: 9.5px;
+      color: var(--rw-muted);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hybrid-snooze-track {
+      height: 3.5px;
+      border-radius: 999px;
+      background: #d7e6f9;
+      overflow: hidden;
+      margin: 2px 0;
+    }
+
+    .hybrid-snooze-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--rw-accent);
+      transition: width 0.4s linear;
+    }
+
+    .hybrid-snooze-bar {
+      display: flex;
+      align-items: center;
+      gap: 3.5px;
+    }
+
+    .hybrid-snooze-preset-btn {
+      flex: 1;
+      height: 22px;
+      border-radius: 6px;
+      border: 1px solid var(--rw-border);
+      background: #ffffff;
+      color: var(--rw-ink);
+      font: inherit;
+      font-size: 9.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .hybrid-snooze-preset-btn:hover {
+      background: var(--rw-accent);
+      border-color: var(--rw-accent);
+      color: #ffffff;
+    }
+
+    .hybrid-snooze-cancel-btn {
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+      border-radius: 6px;
+      border: 1px solid #fca5a5;
+      background: #fee2e2;
+      color: #dc2626;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .hybrid-snooze-cancel-btn:hover { background: #dc2626; color: #ffffff; }
+
+    /* Calendar Mini Week Grid (7 day cells styled like a real calendar strip) */
+    .cal-week-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 3px;
+      padding: 4px;
+      border-radius: 9px;
+      background: #ffffff;
+      border: 1px solid var(--rw-line);
+      flex-shrink: 0;
+    }
+
+    .day-cell {
+      height: 24px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--rw-muted);
+      font: inherit;
+      font-size: 9.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .day-cell:hover {
+      background: var(--rw-tint);
+      color: var(--rw-ink);
+    }
+
+    .day-cell.is-on {
+      background: var(--rw-accent);
+      color: #ffffff;
+      box-shadow: 0 1px 3px rgb(37 125 224 / 28%);
+    }
+
+    .day-cell.is-today:not(.is-on) {
+      border-color: var(--rw-accent);
+      color: var(--rw-ink);
+    }
+
+    /* Left Footer */
+    .left-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .meta-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .group-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--rw-sub);
+    }
+
+    .group-indicator-dot {
+      width: 6.5px;
+      height: 6.5px;
+      border-radius: 50%;
+      background: #10b981;
+      flex-shrink: 0;
+    }
+
+    .group-indicator-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cozy-pill {
+      font-size: 9px;
+      font-weight: 600;
+      padding: 1.5px 5px;
+      border-radius: 5px;
+      background: #ffffff;
+      border: 1px solid var(--rw-line);
+      color: var(--rw-sub);
+      display: inline-flex;
+      align-items: center;
+      gap: 2.5px;
+      flex-shrink: 0;
+    }
+
+    .left-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .tiny-icon-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      border: 1px solid var(--rw-border);
+      background: #ffffff;
+      color: var(--rw-ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .tiny-icon-btn:hover { background: #dcebfa; }
+
+    .tiny-icon-btn.is-muted {
+      background: #fee2e2;
+      border-color: #fca5a5;
+      color: #dc2626;
+    }
+
+    .mini-switch {
+      position: relative;
+      display: inline-block;
+      width: 26px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    .mini-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .mini-switch-track {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: #b8c4d4;
+      transition: background 0.15s ease;
+    }
+    .mini-switch input:checked + .mini-switch-track { background: var(--rw-accent); }
+    .mini-switch-thumb {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #ffffff;
+      transition: transform 0.15s ease;
+    }
+    .mini-switch input:checked ~ .mini-switch-thumb { transform: translateX(11px); }
+
+    .menu-wrap { position: relative; }
+    .dropdown-menu {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 4px);
+      min-width: 165px;
+      padding: 4px;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1px solid #dce3ef;
+      box-shadow: 0 10px 26px rgb(0 0 0 / 16%);
+      display: none;
+      flex-direction: column;
+      z-index: 20;
+    }
+    .dropdown-menu.is-open { display: flex; }
+    .dropdown-menu button {
+      border: 0;
+      background: transparent;
+      color: #1c1b18;
+      font: inherit;
+      font-size: 11.5px;
+      text-align: left;
+      padding: 5px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .dropdown-menu button:hover { background: #f3f5f9; }
+    .dropdown-menu button.is-danger { color: #dc2626; }
+    .dropdown-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 5px 9px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      color: #1c1b18;
+      cursor: pointer;
+      user-select: none;
+    }
+    .dropdown-toggle-row:hover { background: #f3f5f9; }
+    .dropdown-divider {
+      height: 1px;
+      background: #e9eef5;
+      margin: 3px 4px;
+    }
+
+    /* Right Pane: Routine Checklist (exact pattern from ReminderOnceHybridCard) */
+    .pane-right {
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      padding: 10px 12px 11px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 5px;
+      background: var(--rw-surface-2);
+      overflow: hidden;
+    }
+
+    .right-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .right-title {
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.2;
+      color: var(--rw-text-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .right-head-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .right-progress-text {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      line-height: 1.1;
+      color: var(--rw-text-primary);
+    }
+
+    .cal-hybrid-card[data-phase="waiting"] .right-progress-text {
+      color: var(--rw-text-secondary);
+    }
+
+    .progress-track {
+      height: 3.5px;
+      flex-shrink: 0;
+      border-radius: 999px;
+      background: var(--rw-box-bg);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--rw-fill-accent);
+      transition: width 0.25s ease, background 0.2s ease;
+    }
+
+    .steps-list {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2.5px;
+      overflow-y: auto;
+      scrollbar-width: none;
+      padding-right: 2px;
+    }
+
+    .steps-list::-webkit-scrollbar { width: 4px; }
+    .steps-list::-webkit-scrollbar-track { background: transparent; }
+    .steps-list::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }
+
+    .steps-list:hover,
+    .steps-list:focus-within,
+    .steps-list.is-dragging-active {
+      scrollbar-width: thin;
+      scrollbar-color: var(--rw-switch-off) transparent;
+    }
+
+    .steps-list:hover::-webkit-scrollbar-thumb,
+    .steps-list:focus-within::-webkit-scrollbar-thumb,
+    .steps-list.is-dragging-active::-webkit-scrollbar-thumb {
+      background: var(--rw-switch-off);
+    }
+
+    .step-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 6px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      line-height: 1.25;
+      color: var(--rw-text-primary);
+      cursor: grab;
+      border: 1px solid transparent;
+      transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+    }
+
+    .step-item:active { cursor: grabbing; }
+    .step-item:hover { background: var(--rw-bg); }
+    .step-item.is-dragging { opacity: 0.35; }
+    .step-item.is-drag-over-top { border-top: 2px solid var(--rw-fill-accent); }
+    .step-item.is-drag-over-bottom { border-bottom: 2px solid var(--rw-fill-accent); }
+
+    .step-item.is-current {
+      background: var(--rw-box-bg);
+      border-color: var(--rw-border-strong);
+      color: var(--rw-text-primary);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .step-item.is-done {
+      color: var(--rw-text-muted);
+      text-decoration: line-through;
+      opacity: 0.72;
+    }
+
+    .step-grip {
+      font-size: 11px;
+      color: var(--rw-switch-off);
+      opacity: 0.55;
+      flex-shrink: 0;
+      transition: opacity 0.12s ease;
+    }
+
+    .step-item:hover .step-grip { opacity: 1; }
+
+    .step-icon-done { color: var(--rw-fill-accent); flex-shrink: 0; font-size: 12px; }
+    .step-icon-current { color: var(--rw-fill-accent); flex-shrink: 0; font-size: 10px; }
+    .step-icon-todo { color: var(--rw-switch-off); flex-shrink: 0; font-size: 12px; }
+
+    .step-item-label {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .step-now-dot {
+      font-size: 9px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--rw-fill-accent);
+      color: var(--rw-on-accent);
+      flex-shrink: 0;
+    }
+
+    .step-delete-btn {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      border: 0;
+      background: var(--rw-box-bg);
+      color: var(--rw-text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      flex-shrink: 0;
+      padding: 0;
+      font-size: 10px;
+      transition: opacity 0.12s ease, color 0.12s ease, background 0.12s ease;
+    }
+
+    .step-item:hover .step-delete-btn,
+    .step-delete-btn:focus-visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .step-delete-btn:hover {
+      color: #ffffff;
+      background: #dc2626;
+    }
+
+    .steps-list-add-btn {
+      margin-top: 2px;
+      width: 100%;
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1px dashed var(--rw-switch-off);
+      background: transparent;
+      color: var(--rw-text-secondary);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .steps-list-add-btn:hover {
+      background: var(--rw-box-bg);
+      border-color: var(--rw-border-strong);
+      color: var(--rw-text-primary);
+    }
+
+    /* Inline Add Step Bar inside steps-list (exact match to ReminderOnceHybridCard) */
+    .hybrid-inline-add-step {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 2px;
+      flex-shrink: 0;
+    }
+
+    .hybrid-inline-add-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 24px;
+      padding: 0 7px;
+      border-radius: 6px;
+      border: 1px solid var(--rw-border-strong);
+      background: var(--rw-surface-2);
+      color: var(--rw-text-primary);
+      font-family: inherit;
+      font-size: 11px;
+      outline: none;
+    }
+
+    .hybrid-inline-add-input:focus {
+      border-color: var(--rw-fill-accent);
+    }
+
+    .hybrid-inline-add-submit,
+    .hybrid-inline-add-cancel {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      border: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 0;
+      font-size: 12px;
+    }
+
+    .hybrid-inline-add-submit {
+      background: var(--rw-fill-accent);
+      color: var(--rw-on-accent);
+    }
+
+    .hybrid-inline-add-cancel {
+      background: var(--rw-box-bg);
+      color: var(--rw-text-secondary);
+    }
+
+    .right-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .right-cta-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .cta-reset-btn {
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border-radius: 8px;
+      border: 0;
+      background: var(--rw-box-bg);
+      color: var(--rw-text-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      font-size: 12px;
+      transition: background-color 0.14s ease, transform 0.1s ease;
+    }
+
+    .cta-reset-btn:hover { background: var(--rw-tint-strong); }
+    .cta-reset-btn:active { transform: scale(0.95); }
+
+    /* Hollow ring current dot — exact match to ReminderOnceHybridCard */
+    .step-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .step-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--rw-switch-off);
+    }
+
+    .step-dot.is-done { background: var(--rw-fill-accent); }
+
+    .step-dot.is-current {
+      width: 9px;
+      height: 9px;
+      border: 2px solid var(--rw-fill-accent);
+      background: var(--rw-surface-2);
+    }
+
+    /* Waiting CTA: soft tint (--rw-box-bg); In-progress / Round-done CTA: strong accent */
+    .cta-btn {
+      height: 26px;
+      padding: 0 11px;
+      border-radius: 9px;
+      border: 0;
+      background: var(--rw-box-bg);
+      color: var(--rw-text-primary);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.14s ease, transform 0.1s ease;
+    }
+
+    .cta-btn:hover:not(:disabled) { background: var(--rw-tint-strong); }
+    .cta-btn:active:not(:disabled) { transform: scale(0.97); }
+    .cta-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .cal-hybrid-card[data-phase="in-progress"] .cta-btn,
+    .cal-hybrid-card[data-phase="round-done"] .cta-btn {
+      background: var(--rw-fill-accent);
+      color: var(--rw-on-accent);
+    }
+
+    .cal-hybrid-card[data-phase="in-progress"] .cta-btn:hover:not(:disabled),
+    .cal-hybrid-card[data-phase="round-done"] .cta-btn:hover:not(:disabled) {
+      background: var(--rw-fill-hover);
+    }
+
+    /* Round Complete Badge */
+    .weekly-round-stamp {
+      position: absolute;
+      top: 56%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-10deg);
+      border: 2.5px solid var(--done-accent);
+      color: var(--done-accent);
+      font-size: 14px;
+      font-weight: 700;
+      padding: 4px 13px;
+      border-radius: 8px;
+      background: rgb(255 255 255 / 90%);
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 5;
+      display: none;
+      box-shadow: 0 4px 14px rgb(5 150 105 / 16%);
+      animation: stamp-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .cal-hybrid-card[data-phase="round-done"] .weekly-round-stamp { display: block; }
+
+    @keyframes stamp-in {
+      from { transform: translate(-50%, -50%) rotate(-14deg) scale(1.22); opacity: 0; }
+      to { transform: translate(-50%, -50%) rotate(-10deg) scale(1); opacity: 1; }
+    }
+
+    /* Transient centered notice inside Hybrid Card — exact match to .hybrid-card-notice */
+    .card-notice {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 15;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgb(23 87 172 / 92%);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      pointer-events: none;
+      display: none;
+      box-shadow: 0 6px 18px rgb(23 87 172 / 28%);
+    }
+
+    .card-notice.is-visible {
+      display: block;
+      animation: hybridNoticePop 160ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
+    }
+
+    @keyframes hybridNoticePop {
+      from { opacity: 0; transform: translate(-50%, -44%) scale(0.95); }
+      to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="stage-bar">
+      <div>
+        <h1 class="stage-title">Hybrid Reminder · Weekly + Routine (ทรงปฏิทิน)</h1>
+        <p class="stage-desc">หัวปฏิทินด้านบนพร้อมห่วงเจาะ + หน้าปฏิทิน 2 คอลัมน์ (ไม่ใช้ทรงตั๋วของ Once-At)</p>
+      </div>
+      <div class="stage-actions">
+        <button id="themeBtn" type="button" class="ctrl-btn">
+          <i class="ti ti-moon" aria-hidden="true"></i>
+          <span>พื้นหลังมืด</span>
+        </button>
+        <button id="resetBtn" type="button" class="ctrl-btn">
+          <i class="ti ti-rotate" aria-hidden="true"></i>
+          <span>รีเซ็ต</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="phase-tabs" role="tablist" aria-label="สถานะการทำงานของการ์ด">
+      <button type="button" class="phase-tab is-active" data-set-phase="waiting">
+        <span class="phase-dot" style="background: var(--rw-accent);"></span>
+        1. รอถึงเวลา
+      </button>
+      <button type="button" class="phase-tab" data-set-phase="due">
+        <span class="phase-dot" style="background: #ef4444;"></span>
+        2. ถึงเวลา (Snooze)
+      </button>
+      <button type="button" class="phase-tab" data-set-phase="in-progress">
+        <span class="phase-dot" style="background: var(--rt-accent);"></span>
+        3. กำลังทำ
+      </button>
+      <button type="button" class="phase-tab" data-set-phase="round-done">
+        <span class="phase-dot" style="background: var(--done-accent);"></span>
+        4. เสร็จรอบนี้
+      </button>
+    </div>
+
+    <!-- Calendar-Shaped Weekly + Routine Hybrid Card (2-col span × 232px) -->
+    <article id="card" class="cal-hybrid-card" data-phase="waiting" data-snoozed="false">
+      <!-- Top Calendar Header Bar -->
+      <header class="cal-header">
+        <div class="cal-rings" aria-hidden="true">
+          <span class="cal-ring"></span>
+          <span class="cal-ring"></span>
+        </div>
+
+        <div class="cal-header-left">
+          <button id="calIconBtn" type="button" class="cal-icon-btn" title="คลิกเพื่อเลื่อน Timeline มาที่เวลาของ Reminder">
+            <i class="ti ti-calendar-repeat" style="font-size: 14px;" aria-hidden="true"></i>
+          </button>
+          <button id="titleBtn" type="button" class="card-title" title="คลิกเพื่อแก้ไข Reminder">กิจวัตรเช้าวันทำงาน</button>
+          <span class="hybrid-badge" title="รายสัปดาห์ + กิจวัตร (กิจวัตรหลังตื่นนอน)">
+            <i class="ti ti-calendar-repeat" aria-hidden="true"></i>
+            <span class="ic-plus">+</span>
+            <i class="ti ti-list-check" aria-hidden="true"></i>
+          </span>
+        </div>
+
+        <div class="cal-header-right">
+          <span id="roundsPill" class="rounds-pill">12 รอบ</span>
+          <span id="statusPill" class="status-pill"></span>
+        </div>
+      </header>
+
+      <!-- Calendar Page 2-Column Body -->
+      <div class="cal-body">
+        <!-- Left Column: Weekly Schedule & 7-Day Calendar Row -->
+        <div class="pane-left">
+          <div class="hero-stack">
+            <div id="heroBox" class="hero-box">
+              <div class="hero-top-line">
+                <span id="heroKicker" class="hero-kicker"></span>
+                <span id="heroClockBadge" class="hero-clock-badge">07:00</span>
+              </div>
+              <span id="heroMain" class="hero-main"></span>
+              <div id="snoozeTrack" class="hybrid-snooze-track" style="display: none;">
+                <div id="snoozeFill" class="hybrid-snooze-fill" style="width: 100%;"></div>
+              </div>
+              <span id="heroSub" class="hero-sub"></span>
+            </div>
+
+            <div id="snoozeBar" class="hybrid-snooze-bar" style="display: none;" role="group" aria-label="เลื่อนเวลา Snooze Timer">
+              <button type="button" class="hybrid-snooze-preset-btn" data-snooze="5">+5น.</button>
+              <button type="button" class="hybrid-snooze-preset-btn" data-snooze="10">+10น.</button>
+              <button type="button" class="hybrid-snooze-preset-btn" data-snooze="15">+15น.</button>
+              <button type="button" class="hybrid-snooze-preset-btn" data-snooze="30">+30น.</button>
+              <button id="snoozeCancelBtn" type="button" class="hybrid-snooze-cancel-btn" style="display: none;" title="ยกเลิก Snooze Timer" aria-label="ยกเลิก Snooze">
+                <i class="ti ti-x" style="font-size: 11px;" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+
+          <div id="weekdayRow" class="cal-week-grid" role="group" aria-label="เลือกวันในสัปดาห์"></div>
+
+          <div class="left-footer">
+            <div class="meta-left">
+              <span class="group-indicator" title="กลุ่ม: morning routine">
+                <span class="group-indicator-dot" aria-hidden="true"></span>
+                <span class="group-indicator-name">morning routine</span>
+              </span>
+              <span class="cozy-pill" title="แจ้งเตือนบนสมุดบันทึกในห้องทำงาน">
+                <i class="ti ti-notebook" aria-hidden="true"></i>
+                <span>ทำงาน</span>
+              </span>
+            </div>
+
+            <div class="left-actions">
+              <button id="muteBtn" type="button" class="tiny-icon-btn" aria-pressed="false">
+                <i id="muteIcon" class="ti ti-bell" style="font-size: 12px;" aria-hidden="true"></i>
+              </button>
+
+              <div class="menu-wrap">
+                <button id="menuBtn" type="button" class="tiny-icon-btn" aria-label="ตัวเลือกเพิ่มเติม" title="ตัวเลือกเพิ่มเติม">
+                  <i class="ti ti-dots-vertical" style="font-size: 12px;" aria-hidden="true"></i>
+                </button>
+                <div id="dropdownMenu" class="dropdown-menu" role="menu">
+                  <label id="enableMenuRow" class="dropdown-toggle-row" title="เปิดหรือปิดการแจ้งเตือน">
+                    <span>เปิดการแจ้งเตือน</span>
+                    <span class="mini-switch">
+                      <input id="enableSwitch" type="checkbox" checked>
+                      <span class="mini-switch-track"></span>
+                      <span class="mini-switch-thumb"></span>
+                    </span>
+                  </label>
+                  <div class="dropdown-divider" aria-hidden="true"></div>
+                  <button type="button" data-menu-action="edit">✏️ แก้ไข</button>
+                  <button type="button" data-menu-action="swap">📋 เปลี่ยน Routine Reminder</button>
+                  <button type="button" data-menu-action="detach">✂️ แยก Routine ออก</button>
+                  <button type="button" class="is-danger" data-menu-action="delete">🗑️ ลบ</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Routine Checklist (exact match to ReminderOnceHybridCard) -->
+        <div class="pane-right">
+          <div class="right-head">
+            <span class="right-title" title="กิจวัตรหลังตื่นนอน">
+              <i class="ti ti-list-check" style="font-size: 12px;" aria-hidden="true"></i>
+              <span>กิจวัตรหลังตื่นนอน</span>
+            </span>
+            <div class="right-head-meta">
+              <span id="rightProgress" class="right-progress-text">0/5</span>
+            </div>
+          </div>
+
+          <div class="progress-track">
+            <div id="progressFill" class="progress-fill" style="width: 0%;"></div>
+          </div>
+
+          <div id="stepsList" class="steps-list"></div>
+
+          <div class="right-footer">
+            <div id="stepDots" class="step-dots" aria-hidden="true"></div>
+            <div id="rightCtaSlot" class="right-cta-group"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="weekly-round-stamp" aria-hidden="true">ครบรอบวันนี้ ✓</div>
+      <div id="cardNotice" class="card-notice" role="status"></div>
+    </article>
+  </div>
+
+  <script>
+    (() => {
+      const DAY_META = [
+        { val: 0, short: "อา", full: "อาทิตย์นี้" },
+        { val: 1, short: "จ", full: "จันทร์นี้" },
+        { val: 2, short: "อ", full: "อังคารนี้" },
+        { val: 3, short: "พ", full: "พุธนี้" },
+        { val: 4, short: "พฤ", full: "พฤหัสนี้" },
+        { val: 5, short: "ศ", full: "ศุกร์นี้" },
+        { val: 6, short: "ส", full: "เสาร์นี้" }
+      ];
+      const DEFAULT_STEPS = ["แปรงฟัน", "ยืดตัว", "กินวิตามิน", "อาบน้ำ", "กินข้าวเช้า"];
+      const DEFAULT_DAYS = [1, 3, 5];
+      const TODAY_VAL = 5; // จำลองวันนี้เป็นวันศุกร์
+
+      let steps = [...DEFAULT_STEPS];
+      let activeDays = [...DEFAULT_DAYS];
+      let phase = "waiting";
+      let step = 0;
+      let rounds = 12;
+      let enabled = true;
+      let muted = false;
+      let dark = false;
+
+      let snoozeEndAt = null;
+      let snoozeTotalMs = 0;
+      let snoozeAddedMinutes = 0;
+      let insertAtIdx = null;
+      let dragFromIdx = null;
+
+      const card = document.getElementById("card");
+      const calIconBtn = document.getElementById("calIconBtn");
+      const titleBtn = document.getElementById("titleBtn");
+      const roundsPill = document.getElementById("roundsPill");
+      const statusPill = document.getElementById("statusPill");
+      const heroBox = document.getElementById("heroBox");
+      const heroKicker = document.getElementById("heroKicker");
+      const heroClockBadge = document.getElementById("heroClockBadge");
+      const heroMain = document.getElementById("heroMain");
+      const heroSub = document.getElementById("heroSub");
+      const snoozeTrack = document.getElementById("snoozeTrack");
+      const snoozeFill = document.getElementById("snoozeFill");
+      const snoozeBar = document.getElementById("snoozeBar");
+      const snoozeCancelBtn = document.getElementById("snoozeCancelBtn");
+      const weekdayRow = document.getElementById("weekdayRow");
+      const muteBtn = document.getElementById("muteBtn");
+      const muteIcon = document.getElementById("muteIcon");
+      const enableSwitch = document.getElementById("enableSwitch");
+      const menuBtn = document.getElementById("menuBtn");
+      const dropdownMenu = document.getElementById("dropdownMenu");
+      const rightProgress = document.getElementById("rightProgress");
+      const progressFill = document.getElementById("progressFill");
+      const stepsList = document.getElementById("stepsList");
+      const stepDots = document.getElementById("stepDots");
+      const rightCtaSlot = document.getElementById("rightCtaSlot");
+      const cardNotice = document.getElementById("cardNotice");
+      const themeBtn = document.getElementById("themeBtn");
+      const resetBtn = document.getElementById("resetBtn");
+      const phaseTabs = Array.from(document.querySelectorAll("[data-set-phase]"));
+
+      let noticeTimer = 0;
+      function showNotice(text) {
+        cardNotice.textContent = text;
+        cardNotice.classList.remove("is-visible");
+        void cardNotice.offsetWidth;
+        cardNotice.classList.add("is-visible");
+        window.clearTimeout(noticeTimer);
+        noticeTimer = window.setTimeout(() => cardNotice.classList.remove("is-visible"), 2000);
+      }
+
+      function getCurrentDayMeta() {
+        const sorted = [...activeDays].sort((a, b) => a - b);
+        return DAY_META[sorted.find((d) => d >= TODAY_VAL) ?? sorted[0]];
+      }
+
+      function getNextRoundDayMeta() {
+        const sorted = [...activeDays].sort((a, b) => a - b);
+        return DAY_META[sorted.find((d) => d > TODAY_VAL) ?? sorted[0]];
+      }
+
+      function formatStartTime(extraMinutes = 0) {
+        const totalMin = 7 * 60 + extraMinutes;
+        const h = Math.floor(totalMin / 60) % 24;
+        const m = totalMin % 60;
+        return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+      }
+
+      function formatSnoozeClock(remainingMs) {
+        const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
+        const m = Math.floor(totalSeconds / 60);
+        const s = totalSeconds % 60;
+        return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+      }
+
+      function isSnoozedActive() {
+        return Number.isFinite(snoozeEndAt) && snoozeEndAt > Date.now();
+      }
+
+      function render() {
+        const now = Date.now();
+        const snoozed = isSnoozedActive();
+        const curDay = getCurrentDayMeta();
+        const nextDay = getNextRoundDayMeta();
+        const isDue = phase === "due";
+        const effectivePhase = phase === "due" ? "waiting" : phase;
+        const showInlineSnooze = effectivePhase !== "round-done" && (isDue || snoozed);
+
+        card.setAttribute("data-phase", effectivePhase);
+        card.setAttribute("data-snoozed", String(snoozed));
+        card.classList.toggle("is-paused", !enabled);
+
+        roundsPill.textContent = `${rounds} รอบ`;
+        heroClockBadge.textContent = formatStartTime(snoozed ? snoozeAddedMinutes : 0);
+
+        phaseTabs.forEach((tab) => {
+          tab.classList.toggle("is-active", tab.getAttribute("data-set-phase") === phase);
+        });
+
+        // 7-day calendar week row
+        weekdayRow.innerHTML = DAY_META.map((d) => {
+          const on = activeDays.includes(d.val);
+          const isToday = d.val === TODAY_VAL;
+          return `<button type="button" class="day-cell${on ? " is-on" : ""}${isToday ? " is-today" : ""}" data-day="${d.val}" aria-pressed="${on}">${d.short}</button>`;
+        }).join("");
+
+        weekdayRow.querySelectorAll("[data-day]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const val = Number(btn.getAttribute("data-day"));
+            if (activeDays.includes(val)) {
+              if (activeDays.length <= 1) { showNotice("ต้องเลือกอย่างน้อย 1 วัน"); return; }
+              activeDays = activeDays.filter((d) => d !== val);
+            } else {
+              activeDays = [...activeDays, val].sort((a, b) => a - b);
+            }
+            render();
+          });
+        });
+
+        muteBtn.classList.toggle("is-muted", muted);
+        muteBtn.setAttribute("aria-pressed", String(muted));
+        muteBtn.title = muted
+          ? "ปิดแจ้งเตือนผ่าน Telegram อยู่ (Reminder และป้ายบน Timeline ยังทำงานปกติ)"
+          : "ปิดแจ้งเตือนผ่าน Telegram (ไม่กระทบ Reminder และป้ายบน Timeline)";
+        muteIcon.className = muted ? "ti ti-bell-off" : "ti ti-bell";
+        enableSwitch.checked = enabled;
+
+        heroBox.classList.toggle("is-compact", showInlineSnooze);
+        heroBox.classList.toggle("is-snooze-timer", effectivePhase === "waiting" && snoozed);
+        heroMain.classList.toggle("is-mono", effectivePhase === "waiting" && snoozed);
+        snoozeBar.style.display = showInlineSnooze ? "flex" : "none";
+        snoozeCancelBtn.style.display = snoozed ? "inline-flex" : "none";
+
+        if (effectivePhase === "waiting" && snoozed) {
+          const remMs = Math.max(0, snoozeEndAt - now);
+          const pct = snoozeTotalMs > 0 ? Math.max(0, Math.min(100, Math.round((remMs / snoozeTotalMs) * 100))) : 0;
+          statusPill.innerHTML = `<span class="pulse-dot"></span><span>Snooze</span>`;
+          heroKicker.textContent = `เลื่อนป้าย Timeline`;
+          heroMain.textContent = formatSnoozeClock(remMs);
+          heroSub.textContent = `เดิม 07:00 น.${muted ? " · ปิด Telegram" : ""}`;
+          snoozeTrack.style.display = "block";
+          snoozeFill.style.width = `${pct}%`;
+        } else if (isDue) {
+          statusPill.innerHTML = `<i class="ti ti-clock-exclamation" style="color:#dc2626;" aria-hidden="true"></i><span>ถึงเวลา</span>`;
+          heroKicker.textContent = `ถึงเวลาแล้ว · ${curDay.full}`;
+          heroMain.textContent = "พร้อมเริ่ม Routine";
+          heroSub.textContent = `07:00 น. · ${steps.length} ขั้นตอน${muted ? " · ปิด Telegram" : ""}`;
+          snoozeTrack.style.display = "none";
+        } else if (effectivePhase === "waiting") {
+          statusPill.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${enabled ? "รอเริ่ม" : "พักไว้"}</span>`;
+          heroKicker.textContent = enabled ? `${curDay.full} · เริ่มในอีก` : "พักไว้ชั่วคราว";
+          heroMain.textContent = "6 ชม. 54 น.";
+          heroSub.textContent = `วนซ้ำรายสัปดาห์ · ${steps.length} ขั้น${muted ? " · ปิด Telegram" : ""}`;
+          snoozeTrack.style.display = "none";
+        } else if (effectivePhase === "in-progress") {
+          statusPill.innerHTML = `<span class="pulse-dot"></span><span>กำลังทำ</span>`;
+          heroKicker.textContent = `ขั้น ${step + 1}/${steps.length}`;
+          heroMain.textContent = steps[step] || "เสร็จแล้ว";
+          heroSub.textContent = `เหลือ ${steps.length - step} ขั้น${muted ? " · ปิด Telegram" : ""}`;
+          snoozeTrack.style.display = "none";
+        } else {
+          statusPill.innerHTML = `<i class="ti ti-check" aria-hidden="true"></i><span>ครบแล้ว</span>`;
+          heroKicker.textContent = `ทำครบ ${rounds} รอบสะสม`;
+          heroMain.textContent = `รอบถัดไป ${nextDay.full}`;
+          heroSub.textContent = `07:00 น. (วนซ้ำรายสัปดาห์)${muted ? " · ปิด Telegram" : ""}`;
+          snoozeTrack.style.display = "none";
+        }
+
+        const doneCount = effectivePhase === "round-done" ? steps.length : (effectivePhase === "in-progress" ? step : 0);
+        const pct = steps.length > 0 ? Math.round((doneCount / steps.length) * 100) : 0;
+        rightProgress.textContent = `${doneCount}/${steps.length}`;
+        progressFill.style.width = `${pct}%`;
+
+        stepDots.innerHTML = steps.slice(0, 10).map((_, idx) => {
+          const cls = effectivePhase === "round-done" || (effectivePhase === "in-progress" && idx < step)
+            ? "step-dot is-done"
+            : (effectivePhase === "in-progress" && idx === step ? "step-dot is-current" : "step-dot");
+          return `<span class="${cls}"></span>`;
+        }).join("");
+
+        if (effectivePhase === "waiting") {
+          rightCtaSlot.innerHTML = `
+            <button id="mainBtn" type="button" class="cta-btn"${steps.length === 0 ? " disabled" : ""}>
+              <i class="ti ti-player-play-filled" style="font-size: 11px;" aria-hidden="true"></i>
+              <span>เริ่มทำ</span>
+            </button>
+          `;
+          document.getElementById("mainBtn").onclick = () => {
+            snoozeEndAt = null;
+            phase = "in-progress";
+            step = 0;
+            render();
+          };
+        } else if (effectivePhase === "in-progress") {
+          rightCtaSlot.innerHTML = `
+            <button id="ctaResetBtn" type="button" class="cta-reset-btn" title="กลับเข้าสู่โหมดรอ" aria-label="กลับเข้าสู่โหมดรอ">
+              <i class="ti ti-rotate" aria-hidden="true"></i>
+            </button>
+            <button id="mainBtn" type="button" class="cta-btn">
+              <i class="ti ti-check" style="font-size: 12px;" aria-hidden="true"></i>
+              <span>ทำขั้นนี้แล้ว</span>
+            </button>
+          `;
+          document.getElementById("ctaResetBtn").onclick = () => {
+            phase = "waiting";
+            step = 0;
+            render();
+          };
+          document.getElementById("mainBtn").onclick = advanceStep;
+        } else {
+          rightCtaSlot.innerHTML = `
+            <button id="mainBtn" type="button" class="cta-btn">
+              <i class="ti ti-rotate" style="font-size: 11px;" aria-hidden="true"></i>
+              <span>รอบถัดไป</span>
+            </button>
+          `;
+          document.getElementById("mainBtn").onclick = () => {
+            phase = "waiting";
+            step = 0;
+            snoozeEndAt = null;
+            snoozeAddedMinutes = 0;
+            render();
+          };
+        }
+
+        const rowsHtml = [];
+        steps.forEach((s, i) => {
+          const state = effectivePhase === "round-done"
+            ? "done"
+            : effectivePhase === "in-progress"
+              ? (i < step ? "done" : i === step ? "current" : "todo")
+              : "todo";
+          const icon = state === "done"
+            ? `<i class="ti ti-circle-check step-icon-done" aria-hidden="true"></i>`
+            : state === "current"
+              ? `<i class="ti ti-player-play-filled step-icon-current" aria-hidden="true"></i>`
+              : `<i class="ti ti-circle step-icon-todo" aria-hidden="true"></i>`;
+          const displayLabel = effectivePhase === "waiting" ? `${i + 1}. ${s}` : s;
+          rowsHtml.push(`
+            <div class="step-item ${state === "current" ? "is-current" : state === "done" ? "is-done" : ""}" draggable="true" data-step-idx="${i}">
+              <i class="ti ti-grip-vertical step-grip" aria-hidden="true"></i>
+              ${icon}
+              <span class="step-item-label" title="${s}">${displayLabel}</span>
+              ${state === "current" ? `<span class="step-now-dot">ตอนนี้</span>` : ""}
+              <button type="button" class="step-delete-btn" data-remove-idx="${i}" title="ลบขั้นตอน &quot;${s}&quot;" aria-label="ลบขั้นตอน ${s}">
+                <i class="ti ti-x" aria-hidden="true"></i>
+              </button>
+            </div>
+          `);
+        });
+        if (insertAtIdx !== null) rowsHtml.push(buildInlineInsertRow());
+        rowsHtml.push(`
+          <button id="stepsAddBtn" type="button" class="steps-list-add-btn" title="เพิ่มขั้นตอนใหม่">
+            <i class="ti ti-plus" style="font-size: 11px;" aria-hidden="true"></i>
+            <span>เพิ่มขั้นตอน</span>
+          </button>
+        `);
+
+        stepsList.innerHTML = rowsHtml.join("");
+        bindStepEvents();
+      }
+
+      function buildInlineInsertRow() {
+        const nextNum = Math.min(insertAtIdx ?? steps.length, steps.length) + 1;
+        return `
+          <form id="inlineInsertForm" class="hybrid-inline-add-step">
+            <input id="inlineInsertInput" type="text" class="hybrid-inline-add-input" placeholder="เพิ่มขั้นตอนที่ ${nextNum}..." autocomplete="off">
+            <button type="submit" class="hybrid-inline-add-submit" title="เพิ่มขั้นตอน" aria-label="เพิ่มขั้นตอน">
+              <i class="ti ti-plus" aria-hidden="true"></i>
+            </button>
+            <button id="inlineInsertCancel" type="button" class="hybrid-inline-add-cancel" title="ยกเลิก" aria-label="ยกเลิก">
+              <i class="ti ti-x" aria-hidden="true"></i>
+            </button>
+          </form>
+        `;
+      }
+
+      function bindStepEvents() {
+        const form = document.getElementById("inlineInsertForm");
+        const input = document.getElementById("inlineInsertInput");
+        const cancel = document.getElementById("inlineInsertCancel");
+        const addBtn = document.getElementById("stepsAddBtn");
+        if (input) {
+          input.focus();
+          input.scrollIntoView?.({ block: "nearest" });
+          input.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") { insertAtIdx = null; render(); }
+          });
+        }
+        if (cancel) cancel.addEventListener("click", () => { insertAtIdx = null; render(); });
+        if (addBtn) {
+          addBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (insertAtIdx !== null) {
+              input?.focus();
+            } else {
+              insertAtIdx = steps.length;
+              render();
+            }
+          });
+        }
+        if (form) {
+          form.addEventListener("submit", (e) => {
+            e.preventDefault();
+            const val = input.value.trim();
+            if (!val) return;
+            const pos = Math.min(Math.max(0, insertAtIdx ?? steps.length), steps.length);
+            steps.splice(pos, 0, val);
+            if (phase === "round-done") { phase = "in-progress"; step = pos; }
+            else if (phase === "in-progress" && pos <= step) { step = pos; }
+            insertAtIdx = null;
+            showNotice(`เพิ่ม "${val}" ที่ขั้นที่ ${pos + 1}`);
+            render();
+          });
+        }
+
+        stepsList.querySelectorAll("[data-remove-idx]").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (steps.length <= 1) { showNotice("ต้องมีอย่างน้อย 1 ขั้นตอน"); return; }
+            const idx = Number(btn.getAttribute("data-remove-idx"));
+            const [removed] = steps.splice(idx, 1);
+            if (step >= steps.length) step = Math.max(0, steps.length - 1);
+            showNotice(`ลบ "${removed}" แล้ว`);
+            render();
+          });
+        });
+
+        stepsList.querySelectorAll("[data-step-idx]").forEach((row) => {
+          row.addEventListener("click", (e) => {
+            if (e.target.closest(".step-delete-btn")) return;
+            if (phase !== "in-progress") return;
+            const idx = Number(row.getAttribute("data-step-idx"));
+            if (idx === step) advanceStep();
+            else if (idx < step) { step = idx; render(); }
+          });
+
+          row.addEventListener("dragstart", (e) => {
+            dragFromIdx = Number(row.getAttribute("data-step-idx"));
+            row.classList.add("is-dragging");
+            stepsList.classList.add("is-dragging-active");
+            e.dataTransfer.effectAllowed = "move";
+            e.dataTransfer.setData("text/plain", String(dragFromIdx));
+          });
+
+          row.addEventListener("dragover", (e) => {
+            if (dragFromIdx === null) return;
+            e.preventDefault();
+            const targetIdx = Number(row.getAttribute("data-step-idx"));
+            if (targetIdx === dragFromIdx) return;
+            const rect = row.getBoundingClientRect();
+            const isTop = e.clientY < rect.top + rect.height / 2;
+            row.classList.toggle("is-drag-over-top", isTop);
+            row.classList.toggle("is-drag-over-bottom", !isTop);
+          });
+
+          row.addEventListener("dragleave", () => {
+            row.classList.remove("is-drag-over-top", "is-drag-over-bottom");
+          });
+
+          row.addEventListener("drop", (e) => {
+            e.preventDefault();
+            const targetIdx = Number(row.getAttribute("data-step-idx"));
+            const rect = row.getBoundingClientRect();
+            const insertBefore = e.clientY < rect.top + rect.height / 2;
+            row.classList.remove("is-drag-over-top", "is-drag-over-bottom");
+            if (dragFromIdx === null || dragFromIdx === targetIdx) return;
+
+            const currentLabel = steps[step];
+            const [moved] = steps.splice(dragFromIdx, 1);
+            let insertAt = targetIdx + (insertBefore ? 0 : 1);
+            if (dragFromIdx < insertAt) insertAt -= 1;
+            steps.splice(insertAt, 0, moved);
+            if (phase === "in-progress") {
+              const found = steps.indexOf(currentLabel);
+              if (found !== -1) step = found;
+            }
+            dragFromIdx = null;
+            stepsList.classList.remove("is-dragging-active");
+            showNotice(`ย้าย "${moved}" ไปขั้นที่ ${insertAt + 1}`);
+            render();
+          });
+
+          row.addEventListener("dragend", () => {
+            dragFromIdx = null;
+            stepsList.classList.remove("is-dragging-active");
+            stepsList.querySelectorAll(".step-item").forEach((el) => {
+              el.classList.remove("is-dragging", "is-drag-over-top", "is-drag-over-bottom");
+            });
+          });
+        });
+      }
+
+      function advanceStep() {
+        step += 1;
+        if (step >= steps.length) {
+          phase = "round-done";
+          rounds += 1;
+          showNotice(`ทำครบรอบวันนี้แล้ว! สะสม ${rounds} รอบ`);
+        }
+        render();
+      }
+
+      document.querySelectorAll("[data-snooze]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const mins = Number(btn.getAttribute("data-snooze"));
+          snoozeAddedMinutes += mins;
+          snoozeTotalMs = mins * 60 * 1000;
+          snoozeEndAt = Date.now() + snoozeTotalMs;
+          phase = "waiting";
+          showNotice(`เลื่อนป้าย Timeline เป็น ${formatStartTime(snoozeAddedMinutes)} น. (+${mins}น.)`);
+          render();
+        });
+      });
+
+      snoozeCancelBtn.addEventListener("click", () => {
+        snoozeEndAt = null;
+        snoozeTotalMs = 0;
+        snoozeAddedMinutes = 0;
+        phase = "due";
+        showNotice("ยกเลิก Snooze Timer แล้ว");
+        render();
+      });
+
+      window.setInterval(() => {
+        if (isSnoozedActive()) render();
+        else if (snoozeEndAt !== null) {
+          snoozeEndAt = null;
+          phase = "due";
+          showNotice("ครบเวลา Snooze แล้ว!");
+          render();
+        }
+      }, 1000);
+
+      muteBtn.addEventListener("click", () => {
+        muted = !muted;
+        showNotice(muted ? "ปิดการแจ้งเตือน Telegram แล้ว" : "เปิดการแจ้งเตือน Telegram แล้ว");
+        render();
+      });
+
+      document.getElementById("enableMenuRow").addEventListener("click", (e) => {
+        e.stopPropagation();
+      });
+
+      enableSwitch.addEventListener("change", () => {
+        enabled = enableSwitch.checked;
+        showNotice(enabled ? "เปิดการแจ้งเตือนรายสัปดาห์แล้ว" : "พักการแจ้งเตือนชั่วคราว");
+        render();
+      });
+
+      menuBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        dropdownMenu.classList.toggle("is-open");
+      });
+
+      document.addEventListener("click", () => dropdownMenu.classList.remove("is-open"));
+
+      dropdownMenu.querySelectorAll("[data-menu-action]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const action = btn.getAttribute("data-menu-action");
+          dropdownMenu.classList.remove("is-open");
+          if (action === "edit") showNotice("เปิดหน้าแก้ไข Weekly Reminder");
+          else if (action === "swap") showNotice("เปิดหน้าเลือก Routine เพื่อสลับ");
+          else if (action === "detach") showNotice("แยก Routine ออกจาก Weekly แล้ว");
+          else if (action === "delete") showNotice("ลบ Reminder นี้");
+        });
+      });
+
+      calIconBtn.addEventListener("click", () => showNotice("เลื่อน Timeline ไปที่ 07:00 น."));
+      titleBtn.addEventListener("click", () => showNotice("คลิกแก้ไข: กิจวัตรเช้าวันทำงาน"));
+
+      phaseTabs.forEach((tab) => {
+        tab.addEventListener("click", () => {
+          phase = tab.getAttribute("data-set-phase");
+          if (phase !== "waiting") snoozeEndAt = null;
+          if (phase === "in-progress" && step >= steps.length) step = 0;
+          render();
+        });
+      });
+
+      themeBtn.addEventListener("click", () => {
+        dark = !dark;
+        document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+        themeBtn.innerHTML = dark
+          ? `<i class="ti ti-sun" aria-hidden="true"></i><span>พื้นหลังสว่าง</span>`
+          : `<i class="ti ti-moon" aria-hidden="true"></i><span>พื้นหลังมืด</span>`;
+      });
+
+      resetBtn.addEventListener("click", () => {
+        steps = [...DEFAULT_STEPS];
+        activeDays = [...DEFAULT_DAYS];
+        phase = "waiting";
+        step = 0;
+        rounds = 12;
+        enabled = true;
+        muted = false;
+        snoozeEndAt = null;
+        snoozeTotalMs = 0;
+        snoozeAddedMinutes = 0;
+        insertAtIdx = null;
+        render();
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

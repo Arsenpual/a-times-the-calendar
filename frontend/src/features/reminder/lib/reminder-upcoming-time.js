@@ -3,16 +3,26 @@ import { REMINDER_TYPE, computeNextDueAt } from "./reminder-due-logic.js";
 export const REMINDER_SORT_MODE = Object.freeze({
   UPCOMING_BOTTOM: "upcoming-bottom",
   UPCOMING_TOP: "upcoming-top",
-  UNSCHEDULED_TOP: "unscheduled-top"
+  UNSCHEDULED_TOP: "unscheduled-top",
+  HYBRID_TOP: "hybrid-top"
 });
 
 export const REMINDER_SORT_CYCLE = Object.freeze([
   REMINDER_SORT_MODE.UPCOMING_BOTTOM,
   REMINDER_SORT_MODE.UPCOMING_TOP,
-  REMINDER_SORT_MODE.UNSCHEDULED_TOP
+  REMINDER_SORT_MODE.UNSCHEDULED_TOP,
+  REMINDER_SORT_MODE.HYBRID_TOP
 ]);
 
 export const DEFAULT_REMINDER_SORT = REMINDER_SORT_MODE.UPCOMING_TOP;
+
+export function isHybridReminder(reminder) {
+  return Boolean(
+    reminder &&
+    (reminder.type === REMINDER_TYPE.ONCE_AT || reminder.type === REMINDER_TYPE.WEEKLY) &&
+    reminder.routineId
+  );
+}
 
 export function normalizeReminderSort(sortConfig) {
   if (sortConfig === REMINDER_SORT_MODE.UPCOMING_BOTTOM || sortConfig === "farthest") {
@@ -20,6 +30,9 @@ export function normalizeReminderSort(sortConfig) {
   }
   if (sortConfig === REMINDER_SORT_MODE.UNSCHEDULED_TOP) {
     return REMINDER_SORT_MODE.UNSCHEDULED_TOP;
+  }
+  if (sortConfig === REMINDER_SORT_MODE.HYBRID_TOP) {
+    return REMINDER_SORT_MODE.HYBRID_TOP;
   }
   if (sortConfig === REMINDER_SORT_MODE.UPCOMING_TOP || sortConfig === "nearest") {
     return REMINDER_SORT_MODE.UPCOMING_TOP;
@@ -135,6 +148,16 @@ function getReminderSortBucketRank(reminder, upcomingAt, mode) {
     return isUpcoming ? 1 : 2;
   }
 
+  // 4) Merged/hybrid reminders pinned to the very top (soonest -> farthest),
+  //    followed by regular reminders (upcoming -> passed -> no-date/time)
+  if (mode === REMINDER_SORT_MODE.HYBRID_TOP) {
+    if (isHybridReminder(reminder)) {
+      return isUpcoming ? 0 : 1;
+    }
+    if (isUpcoming) return 2;
+    return isNoDateTime ? 4 : 3;
+  }
+
   // 2) Soonest upcoming timed reminders at the very top:
   //    upcoming (soonest -> farthest) -> passed -> no-date/time
   if (isUpcoming) return 0;
@@ -142,10 +165,11 @@ function getReminderSortBucketRank(reminder, upcomingAt, mode) {
 }
 
 /**
- * Sorts reminders using the 3-step cycle pattern:
+ * Sorts reminders using the 4-step cycle pattern:
  * 1. upcoming-bottom: soonest timed reminder at the bottom
  * 2. upcoming-top: soonest timed reminder at the top
  * 3. unscheduled-top: keep soonest timed reminders at top, move no-date/time reminders above them
+ * 4. hybrid-top: move merged hybrid reminders (Once-At/Weekly + Routine) to the very top
  */
 export function compareRemindersByUpcomingTime(left, right, nowMs = Date.now(), sortConfig = DEFAULT_REMINDER_SORT) {
   const mode = normalizeReminderSort(sortConfig);

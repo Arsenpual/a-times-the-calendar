@@ -6,10 +6,12 @@ const { default: React } = await import(reactUrl);
 const { default: Renderer } = await import("react-test-renderer");
 const { act } = Renderer;
 const asDataUrl = (value) => "data:text/javascript;base64," + Buffer.from(value).toString("base64");
+const conflictUrl = new URL("../../src/features/reminder/lib/reminder-time-conflict.js", import.meta.url).href;
 const source = readFileSync(new URL("../../src/features/reminder/hooks/use-reminder-actions.js", import.meta.url), "utf8")
   .replace('from "react"', `from "${reactUrl}"`)
   .replace('import { MAX_ROUTINE_STEPS } from "../lib/reminder-config.js";', 'const MAX_ROUTINE_STEPS = 15;')
   .replace('import { REMINDER_TYPE, computeNextDueAt } from "../lib/reminder-due-logic.js";', 'const REMINDER_TYPE = { INTERVAL: "interval", WEEKLY: "weekly", COUNTDOWN: "countdown", ONCE_AT: "once-at", ROUTINE: "routine", STOPWATCH: "stopwatch" }; const computeNextDueAt = (_, now) => now + 60000;')
+  .replace('from "../lib/reminder-time-conflict.js"', `from "${conflictUrl}"`)
   .replace('import { logReminderEvent } from "../lib/reminder-telemetry.js";', 'const logReminderEvent = (...event) => globalThis.events.push(event);');
 const { useReminderActions } = await import(asDataUrl(source));
 globalThis.events = [];

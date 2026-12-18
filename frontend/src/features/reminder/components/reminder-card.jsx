@@ -8,6 +8,7 @@ import ReminderIntervalCard from "./reminder-interval-card.jsx";
 import ReminderRoutineCard from "./reminder-routine-card.jsx";
 import ReminderOnceCard from "./reminder-once-card.jsx";
 import ReminderOnceHybridCard from "./reminder-once-hybrid-card.jsx";
+import ReminderWeeklyHybridCard from "./reminder-weekly-hybrid-card.jsx";
 import ReminderCountdownCard from "./reminder-countdown-card.jsx";
 import ReminderStopwatchCard from "./reminder-stopwatch-card.jsx";
 
@@ -145,6 +146,38 @@ export default function ReminderCard({
     );
   }
   if (reminder.type === REMINDER_TYPE.WEEKLY) {
+    if (reminder.routineId) {
+      return (
+        <ReminderWeeklyHybridCard
+          reminder={reminder}
+          nowTick={nowTick}
+          t={t}
+          groups={groups}
+          routineReminders={routineReminders}
+          daysOfWeek={daysOfWeek}
+          cardMenu={cardMenu}
+          onFocusTimeline={onFocusTimeline}
+          onStartEdit={onStartEdit}
+          onToggleReminder={onToggleReminder}
+          onToggleWeeklyDay={onToggleWeeklyDay}
+          onToggleMenu={onToggleMenu}
+          onCloseMenu={onCloseMenu}
+          onDelete={onDelete}
+          onOpenRoutinePicker={onOpenRoutinePicker}
+          onDetachRoutine={onDetachRoutine}
+          onStartHybridRoutine={onStartHybridRoutine}
+          onAdvanceHybridStep={onAdvanceHybridStep}
+          onResetHybridRoutine={onResetHybridRoutine}
+          onReorderHybridSteps={onReorderHybridSteps}
+          onInsertHybridStep={onInsertHybridStep}
+          onRemoveHybridStep={onRemoveHybridStep}
+          onToggleTelegramMute={onToggleTelegramMute}
+          onSnoozeHybrid={onSnoozeHybrid}
+          onCancelHybridSnooze={onCancelHybridSnooze}
+          activeMergeDrag={activeMergeDrag}
+        />
+      );
+    }
     return (
       <ReminderWeeklyCard
         reminder={reminder}
@@ -161,6 +194,7 @@ export default function ReminderCard({
         onToggleMenu={onToggleMenu}
         onCloseMenu={onCloseMenu}
         onDelete={onDelete}
+        onOpenRoutinePicker={onOpenRoutinePicker}
         onStartMergeDrag={onStartMergeDrag}
         activeMergeDrag={activeMergeDrag}
         consumeJustDragged={consumeJustDragged}

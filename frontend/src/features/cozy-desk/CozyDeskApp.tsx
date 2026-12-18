@@ -235,6 +235,38 @@ export default function CozyDeskApp({
   const toastTimerRef = useRef<number | null>(null);
   const bubbleTimerRef = useRef<number | null>(null);
   const appRootRef = useRef<HTMLDivElement | null>(null);
+  const deliveredNotifIdsRef = useRef<Set<string>>(new Set());
+
+  // Deliver due Reminder & Activity notifications directly into Mina's AI chat (no popup banners)
+  useEffect(() => {
+    const items = cozyReminderBridge?.dueNotifications;
+    if (!Array.isArray(items) || items.length === 0) return;
+    const fresh = items.filter((item) => {
+      const id = String(item?.id || '').trim();
+      const text = String(item?.text || '').trim();
+      if (!id || !text || deliveredNotifIdsRef.current.has(id)) return false;
+      deliveredNotifIdsRef.current.add(id);
+      return true;
+    });
+    if (fresh.length === 0) return;
+    setMessages((prev) => {
+      const existingIds = new Set(prev.map((m) => m.id));
+      const toAppend: ChatMessage[] = [];
+      for (const item of fresh) {
+        const msgId = `notif-${item.id}`;
+        if (existingIds.has(msgId)) continue;
+        toAppend.push({
+          id: msgId,
+          role: 'assistant',
+          source: 'system',
+          mode: 'qa',
+          content: `🔔 ${String(item.text).trim()}`,
+          createdAt: Number(item.createdAt) || Date.now(),
+        });
+      }
+      return toAppend.length > 0 ? [...prev, ...toAppend] : prev;
+    });
+  }, [cozyReminderBridge?.dueNotifications]);
 
   const {
     fetchCharacterStatuses, handleUpdateCharacterActivity, characterStatuses, showToast, showMinaBubble,
@@ -346,6 +378,7 @@ export default function CozyDeskApp({
     handleMinaMissionEvent,
     handleSendMessage,
     handleRunDailySummary,
+    handleRunVisualOverview,
     handleSendGeneralQuestion,
     handleRetryLast,
     handleClearChat,
@@ -431,6 +464,7 @@ export default function CozyDeskApp({
       onChangeWorkMode={setWorkMode}
       onSendMessage={handleSendMessage}
       onRunDailySummary={handleRunDailySummary}
+      onRunVisualOverview={handleRunVisualOverview}
       onCreateActivity={cozyActivityAssistantBridge?.openNewActivityForm}
       onReauthCalendar={cozyActivityAssistantBridge?.reauthCalendar}
       onSendGeneralQuestion={handleSendGeneralQuestion}

@@ -20,6 +20,11 @@ const SORT_BUTTON_META = Object.freeze({
     arrow: "⤒",
     labelKey: "reminder.sortModeUnscheduledTop",
     hintKey: "reminder.sortModeUnscheduledTopHint"
+  },
+  [REMINDER_SORT_MODE.HYBRID_TOP]: {
+    arrow: "⇪",
+    labelKey: "reminder.sortModeHybridTop",
+    hintKey: "reminder.sortModeHybridTopHint"
   }
 });
 

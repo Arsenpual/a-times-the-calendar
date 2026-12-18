@@ -67,11 +67,11 @@ export function useReminderFilters(reminders, { tagSearchTerms = [], tagSearchDr
 
 
   const isAlwaysEnabledClock = (r) => r.type === "countdown" || r.type === "stopwatch";
-  // Routine ที่ถูกรวมร่างเข้ากับ Once-At แล้ว จะอยู่ใน Hybrid Card จนกว่าจะแยกออก
+  // Routine ที่ถูกรวมร่างเข้ากับ Once-At หรือ Weekly แล้ว จะอยู่ใน Hybrid Card จนกว่าจะแยกออก
   // จึงไม่แสดงเป็น Routine Card ซ้ำแยกอีกใบในรายการ
   const mergedRoutineIds = new Set(
     reminders
-      .filter((r) => r.type === "once-at" && Boolean(r.routineId))
+      .filter((r) => (r.type === "once-at" || r.type === "weekly") && Boolean(r.routineId))
       .map((r) => r.routineId)
   );
   const isStandaloneVisible = (r) => !(r.type === "routine" && mergedRoutineIds.has(r.id));

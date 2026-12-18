@@ -10,6 +10,7 @@ const RRULE_WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 export const MIN_REPEAT_OCCURRENCES = 2;
 export const MAX_REPEAT_OCCURRENCES = 28;
 export const MAX_DAILY_ON_OFF_DAYS = 14;
+export const MAX_DAILY_OFF_DAYS = 31;
 
 function toDateOnly(value) {
   const date = new Date(value);
@@ -38,13 +39,13 @@ export function resolveDailyOnOff(state) {
   if (state?.onDays !== undefined || state?.offDays !== undefined) {
     return {
       onDays: clampInt(state?.onDays, 1, MAX_DAILY_ON_OFF_DAYS, 1),
-      offDays: clampInt(state?.offDays, 0, MAX_DAILY_ON_OFF_DAYS, 0)
+      offDays: clampInt(state?.offDays, 0, MAX_DAILY_OFF_DAYS, 0)
     };
   }
   const interval = Math.max(1, Number(state?.interval) || 1);
   return {
     onDays: 1,
-    offDays: Math.min(MAX_DAILY_ON_OFF_DAYS, interval - 1)
+    offDays: Math.min(MAX_DAILY_OFF_DAYS, interval - 1)
   };
 }
 
@@ -97,7 +98,7 @@ function inferOnOffFromDayOffsets(offsets) {
     return { onDays: 1, offDays: 0 };
   }
   for (let onDays = 1; onDays <= MAX_DAILY_ON_OFF_DAYS; onDays += 1) {
-    for (let offDays = 1; offDays <= MAX_DAILY_ON_OFF_DAYS; offDays += 1) {
+    for (let offDays = 1; offDays <= MAX_DAILY_OFF_DAYS; offDays += 1) {
       const period = onDays + offDays;
       const generated = [];
       for (let day = 0; generated.length < uniqueSorted.length && day < 2000; day += 1) {
@@ -403,7 +404,7 @@ export function parseRRule(recurrence, startDate) {
     if (fields.INTERVAL) state.interval = parseInt(fields.INTERVAL, 10) || 1;
     if (state.freq === "DAILY") {
       state.onDays = 1;
-      state.offDays = Math.min(MAX_DAILY_ON_OFF_DAYS, Math.max(0, state.interval - 1));
+      state.offDays = Math.min(MAX_DAILY_OFF_DAYS, Math.max(0, state.interval - 1));
     }
     if (fields.BYDAY) state.byDay = fields.BYDAY.split(",").map((d) => d.trim()).filter(Boolean);
     if (fields.COUNT) {

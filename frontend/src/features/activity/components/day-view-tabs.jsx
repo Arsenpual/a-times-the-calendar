@@ -36,15 +36,38 @@ export default function DayViewTabs({
   onCloseTab,
   onAddTab,
   onReorderTabs,
-  onSortTabs
+  onSortTabs,
+  showReminderChips = false,
+  onToggleReminderChips = null,
+  onOpenMoreMenu
 }) {
   const [addingDate, setAddingDate] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [draggedKey, setDraggedKey] = useState(null);
   const [dropTarget, setDropTarget] = useState(null);
   const [linkHoverKey, setLinkHoverKey] = useState(null);
   const linkHoverTimerRef = useRef(null);
+  const moreMenuRef = useRef(null);
   const weekdayLabels = weekdayShortLabels(language);
   const locale = language === "th" ? "th-TH-u-ca-gregory" : "en-US";
+
+  useEffect(() => {
+    if (!moreMenuOpen) return undefined;
+    const handlePointerDown = (event) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(event.target)) {
+        setMoreMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setMoreMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [moreMenuOpen]);
 
   const clearLinkHover = () => {
     if (linkHoverTimerRef.current) {
@@ -230,11 +253,52 @@ export default function DayViewTabs({
         </div>
       </div>
 
-      {showZoomIndicator && (
-        <span className="activity-day-view-zoom-indicator" role="status">
-          {zoomLabel}
-        </span>
-      )}
+      <div className="activity-day-view-schedule-bar-end">
+        {showZoomIndicator && (
+          <span className="activity-day-view-zoom-indicator" role="status">
+            {zoomLabel}
+          </span>
+        )}
+        <div ref={moreMenuRef} className="activity-day-view-schedule-bar-more-wrap">
+          <button
+            type="button"
+            className={`activity-day-view-schedule-bar-more${moreMenuOpen ? " is-open" : ""}${showReminderChips ? " has-active" : ""}`}
+            onClick={() => {
+              setMoreMenuOpen((prev) => !prev);
+              onOpenMoreMenu?.();
+            }}
+            aria-haspopup="menu"
+            aria-expanded={moreMenuOpen}
+            aria-label="ตัวเลือกเพิ่มเติม"
+            title="ตัวเลือกเพิ่มเติม"
+          >
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">
+              <circle cx="8" cy="3" r="1.35" />
+              <circle cx="8" cy="8" r="1.35" />
+              <circle cx="8" cy="13" r="1.35" />
+            </svg>
+          </button>
+          {moreMenuOpen && (
+            <div className="activity-day-view-schedule-bar-menu" role="menu" aria-label="ตัวเลือก Timeline">
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={showReminderChips}
+                className={`activity-day-view-schedule-bar-menu-item${showReminderChips ? " is-active" : ""}`}
+                onClick={() => onToggleReminderChips?.()}
+              >
+                <span className="activity-day-view-schedule-bar-menu-label">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9m4 12h4" />
+                  </svg>
+                  <span>แสดง Reminder บน Timeline</span>
+                </span>
+                <span className={`activity-day-view-schedule-bar-switch${showReminderChips ? " is-on" : ""}`} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

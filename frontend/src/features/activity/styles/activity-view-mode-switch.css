@@ -305,7 +305,7 @@ html[data-reminder-theme="dark"] .unified-header-center,
   left: 0;
   right: auto;
   min-width: 268px;
-  z-index: 2600;
+  z-index: var(--activity-z-picker-popover, 2600);
   background: #ffffff !important;
   border: 1px solid #111111 !important;
   color: #111111 !important;

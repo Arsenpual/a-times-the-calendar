@@ -43,7 +43,7 @@ function computePopoverStyle(triggerRect) {
     left: `${Math.round(left)}px`,
     right: "auto",
     bottom: "auto",
-    zIndex: 1200
+    zIndex: "var(--activity-z-popover, 2100)"
   };
 }
 

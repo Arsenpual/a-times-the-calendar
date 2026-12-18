@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { getReminderFeatureFlags, logReminderEvent } from "../lib/reminder-telemetry.js";
 import { parseReminderQuickInput } from "../lib/reminder-quick-parse.js";
 import { REMINDER_TYPE, computeNextDueAt } from "../lib/reminder-due-logic.js";
+import { findReminderTimeConflict, formatReminderConflictMessage } from "../lib/reminder-time-conflict.js";
 
 /** Quick-input state, parser preview and submission; persistence stays in the store. */
 export function useReminderOmnibar({
@@ -58,7 +59,19 @@ export function useReminderOmnibar({
     reminder.nextDueAt = reminder.type === REMINDER_TYPE.INTERVAL
       ? null
       : computeNextDueAt(reminder, now);
-    updateReminders((prev) => [...prev, reminder]);
+    let conflictMessage = null;
+    updateReminders((prev) => {
+      const conflict = findReminderTimeConflict(reminder, prev);
+      if (conflict) {
+        conflictMessage = formatReminderConflictMessage(conflict);
+        return prev;
+      }
+      return [...prev, reminder];
+    });
+    if (conflictMessage) {
+      window.alert(conflictMessage);
+      return;
+    }
     logReminderEvent("reminder_created", { reminder_type: reminder.type, creation_method: "omnibar" });
     setOmnibarInput("");
   };

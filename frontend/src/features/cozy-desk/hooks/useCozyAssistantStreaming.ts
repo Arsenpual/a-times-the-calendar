@@ -6,7 +6,7 @@ import { soundEngine } from '../lib/sound';
 import { createTask, fetchAllTaskListsWithTasks, GoogleTasksApiError } from '../api/tasksApi';
 import { cozyApiFetch } from '../api/cozyApi';
 import { applyMinaKnowledgeMeta, executeMinaGeneralQuestion } from '../api/productKnowledgeApi';
-import { executeMinaDailySummary } from '../lib/minaDailySummary';
+import { executeMinaDailySummary, executeMinaVisualOverview } from '../lib/minaDailySummary';
 import { summarizeMinaTask } from '../lib/cozyDeskDefaults';
 import { isMinaLocalhostAllowed, MINA_LOCALHOST_ONLY_MESSAGE } from '../lib/minaAvailability';
 
@@ -468,6 +468,17 @@ export function useCozyAssistantStreaming(ctx: any) {
               );
             }
 
+            if (parsed.type === 'visual_overview' && typeof parsed.svg === 'string' && parsed.svg) {
+              const visualPayload = {
+                date: String(parsed.date || todayIsoDate),
+                title: String(parsed.title || `ภาพรวมประจำวัน (${todayIsoDate})`),
+                svg: parsed.svg,
+              };
+              setMessages((prev) =>
+                prev.map((m) => (m.id === assistantMsgId ? { ...m, visualOverview: visualPayload } : m))
+              );
+              continue;
+            }
             if (parsed.type === 'chunk' && parsed.text) {
               accumulated += parsed.text;
               setMessages((prev) =>
@@ -735,6 +746,11 @@ export function useCozyAssistantStreaming(ctx: any) {
     void executeMinaDailySummary({ bridge: cozyActivityAssistantBridge, setMessages, setIsStreaming, setApiError, setAssistantMood, showMinaBubble });
   };
 
+  const handleRunVisualOverview = () => {
+    if (isStreaming) return;
+    void executeMinaVisualOverview({ todayIsoDate, setMessages, setIsStreaming, setApiError, setAssistantMood, showMinaBubble });
+  };
+
   const handleSendGeneralQuestion = (question: string) => {
     if (!guardMinaLocalhost()) return;
     void executeMinaGeneralQuestion({ question, workMode, isStreaming, abortControllerRef, setMessages, setIsStreaming, setApiError, setAssistantMood, showMinaBubble });
@@ -776,7 +792,7 @@ export function useCozyAssistantStreaming(ctx: any) {
     syncGmailUnreadStatus, handleMarkMailRead, handleMarkAllMailRead, effectiveMailboxUnreadCount,
     syncGoogleTasksForMina, handleToggleWorkspace, handleToggleMute, streamAssistantResponse,
     handleConfirmChatTask, handleCancelChatTask, handleMinaMissionEvent,
-    handleSendMessage, handleRunDailySummary, handleSendGeneralQuestion,
+    handleSendMessage, handleRunDailySummary, handleRunVisualOverview, handleSendGeneralQuestion,
     handleRetryLast, handleClearChat, handleSaveDraft, handleDeleteDraft,
   };
 }

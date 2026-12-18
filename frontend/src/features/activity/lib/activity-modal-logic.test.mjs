@@ -7,6 +7,12 @@ import {
   computeActivityStartEnd,
   normalizeActivityRepeatState
 } from "./activity-modal-logic.js";
+import {
+  MAX_DAILY_OFF_DAYS,
+  MAX_DAILY_ON_OFF_DAYS,
+  parseRRule,
+  resolveDailyOnOff
+} from "./rrule-utils.js";
 
 assert.equal(activityDateTimeValue("2027-09-02", "11:21"), "2027-09-02T11:21");
 assert.equal(activityDateTimeValue("", "11:21"), "");
@@ -238,5 +244,73 @@ const validTwoOccurrences = buildActivityCalendarBody({
   timeZone: "Asia/Bangkok"
 });
 assert.deepEqual(validTwoOccurrences.recurrence, ["RRULE:FREQ=DAILY;COUNT=2"], "Count=2 stays a valid recurring series");
+
+// Daily offDays supports up to 31 days (e.g. offDays=29 -> every 30 days strictly, offDays=31 -> every 32 days).
+assert.equal(MAX_DAILY_OFF_DAYS, 31, "MAX_DAILY_OFF_DAYS allows up to 31 skipped days");
+assert.deepEqual(
+  resolveDailyOnOff({ onDays: 1, offDays: 29 }),
+  { onDays: 1, offDays: 29 },
+  "resolveDailyOnOff preserves 29 offDays for exact 30-day repeat"
+);
+assert.deepEqual(
+  resolveDailyOnOff({ onDays: 1, offDays: 31 }),
+  { onDays: 1, offDays: 31 },
+  "resolveDailyOnOff preserves 31 offDays"
+);
+assert.deepEqual(
+  resolveDailyOnOff({ onDays: MAX_DAILY_ON_OFF_DAYS + 5, offDays: 40 }),
+  { onDays: MAX_DAILY_ON_OFF_DAYS, offDays: 31 },
+  "resolveDailyOnOff clamps onDays to MAX_DAILY_ON_OFF_DAYS and offDays to 31"
+);
+
+const exactEvery30Days = buildActivityCalendarBody({
+  title: "ทำซ้ำทุกๆ 30 วัน",
+  notes: "",
+  isAllDay: false,
+  date: "2027-01-31",
+  endDate: "2027-01-31",
+  startTime: "09:00",
+  endTime: "10:00",
+  recurrenceEditable: true,
+  repeat: { mode: "custom", freq: "DAILY", interval: 30, onDays: 1, offDays: 29, byDay: [], end: "count", count: 4, until: "" },
+  isEditing: false,
+  resetSeriesExceptions: false,
+  initialRecurrence: [],
+  timeZone: "Asia/Bangkok"
+});
+assert.deepEqual(
+  exactEvery30Days.recurrence,
+  ["RRULE:FREQ=DAILY;INTERVAL=30;COUNT=4"],
+  "onDays=1, offDays=29 emits exact INTERVAL=30 RRULE"
+);
+
+const maxOffDaysSeries = buildActivityCalendarBody({
+  title: "เว้นสูงสุด 31 วัน",
+  notes: "",
+  isAllDay: false,
+  date: "2027-01-31",
+  endDate: "2027-01-31",
+  startTime: "09:00",
+  endTime: "10:00",
+  recurrenceEditable: true,
+  repeat: { mode: "custom", freq: "DAILY", interval: 32, onDays: 1, offDays: 31, byDay: [], end: "count", count: 3, until: "" },
+  isEditing: false,
+  resetSeriesExceptions: false,
+  initialRecurrence: [],
+  timeZone: "Asia/Bangkok"
+});
+assert.deepEqual(
+  maxOffDaysSeries.recurrence,
+  ["RRULE:FREQ=DAILY;INTERVAL=32;COUNT=3"],
+  "onDays=1, offDays=31 emits INTERVAL=32 RRULE"
+);
+
+const parsedEvery30 = parseRRule(["RRULE:FREQ=DAILY;INTERVAL=30;COUNT=4"], new Date("2027-01-31T09:00:00"));
+assert.equal(parsedEvery30.onDays, 1);
+assert.equal(parsedEvery30.offDays, 29);
+
+const parsedMaxOff = parseRRule(["RRULE:FREQ=DAILY;INTERVAL=32;COUNT=3"], new Date("2027-01-31T09:00:00"));
+assert.equal(parsedMaxOff.onDays, 1);
+assert.equal(parsedMaxOff.offDays, 31);
 
 console.log("PASS: Activity modal dates, all-day payload, overnight payload and repeat normalization");

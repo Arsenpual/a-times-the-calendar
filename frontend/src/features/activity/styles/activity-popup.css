@@ -21,7 +21,7 @@
   --aap-week-bg: #f8f9fb;
 
   position: fixed;
-  z-index: 2200;
+  z-index: var(--activity-z-activity-popup, 2200);
   width: 328px;
   max-width: calc(100dvw - 20px);
   max-height: calc(100dvh - 20px);
@@ -318,7 +318,7 @@
 /* ── Floating category menu (never clipped by popup scroll) ── */
 .aap-menu {
   position: fixed;
-  z-index: 2300;
+  z-index: var(--activity-z-activity-popup-menu, 2300);
   min-width: 196px;
   max-width: min(280px, calc(100vw - 20px));
   overflow-y: auto;

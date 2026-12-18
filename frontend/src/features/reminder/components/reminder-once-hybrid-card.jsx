@@ -106,7 +106,6 @@ export default function ReminderOnceHybridCard({
     ? Math.min(Math.max(0, reminder.currentIndex || 0), totalSteps - 1)
     : 0;
 
-  const group = reminder.groupId ? groups.find((item) => item.id === reminder.groupId) : null;
   const linkedRoutine = reminder.routineId
     ? routineReminders.find((item) => item.id === reminder.routineId)
     : null;
@@ -362,20 +361,6 @@ export default function ReminderOnceHybridCard({
           </div>
 
           <div className="left-footer">
-            <span
-              className="group-indicator"
-              title={group ? `กลุ่ม: ${group.name}` : (linkedRoutine ? `Routine: ${linkedRoutine.title}` : "Hybrid Routine")}
-            >
-              <span
-                className="group-indicator-dot"
-                style={group?.color ? { background: group.color } : undefined}
-                aria-hidden="true"
-              />
-              <span className="group-indicator-name">
-                {group ? group.name : (linkedRoutine ? linkedRoutine.title : "Hybrid Routine")}
-              </span>
-            </span>
-
             <div className="left-actions">
               {phase !== "completed" && (
                 <button

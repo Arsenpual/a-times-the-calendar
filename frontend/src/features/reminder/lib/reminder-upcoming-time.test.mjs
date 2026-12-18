@@ -146,10 +146,11 @@ test("3-pattern direct sort cycle orders upcoming-bottom, upcoming-top, and unsc
     ["routine", "stopwatch", "soonest", "later", "passed-once"]
   );
 
-  // Direct click cycle order: 1 -> 2 -> 3 -> 1
+  // Direct click cycle order: 1 -> 2 -> 3 -> 4 -> 1
   assert.equal(getNextReminderSortMode(REMINDER_SORT_MODE.UPCOMING_BOTTOM), REMINDER_SORT_MODE.UPCOMING_TOP);
   assert.equal(getNextReminderSortMode(REMINDER_SORT_MODE.UPCOMING_TOP), REMINDER_SORT_MODE.UNSCHEDULED_TOP);
-  assert.equal(getNextReminderSortMode(REMINDER_SORT_MODE.UNSCHEDULED_TOP), REMINDER_SORT_MODE.UPCOMING_BOTTOM);
+  assert.equal(getNextReminderSortMode(REMINDER_SORT_MODE.UNSCHEDULED_TOP), REMINDER_SORT_MODE.HYBRID_TOP);
+  assert.equal(getNextReminderSortMode(REMINDER_SORT_MODE.HYBRID_TOP), REMINDER_SORT_MODE.UPCOMING_BOTTOM);
 
   // Legacy object configs normalize cleanly
   assert.equal(normalizeReminderSort({ upcomingPosition: "bottom", unscheduledPosition: "bottom" }), REMINDER_SORT_MODE.UPCOMING_BOTTOM);
@@ -179,7 +180,7 @@ test("due countdown stays in the same sort position as when it was running", () 
   };
   const stopwatch = { id: "stopwatch", type: "stopwatch", enabled: false };
 
-  for (const mode of ["upcoming-top", "upcoming-bottom", "unscheduled-top"]) {
+  for (const mode of ["upcoming-top", "upcoming-bottom", "unscheduled-top", "hybrid-top"]) {
     const orderBefore = [stopwatch, weekly, timer]
       .sort((a, b) => compareRemindersByUpcomingTime(a, b, beforeDue, mode))
       .map((r) => r.id);
@@ -188,4 +189,40 @@ test("due countdown stays in the same sort position as when it was running", () 
       .map((r) => r.id);
     assert.deepEqual(orderAfter, orderBefore);
   }
+});
+
+test("hybrid-top sort mode moves merged Once-At and Weekly reminders above regular reminders", () => {
+  const now = localTs(2026, 12, 14, 9, 0);
+  const regularSooner = {
+    id: "regular-sooner",
+    type: "weekly",
+    enabled: true,
+    days: [1],
+    times: ["09:30"],
+    nextDueAt: localTs(2026, 12, 14, 9, 30)
+  };
+  const hybridWeeklyLater = {
+    id: "hybrid-weekly",
+    type: "weekly",
+    routineId: "rt-1",
+    enabled: true,
+    days: [1],
+    times: ["15:00"],
+    nextDueAt: localTs(2026, 12, 14, 15, 0)
+  };
+  const hybridOnceSooner = {
+    id: "hybrid-once",
+    type: "once-at",
+    routineId: "rt-2",
+    enabled: true,
+    atMs: localTs(2026, 12, 14, 11, 0),
+    nextDueAt: localTs(2026, 12, 14, 11, 0)
+  };
+  const routine = { id: "routine", type: "routine", enabled: true, steps: ["A"] };
+
+  const ordered = [routine, regularSooner, hybridWeeklyLater, hybridOnceSooner]
+    .sort((a, b) => compareRemindersByUpcomingTime(a, b, now, REMINDER_SORT_MODE.HYBRID_TOP))
+    .map((r) => r.id);
+
+  assert.deepEqual(ordered, ["hybrid-once", "hybrid-weekly", "regular-sooner", "routine"]);
 });

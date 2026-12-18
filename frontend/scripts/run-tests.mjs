@@ -28,6 +28,7 @@ const unitTests = [
   "src/shared/lib/cycle-year-engine.test.mjs",
   "src/features/reminder/hooks/reminder-timeline-export.test.mjs",
   "src/features/reminder/lib/reminder-upcoming-time.test.mjs",
+  "src/features/reminder/lib/reminder-time-conflict.test.mjs",
   "tests/integration/app-header-view-mode.test.mjs",
   "tests/integration/phase4-client-security.test.mjs",
   "tests/integration/phase5-csp.test.mjs",

@@ -256,9 +256,7 @@ export default function AccountApp({ auth }) {
   };
 
   const {
-    activityNotifications,
-    activeActivityNotifications,
-    dismissActivityNotification
+    activityNotifications
   } = useActivityTelegramNotifications({
     firebaseUser,
     activities: calendarActivities.length > 0 ? calendarActivities : activities,
@@ -273,12 +271,25 @@ export default function AccountApp({ auth }) {
     const combinedNotifications = [...reminderNotifs, ...activityNotifications]
       .sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0))
       .slice(-40);
-    if (!cozyReminderBridge) return null;
     return {
-      ...cozyReminderBridge,
+      ...(cozyReminderBridge || {}),
       dueNotifications: combinedNotifications
     };
   }, [cozyReminderBridge, activityNotifications]);
+
+  const reminderTimelineBridge = useMemo(() => {
+    if (!cozyReminderBridge) return null;
+    return {
+      reminders: cozyReminderBridge.reminders || [],
+      getSlotsOnDate: cozyReminderBridge.getSlotsOnDate || null,
+      describeReminder: cozyReminderBridge.describeReminder || null,
+      onEditReminder: (reminder) => {
+        if (!reminder) return;
+        setMode("reminder");
+        cozyReminderBridge.startEdit?.(reminder);
+      }
+    };
+  }, [cozyReminderBridge, setMode]);
 
   const headerInSummary = mode === "activity" && !isSearchingTags;
   const appHeader = (
@@ -458,28 +469,6 @@ export default function AccountApp({ auth }) {
           </div>
         </PopupLayerItem>
       )}
-      {firebaseUser && activeActivityNotifications.map((notification) => (
-        <PopupLayerItem
-          key={notification.id}
-          id={notification.id}
-          region="top-left"
-          priority={84}
-          className="reminder-popup-surface"
-        >
-          <div className="due-alert-banner due-alert-banner--standard" role="alert">
-            <span className="due-alert-standard-text">🔔 {notification.text}</span>
-            <div className="due-alert-actions">
-              <button
-                type="button"
-                className="btn-snooze"
-                onClick={() => dismissActivityNotification(notification.id)}
-              >
-                รับทราบ
-              </button>
-            </div>
-          </div>
-        </PopupLayerItem>
-      ))}
       <div className="app-workspace">
       <main className="app-main" id="app-workspace-content">
         {firebaseUser && (
@@ -597,6 +586,7 @@ export default function AccountApp({ auth }) {
                   <ActivityModeWeekSpine
                     summaryHeader={null}
                     headerUtilities={headerRightUtilities}
+                    reminderTimelineBridge={reminderTimelineBridge}
                     weekNamesState={weekNamesState}
                     anchorDate={cursorDate}
                     activities={visibleActivities}

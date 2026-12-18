@@ -1,18 +1,27 @@
 import { useCallback } from "react";
 import { MAX_ROUTINE_STEPS } from "../lib/reminder-config.js";
 import { REMINDER_TYPE, computeNextDueAt } from "../lib/reminder-due-logic.js";
+import { findReminderTimeConflict, formatReminderConflictMessage } from "../lib/reminder-time-conflict.js";
 import { logReminderEvent } from "../lib/reminder-telemetry.js";
 
 /** Runtime commands for a reminder card. UI components only invoke these actions. */
 export function useReminderActions({ updateReminders, onWarning }) {
   const triggerAnchorEvent = useCallback((reminderId) => {
     const now = Date.now();
+    let conflictMessage = null;
     updateReminders((previous) => previous.map((reminder) => {
       if (reminder.id !== reminderId) return reminder;
       const next = { ...reminder, lastTriggeredAt: now, enabled: true };
-      return { ...next, nextDueAt: computeNextDueAt(next, now) };
+      const candidate = { ...next, nextDueAt: computeNextDueAt(next, now) };
+      const conflict = findReminderTimeConflict(candidate, previous, { ignoreId: reminder.id });
+      if (conflict) {
+        conflictMessage = formatReminderConflictMessage(conflict);
+        return reminder;
+      }
+      return candidate;
     }));
-  }, [updateReminders]);
+    if (conflictMessage) onWarning?.(conflictMessage);
+  }, [onWarning, updateReminders]);
 
   const advanceRoutine = useCallback((reminderId) => {
     updateReminders((previous) => previous.map((reminder) => {
@@ -45,6 +54,7 @@ export function useReminderActions({ updateReminders, onWarning }) {
   }, [updateReminders]);
 
   const toggleReminder = useCallback((reminderId) => {
+    let warningMessage = null;
     updateReminders((previous) => previous.map((reminder) => {
       if (reminder.id !== reminderId) return reminder;
       const now = Date.now();
@@ -57,7 +67,13 @@ export function useReminderActions({ updateReminders, onWarning }) {
               : null);
           if (Number.isFinite(targetMs) && targetMs <= now) {
             const restarted = { ...reminder, enabled: true, startedAt: now, pausedRemainingMs: null, completedAt: null };
-            return { ...restarted, nextDueAt: computeNextDueAt(restarted, now) };
+            const candidate = { ...restarted, nextDueAt: computeNextDueAt(restarted, now) };
+            const conflict = findReminderTimeConflict(candidate, previous, { ignoreId: reminder.id });
+            if (conflict) {
+              warningMessage = formatReminderConflictMessage(conflict);
+              return reminder;
+            }
+            return candidate;
           }
           const remainingMs = Number.isFinite(targetMs) ? Math.max(0, targetMs - now) : null;
           return { ...reminder, enabled: false, startedAt: null, nextDueAt: null, pausedRemainingMs: remainingMs };
@@ -65,7 +81,7 @@ export function useReminderActions({ updateReminders, onWarning }) {
         if (Number.isFinite(reminder.pausedRemainingMs) && reminder.pausedRemainingMs > 0) {
           const durationMs = Number.isFinite(reminder.durationMs) ? reminder.durationMs : reminder.pausedRemainingMs;
           const resumedAt = now - Math.max(0, durationMs - reminder.pausedRemainingMs);
-          return {
+          const candidate = {
             ...reminder,
             enabled: true,
             startedAt: resumedAt,
@@ -73,20 +89,39 @@ export function useReminderActions({ updateReminders, onWarning }) {
             pausedRemainingMs: null,
             completedAt: null
           };
+          const conflict = findReminderTimeConflict(candidate, previous, { ignoreId: reminder.id });
+          if (conflict) {
+            warningMessage = formatReminderConflictMessage(conflict);
+            return reminder;
+          }
+          return candidate;
         }
         const restarted = { ...reminder, enabled: true, startedAt: now, pausedRemainingMs: null, completedAt: null };
-        return { ...restarted, nextDueAt: computeNextDueAt(restarted, now) };
+        const candidate = { ...restarted, nextDueAt: computeNextDueAt(restarted, now) };
+        const conflict = findReminderTimeConflict(candidate, previous, { ignoreId: reminder.id });
+        if (conflict) {
+          warningMessage = formatReminderConflictMessage(conflict);
+          return reminder;
+        }
+        return candidate;
       }
       if (reminder.enabled) return { ...reminder, enabled: false };
       if (reminder.type === REMINDER_TYPE.ONCE_AT && reminder.atMs && reminder.atMs <= now) {
-        onWarning?.("เวลาที่ตั้งไว้ผ่านไปแล้ว กรุณาแก้ไขวันที่และเวลาใหม่ก่อนเปิดใช้งานอีกครั้ง");
+        warningMessage = "เวลาที่ตั้งไว้ผ่านไปแล้ว กรุณาแก้ไขวันที่และเวลาใหม่ก่อนเปิดใช้งานอีกครั้ง";
         return reminder;
       }
       const reenabled = { ...reminder, enabled: true, completedAt: null };
-      return reminder.type === REMINDER_TYPE.INTERVAL
+      const candidate = reminder.type === REMINDER_TYPE.INTERVAL
         ? { ...reenabled, nextDueAt: null }
         : { ...reenabled, nextDueAt: computeNextDueAt(reenabled, now) };
+      const conflict = findReminderTimeConflict(candidate, previous, { ignoreId: reminder.id });
+      if (conflict) {
+        warningMessage = formatReminderConflictMessage(conflict);
+        return reminder;
+      }
+      return candidate;
     }));
+    if (warningMessage) onWarning?.(warningMessage);
   }, [onWarning, updateReminders]);
 
   const resetCountdown = useCallback((reminderId) => {
@@ -121,6 +156,7 @@ export function useReminderActions({ updateReminders, onWarning }) {
 
   const toggleWeeklyDay = useCallback((reminderId, dayValue) => {
     const now = Date.now();
+    let conflictMessage = null;
     updateReminders((previous) => previous.map((reminder) => {
       if (reminder.id !== reminderId || reminder.type !== REMINDER_TYPE.WEEKLY) return reminder;
       const currentDays = Array.isArray(reminder.days) ? reminder.days : [];
@@ -130,21 +166,34 @@ export function useReminderActions({ updateReminders, onWarning }) {
         ? currentDays.filter((day) => day !== dayValue)
         : [...currentDays, dayValue].sort((a, b) => a - b);
       const updated = { ...reminder, days: nextDays };
-      return { ...updated, nextDueAt: computeNextDueAt(updated, now) };
+      const candidate = { ...updated, nextDueAt: computeNextDueAt(updated, now) };
+      if (!exists) {
+        const conflict = findReminderTimeConflict(candidate, previous, { ignoreId: reminder.id });
+        if (conflict) {
+          conflictMessage = formatReminderConflictMessage(conflict);
+          return reminder;
+        }
+      }
+      return candidate;
     }));
-  }, [updateReminders]);
+    if (conflictMessage) onWarning?.(conflictMessage);
+  }, [onWarning, updateReminders]);
 
-  const attachRoutineToOnce = useCallback((onceReminderId, routineReminderId) => {
+  const attachRoutineToOnce = useCallback((hostReminderId, routineReminderId) => {
     let trimmedByLimit = false;
     updateReminders((previous) => {
       const routine = previous.find((item) => item.id === routineReminderId && item.type === REMINDER_TYPE.ROUTINE);
-      const targetOnce = previous.find((item) => item.id === onceReminderId && item.type === REMINDER_TYPE.ONCE_AT);
-      if (!routine || !targetOnce) return previous;
-      const previousRoutineId = targetOnce.routineId && targetOnce.routineId !== routine.id
-        ? targetOnce.routineId
+      const targetHost = previous.find(
+        (item) =>
+          item.id === hostReminderId &&
+          (item.type === REMINDER_TYPE.ONCE_AT || item.type === REMINDER_TYPE.WEEKLY)
+      );
+      if (!routine || !targetHost) return previous;
+      const previousRoutineId = targetHost.routineId && targetHost.routineId !== routine.id
+        ? targetHost.routineId
         : null;
-      const previousHybridSteps = previousRoutineId && Array.isArray(targetOnce.steps)
-        ? [...targetOnce.steps]
+      const previousHybridSteps = previousRoutineId && Array.isArray(targetHost.steps)
+        ? [...targetHost.steps]
         : null;
       const rawSteps = Array.isArray(routine.steps)
         ? routine.steps.map((step) => String(step).trim()).filter(Boolean)
@@ -152,7 +201,10 @@ export function useReminderActions({ updateReminders, onWarning }) {
       if (rawSteps.length > MAX_ROUTINE_STEPS) trimmedByLimit = true;
       const copiedSteps = rawSteps.slice(0, MAX_ROUTINE_STEPS);
       return previous.map((reminder) => {
-        if (reminder.id === onceReminderId && reminder.type === REMINDER_TYPE.ONCE_AT) {
+        if (
+          reminder.id === hostReminderId &&
+          (reminder.type === REMINDER_TYPE.ONCE_AT || reminder.type === REMINDER_TYPE.WEEKLY)
+        ) {
           return {
             ...reminder,
             routineId: routine.id,
@@ -178,14 +230,21 @@ export function useReminderActions({ updateReminders, onWarning }) {
     }
   }, [onWarning, updateReminders]);
 
-  const detachRoutineFromOnce = useCallback((onceReminderId) => {
+  const detachRoutineFromOnce = useCallback((hostReminderId) => {
     updateReminders((previous) => {
-      const targetOnce = previous.find((item) => item.id === onceReminderId && item.type === REMINDER_TYPE.ONCE_AT);
-      if (!targetOnce) return previous;
-      const detachedRoutineId = targetOnce.routineId || null;
-      const syncedSteps = Array.isArray(targetOnce.steps) ? [...targetOnce.steps] : null;
+      const targetHost = previous.find(
+        (item) =>
+          item.id === hostReminderId &&
+          (item.type === REMINDER_TYPE.ONCE_AT || item.type === REMINDER_TYPE.WEEKLY)
+      );
+      if (!targetHost) return previous;
+      const detachedRoutineId = targetHost.routineId || null;
+      const syncedSteps = Array.isArray(targetHost.steps) ? [...targetHost.steps] : null;
       return previous.map((reminder) => {
-        if (reminder.id === onceReminderId && reminder.type === REMINDER_TYPE.ONCE_AT) {
+        if (
+          reminder.id === hostReminderId &&
+          (reminder.type === REMINDER_TYPE.ONCE_AT || reminder.type === REMINDER_TYPE.WEEKLY)
+        ) {
           return {
             ...reminder,
             routineId: null,
@@ -211,7 +270,8 @@ export function useReminderActions({ updateReminders, onWarning }) {
   const startHybridRoutine = useCallback((reminderId) => {
     const now = Date.now();
     updateReminders((previous) => previous.map((reminder) => {
-      if (reminder.id !== reminderId || reminder.type !== REMINDER_TYPE.ONCE_AT || !reminder.routineId) return reminder;
+      const isHybridHost = reminder.type === REMINDER_TYPE.ONCE_AT || reminder.type === REMINDER_TYPE.WEEKLY;
+      if (reminder.id !== reminderId || !isHybridHost || !reminder.routineId) return reminder;
       const next = {
         ...reminder,
         routineStarted: true,
@@ -230,7 +290,8 @@ export function useReminderActions({ updateReminders, onWarning }) {
 
   const advanceHybridStep = useCallback((reminderId, targetStepIndex = null) => {
     updateReminders((previous) => previous.map((reminder) => {
-      if (reminder.id !== reminderId || reminder.type !== REMINDER_TYPE.ONCE_AT || !reminder.routineId) return reminder;
+      const isHybridHost = reminder.type === REMINDER_TYPE.ONCE_AT || reminder.type === REMINDER_TYPE.WEEKLY;
+      if (reminder.id !== reminderId || !isHybridHost || !reminder.routineId) return reminder;
       const steps = Array.isArray(reminder.steps) ? reminder.steps : [];
       if (steps.length === 0) return reminder;
       if (typeof targetStepIndex === "number" && Number.isInteger(targetStepIndex)) {
@@ -248,6 +309,23 @@ export function useReminderActions({ updateReminders, onWarning }) {
         return { ...reminder, routineStarted: true, currentIndex: nextIndex };
       }
       logReminderEvent("reminder_completed", { reminder_type: reminder.type });
+      if (reminder.type === REMINDER_TYPE.WEEKLY) {
+        const now = Date.now();
+        const nextRound = {
+          ...reminder,
+          routineStarted: true,
+          currentIndex: steps.length,
+          completedAt: null,
+          enabled: true,
+          completionCount: (Number.isInteger(reminder.completionCount) ? reminder.completionCount : 0) + 1,
+          snoozedUntil: null,
+          snoozeDurationMs: null
+        };
+        return {
+          ...nextRound,
+          nextDueAt: computeNextDueAt(nextRound, now + 60_000)
+        };
+      }
       return {
         ...reminder,
         routineStarted: true,
@@ -263,11 +341,27 @@ export function useReminderActions({ updateReminders, onWarning }) {
   const resetHybridRoutine = useCallback((reminderId) => {
     const now = Date.now();
     updateReminders((previous) => previous.map((reminder) => {
-      if (reminder.id !== reminderId || reminder.type !== REMINDER_TYPE.ONCE_AT || !reminder.routineId) return reminder;
+      const isHybridHost = reminder.type === REMINDER_TYPE.ONCE_AT || reminder.type === REMINDER_TYPE.WEEKLY;
+      if (reminder.id !== reminderId || !isHybridHost || !reminder.routineId) return reminder;
       const isSnoozed =
         reminder.snoozedUntil === reminder.nextDueAt &&
         Number.isFinite(reminder.snoozedUntil) &&
         reminder.snoozedUntil > now;
+      if (reminder.type === REMINDER_TYPE.WEEKLY) {
+        const resetWeekly = {
+          ...reminder,
+          completedAt: null,
+          routineStarted: false,
+          currentIndex: 0,
+          enabled: true,
+          snoozedUntil: isSnoozed ? reminder.snoozedUntil : null,
+          snoozeDurationMs: isSnoozed ? reminder.snoozeDurationMs : null
+        };
+        return {
+          ...resetWeekly,
+          nextDueAt: isSnoozed ? reminder.snoozedUntil : computeNextDueAt(resetWeekly, now)
+        };
+      }
       const targetMs = isSnoozed
         ? reminder.snoozedUntil
         : (Number.isFinite(reminder.atMs) ? reminder.atMs : null);
@@ -291,7 +385,10 @@ export function useReminderActions({ updateReminders, onWarning }) {
   const reorderHybridSteps = useCallback((reminderId, fromIndex, toIndex) => {
     updateReminders((previous) => {
       const target = previous.find(
-        (item) => item.id === reminderId && item.type === REMINDER_TYPE.ONCE_AT && Boolean(item.routineId)
+        (item) =>
+          item.id === reminderId &&
+          (item.type === REMINDER_TYPE.ONCE_AT || item.type === REMINDER_TYPE.WEEKLY) &&
+          Boolean(item.routineId)
       );
       if (!target) return previous;
       const steps = Array.isArray(target.steps) ? [...target.steps] : [];
@@ -305,7 +402,7 @@ export function useReminderActions({ updateReminders, onWarning }) {
       if (insertAt === fromIndex) return previous;
       steps.splice(insertAt, 0, moved);
       let nextCurrentIndex = target.currentIndex || 0;
-      if (target.routineStarted && !target.completedAt && currentLabel !== undefined) {
+      if (target.routineStarted && !target.completedAt && nextCurrentIndex < steps.length && currentLabel !== undefined) {
         const relocated = steps.indexOf(currentLabel);
         if (relocated !== -1) nextCurrentIndex = relocated;
       }
@@ -332,7 +429,10 @@ export function useReminderActions({ updateReminders, onWarning }) {
     let limitReached = false;
     updateReminders((previous) => {
       const target = previous.find(
-        (item) => item.id === reminderId && item.type === REMINDER_TYPE.ONCE_AT && Boolean(item.routineId)
+        (item) =>
+          item.id === reminderId &&
+          (item.type === REMINDER_TYPE.ONCE_AT || item.type === REMINDER_TYPE.WEEKLY) &&
+          Boolean(item.routineId)
       );
       if (!target) return previous;
       const steps = Array.isArray(target.steps) ? [...target.steps] : [];
@@ -340,13 +440,14 @@ export function useReminderActions({ updateReminders, onWarning }) {
         limitReached = true;
         return previous;
       }
+      const wasRoundDone = Boolean(target.routineStarted) && steps.length > 0 && (target.currentIndex || 0) >= steps.length;
       const insertAt = Math.max(0, Math.min(Number(insertIndex) || 0, steps.length));
       steps.splice(insertAt, 0, label);
       let nextCompletedAt = target.completedAt ?? null;
       let nextEnabled = target.enabled;
       let nextRoutineStarted = Boolean(target.routineStarted);
       let nextCurrentIndex = target.currentIndex || 0;
-      if (target.completedAt) {
+      if (target.completedAt || wasRoundDone) {
         nextCompletedAt = null;
         nextEnabled = true;
         nextRoutineStarted = true;
@@ -384,7 +485,10 @@ export function useReminderActions({ updateReminders, onWarning }) {
   const removeHybridStep = useCallback((reminderId, stepIndex) => {
     updateReminders((previous) => {
       const target = previous.find(
-        (item) => item.id === reminderId && item.type === REMINDER_TYPE.ONCE_AT && Boolean(item.routineId)
+        (item) =>
+          item.id === reminderId &&
+          (item.type === REMINDER_TYPE.ONCE_AT || item.type === REMINDER_TYPE.WEEKLY) &&
+          Boolean(item.routineId)
       );
       if (!target) return previous;
       const steps = Array.isArray(target.steps) ? [...target.steps] : [];
@@ -432,8 +536,10 @@ export function useReminderActions({ updateReminders, onWarning }) {
   const snoozeHybridOnce = useCallback((reminderId, minutes = 15) => {
     const now = Date.now();
     const addMs = Math.max(1, Number(minutes) || 15) * 60 * 1000;
+    let conflictMessage = null;
     updateReminders((previous) => previous.map((reminder) => {
-      if (reminder.id !== reminderId || reminder.type !== REMINDER_TYPE.ONCE_AT) return reminder;
+      const isHybridHost = reminder.type === REMINDER_TYPE.ONCE_AT || reminder.type === REMINDER_TYPE.WEEKLY;
+      if (reminder.id !== reminderId || !isHybridHost) return reminder;
       const hasActiveSnooze =
         reminder.snoozedUntil === reminder.nextDueAt &&
         Number.isFinite(reminder.snoozedUntil) &&
@@ -443,8 +549,7 @@ export function useReminderActions({ updateReminders, onWarning }) {
       const snoozeDurationMs = hasActiveSnooze
         ? (Number.isFinite(reminder.snoozeDurationMs) ? reminder.snoozeDurationMs : (reminder.snoozedUntil - now)) + addMs
         : addMs;
-      logReminderEvent("reminder_snoozed", { reminder_type: reminder.type, snooze_minutes: minutes });
-      return {
+      const candidate = {
         ...reminder,
         enabled: true,
         routineStarted: false,
@@ -452,13 +557,22 @@ export function useReminderActions({ updateReminders, onWarning }) {
         snoozedUntil,
         snoozeDurationMs
       };
+      const conflict = findReminderTimeConflict(candidate, previous, { ignoreId: reminder.id });
+      if (conflict) {
+        conflictMessage = formatReminderConflictMessage(conflict);
+        return reminder;
+      }
+      logReminderEvent("reminder_snoozed", { reminder_type: reminder.type, snooze_minutes: minutes });
+      return candidate;
     }));
-  }, [updateReminders]);
+    if (conflictMessage) onWarning?.(conflictMessage);
+  }, [onWarning, updateReminders]);
 
   const cancelHybridSnooze = useCallback((reminderId) => {
     const now = Date.now();
     updateReminders((previous) => previous.map((reminder) => {
-      if (reminder.id !== reminderId || reminder.type !== REMINDER_TYPE.ONCE_AT) return reminder;
+      const isHybridHost = reminder.type === REMINDER_TYPE.ONCE_AT || reminder.type === REMINDER_TYPE.WEEKLY;
+      if (reminder.id !== reminderId || !isHybridHost) return reminder;
       const restored = {
         ...reminder,
         snoozedUntil: null,

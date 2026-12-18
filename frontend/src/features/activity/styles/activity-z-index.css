@@ -1,0 +1,46 @@
+/* Centralized Z-Index Layer Scale for Activity Mode
+   -------------------------------------------------------------------------
+   Keep local in-canvas layers small (0-50) and global/fixed overlays in
+   clearly separated bands so popovers, headers, modals, and drag ghosts
+   never collide.
+
+   Reference App Shell & Shared layers (defined outside Activity Mode):
+     - .loading-banner              :   120  (app-shell.css)
+     - .app-header                  :  8500  (app-shell.css)
+     - .account-menu                :  8600  (app-shell.css / header-right-utilities.css)
+     - .announcement-ticker         :  8700  (announcement-ticker.css)
+     - .error-banner                :  8800  (app-shell.css)
+     - .firestore-quota-banner      :  8900  (app-shell.css)
+     - .token-expiry-backdrop       :  9500  (calendar-connection.css)
+     - .popup-layer                 : 12000  (popup-layer.css)
+   ------------------------------------------------------------------------- */
+
+:root {
+  /* Tier 0: Local in-surface controls (Week Spine / Planner) */
+  --activity-z-surface-guide: 20;
+  --activity-z-surface-control: 25;
+
+  /* Tier 1: Sticky bars & cross-panel guides */
+  --activity-z-schedule-bar: 120;
+  --activity-z-schedule-bar-menu: 200;
+  --activity-z-planner-guide-bridge: 250;
+
+  /* Tier 2: Floating popovers & inline pickers (above canvas, below app header) */
+  --activity-z-drag-preview: 1000;
+  --activity-z-popover: 2100;
+  --activity-z-activity-popup: 2200;
+  --activity-z-activity-popup-menu: 2300;
+  --activity-z-picker-popover: 2600;
+
+  /* Tier 4: Fullscreen views & primary modals (above app header & banners) */
+  --activity-z-fullscreen-editor: 8950;
+  --activity-z-assistant-backdrop: 8990;
+  --activity-z-assistant-focus: 9000;
+  --activity-z-modal: 9100;
+  --activity-z-settings: 9400;
+  --activity-z-confirm-dialog: 9600;
+
+  /* Tier 5: Active pointer drag ghosts (above modals, below system PopupLayer) */
+  --activity-z-drag-ghost: 10000;
+  --activity-z-link-drag-ghost: 10010;
+}

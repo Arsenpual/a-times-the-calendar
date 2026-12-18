@@ -17,6 +17,7 @@ import {
   MAX_REPEAT_OCCURRENCES,
   MIN_REPEAT_OCCURRENCES,
   MAX_DAILY_ON_OFF_DAYS,
+  MAX_DAILY_OFF_DAYS,
   maxRepeatUntil
 } from "../lib/rrule-utils.js";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
@@ -486,7 +487,7 @@ export default function ActivityModal({
   const setDailyOnOff = (nextOnDays, nextOffDays) => {
     const safeOn = Math.max(1, Math.min(MAX_DAILY_ON_OFF_DAYS, parseInt(nextOnDays, 10) || 1));
     const parsedOff = parseInt(nextOffDays, 10);
-    const safeOff = Math.max(0, Math.min(MAX_DAILY_ON_OFF_DAYS, Number.isFinite(parsedOff) ? parsedOff : 0));
+    const safeOff = Math.max(0, Math.min(MAX_DAILY_OFF_DAYS, Number.isFinite(parsedOff) ? parsedOff : 0));
     updateRepeat((prev) => ({
       ...prev,
       mode: "custom",
@@ -1071,7 +1072,7 @@ export default function ActivityModal({
                           type="number"
                           className="aah-in aah-num-in"
                           min="0"
-                          max={MAX_DAILY_ON_OFF_DAYS}
+                          max={MAX_DAILY_OFF_DAYS}
                           aria-label="จำนวนวันเว้นว่าง"
                           value={dailyOnOff.offDays}
                           onChange={(event) => setDailyOnOff(dailyOnOff.onDays, event.target.value)}

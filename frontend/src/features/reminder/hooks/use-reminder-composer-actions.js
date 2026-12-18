@@ -1,6 +1,7 @@
 import { applyReminderTypeFields, buildReminderBase } from "../lib/reminder-composer-payload.js";
 import { MAX_ROUTINE_STEPS } from "../lib/reminder-config.js";
 import { REMINDER_TYPE, computeNextDueAt } from "../lib/reminder-due-logic.js";
+import { findReminderTimeConflict, formatReminderConflictMessage } from "../lib/reminder-time-conflict.js";
 import { logReminderEvent } from "../lib/reminder-telemetry.js";
 import { isBeforeMinCalendarDate } from "../../../shared/lib/date-utils.js";
 
@@ -84,12 +85,18 @@ export function useReminderComposerActions({
       newReminder.completedAt = null;
     }
 
+    const timeConflict = findReminderTimeConflict(newReminder, reminders, { ignoreId: editingId });
+    if (timeConflict) {
+      alert(formatReminderConflictMessage(timeConflict));
+      return;
+    }
+
     if (editingId) {
       updateReminders((prev) => prev.map((r) => {
         if (r.id === editingId) return { ...r, ...newReminder };
         if (
           newReminder.type === REMINDER_TYPE.ROUTINE &&
-          r.type === REMINDER_TYPE.ONCE_AT &&
+          (r.type === REMINDER_TYPE.ONCE_AT || r.type === REMINDER_TYPE.WEEKLY) &&
           r.routineId === editingId
         ) {
           const syncedSteps = Array.isArray(newReminder.steps) ? [...newReminder.steps] : [];

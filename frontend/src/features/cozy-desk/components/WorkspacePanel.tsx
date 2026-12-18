@@ -35,6 +35,7 @@ import {
   type DrawerLayerKind,
 } from './MinaDrawerLayers';
 import { MinaShortcutsCard } from './MinaShortcutsCard';
+import { MinaVisualOverviewCard } from './MinaVisualOverviewCard';
 import {
   ChatTaskProposalCard,
   CollapsibleAssistantBubble,
@@ -56,6 +57,7 @@ interface WorkspacePanelProps {
   onChangeWorkMode: (mode: WorkMode) => void;
   onSendMessage: (text: string) => void;
   onRunDailySummary?: () => void;
+  onRunVisualOverview?: () => void;
   onCreateActivity?: () => void;
   onReauthCalendar?: () => void;
   onSendGeneralQuestion: (question: string) => void;
@@ -91,6 +93,7 @@ interface WorkspacePanelProps {
 
 const SLASH_COMMANDS = [
   { id: 'qa', cmd: '/งาน', label: 'โหมดถาม-ตอบ (Google Tasks)' },
+  { id: 'overview', cmd: '/ภาพรวม', label: 'วาดภาพรวมวันนี้ (Calendar + ช่วงว่าง + Reminder)' },
   { id: 'general', cmd: '/คำสั่งลัด', label: 'เปิดคำสั่งลัด & คำถามทั่วไป' },
   { id: 'tg', cmd: '/telegram', label: 'เปิดแชท Telegram 2 ทาง' },
   { id: 'drafts', cmd: '/ดราฟต์', label: 'เปิดดราฟต์ที่บันทึกไว้' },
@@ -111,6 +114,7 @@ export function WorkspacePanel({
   onGoogleSignIn,
   onChangeWorkMode,
   onSendMessage,
+  onRunVisualOverview,
   onCreateActivity,
   onSendGeneralQuestion,
   onRetryLast,
@@ -219,6 +223,10 @@ export function WorkspacePanel({
       onChangeWorkMode('qa');
       if (level === 1) setLevel(2);
       setLayer(null);
+    } else if (id === 'overview') {
+      if (level === 1) setLevel(2);
+      setLayer(null);
+      onRunVisualOverview?.();
     } else if (id === 'tg' || id === 'drafts' || id === 'general') {
       openLayer(id);
     } else if (id === 'clear') {
@@ -427,6 +435,10 @@ export function WorkspacePanel({
                     <MinaKnowledgeFollowUps questions={msg.followUpQuestions ?? []} disabled={isStreaming} onSelectQuestion={onSendGeneralQuestion} />
                   )}
 
+                  {!isUser && msg.visualOverview && (
+                    <MinaVisualOverviewCard visual={msg.visualOverview} />
+                  )}
+
                   {!isUser && msg.taskProposal && (
                     <ChatTaskProposalCard messageId={msg.id} proposal={msg.taskProposal} googleUser={googleUser} accessToken={accessToken} isSigningInGoogle={isSigningInGoogle} googleAuthError={googleAuthError} onGoogleSignIn={onGoogleSignIn} onConfirm={onConfirmChatTask} onCancel={onCancelChatTask} onOpenPinboard={onOpenPinboard} />
                   )}
@@ -491,6 +503,9 @@ export function WorkspacePanel({
       {level > 1 && (
         <div className="czd__modes">
           <button type="button" className={`czd__chip${activeModeKey === 'qa' ? ' on' : ''}`} onClick={() => onChangeWorkMode('qa')}>ถาม-ตอบ</button>
+          {onRunVisualOverview && (
+            <button type="button" className="czd__chip" disabled={isStreaming} onClick={onRunVisualOverview}>ภาพรวมวันนี้</button>
+          )}
         </div>
       )}
 

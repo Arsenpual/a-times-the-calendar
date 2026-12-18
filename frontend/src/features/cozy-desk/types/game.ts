@@ -592,6 +592,12 @@ export interface CozyActivityAssistantBridge {
   reauthCalendar?: () => void;
 }
 
+export interface CozyVisualOverview {
+  date: string;
+  title: string;
+  svg: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant' | 'system';
@@ -601,6 +607,7 @@ export interface ChatMessage {
   source?: 'ai' | 'knowledge' | 'system';
   followUpQuestions?: string[];
   taskProposal?: ChatTaskProposal;
+  visualOverview?: CozyVisualOverview;
   calendarReauthNeeded?: boolean;
 }
 

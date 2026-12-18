@@ -32,9 +32,9 @@
 .planner-time-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 3px 6px; border: 1px solid color-mix(in srgb, var(--today, #16a34a) 32%, #fff); border-radius: 6px; background: color-mix(in srgb, var(--today, #16a34a) 8%, #fff); }
 .planner-time-actions .planner-save { background: var(--today, #16a34a); color: white; border-color: var(--today, #16a34a); font-weight: 700; }
 .planner-time-actions button:disabled { opacity: .45; cursor: not-allowed; }
-.planner-drag-preview { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 1000; pointer-events: none; max-width: 90vw; display: block; padding: 5px; background: #fff1c9; color: #533c06; font-size: 11px; }
+.planner-drag-preview { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: var(--activity-z-drag-preview, 1000); pointer-events: none; max-width: 90vw; display: block; padding: 5px; background: #fff1c9; color: #533c06; font-size: 11px; }
 
-.planner-drag-ghost { position: fixed; z-index: 10000; pointer-events: none; width: 210px; padding: 9px 12px; border: 2px solid var(--event-color); border-radius: 8px; background: #fff; color: #17263e; box-shadow: 0 8px 28px #152c5850; }
+.planner-drag-ghost { position: fixed; z-index: var(--activity-z-drag-ghost, 10000); pointer-events: none; width: 210px; padding: 9px 12px; border: 2px solid var(--event-color); border-radius: 8px; background: #fff; color: #17263e; box-shadow: 0 8px 28px #152c5850; }
 .planner-drag-ghost strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .planner-drag-ghost small { display: block; margin-top: 4px; font-size: 10px; }
 
@@ -86,7 +86,7 @@
 .daily-planner .daily-planner-event.is-staged-duplicate { border-style: dashed; border-width: 1.5px; outline: 1.5px dashed var(--today, #16a34a); outline-offset: 1px; }
 .daily-planner .daily-planner-event.is-conflicting { border-color: #d93025; outline: 2px solid #d93025; outline-offset: 1px; background: color-mix(in srgb, #d93025 14%, #fff); }
 
-.planner-guide-bridge { position: fixed; z-index: 50; width: 1px; pointer-events: none; background: color-mix(in srgb, var(--today, #16a34a) 65%, transparent); box-shadow: 0 0 5px color-mix(in srgb, var(--today, #16a34a) 55%, transparent); }
+.planner-guide-bridge { position: fixed; z-index: var(--activity-z-planner-guide-bridge, 250); width: 1px; pointer-events: none; background: color-mix(in srgb, var(--today, #16a34a) 65%, transparent); box-shadow: 0 0 5px color-mix(in srgb, var(--today, #16a34a) 55%, transparent); }
 
 .daily-planner .daily-planner-normal-view { display: inline-flex; align-items: center; gap: 5px; }
 

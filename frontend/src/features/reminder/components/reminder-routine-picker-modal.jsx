@@ -65,7 +65,7 @@ export default function ReminderRoutinePickerModal({
             <div className="routine-picker-empty">
               <p className="routine-picker-empty-title">ยังไม่มี Routine Reminder ที่สร้างไว้</p>
               <p className="routine-picker-empty-desc">
-                สร้าง Routine Reminder ที่มีขั้นตอนก่อน แล้วค่อยนำมารวมร่างกับ Once-At Reminder นี้
+                สร้าง Routine Reminder ที่มีขั้นตอนก่อน แล้วค่อยนำมารวมร่างกับ Reminder นี้
               </p>
               {onCreateRoutine && (
                 <button

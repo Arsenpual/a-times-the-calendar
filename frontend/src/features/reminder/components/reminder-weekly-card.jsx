@@ -2,6 +2,7 @@ import { createPortal } from "react-dom";
 import { BookText, Calendar, MoreVertical } from "lucide-react";
 import { getCozyReminderRoom } from "../lib/reminder-config.js";
 import { getUpcomingDueAt } from "../lib/reminder-upcoming-time.js";
+import ReminderHybridMergePreview from "./reminder-hybrid-merge-preview.jsx";
 
 const THAI_WEEKDAY_THIS = [
   "อาทิตย์นี้",
@@ -67,7 +68,11 @@ export default function ReminderWeeklyCard({
   onToggleWeeklyDay,
   onToggleMenu,
   onCloseMenu,
-  onDelete
+  onDelete,
+  onOpenRoutinePicker,
+  onStartMergeDrag,
+  activeMergeDrag = null,
+  consumeJustDragged
 }) {
   const group = reminder.groupId ? groups.find((item) => item.id === reminder.groupId) : null;
   const cozyRoom = getCozyReminderRoom(reminder.cozyRoom);
@@ -94,18 +99,47 @@ export default function ReminderWeeklyCard({
     countdownLabel = `${formatWeeklyDayPrefix(upcomingDueAt, nowTick)} · ${formatRelativeDuration(upcomingDueAt - nowTick)}`;
   }
 
-  const handleEditTrigger = () => onStartEdit(reminder);
+  const isDraggingWeekly = activeMergeDrag?.sourceKind === "weekly" && activeMergeDrag.sourceId === reminder.id;
+  const isMergeEligible = Boolean(activeMergeDrag?.sourceKind === "routine");
+  const isMergeHovered = isMergeEligible && activeMergeDrag.hoveredTargetId === reminder.id;
+
+  if (isMergeHovered) {
+    return (
+      <ReminderHybridMergePreview
+        weeklyReminder={reminder}
+        routineReminder={activeMergeDrag.sourceReminder}
+        groups={groups}
+        daysOfWeek={daysOfWeek}
+        t={t}
+        targetKind="weekly"
+        targetId={reminder.id}
+      />
+    );
+  }
+
+  const handleEditTrigger = () => {
+    if (consumeJustDragged?.()) return;
+    onStartEdit(reminder);
+  };
+
+  const handleFocusTimeline = () => {
+    if (consumeJustDragged?.()) return;
+    onFocusTimeline(reminder);
+  };
 
   return (
     <div
-      className={`reminder-card reminder-card--weekly${reminder.enabled ? " active" : " is-paused"}${isMenuOpen ? " menu-open" : ""}`}
+      data-merge-target-kind="weekly"
+      data-merge-target-id={reminder.id}
+      className={`reminder-card reminder-card--weekly${reminder.enabled ? " active" : " is-paused"}${isMenuOpen ? " menu-open" : ""}${isDraggingWeekly ? " is-dragging" : ""}${isMergeEligible ? " is-merge-drop-candidate" : ""}`}
+      onPointerDown={onStartMergeDrag ? (event) => onStartMergeDrag(event, reminder) : undefined}
     >
       <div className="reminder-weekly-header">
         <div className="reminder-weekly-title-wrap">
           <button
             type="button"
             className="reminder-weekly-type-icon"
-            onClick={() => onFocusTimeline(reminder)}
+            onClick={handleFocusTimeline}
             title="เลื่อน Timeline มาที่เวลาของ Reminder"
             aria-label={`เลื่อน Timeline มาที่ ${reminder.title}`}
           >
@@ -213,6 +247,11 @@ export default function ReminderWeeklyCard({
               <button type="button" role="menuitem" onClick={() => { onCloseMenu(); onStartEdit(reminder); }}>
                 ✏️ แก้ไข
               </button>
+              {onOpenRoutinePicker && (
+                <button type="button" role="menuitem" onClick={() => { onCloseMenu(); onOpenRoutinePicker(reminder.id); }}>
+                  📋 เพิ่ม Routine Reminder
+                </button>
+              )}
               <button type="button" role="menuitem" className="is-danger" onClick={() => { onCloseMenu(); onDelete(reminder.id); }}>
                 🗑️ ลบ
               </button>

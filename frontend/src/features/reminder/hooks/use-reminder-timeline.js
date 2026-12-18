@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { reminderSlotsOnDate, localDateKey } from "../lib/reminder-date-view.js";
+import { resolveIntervalSlotsOnDate } from "../lib/reminder-time-conflict.js";
 import { REMINDER_TYPE } from "../lib/reminder-due-logic.js";
 import { activityDate } from "../../../shared/lib/date-utils.js";
 import { getDisplayColor } from "../../../shared/lib/activity-colors.js";
@@ -12,8 +13,12 @@ const DEFAULT_SPACER_HEIGHT_PX = 240;
 const DEFAULT_ZOOM_INDEX = ZOOM_LEVELS_MINUTES.indexOf(15);
 export const DEFAULT_NOW_INDICATOR_RESET_SECONDS = 7;
 
-function getReminderTimeSlots(reminder, dateMs) {
-  return reminderSlotsOnDate(reminder, new Date(dateMs));
+function getReminderTimeSlots(reminder, dateMs, reminders, activities) {
+  const date = new Date(dateMs);
+  if (reminder?.type === REMINDER_TYPE.INTERVAL) {
+    return resolveIntervalSlotsOnDate(reminder, date, { reminders, activities });
+  }
+  return reminderSlotsOnDate(reminder, date);
 }
 
 function getIndicatorOffsetY(container) {
@@ -153,7 +158,7 @@ export function useReminderTimeline({
       ))
       .map((r) => ({
       reminder: r,
-      minutes: getReminderTimeSlots(r, startOfToday)
+      minutes: getReminderTimeSlots(r, startOfToday, reminders, activities)
       }));
 
     for (let i = 0; i < totalRows; i++) {
@@ -185,7 +190,7 @@ export function useReminderTimeline({
     }
 
     return rows;
-  }, [reminders, minutesPerRow, totalRows, activeTypeFilter, activeGroupFilter, selectedDateKey]);
+  }, [reminders, activities, minutesPerRow, totalRows, activeTypeFilter, activeGroupFilter, selectedDateKey]);
 
   // ให้ track กว้างตามจำนวน reminder ที่อยู่เวลาเดียวกัน เพื่อให้ผู้ใช้
   // เลื่อนดูทุก chip ทางแนวนอนได้ แทนการซ่อนรายการส่วนเกินในแต่ละแถว.
@@ -283,9 +288,9 @@ export function useReminderTimeline({
           (activeTypeFilter && reminder.type !== activeTypeFilter) ||
           (activeGroupFilter && reminder.groupId !== activeGroupFilter)) return [];
 
-      // Snooze Timer แฝงของ Once-At (Hybrid): แสดงแถบนับถอยหลังบน Timeline เหมือน Timer
+      // Snooze Timer แฝงของ Hybrid (Once-At / Weekly): แสดงแถบนับถอยหลังบน Timeline เหมือน Timer
       const isActiveSnoozeTimer =
-        reminder.type === REMINDER_TYPE.ONCE_AT &&
+        (reminder.type === REMINDER_TYPE.ONCE_AT || reminder.type === REMINDER_TYPE.WEEKLY) &&
         Boolean(reminder.routineId) &&
         reminder.snoozedUntil === reminder.nextDueAt &&
         Number.isFinite(reminder.snoozedUntil) &&
@@ -301,7 +306,7 @@ export function useReminderTimeline({
           type: REMINDER_TYPE.COUNTDOWN,
           top: SPACER_HEIGHT_PX + ((startMs - dayStartMs) / 60000) * pixelsPerMinute,
           height: Math.max(4, ((endMs - startMs) / 60000) * pixelsPerMinute),
-          color: "#a855f7"
+          color: reminder.type === REMINDER_TYPE.WEEKLY ? "#257de0" : "#a855f7"
         }];
       }
 
@@ -524,7 +529,7 @@ export function useReminderTimeline({
     if (!container || !reminder.enabled || reminder.completedAt) return;
 
     const startOfSelectedDay = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate()).getTime();
-    const slots = getReminderTimeSlots(reminder, startOfSelectedDay);
+    const slots = getReminderTimeSlots(reminder, startOfSelectedDay, reminders, activities);
     if (slots.length === 0) return; // routine/stopwatch ไม่มีเวลาตายตัวบน timeline
 
     const liveNow = new Date(Date.now());

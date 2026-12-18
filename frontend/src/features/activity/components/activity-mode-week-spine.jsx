@@ -99,6 +99,7 @@ function WeekSpineContent({
   activitiesLoading = false,
   summaryHeader,
   headerUtilities = null,
+  reminderTimelineBridge = null,
   categories,
   activityCategoryMap,
   activityTagMap,
@@ -1193,6 +1194,7 @@ function WeekSpineContent({
             onSelectAppMode={onSelectAppMode}
             cozyUnreadCount={cozyUnreadCount}
             headerUtilities={headerUtilities}
+            reminderTimelineBridge={reminderTimelineBridge}
             language={language}
             timedSegments={timelineSegments}
             allDayActivities={visibleAllDayActivities}

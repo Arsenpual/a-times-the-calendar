@@ -9,6 +9,9 @@ const DRAG_IGNORE_SELECTOR = [
   ".reminder-routine-menu-btn",
   ".reminder-once-switch",
   ".reminder-once-menu-btn",
+  ".reminder-weekly-switch",
+  ".reminder-weekly-menu-btn",
+  ".reminder-weekly-day",
   "input",
   "select",
   "textarea",
@@ -48,12 +51,14 @@ function isPointInRect(x, y, rect) {
   return Boolean(rect && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom);
 }
 
-function findMergeTargetAtPoint(clientX, clientY, expectedTargetKind) {
+function findMergeTargetAtPoint(clientX, clientY, expectedTargetKinds) {
   if (typeof document === "undefined" || typeof document.elementFromPoint !== "function") {
     return null;
   }
+  const kinds = Array.isArray(expectedTargetKinds) ? expectedTargetKinds : [expectedTargetKinds];
+  const selector = kinds.map((kind) => `[data-merge-target-kind="${kind}"]`).join(", ");
   const el = document.elementFromPoint(clientX, clientY);
-  const target = el?.closest?.(`[data-merge-target-kind="${expectedTargetKind}"]`);
+  const target = el?.closest?.(selector);
   if (!target) return null;
   const id = target.getAttribute("data-merge-target-id");
   if (!id) return null;
@@ -61,10 +66,10 @@ function findMergeTargetAtPoint(clientX, clientY, expectedTargetKind) {
 }
 
 /**
- * Bidirectional tactile pointer drag-and-drop for merging Routine <-> Once-At cards.
+ * Bidirectional tactile pointer drag-and-drop for merging Routine <-> Once-At / Weekly cards.
  * Supports:
- * - Dragging a Routine card onto a Once-At (or Hybrid) card
- * - Dragging a Once-At card onto a Routine card
+ * - Dragging a Routine card onto a Once-At, Weekly, or existing Hybrid card
+ * - Dragging a Once-At or Weekly card onto a Routine card
  * - Progressive edge auto-scroll matching Activity Mode Day View
  * - Anti-flicker hysteresis when a 1x target card expands to 2x preview on hover
  */
@@ -85,12 +90,15 @@ export function useRoutineMergeDrag({ onMergeRoutine }) {
       sourceReminder.type === REMINDER_TYPE.ONCE_AT &&
       !sourceReminder.routineId &&
       !sourceReminder.completedAt;
-    if (!isRoutineSource && !isOnceSource) return;
+    const isWeeklySource =
+      sourceReminder.type === REMINDER_TYPE.WEEKLY &&
+      !sourceReminder.routineId;
+    if (!isRoutineSource && !isOnceSource && !isWeeklySource) return;
     if (event.button !== 0 && event.pointerType === "mouse") return;
     if (event.target?.closest?.(DRAG_IGNORE_SELECTOR)) return;
 
-    const sourceKind = isRoutineSource ? "routine" : "once";
-    const expectedTargetKind = isRoutineSource ? "once" : "routine";
+    const sourceKind = isRoutineSource ? "routine" : (isWeeklySource ? "weekly" : "once");
+    const expectedTargetKinds = isRoutineSource ? ["once", "weekly"] : ["routine"];
 
     const startX = event.clientX;
     const startY = event.clientY;
@@ -120,7 +128,7 @@ export function useRoutineMergeDrag({ onMergeRoutine }) {
     };
 
     const resolveHoveredTarget = (clientX, clientY) => {
-      const hit = findMergeTargetAtPoint(clientX, clientY, expectedTargetKind);
+      const hit = findMergeTargetAtPoint(clientX, clientY, expectedTargetKinds);
       if (hit) {
         if (hit.id !== lockedTargetId) {
           lockedTargetId = hit.id;

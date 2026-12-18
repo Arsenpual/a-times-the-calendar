@@ -318,37 +318,9 @@
 .hybrid-card .left-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 4px;
   flex-shrink: 0;
-}
-
-/* Matches .reminder-once-chip (--ro-box-bg, --ro-text-secondary) */
-.hybrid-card .group-indicator {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  font-size: 10.5px;
-  line-height: 1.35;
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: var(--ro-box-bg);
-  color: var(--ro-text-secondary);
-}
-
-.hybrid-card .group-indicator-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--ro-fill-accent);
-  flex-shrink: 0;
-}
-
-.hybrid-card .group-indicator-name {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .hybrid-card .left-actions {
@@ -1355,4 +1327,1074 @@ html[data-theme="dark"] .routine-picker-step-count {
   font-weight: 600;
   color: #86198f;
   opacity: 0.85;
+}
+
+/* Floating Weekly Ghost (Weekly --rw-* blue palette) */
+.weekly-merge-drag-ghost {
+  position: fixed;
+  z-index: 10000;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 12px;
+  border: 1.5px solid #257de0;
+  border-radius: 14px;
+  background: #e5effb;
+  color: #1757ac;
+  box-shadow: 0 14px 32px rgb(23 87 172 / 22%), 0 2px 8px rgb(23 87 172 / 12%);
+  pointer-events: none;
+  user-select: none;
+  opacity: 1;
+  transform: scale(1.015);
+  will-change: left, top, opacity, transform;
+  transition: opacity 120ms cubic-bezier(0.2, 0.9, 0.2, 1), transform 120ms cubic-bezier(0.2, 0.9, 0.2, 1);
+  font-family: var(--font-sans, "Noto Sans Thai", sans-serif);
+}
+
+.weekly-merge-drag-ghost.is-hidden-in-preview {
+  opacity: 0;
+  transform: scale(0.94);
+}
+
+.weekly-merge-drag-ghost-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.weekly-merge-drag-ghost-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: #257de0;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.weekly-merge-drag-ghost-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1757ac;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.weekly-merge-drag-ghost-hint {
+  font-size: 10px;
+  font-weight: 600;
+  color: #2b6cb0;
+  opacity: 0.88;
+}
+
+.reminder-app-container .reminder-card.reminder-card--weekly.is-merge-drop-candidate,
+.reminder-app-container .reminder-card.reminder-card--weekly-hybrid.is-merge-drop-candidate {
+  outline-color: #257de0;
+}
+
+.reminder-app-container .reminder-card.reminder-card--weekly.is-dragging {
+  opacity: 0.36;
+}
+
+/* ============================================================
+   WEEKLY + ROUTINE HYBRID CARD — CALENDAR SILHOUETTE (2-col × 232px)
+   Top calendar header bar with binder rings + 2-column calendar page.
+   Right Routine pane mirrors ReminderOnceHybridCard in Weekly blue.
+   ============================================================ */
+.reminder-app-container .reminder-card.cal-hybrid-card {
+  --rw-bg: #eef5fd;
+  --rw-surface-2: #ffffff;
+  --rw-box-bg: #e5effb;
+  --rw-tint: #eef5fd;
+  --rw-tint-strong: #d4e6fa;
+  --rw-header-bg: #257de0;
+  --rw-header-bg-end: #1b64be;
+  --rw-border: #c5dcf7;
+  --rw-border-strong: #93c5fd;
+  --rw-fill-accent: #257de0;
+  --rw-fill-hover: #1b64be;
+  --rw-on-accent: #ffffff;
+  --rw-text-primary: #1757ac;
+  --rw-text-secondary: #2b6cb0;
+  --rw-sub: #476c99;
+  --rw-line: #e2ecf8;
+  --rw-switch-off: #b8c4d4;
+  --rw-text-muted: #878787;
+  --rt-bg: #fff7ed;
+  --rt-border: #fed7aa;
+  --rt-accent: #ea580c;
+  --rt-ink: #9a3412;
+  --done-bg: #ecfdf5;
+  --done-border: #a7f3d0;
+  --done-accent: #059669;
+  --done-ink: #065f46;
+  --hc-font-mono: "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  grid-column: span 2;
+  width: 100%;
+  height: 232px;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  align-self: start;
+  padding: 0;
+  gap: 0;
+  background: var(--rw-bg);
+  color: var(--rw-text-primary);
+  border: 1px solid var(--rw-border);
+  border-radius: 14px;
+  box-shadow: none;
+  overflow: hidden;
+  transition: opacity 0.15s ease, transform 0.16s ease, box-shadow 0.16s ease, border-color 0.2s ease;
+  animation: hybridCardMergeIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@container (max-width: 520px) {
+  .reminder-app-container .reminder-card.cal-hybrid-card {
+    grid-column: span 1;
+  }
+}
+
+.reminder-app-container .reminder-card.cal-hybrid-card:hover,
+.reminder-app-container .reminder-card.cal-hybrid-card:focus-within {
+  box-shadow: 0 3px 10px rgb(23 87 172 / 14%);
+  transform: translateY(-1px);
+}
+
+.reminder-app-container .reminder-card.cal-hybrid-card.is-paused {
+  opacity: 0.72;
+}
+
+.reminder-app-container .reminder-card.cal-hybrid-card[data-phase="in-progress"] {
+  border-color: var(--rt-border);
+}
+
+.reminder-app-container .reminder-card.cal-hybrid-card[data-phase="round-done"] {
+  border-color: var(--done-border);
+}
+
+.reminder-app-container .reminder-card.cal-hybrid-card.is-live-merge-preview {
+  outline: 2px dashed #257de0;
+  outline-offset: -2px;
+  box-shadow: 0 8px 24px rgb(37 125 224 / 22%);
+  animation: hybridPreviewExpand 200ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+
+/* Calendar Top Header Bar */
+.cal-hybrid-card .cal-header {
+  position: relative;
+  height: 40px;
+  flex-shrink: 0;
+  padding: 0 12px;
+  background: linear-gradient(135deg, var(--rw-header-bg), var(--rw-header-bg-end));
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transition: background 0.2s ease;
+}
+
+.cal-hybrid-card[data-phase="in-progress"] .cal-header {
+  background: linear-gradient(135deg, #ea580c, #c2410c);
+}
+
+.cal-hybrid-card[data-phase="round-done"] .cal-header {
+  background: linear-gradient(135deg, #059669, #047857);
+}
+
+.cal-hybrid-card .cal-rings {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 64px;
+  pointer-events: none;
+}
+
+.cal-hybrid-card .cal-ring {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 26%);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 22%);
+}
+
+.cal-hybrid-card .cal-header-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cal-hybrid-card .cal-icon-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 0;
+  background: rgb(255 255 255 / 20%);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background 0.12s ease;
+}
+
+.cal-hybrid-card .cal-icon-btn:hover {
+  background: rgb(255 255 255 / 32%);
+}
+
+.cal-hybrid-card .card-title {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.cal-hybrid-card .card-title:hover {
+  text-decoration: underline;
+}
+
+.cal-hybrid-card .hybrid-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  background: rgb(255 255 255 / 20%);
+  color: #ffffff;
+  border: 0.5px solid rgb(255 255 255 / 34%);
+  flex-shrink: 0;
+}
+
+.cal-hybrid-card .hybrid-badge .ic-plus {
+  opacity: 0.72;
+  font-size: 9.5px;
+}
+
+.cal-hybrid-card .cal-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.cal-hybrid-card .rounds-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 20%);
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cal-hybrid-card .status-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--rw-text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.cal-hybrid-card[data-phase="in-progress"] .status-pill { color: var(--rt-ink); }
+.cal-hybrid-card[data-phase="round-done"] .status-pill { color: var(--done-ink); }
+
+.cal-hybrid-card .pulse-dot {
+  width: 5.5px;
+  height: 5.5px;
+  border-radius: 50%;
+  background: var(--rt-accent);
+  animation: hybrid-pulse 1.5s infinite;
+}
+
+.cal-hybrid-card[data-snoozed="true"] .pulse-dot {
+  background: var(--rw-fill-accent);
+}
+
+/* Calendar Page 2-Column Body */
+.cal-hybrid-card .cal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  overflow: hidden;
+}
+
+.cal-hybrid-card .pane-left {
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  background: var(--rw-tint);
+  border-right: 1px solid var(--rw-line);
+  overflow: hidden;
+}
+
+.cal-hybrid-card .hero-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cal-hybrid-card .hero-box {
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid var(--rw-line);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.cal-hybrid-card .hero-box.is-compact { padding: 5px 9px; gap: 1px; }
+.cal-hybrid-card .hero-box.is-snooze-timer { border-color: var(--rw-fill-accent); background: #f0f7ff; }
+.cal-hybrid-card[data-phase="in-progress"] .hero-box { background: var(--rt-bg); border-color: var(--rt-border); }
+.cal-hybrid-card[data-phase="round-done"] .hero-box { background: var(--done-bg); border-color: var(--done-border); }
+
+.cal-hybrid-card .hero-top-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cal-hybrid-card .hero-kicker {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--rw-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-hybrid-card[data-phase="in-progress"] .hero-kicker { color: var(--rt-ink); opacity: 0.85; }
+.cal-hybrid-card[data-phase="round-done"] .hero-kicker { color: var(--done-ink); opacity: 0.85; }
+
+.cal-hybrid-card .hero-clock-badge {
+  font-family: var(--hc-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--rw-text-primary);
+  background: var(--rw-tint);
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.cal-hybrid-card .hero-main {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--rw-text-primary);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-hybrid-card .hero-box.is-compact .hero-main { font-size: 14px; }
+.cal-hybrid-card .hero-main.is-mono { font-family: var(--hc-font-mono); letter-spacing: 0.02em; }
+.cal-hybrid-card[data-phase="in-progress"] .hero-main { color: var(--rt-ink); }
+.cal-hybrid-card[data-phase="round-done"] .hero-main { color: var(--done-ink); }
+
+.cal-hybrid-card .hero-sub {
+  font-size: 9.5px;
+  color: var(--rw-text-muted);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-hybrid-card .hybrid-snooze-track {
+  height: 3.5px;
+  border-radius: 999px;
+  background: #d7e6f9;
+  overflow: hidden;
+  margin: 2px 0;
+}
+
+.cal-hybrid-card .hybrid-snooze-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--rw-fill-accent);
+  transition: width 0.4s linear;
+}
+
+.cal-hybrid-card .hybrid-snooze-bar {
+  display: flex;
+  align-items: center;
+  gap: 3.5px;
+  flex-shrink: 0;
+}
+
+.cal-hybrid-card .hybrid-snooze-preset-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 22px;
+  padding: 0 2px;
+  border-radius: 6px;
+  border: 1px solid var(--rw-border);
+  background: #ffffff;
+  color: var(--rw-text-primary);
+  font-family: inherit;
+  font-size: 9.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.cal-hybrid-card .hybrid-snooze-preset-btn:hover {
+  background: var(--rw-fill-accent);
+  border-color: var(--rw-fill-accent);
+  color: #ffffff;
+}
+
+.cal-hybrid-card .hybrid-snooze-cancel-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  flex-shrink: 0;
+  border-radius: 6px;
+  border: 1px solid #fca5a5;
+  background: #fee2e2;
+  color: #dc2626;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.cal-hybrid-card .hybrid-snooze-cancel-btn:hover {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+/* 7-Day Calendar Week Strip */
+.cal-hybrid-card .cal-week-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  padding: 3.5px;
+  border-radius: 9px;
+  background: #ffffff;
+  border: 1px solid var(--rw-line);
+  flex-shrink: 0;
+}
+
+.cal-hybrid-card .day-cell {
+  height: 23px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--rw-text-muted);
+  font-family: inherit;
+  font-size: 9.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.cal-hybrid-card .day-cell:hover {
+  background: var(--rw-tint);
+  color: var(--rw-text-primary);
+}
+
+.cal-hybrid-card .day-cell.is-on {
+  background: var(--rw-fill-accent);
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgb(37 125 224 / 28%);
+}
+
+.cal-hybrid-card .day-cell.is-today:not(.is-on) {
+  border-color: var(--rw-fill-accent);
+  color: var(--rw-text-primary);
+}
+
+/* Left Footer */
+.cal-hybrid-card .left-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.cal-hybrid-card .meta-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.cal-hybrid-card .cozy-pill {
+  font-size: 9px;
+  font-weight: 600;
+  padding: 1.5px 5px;
+  border-radius: 5px;
+  background: #ffffff;
+  border: 1px solid var(--rw-line);
+  color: var(--rw-sub);
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  flex-shrink: 0;
+}
+
+.cal-hybrid-card .left-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.cal-hybrid-card .tiny-icon-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid var(--rw-border);
+  background: #ffffff;
+  color: var(--rw-text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.cal-hybrid-card .tiny-icon-btn:hover { background: #dcebfa; }
+
+.cal-hybrid-card .tiny-icon-btn.is-muted {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #dc2626;
+}
+
+/* Portal dropdown enable toggle row (inside 3-dots menu) */
+.card-dropdown-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: inherit;
+  cursor: pointer;
+  user-select: none;
+}
+
+.card-dropdown-toggle-row:hover {
+  background: rgb(0 0 0 / 5%);
+}
+
+.card-dropdown-divider {
+  height: 1px;
+  background: rgb(0 0 0 / 8%);
+  margin: 3px 4px;
+}
+
+.cal-menu-switch {
+  position: relative;
+  display: inline-block;
+  width: 28px;
+  height: 16px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.cal-menu-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.cal-menu-switch-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #b8c4d4;
+  transition: background 0.15s ease;
+}
+
+.cal-menu-switch input:checked + .cal-menu-switch-track {
+  background: #257de0;
+}
+
+.cal-menu-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.15s ease;
+}
+
+.cal-menu-switch input:checked ~ .cal-menu-switch-thumb {
+  transform: translateX(12px);
+}
+
+/* Right Pane: Routine Checklist (exact match to ReminderOnceHybridCard in Weekly blue) */
+.cal-hybrid-card .pane-right {
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 9px 11px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  background: var(--rw-surface-2);
+  overflow: hidden;
+}
+
+.cal-hybrid-card .right-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.cal-hybrid-card .right-title {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--rw-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-hybrid-card .right-head-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.cal-hybrid-card .right-progress-text {
+  font-family: var(--hc-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--rw-text-primary);
+}
+
+.cal-hybrid-card[data-phase="waiting"] .right-progress-text {
+  color: var(--rw-text-secondary);
+}
+
+.cal-hybrid-card .progress-track {
+  height: 3.5px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--rw-box-bg);
+  overflow: hidden;
+}
+
+.cal-hybrid-card .progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--rw-fill-accent);
+  transition: width 0.25s ease, background 0.2s ease;
+}
+
+.cal-hybrid-card .steps-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2.5px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding-right: 2px;
+}
+
+.cal-hybrid-card .steps-list::-webkit-scrollbar { width: 4px; }
+.cal-hybrid-card .steps-list::-webkit-scrollbar-track { background: transparent; }
+.cal-hybrid-card .steps-list::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }
+
+.cal-hybrid-card .steps-list:hover,
+.cal-hybrid-card .steps-list:focus-within,
+.cal-hybrid-card .steps-list.is-dragging-active {
+  scrollbar-width: thin;
+  scrollbar-color: var(--rw-switch-off) transparent;
+}
+
+.cal-hybrid-card .steps-list:hover::-webkit-scrollbar-thumb,
+.cal-hybrid-card .steps-list:focus-within::-webkit-scrollbar-thumb,
+.cal-hybrid-card .steps-list.is-dragging-active::-webkit-scrollbar-thumb {
+  background: var(--rw-switch-off);
+}
+
+.cal-hybrid-card .hybrid-steps-empty {
+  font-size: 11px;
+  color: var(--rw-text-muted);
+  text-align: center;
+  padding: 14px 8px;
+}
+
+.cal-hybrid-card .step-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  line-height: 1.25;
+  color: var(--rw-text-primary);
+  cursor: grab;
+  border: 1px solid transparent;
+  transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+}
+
+.cal-hybrid-card .step-item:active { cursor: grabbing; }
+.cal-hybrid-card .step-item:hover { background: var(--rw-bg); }
+.cal-hybrid-card .step-item.is-dragging { opacity: 0.35; }
+.cal-hybrid-card .step-item.is-drag-over-top { border-top: 2px solid var(--rw-fill-accent); }
+.cal-hybrid-card .step-item.is-drag-over-bottom { border-bottom: 2px solid var(--rw-fill-accent); }
+
+.cal-hybrid-card .step-item.is-current {
+  background: var(--rw-box-bg);
+  border-color: var(--rw-border-strong);
+  color: var(--rw-text-primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cal-hybrid-card .step-item.is-done {
+  color: var(--rw-text-muted);
+  text-decoration: line-through;
+  opacity: 0.72;
+}
+
+.cal-hybrid-card .step-grip {
+  color: var(--rw-switch-off);
+  opacity: 0.55;
+  flex-shrink: 0;
+  transition: opacity 0.12s ease;
+}
+
+.cal-hybrid-card .step-item:hover .step-grip { opacity: 1; }
+.cal-hybrid-card .step-icon-done { color: var(--rw-fill-accent); flex-shrink: 0; }
+.cal-hybrid-card .step-icon-current { color: var(--rw-fill-accent); flex-shrink: 0; }
+.cal-hybrid-card .step-icon-todo { color: var(--rw-switch-off); flex-shrink: 0; }
+
+.cal-hybrid-card .step-item-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-hybrid-card .step-now-dot {
+  font-size: 9px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--rw-fill-accent);
+  color: var(--rw-on-accent);
+  flex-shrink: 0;
+}
+
+.cal-hybrid-card .step-delete-btn {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 0;
+  background: var(--rw-box-bg);
+  color: var(--rw-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  flex-shrink: 0;
+  padding: 0;
+  transition: opacity 0.12s ease, color 0.12s ease, background 0.12s ease;
+}
+
+.cal-hybrid-card .step-item:hover .step-delete-btn,
+.cal-hybrid-card .step-delete-btn:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.cal-hybrid-card .step-delete-btn:hover {
+  color: #ffffff;
+  background: #dc2626;
+}
+
+.cal-hybrid-card .steps-list-add-btn {
+  margin-top: 2px;
+  width: 100%;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px dashed var(--rw-switch-off);
+  background: transparent;
+  color: var(--rw-text-secondary);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.cal-hybrid-card .steps-list-add-btn:hover {
+  background: var(--rw-box-bg);
+  border-color: var(--rw-border-strong);
+  color: var(--rw-text-primary);
+}
+
+.cal-hybrid-card .hybrid-inline-add-step {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.cal-hybrid-card .hybrid-inline-add-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid var(--rw-border-strong);
+  background: var(--rw-surface-2);
+  color: var(--rw-text-primary);
+  font-family: inherit;
+  font-size: 11px;
+  outline: none;
+}
+
+.cal-hybrid-card .hybrid-inline-add-input:focus {
+  border-color: var(--rw-fill-accent);
+}
+
+.cal-hybrid-card .hybrid-inline-add-submit,
+.cal-hybrid-card .hybrid-inline-add-cancel {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.cal-hybrid-card .hybrid-inline-add-submit {
+  background: var(--rw-fill-accent);
+  color: var(--rw-on-accent);
+}
+
+.cal-hybrid-card .hybrid-inline-add-cancel {
+  background: var(--rw-box-bg);
+  color: var(--rw-text-secondary);
+}
+
+.cal-hybrid-card .right-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.cal-hybrid-card .right-cta-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.cal-hybrid-card .cta-reset-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 8px;
+  border: 0;
+  background: var(--rw-box-bg);
+  color: var(--rw-text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, transform 0.1s ease;
+}
+
+.cal-hybrid-card .cta-reset-btn:hover { background: var(--rw-tint-strong); }
+.cal-hybrid-card .cta-reset-btn:active { transform: scale(0.95); }
+
+.cal-hybrid-card .step-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cal-hybrid-card .step-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rw-switch-off);
+}
+
+.cal-hybrid-card .step-dot.is-done { background: var(--rw-fill-accent); }
+
+.cal-hybrid-card .step-dot.is-current {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--rw-fill-accent);
+  background: var(--rw-surface-2);
+}
+
+.cal-hybrid-card .cta-btn {
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 0;
+  background: var(--rw-box-bg);
+  color: var(--rw-text-primary);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, transform 0.1s ease;
+}
+
+.cal-hybrid-card .cta-btn:hover:not(:disabled) { background: var(--rw-tint-strong); }
+.cal-hybrid-card .cta-btn:active:not(:disabled) { transform: scale(0.97); }
+.cal-hybrid-card .cta-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.cal-hybrid-card[data-phase="in-progress"] .cta-btn,
+.cal-hybrid-card[data-phase="round-done"] .cta-btn {
+  background: var(--rw-fill-accent);
+  color: var(--rw-on-accent);
+}
+
+.cal-hybrid-card[data-phase="in-progress"] .cta-btn:hover:not(:disabled),
+.cal-hybrid-card[data-phase="round-done"] .cta-btn:hover:not(:disabled) {
+  background: var(--rw-fill-hover);
+}
+
+.cal-hybrid-card .hybrid-live-preview-pill {
+  margin-left: auto;
+  background: var(--rw-fill-accent);
+  color: var(--rw-on-accent);
+}
+
+.cal-hybrid-card .hybrid-preview-more-steps {
+  color: var(--rw-text-secondary);
+}
+
+/* Round-Complete Stamp */
+.cal-hybrid-card .weekly-round-stamp {
+  position: absolute;
+  top: 56%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-10deg);
+  border: 2.5px solid var(--done-accent);
+  color: var(--done-accent);
+  font-size: 14px;
+  font-weight: 700;
+  padding: 4px 13px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 92%);
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 5;
+  box-shadow: 0 4px 14px rgb(5 150 105 / 16%);
+  animation: hybrid-stamp-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Centered Transient Notice inside Weekly Hybrid Card */
+.cal-hybrid-card .hybrid-card-notice {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 15;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgb(23 87 172 / 92%);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgb(23 87 172 / 28%);
+  animation: hybridNoticePop 160ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
 }

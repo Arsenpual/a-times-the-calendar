@@ -43,9 +43,13 @@ export function extractScheduleFields(reminder) {
       fields[key] = key === "nextDueAt" && !Number.isFinite(reminder[key]) ? null : reminder[key];
     }
   }
-  // เก็บสถานะและจำนวนครั้งเฉพาะ Checklist/Routine เพื่อรองรับข้ามอุปกรณ์.
+  // เก็บสถานะและจำนวนครั้งของ Routine และ Weekly Hybrid เพื่อรองรับข้ามอุปกรณ์.
   if (reminder.type === REMINDER_TYPE.ROUTINE) {
     fields.completedAt = reminder.completedAt ?? null;
+    fields.completionCount = Number.isInteger(reminder.completionCount)
+      ? reminder.completionCount
+      : 0;
+  } else if (reminder.type === REMINDER_TYPE.WEEKLY && reminder.routineId) {
     fields.completionCount = Number.isInteger(reminder.completionCount)
       ? reminder.completionCount
       : 0;
