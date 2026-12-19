@@ -57,7 +57,7 @@ globalThis.calendarPerfApi = {
   fetchActivities: () => { const pending = deferred(); calendarRequests.push(pending); return pending.promise; },
   isCalendarAuthExpiredError: () => false,
   fetchCategories: async () => { metadataLoads++; return []; },
-  fetchActivityCategoryMap: async () => ({}), fetchActivityTagMap: async () => ({}), fetchActivitySheetMap: async () => ({}), fetchLockedActivities: async () => ({}),
+  fetchActivityCategoryMap: async () => ({}), fetchActivityTagMap: async () => ({}), fetchActivitySheetMap: async () => ({}), fetchActivityBufferMap: async () => ({}), fetchLockedActivities: async () => ({}),
   fetchWeeklySummary: async () => { summaryCalls++; return {}; }
 };
 const cycleYearEngineUrl = new URL('../../src/shared/lib/cycle-year-engine.js', import.meta.url).href;
