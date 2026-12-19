@@ -27,18 +27,11 @@ export function useActivityView({ cursorDate, selectWeek, closeDay, userId = nul
     setSummaryPanelMode("week");
   }
   const setWeekSpineView = useCallback((nextView) => {
-    if (nextView === "four-weeks") {
-      setCycleAnchorDate(getYearCycle(cursorDate).start);
-      setSummaryPanelMode("cycle");
-    }
-    if (nextView === "month") {
-      setMonthAnchorDate(createCalendarDate(cursorDate.getFullYear(), cursorDate.getMonth(), 1));
-      setSummaryPanelMode("cycle");
-    }
-    if (nextView === "week") setSummaryPanelMode("week");
-    if (nextView === "day") setSummaryPanelMode("day");
-    setWeekSpineViewMode(nextView);
-  }, [cursorDate]);
+    const safeView = nextView === "day" || nextView === "cycle-zero" ? nextView : "week";
+    if (safeView === "week") setSummaryPanelMode("week");
+    if (safeView === "day") setSummaryPanelMode("day");
+    setWeekSpineViewMode(safeView);
+  }, []);
   const navigateCycle = useCallback((direction) => {
     const currentCycle = getYearCycle(cycleAnchorDate);
     if (direction < 0 && currentCycle.cycleYear <= 1 && currentCycle.cycle <= 1) return;
@@ -83,27 +76,16 @@ export function useActivityView({ cursorDate, selectWeek, closeDay, userId = nul
     closeDay();
     setSummaryPanelMode("week");
   }, [closeDay]);
-  const headerLabel = weekSpineViewMode === "four-weeks"
-    ? formatCycleLabel(cycleAnchorDate)
-    : formatWeekLabel(cursorDate);
-  const headerDate = weekSpineViewMode === "four-weeks"
-    ? getYearCycle(cycleAnchorDate).start
-    : getYearWeekRange(cursorDate)[0];
+  const headerLabel = formatWeekLabel(cursorDate);
+  const headerDate = getYearWeekRange(cursorDate)[0];
   const activityHeaderTitle = weekSpineViewMode === "day"
     ? {
         date: cursorDate.toLocaleDateString("th-TH-u-ca-gregory", { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
         period: "รายวัน",
       }
-    : weekSpineViewMode === "month"
-      ? {
-          date: monthAnchorDate.toLocaleDateString("th-TH-u-ca-gregory", { month: "long", year: "numeric" }),
-          period: "รายเดือน",
-        }
-      : {
-          date: headerDate.toLocaleDateString("th-TH-u-ca-gregory", { day: "numeric", month: "long", year: "numeric" }),
-          period: weekSpineViewMode === "four-weeks"
-            ? `Lonth ${getYearCycle(cycleAnchorDate).lonthId || "L01"} (${getYearCycle(cycleAnchorDate).cycleNumber}/14)`
-            : headerLabel.slice(headerLabel.indexOf("สัปดาห์ที่")),
-        };
+    : {
+        date: headerDate.toLocaleDateString("th-TH-u-ca-gregory", { day: "numeric", month: "long", year: "numeric" }),
+        period: headerLabel.slice(headerLabel.indexOf("สัปดาห์ที่")),
+      };
   return { weekSpineViewMode, cycleAnchorDate, monthAnchorDate, summaryPanelMode, setWeekSpineView, navigateCycle, navigateMonth, setMonthAnchorDate, selectMonthDate, selectCycleDate, openCycleWeekEditor, openCycleWeekView, selectCycleWeek, focusCycleSummary, focusWeeklySummary, activityHeaderTitle };
 }

@@ -9,15 +9,27 @@ export default function DayTabDatePicker({
   language = "th",
   ariaLabel = "เลือกวันที่เพื่อเพิ่มแท็บ",
   ignoreOutsideSelector = ".activity-day-view-tab-add",
+  inline = false,
   className = "",
   style,
   onPickDate,
   onClose
 }) {
   const safeInitial = initialDate instanceof Date && !Number.isNaN(initialDate.getTime()) ? initialDate : new Date();
-  const [viewMonth, setViewMonth] = useState(() => createCalendarDate(safeInitial.getFullYear(), safeInitial.getMonth(), 1));
+  const initialYear = safeInitial.getFullYear();
+  const initialMonth = safeInitial.getMonth();
+  const [viewMonth, setViewMonth] = useState(() => createCalendarDate(initialYear, initialMonth, 1));
   const [pickerMode, setPickerMode] = useState("days");
   const popoverRef = useRef(null);
+
+  useEffect(() => {
+    if (!inline) return;
+    setViewMonth((current) => (
+      current.getFullYear() === initialYear && current.getMonth() === initialMonth
+        ? current
+        : createCalendarDate(initialYear, initialMonth, 1)
+    ));
+  }, [inline, initialYear, initialMonth]);
   const weekdayLabels = weekdayShortLabels(language);
   const locale = language === "th" ? "th-TH-u-ca-gregory" : "en-US";
   const openSet = useMemo(() => new Set(openTabKeys), [openTabKeys]);
@@ -43,6 +55,7 @@ export default function DayTabDatePicker({
   ), [viewMonth, locale]);
 
   useEffect(() => {
+    if (inline) return undefined;
     const handlePointerDown = (event) => {
       if (
         popoverRef.current &&
@@ -68,7 +81,7 @@ export default function DayTabDatePicker({
       document.removeEventListener("pointerdown", handlePointerDown, true);
       document.removeEventListener("keydown", handleKeyDown, true);
     };
-  }, [onClose, pickerMode, ignoreOutsideSelector]);
+  }, [inline, onClose, pickerMode, ignoreOutsideSelector]);
 
   const shiftMonth = (delta) => {
     setViewMonth((current) => {
@@ -89,11 +102,11 @@ export default function DayTabDatePicker({
   return (
     <div
       ref={popoverRef}
-      className={`activity-day-view-tab-popover${className ? ` ${className}` : ""}`}
+      className={`activity-day-view-tab-popover${inline ? " is-inline" : ""}${className ? ` ${className}` : ""}`}
       style={style}
-      role="dialog"
+      role={inline ? "region" : "dialog"}
       aria-label={ariaLabel}
-      onClick={(event) => event.stopPropagation()}
+      onClick={inline ? undefined : (event) => event.stopPropagation()}
     >
       <div className="activity-day-view-tab-popover-head">
         {(() => {

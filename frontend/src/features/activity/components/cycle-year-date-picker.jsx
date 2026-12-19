@@ -23,6 +23,7 @@ export default function CycleYearDatePicker({
   today = new Date(),
   language = "th",
   ignoreOutsideSelector = ".cycle-year-picker-trigger",
+  inline = false,
   className = "",
   style,
   onPickDate,
@@ -57,6 +58,16 @@ export default function CycleYearDatePicker({
   );
 
   useEffect(() => {
+    if (!inline) return;
+    setViewCursor((current) => (
+      current.cycleYear === selectedInfo.cycleYear && current.cycle === selectedInfo.cycle
+        ? current
+        : { cycleYear: selectedInfo.cycleYear, cycle: selectedInfo.cycle }
+    ));
+  }, [inline, selectedInfo.cycleYear, selectedInfo.cycle]);
+
+  useEffect(() => {
+    if (inline) return undefined;
     const handlePointerDown = (event) => {
       if (
         popoverRef.current &&
@@ -84,7 +95,7 @@ export default function CycleYearDatePicker({
       document.removeEventListener("pointerdown", handlePointerDown, true);
       document.removeEventListener("keydown", handleKeyDown, true);
     };
-  }, [onClose, pickerMode, ignoreOutsideSelector]);
+  }, [inline, onClose, pickerMode, ignoreOutsideSelector]);
 
   const shiftCycle = (delta) => {
     setViewCursor((current) => {
@@ -144,11 +155,11 @@ export default function CycleYearDatePicker({
   return (
     <div
       ref={popoverRef}
-      className={`activity-day-view-tab-popover cycle-year-picker-popover is-monochrome${className ? ` ${className}` : ""}`}
+      className={`activity-day-view-tab-popover cycle-year-picker-popover is-monochrome${inline ? " is-inline" : ""}${className ? ` ${className}` : ""}`}
       style={style}
-      role="dialog"
+      role={inline ? "region" : "dialog"}
       aria-label="เลือกวัน Cycle / Year"
-      onClick={(event) => event.stopPropagation()}
+      onClick={inline ? undefined : (event) => event.stopPropagation()}
     >
       <div className="activity-day-view-tab-popover-head">
         {(() => {

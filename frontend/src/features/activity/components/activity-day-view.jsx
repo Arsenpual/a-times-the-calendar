@@ -21,8 +21,9 @@ import { DAY_VIEW_ZOOM_SCALES, buildTimeSlots, getHourHeightForZoom } from "./da
 import DayViewEventBlock from "./day-view-event-block.jsx";
 import DayViewSheetPopover, { AttachmentLinkIcon } from "./day-view-sheet-popover.jsx";
 import DayViewTabs, { fromDayTabKey, reorderDayTabKeys, toDayTabKey } from "./day-view-tabs.jsx";
+import DayTabDatePicker from "./day-tab-date-picker.jsx";
+import CycleYearDatePicker from "./cycle-year-date-picker.jsx";
 import ActivityArchivePanel, { DEFAULT_ARCHIVE_WIDTH } from "./activity-archive-panel.jsx";
-import ActivityViewModeSwitch from "./activity-view-mode-switch.jsx";
 import ActivityAppModeSwitch from "./activity-app-mode-switch.jsx";
 import BrandWordmark from "../../../shared/ui/brand-wordmark.jsx";
 import { mergeActivitySheets } from "../lib/google-sheet-links.js";
@@ -117,6 +118,36 @@ export default function ActivityDayView({
       // ignore storage errors
     }
   }, [showReminderChips]);
+  const [showAgendaPanel, setShowAgendaPanel] = useState(() => {
+    try {
+      return window.localStorage.getItem("times-activity-day-view-show-agenda") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("times-activity-day-view-show-agenda", showAgendaPanel ? "1" : "0");
+    } catch {
+      // ignore storage errors
+    }
+  }, [showAgendaPanel]);
+  const [agendaCalendarType, setAgendaCalendarType] = useState(() => {
+    try {
+      return window.localStorage.getItem("times-activity-day-view-agenda-calendar-type") === "cycle"
+        ? "cycle"
+        : "standard";
+    } catch {
+      return "standard";
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("times-activity-day-view-agenda-calendar-type", agendaCalendarType);
+    } catch {
+      // ignore storage errors
+    }
+  }, [agendaCalendarType]);
   const [isPointerInArchiveSlot, setIsPointerInArchiveSlot] = useState(false);
   const [lockedAgendaShimmer, setLockedAgendaShimmer] = useState(null);
   const todayTabKey = toDayTabKey(today);
@@ -899,14 +930,7 @@ export default function ActivityDayView({
           </div>
         </div>
 
-        <div className="unified-header-center">
-          <ActivityViewModeSwitch
-            viewMode={viewMode}
-            onSelectViewMode={onSelectViewMode}
-            selectedDate={day}
-            onPickCycleDate={onPickCycleDate}
-          />
-        </div>
+        <div className="unified-header-center" />
 
         <div className="unified-header-right">
           <ActivityAppModeSwitch
@@ -988,11 +1012,12 @@ export default function ActivityDayView({
 
       <div
         ref={bodyRef}
-        className={`activity-day-view-body${showArchivePanel ? " has-archive-open" : ""}`}
+        className={`activity-day-view-body${showArchivePanel ? " has-archive-open" : ""}${showAgendaPanel ? "" : " is-agenda-hidden"}`}
         style={showArchivePanel ? {
           "--day-archive-width": `${archiveWidth}px`
         } : undefined}
       >
+        {showAgendaPanel && (
         <aside
           ref={agendaRef}
           className={`activity-day-view-agenda${scheduleDrag.activeDrag?.isInTrashZone ? " is-trash-armed" : ""}${scheduleDrag.activeDrag?.isOverTrash ? " is-trash-active" : ""}`}
@@ -1093,7 +1118,52 @@ export default function ActivityDayView({
               })}
             </ol>
           )}
+
+          <div className="activity-day-view-agenda-calendar">
+            <div className="activity-day-view-agenda-calendar-switch" role="group" aria-label="รูปแบบปฏิทินเลือกวัน">
+              <button
+                type="button"
+                className={`activity-day-view-agenda-calendar-switch-btn${agendaCalendarType === "standard" ? " is-active" : ""}`}
+                aria-pressed={agendaCalendarType === "standard"}
+                onClick={() => setAgendaCalendarType("standard")}
+              >
+                ปฏิทินปกติ
+              </button>
+              <button
+                type="button"
+                className={`activity-day-view-agenda-calendar-switch-btn${agendaCalendarType === "cycle" ? " is-active" : ""}`}
+                aria-pressed={agendaCalendarType === "cycle"}
+                onClick={() => setAgendaCalendarType("cycle")}
+              >
+                Cycle / Year
+              </button>
+            </div>
+            {agendaCalendarType === "cycle" ? (
+              <CycleYearDatePicker
+                inline
+                selectedDate={day}
+                today={today}
+                language={language}
+                onPickDate={(pickedDate) => {
+                  if (pickedDate instanceof Date && !Number.isNaN(pickedDate.getTime())) {
+                    onSelectDay?.(pickedDate);
+                  }
+                }}
+              />
+            ) : (
+              <DayTabDatePicker
+                inline
+                initialDate={day}
+                todayKey={todayTabKey}
+                openTabKeys={openTabKeys}
+                language={language}
+                ariaLabel="ปฏิทินเลือกวัน"
+                onPickDate={handleSelectDayTab}
+              />
+            )}
+          </div>
         </aside>
+        )}
 
         <div
           className={`activity-day-view-schedule${archiveDrop.isScheduleDropActive || activeTimelineMovePreview || quickMove.isActive ? " is-archive-drop-target" : ""}${quickMove.isActive ? " is-quick-move-active" : ""}`}
@@ -1179,6 +1249,10 @@ export default function ActivityDayView({
             onSortTabs={() => setOpenTabKeys((cur) => [...cur].sort())}
             showReminderChips={showReminderChips}
             onToggleReminderChips={() => setShowReminderChips((prev) => !prev)}
+            showAgendaPanel={showAgendaPanel}
+            onToggleAgendaPanel={() => setShowAgendaPanel((prev) => !prev)}
+            viewMode={viewMode}
+            onSelectViewMode={onSelectViewMode}
           />
 
           {showZoomIndicator && (

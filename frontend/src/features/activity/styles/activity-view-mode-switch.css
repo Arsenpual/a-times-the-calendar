@@ -312,6 +312,20 @@ html[data-reminder-theme="dark"] .unified-header-center,
   box-shadow: 0 10px 28px rgb(0 0 0 / 16%) !important;
 }
 
+.cycle-year-picker-popover.is-monochrome.is-inline {
+  position: static !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  z-index: auto !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  box-sizing: border-box;
+  padding: 8px !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+
 .cycle-year-picker-popover.is-monochrome .activity-day-view-tab-popover-nav,
 .cycle-year-picker-popover.is-monochrome .activity-day-view-tab-popover-title {
   color: #111111 !important;

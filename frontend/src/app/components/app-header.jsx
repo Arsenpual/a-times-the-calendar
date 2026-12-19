@@ -85,8 +85,7 @@ export default function AppHeader({
     setModeMenuOpen(false);
   }, [mode]);
 
-  const isLonthView = mode === "activity" && (weekSpineViewMode === "four-weeks" || weekSpineViewMode === "lonth");
-  const isCompactCalendarHeader = isLonthView || (mode === "activity" && (weekSpineViewMode === "month" || weekSpineViewMode === "cycle-zero"));
+  const isCompactCalendarHeader = mode === "activity" && weekSpineViewMode === "cycle-zero";
   const activeModeOption = HEADER_MODES.find((item) => item.id === mode) || HEADER_MODES[0];
   return (
     <>
@@ -212,8 +211,6 @@ export default function AppHeader({
             <div className="header-week-spine-view-switch" role="group" aria-label="มุมมอง Activity Mode">
               <button type="button" className={weekSpineViewMode === "day" ? "is-active" : ""} onClick={() => setWeekSpineView("day")}>วัน</button>
               <button type="button" className={weekSpineViewMode === "week" ? "is-active" : ""} onClick={() => setWeekSpineView("week")}>1 สัปดาห์</button>
-              <button type="button" className={weekSpineViewMode === "month" ? "is-active" : ""} onClick={() => setWeekSpineView("month")}>เดือน</button>
-              <button type="button" className={weekSpineViewMode === "four-weeks" ? "is-active" : ""} onClick={() => setWeekSpineView("four-weeks")}>Lonth</button>
               <button type="button" className={weekSpineViewMode === "cycle-zero" ? "is-active" : ""} onClick={() => setWeekSpineView("cycle-zero")}>Cycle 0</button>
             </div>
           )}

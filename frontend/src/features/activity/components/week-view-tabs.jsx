@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { getYearWeekRange, weekOfYear } from "../../../shared/lib/date-utils.js";
 import WeekTabDatePicker from "./week-tab-date-picker.jsx";
 import { fromDayTabKey, reorderDayTabKeys, toDayTabKey } from "./day-view-tabs.jsx";
+import ActivityViewModeSwitch from "./activity-view-mode-switch.jsx";
 
 export function toWeekTabKey(date) {
   const safe = date instanceof Date && !Number.isNaN(date.getTime()) ? date : new Date();
@@ -33,12 +34,39 @@ export default function WeekViewTabs({
   onCloseTab,
   onAddTab,
   onReorderTabs,
-  onSortTabs
+  onSortTabs,
+  allPlannersOpen = false,
+  onToggleAllPlanners = null,
+  showAgendaPanel = true,
+  onToggleAgendaPanel = null,
+  viewMode = "week",
+  onSelectViewMode = null,
+  onOpenMoreMenu
 }) {
   const [addingDate, setAddingDate] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [draggedKey, setDraggedKey] = useState(null);
   const [dropTarget, setDropTarget] = useState(null);
+  const moreMenuRef = useRef(null);
   const locale = language === "th" ? "th-TH-u-ca-gregory" : "en-US";
+
+  useEffect(() => {
+    if (!moreMenuOpen) return undefined;
+    const handlePointerDown = (event) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(event.target)) {
+        setMoreMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setMoreMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [moreMenuOpen]);
 
   const handlePickWeek = (weekKey) => {
     if (!weekKey) return;
@@ -51,7 +79,12 @@ export default function WeekViewTabs({
   return (
     <div className="activity-day-view-schedule-bar week-spine-schedule-bar" aria-live="polite">
       <div className="activity-day-view-tabs-row week-spine-tabs-split">
-        <div className="week-spine-tabs-left" aria-hidden="true" />
+        <div className="activity-day-view-tabs-left-spacer week-spine-tabs-left">
+          <ActivityViewModeSwitch
+            viewMode={viewMode}
+            onSelectViewMode={onSelectViewMode}
+          />
+        </div>
 
         <div className="week-spine-tabs-right">
           <div className="activity-day-view-tabs" role="tablist" aria-label="แท็บสัปดาห์ที่เปิดอยู่">
@@ -180,6 +213,65 @@ export default function WeekViewTabs({
                 ⇅
               </button>
             )}
+          </div>
+
+          <div className="activity-day-view-schedule-bar-end week-spine-schedule-bar-end">
+            <div ref={moreMenuRef} className="activity-day-view-schedule-bar-more-wrap">
+              <button
+                type="button"
+                className={`activity-day-view-schedule-bar-more${moreMenuOpen ? " is-open" : ""}${allPlannersOpen ? " has-active" : ""}`}
+                onClick={() => {
+                  setMoreMenuOpen((prev) => !prev);
+                  onOpenMoreMenu?.();
+                }}
+                aria-haspopup="menu"
+                aria-expanded={moreMenuOpen}
+                aria-label="ตัวเลือกเพิ่มเติม"
+                title="ตัวเลือกเพิ่มเติม"
+              >
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">
+                  <circle cx="8" cy="3" r="1.35" />
+                  <circle cx="8" cy="8" r="1.35" />
+                  <circle cx="8" cy="13" r="1.35" />
+                </svg>
+              </button>
+              {moreMenuOpen && (
+                <div className="activity-day-view-schedule-bar-menu" role="menu" aria-label="ตัวเลือกมุมมองสัปดาห์">
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={allPlannersOpen}
+                    className={`activity-day-view-schedule-bar-menu-item${allPlannersOpen ? " is-active" : ""}`}
+                    onClick={() => onToggleAllPlanners?.()}
+                  >
+                    <span className="activity-day-view-schedule-bar-menu-label">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <rect x="3" y="4" width="18" height="16" rx="2" />
+                        <path d="M3 10h18M9 4v16" />
+                      </svg>
+                      <span>เปิด Planner ทั้งสัปดาห์</span>
+                    </span>
+                    <span className={`activity-day-view-schedule-bar-switch${allPlannersOpen ? " is-on" : ""}`} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={showAgendaPanel}
+                    className={`activity-day-view-schedule-bar-menu-item${showAgendaPanel ? " is-active" : ""}`}
+                    onClick={() => onToggleAgendaPanel?.()}
+                  >
+                    <span className="activity-day-view-schedule-bar-menu-label">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <rect x="3" y="4" width="18" height="16" rx="2" />
+                        <path d="M9 4v16" />
+                      </svg>
+                      <span>แสดงคอลัมน์กำหนดการซ้าย</span>
+                    </span>
+                    <span className={`activity-day-view-schedule-bar-switch${showAgendaPanel ? " is-on" : ""}`} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>

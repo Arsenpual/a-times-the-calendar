@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { toDateInputValue, weekdayShortLabels } from "../../../shared/lib/date-utils.js";
 import DayTabDatePicker from "./day-tab-date-picker.jsx";
+import ActivityViewModeSwitch from "./activity-view-mode-switch.jsx";
 
 export function toDayTabKey(date) {
   const safe = date instanceof Date && !Number.isNaN(date.getTime()) ? date : new Date();
@@ -39,6 +40,10 @@ export default function DayViewTabs({
   onSortTabs,
   showReminderChips = false,
   onToggleReminderChips = null,
+  showAgendaPanel = true,
+  onToggleAgendaPanel = null,
+  viewMode = "day",
+  onSelectViewMode = null,
   onOpenMoreMenu
 }) {
   const [addingDate, setAddingDate] = useState(false);
@@ -97,6 +102,12 @@ export default function DayViewTabs({
 
   return (
     <div ref={barRef} className="activity-day-view-schedule-bar" aria-live="polite">
+      <div className="activity-day-view-tabs-left-spacer">
+        <ActivityViewModeSwitch
+          viewMode={viewMode}
+          onSelectViewMode={onSelectViewMode}
+        />
+      </div>
       <div className="activity-day-view-tabs-row">
         <div className="activity-day-view-tabs" role="tablist" aria-label="แท็บวันที่เปิดอยู่">
           {tabKeys.map((key) => {
@@ -294,6 +305,22 @@ export default function DayViewTabs({
                   <span>แสดง Reminder บน Timeline</span>
                 </span>
                 <span className={`activity-day-view-schedule-bar-switch${showReminderChips ? " is-on" : ""}`} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={showAgendaPanel}
+                className={`activity-day-view-schedule-bar-menu-item${showAgendaPanel ? " is-active" : ""}`}
+                onClick={() => onToggleAgendaPanel?.()}
+              >
+                <span className="activity-day-view-schedule-bar-menu-label">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <path d="M9 4v16" />
+                  </svg>
+                  <span>แสดงคอลัมน์กำหนดการซ้าย</span>
+                </span>
+                <span className={`activity-day-view-schedule-bar-switch${showAgendaPanel ? " is-on" : ""}`} aria-hidden="true" />
               </button>
             </div>
           )}

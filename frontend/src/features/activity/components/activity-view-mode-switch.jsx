@@ -1,38 +1,20 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import "../styles/activity-view-mode-switch.css";
-import CycleYearDatePicker from "./cycle-year-date-picker.jsx";
-import { getCycleYearFromDate } from "../../../shared/lib/cycle-year-engine.js";
 
 const VIEW_MODES = [
   { id: "day", label: "วัน" },
-  { id: "week", label: "1 สัปดาห์" },
-  { id: "month", label: "เดือน" },
-  { id: "four-weeks", label: "Lonth" }
+  { id: "week", label: "1 สัปดาห์" }
 ];
 
 export default function ActivityViewModeSwitch({
   viewMode,
   onSelectViewMode,
-  selectedDate,
-  onPickCycleDate,
   className = ""
 }) {
   const [open, setOpen] = useState(false);
-  const [cyclePickerOpen, setCyclePickerOpen] = useState(false);
   const containerRef = useRef(null);
   const triggerRef = useRef(null);
-  const normalizedMode = viewMode === "lonth" ? "four-weeks" : viewMode;
-  const isLonthView = normalizedMode === "four-weeks";
-  const activeCycleInfo = useMemo(
-    () => (isLonthView && onPickCycleDate ? getCycleYearFromDate(selectedDate || new Date()) : null),
-    [isLonthView, onPickCycleDate, selectedDate]
-  );
-
-  useEffect(() => {
-    if (!isLonthView && cyclePickerOpen) {
-      setCyclePickerOpen(false);
-    }
-  }, [isLonthView, cyclePickerOpen]);
+  const normalizedMode = viewMode === "day" ? "day" : "week";
 
   useEffect(() => {
     if (!open) return undefined;
@@ -58,7 +40,7 @@ export default function ActivityViewModeSwitch({
   if (!onSelectViewMode) return null;
   const activeOption = VIEW_MODES.find((option) => option.id === normalizedMode) || VIEW_MODES[1];
 
-  const switchControl = (
+  return (
     <div
       ref={containerRef}
       className={`activity-view-mode-switch${open ? " is-open" : ""}${className ? ` ${className}` : ""}`}
@@ -112,40 +94,6 @@ export default function ActivityViewModeSwitch({
           })}
         </div>
       )}
-    </div>
-  );
-
-  if (!isLonthView || !onPickCycleDate || !activeCycleInfo) return switchControl;
-
-  return (
-    <div className="activity-view-mode-cluster">
-      <div className="cycle-year-picker-wrap">
-        <button
-          type="button"
-          className={`cycle-year-picker-trigger is-monochrome${cyclePickerOpen ? " is-open" : ""}`}
-          onClick={() => {
-            setOpen(false);
-            setCyclePickerOpen((prev) => !prev);
-          }}
-          aria-expanded={cyclePickerOpen}
-          aria-haspopup="dialog"
-          title="เลือกวัน Cycle / Year (ระบบฐาน 0)"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="18" rx="2" />
-            <path d="M16 2v4M8 2v4M3 10h18" />
-          </svg>
-          <span>Y{activeCycleInfo.cycleYear}·C{activeCycleInfo.cycle}·D{activeCycleInfo.dayOfCycle}</span>
-        </button>
-        {cyclePickerOpen && (
-          <CycleYearDatePicker
-            selectedDate={selectedDate}
-            onPickDate={(date) => onPickCycleDate(date)}
-            onClose={() => setCyclePickerOpen(false)}
-          />
-        )}
-      </div>
-      {switchControl}
     </div>
   );
 }
