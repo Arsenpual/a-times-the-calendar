@@ -22,6 +22,7 @@ import {
   RRULE_WEEKDAYS
 } from "../lib/rrule-utils.js";
 import { activityDatePlusDays, normalizeActivityRepeatState } from "../lib/activity-modal-logic.js";
+import { hasActivityBuffer, normalizeActivityBuffer, sameActivityBuffer } from "../lib/activity-buffer-utils.js";
 
 export function createActivityCalendarActions({
   calendarAccessToken,
@@ -34,6 +35,8 @@ export function createActivityCalendarActions({
   setActivityTagMap,
   activitySheetMap = {},
   setActivitySheetMap = null,
+  activityBufferMap = {},
+  setActivityBufferMap = null,
   lockedActivities,
   setLockedActivities,
   fetchActivities = null,
@@ -45,6 +48,7 @@ export function createActivityCalendarActions({
   assignActivityCategory,
   setActivityTags,
   setActivitySheets = null,
+  setActivityBuffer = null,
   setActivityLocked,
   deleteActivityNotification,
   deleteActivityNotificationsBatch,
@@ -64,7 +68,7 @@ export function createActivityCalendarActions({
     a.length === b.length && a.every((sheet, index) => sheet?.url === b[index]?.url && sheet?.title === b[index]?.title)
   );
 
-  const persistCreatedActivityMetadata = async (savedActivity, categoryId, tags, sheets) => {
+  const persistCreatedActivityMetadata = async (savedActivity, categoryId, tags, sheets, buffer) => {
     if (!savedActivity?.id) return;
     try {
       await syncActivityNotification(savedActivity, categoryId);
@@ -119,6 +123,39 @@ export function createActivityCalendarActions({
         }
       }
     }
+    if (buffer !== undefined) {
+      const cleanBuffer = isAllDayActivity(savedActivity)
+        ? { beforeMinutes: 0, afterMinutes: 0 }
+        : normalizeActivityBuffer(buffer);
+      const bufferPayload = hasActivityBuffer(cleanBuffer)
+        ? {
+            ...cleanBuffer,
+            activityTitle: String(savedActivity.summary || "").trim().slice(0, 200),
+            activityStart: savedActivity.start?.dateTime || null,
+            activityEnd: savedActivity.end?.dateTime || null
+          }
+        : cleanBuffer;
+      const prevRawBuffer = activityBufferMap?.[normalizedId];
+      const prevBuffer = normalizeActivityBuffer(prevRawBuffer);
+      const metadataChanged =
+        hasActivityBuffer(cleanBuffer) &&
+        (prevRawBuffer?.activityStart !== bufferPayload.activityStart ||
+          prevRawBuffer?.activityEnd !== bufferPayload.activityEnd ||
+          prevRawBuffer?.activityTitle !== bufferPayload.activityTitle);
+      setActivityBufferMap?.((previous) => {
+        const next = { ...previous };
+        if (hasActivityBuffer(cleanBuffer)) next[normalizedId] = bufferPayload;
+        else delete next[normalizedId];
+        return next;
+      });
+      if ((!sameActivityBuffer(cleanBuffer, prevBuffer) || metadataChanged) && typeof setActivityBuffer === "function") {
+        try {
+          await setActivityBuffer(normalizedId, bufferPayload);
+        } catch (error) {
+          setError(`บันทึกเวลา Buffer ไม่สำเร็จ: ${error.message}`);
+        }
+      }
+    }
   };
 
   const handleSaveActivity = async ({
@@ -126,6 +163,7 @@ export function createActivityCalendarActions({
     categoryId,
     tags,
     sheets,
+    buffer,
     existingId,
     knownUpdated,
     resetSeriesExceptions = false,
@@ -192,7 +230,7 @@ export function createActivityCalendarActions({
       throw error;
     }
 
-    await persistCreatedActivityMetadata(savedActivity, categoryId, tags, sheets);
+    await persistCreatedActivityMetadata(savedActivity, categoryId, tags, sheets, buffer);
 
     if (shouldReplaceSeriesCleanly && savedActivity?.id && savedActivity.id !== existingId) {
       const oldSeriesActivities = activities.filter(
@@ -490,6 +528,16 @@ export function createActivityCalendarActions({
       if (hadLock) {
         await setActivityLocked(normalizedId, false).catch(() => {});
       }
+      const hadBuffer = hasActivityBuffer(activityBufferMap?.[normalizedId]);
+      setActivityBufferMap?.((previous) => {
+        if (!previous[normalizedId]) return previous;
+        const next = { ...previous };
+        delete next[normalizedId];
+        return next;
+      });
+      if (hadBuffer && typeof setActivityBuffer === "function") {
+        await setActivityBuffer(normalizedId, { beforeMinutes: 0, afterMinutes: 0 }).catch(() => {});
+      }
     }
     if (isRecurringOccurrence && deletedActivity?.recurringEventId && typeof fetchRecurringInstances === "function") {
       try {
@@ -553,6 +601,20 @@ export function createActivityCalendarActions({
         return next;
       });
       await Promise.all(categoryIdsToClear.map((id) => assignActivityCategory(id, null).catch(() => {})));
+    }
+
+    const bufferIdsToClear = uniqueNormalizedSeriesIds.filter((id) => hasActivityBuffer(activityBufferMap?.[id]));
+    if (bufferIdsToClear.length > 0) {
+      setActivityBufferMap?.((previous) => {
+        const next = { ...previous };
+        for (const id of bufferIdsToClear) delete next[id];
+        return next;
+      });
+      if (typeof setActivityBuffer === "function") {
+        await Promise.all(
+          bufferIdsToClear.map((id) => setActivityBuffer(id, { beforeMinutes: 0, afterMinutes: 0 }).catch(() => {}))
+        );
+      }
     }
 
     const tagIdsToClear = uniqueNormalizedSeriesIds.filter(

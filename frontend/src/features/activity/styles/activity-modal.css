@@ -1327,6 +1327,114 @@
   border-radius: 2px;
 }
 
+.aah-buffer-panel {
+  display: grid;
+  gap: 6px;
+}
+
+.aah-buffer-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.aah-buffer-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--aah-mute);
+  min-width: 30px;
+}
+
+.aah-buffer-inputs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.aah-buffer-num {
+  width: 40px;
+  padding: 4px 4px;
+  font-size: 12.5px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  background: var(--aah-card);
+  color: var(--aah-ink);
+  border-color: var(--aah-line);
+}
+
+.aah-buffer-num--day {
+  width: 46px;
+}
+
+.aah-buffer-num:focus {
+  outline: 2px solid color-mix(in srgb, var(--aah-ink) 18%, transparent);
+  border-color: var(--aah-ink);
+}
+
+.aah-buffer-unit-lbl {
+  font-size: 11.5px;
+  color: var(--aah-mute);
+  margin-right: 2px;
+}
+
+.aah-buffer-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+}
+
+.aah-buffer-preset {
+  border: 1px solid var(--aah-line);
+  background: var(--aah-card);
+  color: var(--aah-mute);
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.aah-buffer-preset:hover {
+  border-color: var(--aah-ink);
+  color: var(--aah-ink);
+  background: var(--aah-bg);
+}
+
+.aah-buffer-preset.is-active {
+  border-color: var(--aah-ink);
+  background: var(--aah-ink);
+  color: var(--aah-card);
+  font-weight: 600;
+}
+
+.aah-buffer-clear {
+  border: 0;
+  background: transparent;
+  color: var(--aah-mute);
+  font-size: 11px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.aah-buffer-clear:hover {
+  background: var(--aah-bg);
+  color: var(--aah-ink);
+}
+
+.aah-buffer-summary {
+  margin: 0;
+  padding-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--aah-mute);
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 720px) {
   .aah-pop {
     position: fixed;

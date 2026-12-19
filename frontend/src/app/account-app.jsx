@@ -163,6 +163,7 @@ export default function AccountApp({ auth }) {
     activityCategoryMap,
     activityTagMap,
     activitySheetMap,
+    activityBufferMap,
     lockedActivities,
     resetOnLogout,
     handleManualCalendarSync,
@@ -488,6 +489,7 @@ export default function AccountApp({ auth }) {
               activities={calendarActivities}
               categories={categories}
               activityCategoryMap={activityCategoryMap}
+              activityBufferMap={activityBufferMap}
               lockedActivities={lockedActivities}
               onEditActivity={openEditActivity}
               onToggleActivityLock={handleToggleLock}
@@ -719,6 +721,7 @@ export default function AccountApp({ auth }) {
         activityCategoryMap={activityCategoryMap}
         activityTagMap={activityTagMap}
         activitySheetMap={activitySheetMap}
+        activityBufferMap={activityBufferMap}
         onCreateCategory={handleCreateCategory}
         onUpdateCategoryColor={handleUpdateCategoryColor}
         onDeleteCategory={handleDeleteCategory}

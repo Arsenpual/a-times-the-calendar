@@ -24,6 +24,10 @@ import {
   setActivitySheets as rawSetActivitySheets
 } from "../api/sheets.js";
 import {
+  fetchActivityBufferMap as rawFetchActivityBufferMap,
+  setActivityBuffer as rawSetActivityBuffer
+} from "../api/buffers.js";
+import {
   fetchLockedActivities as rawFetchLockedActivities,
   setActivityLocked as rawSetActivityLocked
 } from "../api/locks.js";
@@ -56,6 +60,8 @@ export function useActivityMutations({
   setActivityTagMap: rawSetActivityTagMap,
   activitySheetMap = {},
   setActivitySheetMap: rawSetActivitySheetMap,
+  activityBufferMap = {},
+  setActivityBufferMap: rawSetActivityBufferMap,
   lockedActivities,
   setLockedActivities: rawSetLockedActivities,
   categories = [],
@@ -81,6 +87,8 @@ export function useActivityMutations({
   const setActivityTags = guardTask(rawSetActivityTags);
   const fetchActivitySheetMap = guardTask(rawFetchActivitySheetMap);
   const setActivitySheets = guardTask(rawSetActivitySheets);
+  const fetchActivityBufferMap = guardTask(rawFetchActivityBufferMap);
+  const setActivityBuffer = guardTask(rawSetActivityBuffer);
   const fetchLockedActivities = guardTask(rawFetchLockedActivities);
   const setActivityLocked = guardTask(rawSetActivityLocked);
   const saveActivityNotification = guardTask(rawSaveActivityNotification);
@@ -92,6 +100,7 @@ export function useActivityMutations({
   const setActivityCategoryMap = guardCallback(rawSetActivityCategoryMap);
   const setActivityTagMap = guardCallback(rawSetActivityTagMap);
   const setActivitySheetMap = guardCallback(rawSetActivitySheetMap);
+  const setActivityBufferMap = guardCallback(rawSetActivityBufferMap);
   const setLockedActivities = guardCallback(rawSetLockedActivities);
   const setCategories = guardCallback(rawSetCategories);
   const loadActivities = guardTask(rawLoadActivities);
@@ -176,6 +185,8 @@ export function useActivityMutations({
     setActivityTagMap,
     activitySheetMap,
     setActivitySheetMap,
+    activityBufferMap,
+    setActivityBufferMap,
     lockedActivities,
     setLockedActivities,
     fetchActivities,
@@ -187,6 +198,7 @@ export function useActivityMutations({
     assignActivityCategory,
     setActivityTags,
     setActivitySheets,
+    setActivityBuffer,
     setActivityLocked,
     deleteActivityNotification,
     deleteActivityNotificationsBatch,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Hourglass, Pause, Play, Repeat, RotateCcw } from "lucide-react";
+import { Hourglass, Pause, Pencil, Play, Repeat, RotateCcw } from "lucide-react";
 
 const MAX_TIMER_DAYS = 999;
 
@@ -49,8 +49,10 @@ export default function ReminderCountdownCard({
   typeLabel,
   onToggleReminder,
   onResetCountdown,
-  onUpdateUtilityReminder
+  onUpdateUtilityReminder,
+  onEditActivity
 }) {
+  const isActivityBuffer = Boolean(reminder.isActivityBuffer);
   const durationMs = Number.isFinite(reminder.durationMs) ? Math.max(0, reminder.durationMs) : 0;
   const targetMs = getCountdownTargetMs(reminder);
   const isRunning = Boolean(reminder.enabled && Number.isFinite(targetMs) && targetMs > nowTick);
@@ -95,11 +97,13 @@ export default function ReminderCountdownCard({
 
   const canReset = isRunning || isDue || hasPausedProgress;
   const { days, hh, mm, ss, ms } = splitDigitalCountdown(displayMs);
-  const subtitle = isDue
-    ? "ครบเวลาแล้ว"
-    : hasPausedProgress
-      ? "หยุดพักอยู่"
-      : "";
+  const subtitle = isActivityBuffer
+    ? `${reminder.bufferPhase === "active" ? "กำลังอยู่ใน Buffer" : "รอเริ่ม Buffer"} · ${reminder.bufferRangeLabel || ""}`
+    : isDue
+      ? "ครบเวลาแล้ว"
+      : hasPausedProgress
+        ? "หยุดพักอยู่"
+        : "";
 
   const dotClass = isDue
     ? "is-due"
@@ -157,35 +161,51 @@ export default function ReminderCountdownCard({
   const daysWidth = Math.max(1, String(shownDays || "0").length);
   const hasDays = Number(shownDays) > 0;
 
+  const isLongTitle = (isActivityBuffer ? effectiveTitle : titleDraft).trim().length > 22;
+
   return (
     <div
       className={`reminder-card reminder-card--countdown${isDue ? " is-due" : isRunning ? " active" : ""}`}
     >
       <div className="reminder-countdown-header">
         <span className={`reminder-countdown-dot ${dotClass}`} aria-hidden="true" />
-        <input
-          type="text"
-          className="reminder-countdown-title-seamless"
-          value={titleDraft}
-          placeholder={defaultTitle}
-          maxLength={200}
-          aria-label="ชื่อ Timer"
-          title="คลิกเพื่อแก้ไขชื่อ"
-          onFocus={() => setIsEditingTitle(true)}
-          onChange={(event) => setTitleDraft(event.target.value)}
-          onBlur={commitTitle}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              event.target.blur();
-            } else if (event.key === "Escape") {
-              event.preventDefault();
-              setTitleDraft(effectiveTitle);
-              setIsEditingTitle(false);
-              event.target.blur();
-            }
-          }}
-        />
+        {isActivityBuffer ? (
+          <button
+            type="button"
+            className={`reminder-countdown-title-seamless is-buffer-title${isLongTitle ? " is-long-title" : ""}`}
+            aria-label={effectiveTitle}
+            title={`${effectiveTitle} (คลิกเพื่อแก้ไขใน Activity Popup)`}
+            onClick={() => {
+              if (reminder.activity) onEditActivity?.(reminder.activity);
+            }}
+          >
+            {effectiveTitle}
+          </button>
+        ) : (
+          <input
+            type="text"
+            className={`reminder-countdown-title-seamless${isLongTitle ? " is-long-title" : ""}`}
+            value={titleDraft}
+            placeholder={defaultTitle}
+            maxLength={200}
+            aria-label="ชื่อ Timer"
+            title="คลิกเพื่อแก้ไขชื่อ"
+            onFocus={() => setIsEditingTitle(true)}
+            onChange={(event) => setTitleDraft(event.target.value)}
+            onBlur={commitTitle}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                event.target.blur();
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                setTitleDraft(effectiveTitle);
+                setIsEditingTitle(false);
+                event.target.blur();
+              }
+            }}
+          />
+        )}
       </div>
 
       <div
@@ -203,10 +223,11 @@ export default function ReminderCountdownCard({
             className="reminder-countdown-days-seg"
             style={{ width: `${daysWidth}ch` }}
             value={shownDays}
+            readOnly={isActivityBuffer}
             aria-label="จำนวนวัน"
-            title="คลิกเพื่อแก้จำนวนวัน (สูงสุด 999 วัน)"
-            onFocus={beginTimeEdit}
-            onChange={(event) => setTimeDraft((prev) => ({ ...(prev || { days, hh, mm, ss }), days: sanitizePart(event.target.value, MAX_TIMER_DAYS) }))}
+            title={isActivityBuffer ? "ปรับเวลา Buffer ได้ใน Activity Popup" : "คลิกเพื่อแก้จำนวนวัน (สูงสุด 999 วัน)"}
+            onFocus={isActivityBuffer ? undefined : beginTimeEdit}
+            onChange={(event) => { if (!isActivityBuffer) setTimeDraft((prev) => ({ ...(prev || { days, hh, mm, ss }), days: sanitizePart(event.target.value, MAX_TIMER_DAYS) })); }}
             onKeyDown={handleTimeKeyDown}
           />
           <span className="reminder-countdown-days-unit">วัน</span>
@@ -221,10 +242,11 @@ export default function ReminderCountdownCard({
             className="reminder-countdown-seg"
             style={{ width: "2ch" }}
             value={shownHH}
+            readOnly={isActivityBuffer}
             aria-label="ชั่วโมง"
-            title="คลิกเพื่อแก้ชั่วโมง (0–23)"
-            onFocus={beginTimeEdit}
-            onChange={(event) => setTimeDraft((prev) => ({ ...(prev || { days, hh, mm, ss }), hh: sanitizePart(event.target.value, 23) }))}
+            title={isActivityBuffer ? "ปรับเวลา Buffer ได้ใน Activity Popup" : "คลิกเพื่อแก้ชั่วโมง (0–23)"}
+            onFocus={isActivityBuffer ? undefined : beginTimeEdit}
+            onChange={(event) => { if (!isActivityBuffer) setTimeDraft((prev) => ({ ...(prev || { days, hh, mm, ss }), hh: sanitizePart(event.target.value, 23) })); }}
             onKeyDown={handleTimeKeyDown}
           />
           <span className="reminder-countdown-colon">:</span>
@@ -234,10 +256,11 @@ export default function ReminderCountdownCard({
             className="reminder-countdown-seg"
             style={{ width: "2ch" }}
             value={shownMM}
+            readOnly={isActivityBuffer}
             aria-label="นาที"
-            title="คลิกเพื่อแก้นาที (0–59)"
-            onFocus={beginTimeEdit}
-            onChange={(event) => setTimeDraft((prev) => ({ ...(prev || { days, hh, mm, ss }), mm: sanitizePart(event.target.value, 59) }))}
+            title={isActivityBuffer ? "ปรับเวลา Buffer ได้ใน Activity Popup" : "คลิกเพื่อแก้นาที (0–59)"}
+            onFocus={isActivityBuffer ? undefined : beginTimeEdit}
+            onChange={(event) => { if (!isActivityBuffer) setTimeDraft((prev) => ({ ...(prev || { days, hh, mm, ss }), mm: sanitizePart(event.target.value, 59) })); }}
             onKeyDown={handleTimeKeyDown}
           />
           <span className="reminder-countdown-colon">:</span>
@@ -247,10 +270,11 @@ export default function ReminderCountdownCard({
             className="reminder-countdown-seg"
             style={{ width: "2ch" }}
             value={shownSS}
+            readOnly={isActivityBuffer}
             aria-label="วินาที"
-            title="คลิกเพื่อแก้วินาที (0–59)"
-            onFocus={beginTimeEdit}
-            onChange={(event) => setTimeDraft((prev) => ({ ...(prev || { days, hh, mm, ss }), ss: sanitizePart(event.target.value, 59) }))}
+            title={isActivityBuffer ? "ปรับเวลา Buffer ได้ใน Activity Popup" : "คลิกเพื่อแก้วินาที (0–59)"}
+            onFocus={isActivityBuffer ? undefined : beginTimeEdit}
+            onChange={(event) => { if (!isActivityBuffer) setTimeDraft((prev) => ({ ...(prev || { days, hh, mm, ss }), ss: sanitizePart(event.target.value, 59) })); }}
             onKeyDown={handleTimeKeyDown}
           />
           <span className="reminder-countdown-ms">{shownMs}</span>
@@ -260,39 +284,56 @@ export default function ReminderCountdownCard({
 
       <div className="reminder-countdown-bottom">
         <div className="reminder-countdown-action-row">
-          <button
-            type="button"
-            className="reminder-countdown-play-btn"
-            aria-label={isDue ? "เริ่มนับถอยหลังซ้ำ" : isRunning ? "หยุดชั่วคราว" : "เริ่มนับถอยหลัง"}
-            title={isDue ? "เริ่มนับซ้ำ" : isRunning ? "หยุดชั่วคราว" : "เริ่มนับถอยหลัง"}
-            onClick={(event) => {
-              event.stopPropagation();
-              if (timeDraft) setTimeDraft(null);
-              onToggleReminder(reminder.id);
-            }}
-          >
-            {isDue ? (
-              <Repeat size={19} aria-hidden="true" />
-            ) : isRunning ? (
-              <Pause size={18} fill="currentColor" aria-hidden="true" />
-            ) : (
-              <Play size={18} fill="currentColor" className="reminder-countdown-play-icon" aria-hidden="true" />
-            )}
-          </button>
-          <button
-            type="button"
-            className="reminder-countdown-reset-circle"
-            aria-label="รีเซ็ตเวลาที่ตั้งไว้"
-            title="รีเซ็ตเวลา"
-            disabled={!canReset}
-            onClick={(event) => {
-              event.stopPropagation();
-              if (timeDraft) setTimeDraft(null);
-              onResetCountdown?.(reminder.id);
-            }}
-          >
-            <RotateCcw size={16} aria-hidden="true" />
-          </button>
+          {isActivityBuffer ? (
+            <button
+              type="button"
+              className="reminder-countdown-reset-circle"
+              aria-label={`แก้ไขเวลา Buffer ของ ${reminder.activityTitle || effectiveTitle}`}
+              title="แก้ไขเวลา Buffer ใน Activity Popup"
+              onClick={(event) => {
+                event.stopPropagation();
+                if (reminder.activity) onEditActivity?.(reminder.activity);
+              }}
+            >
+              <Pencil size={15} aria-hidden="true" />
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="reminder-countdown-play-btn"
+                aria-label={isDue ? "เริ่มนับถอยหลังซ้ำ" : isRunning ? "หยุดชั่วคราว" : "เริ่มนับถอยหลัง"}
+                title={isDue ? "เริ่มนับซ้ำ" : isRunning ? "หยุดชั่วคราว" : "เริ่มนับถอยหลัง"}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (timeDraft) setTimeDraft(null);
+                  onToggleReminder(reminder.id);
+                }}
+              >
+                {isDue ? (
+                  <Repeat size={19} aria-hidden="true" />
+                ) : isRunning ? (
+                  <Pause size={18} fill="currentColor" aria-hidden="true" />
+                ) : (
+                  <Play size={18} fill="currentColor" className="reminder-countdown-play-icon" aria-hidden="true" />
+                )}
+              </button>
+              <button
+                type="button"
+                className="reminder-countdown-reset-circle"
+                aria-label="รีเซ็ตเวลาที่ตั้งไว้"
+                title="รีเซ็ตเวลา"
+                disabled={!canReset}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (timeDraft) setTimeDraft(null);
+                  onResetCountdown?.(reminder.id);
+                }}
+              >
+                <RotateCcw size={16} aria-hidden="true" />
+              </button>
+            </>
+          )}
         </div>
 
         <div className="reminder-countdown-footer">
@@ -301,6 +342,11 @@ export default function ReminderCountdownCard({
               <Hourglass size={11} aria-hidden="true" />
               <span>{typeLabel}</span>
             </span>
+            {isActivityBuffer && reminder.bufferBadgeLabel && (
+              <span className="reminder-countdown-chip">
+                <span>{reminder.bufferBadgeLabel}</span>
+              </span>
+            )}
           </div>
         </div>
       </div>

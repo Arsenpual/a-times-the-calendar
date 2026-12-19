@@ -49,6 +49,15 @@ import {
   defaultAttachmentLinkTitle,
   normalizeGoogleSheetUrl
 } from "../lib/google-sheet-links.js";
+import {
+  combineBufferDuration,
+  formatBufferDuration,
+  getActivityBufferForId,
+  hasActivityBuffer,
+  MAX_ACTIVITY_BUFFER_DAYS,
+  normalizeActivityBuffer,
+  splitBufferMinutes
+} from "../lib/activity-buffer-utils.js";
 
 const MAX_REPEAT_COUNT = MAX_REPEAT_OCCURRENCES;
 const WEEKDAY_SHORT = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
@@ -158,6 +167,7 @@ export default function ActivityModal({
   activityCategoryMap,
   activityTagMap,
   activitySheetMap = {},
+  activityBufferMap = {},
   onCreateCategory,
   onUpdateCategoryColor,
   onDeleteCategory,
@@ -222,6 +232,12 @@ export default function ActivityModal({
   const [sheetUrlDraft, setSheetUrlDraft] = useState("");
   const [sheetTitleDraft, setSheetTitleDraft] = useState("");
 
+  const initialBuffer = initialActivity
+    ? getActivityBufferForId(activityBufferMap, initialActivity.id)
+    : { beforeMinutes: 0, afterMinutes: 0 };
+  const [bufferBeforeMinutes, setBufferBeforeMinutes] = useState(initialBuffer.beforeMinutes);
+  const [bufferAfterMinutes, setBufferAfterMinutes] = useState(initialBuffer.afterMinutes);
+
   const TAG_MAX_LENGTH = 40;
   const TAGS_MAX_COUNT = 20;
 
@@ -250,6 +266,7 @@ export default function ActivityModal({
   const [shown, setShown] = useState(() => ({
     tag: initialTags.length > 0,
     repeat: rawInitialRepeat.mode !== "none" || isSeries || isSingleOccurrenceEdit,
+    buffer: hasActivityBuffer(initialBuffer),
     sheet: initialSheets.length > 0,
     memo: Boolean(initialActivity?.description || initialDraft?.notes)
   }));
@@ -380,7 +397,13 @@ export default function ActivityModal({
   const isFull = viewMode === "full";
   const showField = (key) => isFull || Boolean(shown[key]);
   const openField = (key) => setShown((prev) => ({ ...prev, [key]: true }));
-  const closeField = (key) => setShown((prev) => ({ ...prev, [key]: false }));
+  const closeField = (key) => {
+    setShown((prev) => ({ ...prev, [key]: false }));
+    if (key === "buffer") {
+      setBufferBeforeMinutes(0);
+      setBufferAfterMinutes(0);
+    }
+  };
 
   const addTagValue = (rawValue) => {
     const trimmed = String(rawValue || "").trim();
@@ -659,6 +682,10 @@ export default function ActivityModal({
         categoryId: categoryId || null,
         tags: effectiveTags,
         sheets: finalSheets,
+        buffer: normalizeActivityBuffer({
+          beforeMinutes: bufferBeforeMinutes,
+          afterMinutes: bufferAfterMinutes
+        }),
         existingId: initialActivity?.id || null,
         resetSeriesExceptions: shouldResetSeries,
         knownUpdated: initialActivity?.updated || null
@@ -1160,6 +1187,154 @@ export default function ActivityModal({
         )
       ))}
 
+      {showField("buffer") && wrapField("buffer", "Buffer", (() => {
+        const beforeParts = splitBufferMinutes(bufferBeforeMinutes);
+        const afterParts = splitBufferMinutes(bufferAfterMinutes);
+        const updateBeforePart = (part, raw) => {
+          const parsed = parseInt(raw, 10);
+          const nextVal = Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
+          setBufferBeforeMinutes(combineBufferDuration({ ...beforeParts, [part]: nextVal }));
+        };
+        const updateAfterPart = (part, raw) => {
+          const parsed = parseInt(raw, 10);
+          const nextVal = Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
+          setBufferAfterMinutes(combineBufferDuration({ ...afterParts, [part]: nextVal }));
+        };
+        const formatOffsetStamp = (offsetMinutes) => {
+          if (!date || !startTime) return "";
+          const base = combineDateAndTime(date, startTime);
+          if (Number.isNaN(base.getTime())) return "";
+          const target = new Date(base.getTime() + offsetMinutes * 60_000);
+          const sameCalendarDay =
+            target.getFullYear() === base.getFullYear() &&
+            target.getMonth() === base.getMonth() &&
+            target.getDate() === base.getDate();
+          const hhmm = toTimeInputValue(target);
+          if (sameCalendarDay) return hhmm;
+          const dayLabel = target.toLocaleDateString("th-TH", { day: "numeric", month: "short" });
+          return `${dayLabel} ${hhmm}`;
+        };
+        const quickPresets = [
+          { label: "+15น", minutes: 15 },
+          { label: "+1ชม", minutes: 60 },
+          { label: "+1ว", minutes: 1440 }
+        ];
+        const renderCompactRow = ({
+          idPrefix,
+          shortLabel,
+          fullLabel,
+          totalMinutes,
+          parts,
+          onChangePart,
+          onSelectPreset,
+          onClear
+        }) => (
+          <div className="aah-buffer-row">
+            <span className="aah-buffer-label" title={fullLabel}>{shortLabel}</span>
+            <div className="aah-buffer-inputs">
+              <input
+                type="number"
+                className="aah-in aah-buffer-num aah-buffer-num--day"
+                min="0"
+                max={MAX_ACTIVITY_BUFFER_DAYS}
+                step="1"
+                aria-label={`${fullLabel} (วัน)`}
+                value={parts.days}
+                onChange={(event) => onChangePart("days", event.target.value)}
+              />
+              <span className="aah-buffer-unit-lbl">ว.</span>
+              <input
+                type="number"
+                className="aah-in aah-buffer-num"
+                min="0"
+                max="23"
+                step="1"
+                aria-label={`${fullLabel} (ชั่วโมง)`}
+                value={parts.hours}
+                onChange={(event) => onChangePart("hours", event.target.value)}
+              />
+              <span className="aah-buffer-unit-lbl">ชม.</span>
+              <input
+                type="number"
+                className="aah-in aah-buffer-num"
+                min="0"
+                max="59"
+                step="1"
+                aria-label={`${fullLabel} (นาที)`}
+                value={parts.minutes}
+                onChange={(event) => onChangePart("minutes", event.target.value)}
+              />
+              <span className="aah-buffer-unit-lbl">น.</span>
+            </div>
+            <div className="aah-buffer-presets" role="group" aria-label={`ตัวเลือกด่วน ${fullLabel}`}>
+              {quickPresets.map((preset) => (
+                <button
+                  key={`${idPrefix}-${preset.minutes}`}
+                  type="button"
+                  className={`aah-buffer-preset${totalMinutes === preset.minutes ? " is-active" : ""}`}
+                  onClick={() => onSelectPreset(preset.minutes)}
+                >
+                  {preset.label}
+                </button>
+              ))}
+              {totalMinutes > 0 && (
+                <button
+                  type="button"
+                  className="aah-buffer-clear"
+                  onClick={onClear}
+                  aria-label={`ล้างค่า ${fullLabel}`}
+                  title="ล้าง"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          </div>
+        );
+
+        return (
+          <div className="aah-buffer-panel">
+            {renderCompactRow({
+              idPrefix: "before",
+              shortLabel: "ก่อน",
+              fullLabel: "Timer ก่อนเริ่ม",
+              totalMinutes: bufferBeforeMinutes,
+              parts: beforeParts,
+              onChangePart: updateBeforePart,
+              onSelectPreset: (mins) => setBufferBeforeMinutes((prev) => (prev === mins ? 0 : mins)),
+              onClear: () => setBufferBeforeMinutes(0)
+            })}
+            {renderCompactRow({
+              idPrefix: "after",
+              shortLabel: "หลัง",
+              fullLabel: "Stopwatch หลังเริ่ม",
+              totalMinutes: bufferAfterMinutes,
+              parts: afterParts,
+              onChangePart: updateAfterPart,
+              onSelectPreset: (mins) => setBufferAfterMinutes((prev) => (prev === mins ? 0 : mins)),
+              onClear: () => setBufferAfterMinutes(0)
+            })}
+
+            {(bufferBeforeMinutes > 0 || bufferAfterMinutes > 0) && (
+              <p className="aah-buffer-summary">
+                {bufferBeforeMinutes > 0 && (
+                  <span>
+                    ก่อน {formatBufferDuration(bufferBeforeMinutes, { compact: true })} ({formatOffsetStamp(-bufferBeforeMinutes)}–{startTime || minutesToTime(startMinutes)})
+                  </span>
+                )}
+                {bufferBeforeMinutes > 0 && bufferAfterMinutes > 0 && " · "}
+                {bufferAfterMinutes > 0 && (
+                  <span>
+                    หลัง {formatBufferDuration(bufferAfterMinutes, { compact: true })} ({startTime || minutesToTime(startMinutes)}–{formatOffsetStamp(bufferAfterMinutes)})
+                  </span>
+                )}
+                {" · "}รวม {formatBufferDuration(bufferBeforeMinutes + bufferAfterMinutes, { compact: true })}
+              </p>
+            )}
+          </div>
+        );
+      })())}
+
       {showField("sheet") && wrapField("sheet", "แนบลิ้งค์", (
         <div className="aah-sheet-wrap">
           <ActivitySheetField
@@ -1193,6 +1368,11 @@ export default function ActivityModal({
           {!shown.repeat && (
             <button type="button" className="aah-addchip" onClick={() => openField("repeat")}>
               + ทำซ้ำ
+            </button>
+          )}
+          {!shown.buffer && (
+            <button type="button" className="aah-addchip" onClick={() => openField("buffer")}>
+              + Buffer
             </button>
           )}
           {!shown.sheet && (

@@ -13,6 +13,16 @@ export function reminderSlotsOnDate(reminder, date) {
     const value = new Date(timestamp);
     return localDateKey(value) === key ? [value.getHours() * 60 + value.getMinutes()] : [];
   };
+  if (reminder?.isActivityBuffer && Number.isFinite(reminder.bufferStartMs) && Number.isFinite(reminder.bufferEndMs)) {
+    const dayStart = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0).getTime();
+    const dayEnd = dayStart + 86_400_000;
+    if (reminder.bufferStartMs < dayEnd && reminder.bufferEndMs > dayStart) {
+      const clampedStart = Math.max(reminder.bufferStartMs, dayStart);
+      const value = new Date(clampedStart);
+      return [value.getHours() * 60 + value.getMinutes()];
+    }
+    return [];
+  }
   if (Number.isFinite(reminder.snoozedUntil) && reminder.snoozedUntil === reminder.nextDueAt) return at(reminder.nextDueAt);
   switch (reminder.type) {
     case 'weekly':

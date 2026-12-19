@@ -4,6 +4,7 @@ const {
   activityCategoriesCol: defaultActivityCategoriesCol,
   activityTagsCol: defaultActivityTagsCol,
   activitySheetsCol: defaultActivitySheetsCol,
+  activityBuffersCol: defaultActivityBuffersCol,
   lockedActivitiesCol: defaultLockedActivitiesCol
 } = require("../lib/firestore-db.js");
 const {
@@ -21,6 +22,7 @@ function normalizeId(activityId) {
 const TAG_MAX_LENGTH = 40;
 const TAGS_MAX_COUNT = 20;
 const SHEETS_MAX_COUNT = 10;
+const BUFFER_MAX_MINUTES = 999 * 1440 + 23 * 60 + 59;
 const SHEET_URL_MAX_LENGTH = 2048;
 const SHEET_TITLE_MAX_LENGTH = 120;
 const SHEET_TITLE_FETCH_TIMEOUT_MS = 4000;
@@ -442,6 +444,7 @@ function createActivityCategoriesRouter({
   activityCategoriesCol = defaultActivityCategoriesCol,
   activityTagsCol = defaultActivityTagsCol,
   activitySheetsCol = defaultActivitySheetsCol,
+  activityBuffersCol = defaultActivityBuffersCol,
   lockedActivitiesCol = defaultLockedActivitiesCol,
   getFreshAccessToken = defaultGetFreshAccessToken,
   resolveGoogleSheetTitle = defaultResolveGoogleSheetTitle
@@ -630,6 +633,90 @@ function createActivityCategoriesRouter({
       }
 
       res.json({ activityId: id, sheets });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // GET /api/activities/buffers — ดึง mapping ทั้งหมด { [activityId]: { beforeMinutes, afterMinutes, ... } }
+  router.get("/buffers", async (req, res, next) => {
+    try {
+      const snapshot = await activityBuffersCol(req.userId).get();
+      const mapping = {};
+      snapshot.docs.forEach((doc) => {
+        const data = doc.data() || {};
+        const beforeMinutes = Number.isInteger(data.beforeMinutes) && data.beforeMinutes > 0
+          ? Math.min(BUFFER_MAX_MINUTES, data.beforeMinutes)
+          : 0;
+        const afterMinutes = Number.isInteger(data.afterMinutes) && data.afterMinutes > 0
+          ? Math.min(BUFFER_MAX_MINUTES, data.afterMinutes)
+          : 0;
+        if (beforeMinutes > 0 || afterMinutes > 0) {
+          const entry = { beforeMinutes, afterMinutes };
+          if (typeof data.activityTitle === "string" && data.activityTitle.trim()) {
+            entry.activityTitle = data.activityTitle.trim().slice(0, 200);
+          }
+          if (typeof data.activityStart === "string" && data.activityStart) {
+            entry.activityStart = data.activityStart;
+          }
+          if (typeof data.activityEnd === "string" && data.activityEnd) {
+            entry.activityEnd = data.activityEnd;
+          }
+          mapping[doc.id] = entry;
+        }
+      });
+      res.json(mapping);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // PUT /api/activities/:activityId/buffer — ตั้งหรือล้าง buffer ของกิจกรรม { beforeMinutes, afterMinutes, ... }
+  router.put("/:activityId/buffer", async (req, res, next) => {
+    try {
+      if (!isPlainObject(req.body)) {
+        return res.status(400).json({ error: "ข้อมูล buffer ไม่ถูกต้อง" });
+      }
+      const id = normalizeId(req.params.activityId);
+      if (!isValidFirestoreDocId(id)) {
+        return res.status(400).json({ error: "รหัสกิจกรรมไม่ถูกต้อง" });
+      }
+      if (await isActivityLocked(req.userId, id, lockedActivitiesCol)) {
+        return res.status(423).json({ error: "กิจกรรมนี้ถูกล็อกไว้ ปลดล็อกก่อนแก้ไข" });
+      }
+
+      const rawBefore = req.body.beforeMinutes === undefined ? 0 : Number(req.body.beforeMinutes);
+      const rawAfter = req.body.afterMinutes === undefined ? 0 : Number(req.body.afterMinutes);
+      if (
+        !Number.isInteger(rawBefore) || rawBefore < 0 || rawBefore > BUFFER_MAX_MINUTES ||
+        !Number.isInteger(rawAfter) || rawAfter < 0 || rawAfter > BUFFER_MAX_MINUTES
+      ) {
+        return res.status(400).json({
+          error: `เวลา buffer ต้องเป็นจำนวนเต็มตั้งแต่ 0 ถึง ${BUFFER_MAX_MINUTES} นาที`
+        });
+      }
+
+      const payload = {
+        beforeMinutes: rawBefore,
+        afterMinutes: rawAfter
+      };
+      if (typeof req.body.activityTitle === "string" && req.body.activityTitle.trim()) {
+        payload.activityTitle = req.body.activityTitle.trim().slice(0, 200);
+      }
+      if (typeof req.body.activityStart === "string" && !Number.isNaN(Date.parse(req.body.activityStart))) {
+        payload.activityStart = req.body.activityStart;
+      }
+      if (typeof req.body.activityEnd === "string" && !Number.isNaN(Date.parse(req.body.activityEnd))) {
+        payload.activityEnd = req.body.activityEnd;
+      }
+
+      if (rawBefore === 0 && rawAfter === 0) {
+        await activityBuffersCol(req.userId).doc(id).delete();
+      } else {
+        await activityBuffersCol(req.userId).doc(id).set(payload);
+      }
+
+      res.json({ activityId: id, ...payload });
     } catch (err) {
       next(err);
     }

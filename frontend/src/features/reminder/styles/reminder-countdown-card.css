@@ -135,7 +135,22 @@ html[data-theme="dark"] .reminder-app-container .reminder-card.reminder-card--st
   text-overflow: ellipsis;
   outline: none;
   cursor: text;
-  transition: border-color 0.14s ease;
+  transition: border-color 0.14s ease, font-size 0.14s ease;
+}
+
+.reminder-app-container .reminder-countdown-title-seamless.is-long-title {
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.reminder-app-container .reminder-countdown-title-seamless.is-buffer-title {
+  text-align: left;
+  cursor: pointer;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
 }
 
 .reminder-app-container .reminder-countdown-title-seamless:focus,

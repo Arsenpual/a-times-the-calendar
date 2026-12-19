@@ -47,7 +47,7 @@ function typeIcon(type) {
 /** Presentational card; all state mutations remain in ReminderDashboard hooks. */
 export default function ReminderCard({
   reminder, nowTick, t, groups, routineReminders = [], typeOptions, daysOfWeek, cardMenu,
-  onFocusTimeline, onStartEdit, onTriggerAnchor, onAdvanceRoutine,
+  onFocusTimeline, onStartEdit, onEditActivity, onTriggerAnchor, onAdvanceRoutine,
   onToggleStopwatch, onResetStopwatch, onResetCountdown, onUpdateUtilityReminder, onToggleReminder, onToggleWeeklyDay,
   onToggleMenu, onCloseMenu, onMarkCompleted, onDelete,
   onOpenRoutinePicker, onDetachRoutine, onStartHybridRoutine, onAdvanceHybridStep,
@@ -210,6 +210,7 @@ export default function ReminderCard({
         onToggleReminder={onToggleReminder}
         onResetCountdown={onResetCountdown}
         onUpdateUtilityReminder={onUpdateUtilityReminder}
+        onEditActivity={onEditActivity}
       />
     );
   }
@@ -222,6 +223,7 @@ export default function ReminderCard({
         onToggleStopwatch={onToggleStopwatch}
         onResetStopwatch={onResetStopwatch}
         onUpdateUtilityReminder={onUpdateUtilityReminder}
+        onEditActivity={onEditActivity}
       />
     );
   }
