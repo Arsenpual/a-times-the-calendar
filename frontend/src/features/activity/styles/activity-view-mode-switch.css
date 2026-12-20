@@ -381,23 +381,6 @@ html[data-reminder-theme="dark"] .unified-header-center,
   border-top: 1px solid #d4d4d4;
 }
 
-.cycle-year-picker-popover.is-monochrome .cycle-year-picker-today-btn {
-  width: 100%;
-  padding: 6px 8px;
-  border: 1px solid #111111;
-  border-radius: 7px;
-  background: #ffffff;
-  color: #111111;
-  font: 700 11px/1.2 inherit;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-
-.cycle-year-picker-popover.is-monochrome .cycle-year-picker-today-btn:hover {
-  background: #111111;
-  color: #ffffff;
-}
-
 .cycle-year-picker-popover.is-monochrome .cycle-year-picker-range {
   text-align: center;
   font-size: 10px;

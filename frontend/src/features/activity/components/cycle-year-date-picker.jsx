@@ -341,16 +341,6 @@ export default function CycleYearDatePicker({
       )}
 
       <div className="cycle-year-picker-footer">
-        <button
-          type="button"
-          className="cycle-year-picker-today-btn"
-          onClick={() => {
-            onPickDate?.(toJsDate(todayInfo.gregorian), todayInfo);
-            onClose?.();
-          }}
-        >
-          วันนี้ · Y{todayInfo.cycleYear}·C{todayInfo.cycle}·D{todayInfo.dayOfCycle}
-        </button>
         <span className="cycle-year-picker-range">
           {yearSummary.cycles[viewCursor.cycle - 1]?.startIso} – {yearSummary.cycles[viewCursor.cycle - 1]?.endIso}
         </span>

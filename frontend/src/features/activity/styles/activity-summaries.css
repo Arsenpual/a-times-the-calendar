@@ -389,29 +389,30 @@ html[data-theme="dark"] .activity-dashboard.has-summary-hero:is([data-view="mont
 
 .week-spine-day-heading-wrap {
   color-scheme: light;
-  --bg: #fbfaf7;
-  --bg-muted: #fbfaf7;
-  --hover: #f1efe8;
+  --bg: #e6e4de;
+  --bg-muted: #e6e4de;
+  --hover: #dcd9d0;
   --today: #1c1b18;
-  --dv-bg: #fbfaf7;
-  --dv-surface: #ffffff;
-  --dv-surface-subtle: #f5f3ed;
-  --dv-hover: #f1efe8;
+  --dv-bg: #e6e4de;
+  --dv-surface: #e6e4de;
+  --dv-surface-subtle: #dcd9d0;
+  --dv-hover: #dcd9d0;
   --dv-active-bg: #1c1b18;
   --dv-active-text: #ffffff;
-  --border: #ece9e1;
-  --dv-border: #ece9e1;
-  --dv-border-strong: #dcd8cd;
-  --text-primary: #1c1b18;
-  --text-secondary: #706c64;
+  --border: #ccc9c0;
+  --dv-border: #ccc9c0;
+  --dv-border-strong: #b9b5aa;
+  --text-primary: #2a2824;
+  --text-secondary: #59564f;
   position: relative;
   min-width: 0;
-  background: var(--dv-surface);
+  margin: 4px 0 4px 4px;
+  border: 1px solid #ccc9c0;
+  border-right: 0;
+  border-radius: 12px 0 0 0;
+  overflow: hidden;
+  background: #e6e4de;
   color: var(--text-primary);
-}
-.week-spine-day.is-weekend .week-spine-day-heading-wrap,
-.week-spine-day.is-today .week-spine-day-heading-wrap {
-  background: var(--dv-bg);
 }
 .week-spine-day-heading-wrap .week-spine-day-heading { height: 100%; }
 .week-spine-draft-save { position: absolute; top: 27px; right: 4px; display: grid; place-items: center; width: 27px; height: 27px; padding: 0; border: 1px solid #cd6b6b; border-radius: 6px; background: #fff; color: #b23535; cursor: pointer; }
