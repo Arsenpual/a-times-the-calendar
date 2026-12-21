@@ -39,6 +39,9 @@ export default function WeekViewTabs({
   onToggleAllPlanners = null,
   showAgendaPanel = true,
   onToggleAgendaPanel = null,
+  showArchivePanel = false,
+  archiveCount = null,
+  onToggleArchivePanel = null,
   viewMode = "week",
   onSelectViewMode = null,
   onOpenMoreMenu
@@ -214,8 +217,9 @@ export default function WeekViewTabs({
               </button>
             )}
           </div>
+        </div>
 
-          <div className="activity-day-view-schedule-bar-end week-spine-schedule-bar-end">
+        <div className="activity-day-view-schedule-bar-end week-spine-schedule-bar-end">
             <div ref={moreMenuRef} className="activity-day-view-schedule-bar-more-wrap">
               <button
                 type="button"
@@ -269,11 +273,28 @@ export default function WeekViewTabs({
                     </span>
                     <span className={`activity-day-view-schedule-bar-switch${showAgendaPanel ? " is-on" : ""}`} aria-hidden="true" />
                   </button>
+                  {onToggleArchivePanel && (
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={showArchivePanel}
+                      className={`activity-day-view-schedule-bar-menu-item${showArchivePanel ? " is-active" : ""}`}
+                      onClick={() => onToggleArchivePanel()}
+                    >
+                      <span className="activity-day-view-schedule-bar-menu-label">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <rect x="3" y="4" width="18" height="16" rx="2" />
+                          <path d="M15 4v16" />
+                        </svg>
+                        <span>{typeof archiveCount === "number" ? `แสดงคลัง (${archiveCount})` : "แสดงคลัง"}</span>
+                      </span>
+                      <span className={`activity-day-view-schedule-bar-switch${showArchivePanel ? " is-on" : ""}`} aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
               )}
             </div>
           </div>
-        </div>
       </div>
     </div>
   );

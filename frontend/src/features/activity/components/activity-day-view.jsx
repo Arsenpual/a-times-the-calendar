@@ -10,7 +10,6 @@ import {
   layoutOverlaps
 } from "../../../shared/lib/timeline-layout.js";
 import { durationLabel, minuteLabel } from "../lib/daily-planner-layout.js";
-import ThemeToggleButton from "../../../shared/ui/theme-toggle-button.jsx";
 import { isPointInTimelinePreviewBox } from "../lib/day-view-drag-preview.js";
 import { useDayViewScheduleDrag } from "../hooks/use-day-view-schedule-drag.js";
 import { isStagedArchiveId, useDayViewArchiveDrop } from "../hooks/use-day-view-archive-drop.js";
@@ -24,7 +23,7 @@ import DayViewTabs, { fromDayTabKey, reorderDayTabKeys, toDayTabKey } from "./da
 import DayTabDatePicker from "./day-tab-date-picker.jsx";
 import CycleYearDatePicker from "./cycle-year-date-picker.jsx";
 import ActivityArchivePanel, { DEFAULT_ARCHIVE_WIDTH } from "./activity-archive-panel.jsx";
-import ActivityAppModeSwitch from "./activity-app-mode-switch.jsx";
+import ActivityHeaderRight from "./activity-header-right.jsx";
 import BrandWordmark from "../../../shared/ui/brand-wordmark.jsx";
 import { mergeActivitySheets } from "../lib/google-sheet-links.js";
 import "../styles/activity-day-view.css";
@@ -932,82 +931,43 @@ export default function ActivityDayView({
 
         <div className="unified-header-center" />
 
-        <div className="unified-header-right">
-          <ActivityAppModeSwitch
-            mode="activity"
-            onSelectMode={onSelectAppMode}
-            unreadCount={cozyUnreadCount}
-          />
-
-          <div className="activity-day-view-actions">
-          {archive && (
-            <button
-              type="button"
-              className={`activity-day-view-archive-toggle${isArchiveOpen ? " is-active" : ""}`}
-              aria-expanded={isArchiveOpen}
-              aria-controls="activity-day-view-archive-panel"
-              onClick={() => setIsArchiveOpen((open) => !open)}
-              title={isArchiveOpen ? "ซ่อนคลัง" : "เปิดคลังข้างตารางเวลา"}
-            >
-              <span>คลัง</span>
-              <span className="activity-day-view-archive-badge">{archive.items.length + (linkVault?.items?.length || 0)}</span>
-            </button>
-          )}
-          <button
-            type="button"
-            className="activity-day-view-add-btn"
-            onClick={() => onAddActivity?.(day)}
-          >
-            + เพิ่มกิจกรรม
-          </button>
-          <div className="activity-day-view-step-group" role="group" aria-label="เปลี่ยนวัน">
-            <button
-              type="button"
-              className={linkNavHoverDir === -1 ? "is-link-hover" : undefined}
-              onClick={() => onNavigateDay?.(-1)}
-              onDragOver={(event) => handleLinkNavDragOver(event, -1)}
-              onDragLeave={clearLinkNavHover}
-              onDrop={(event) => {
-                if (!isAnyLinkDragActive) return;
-                event.preventDefault();
-                clearLinkNavHover();
-                onNavigateDay?.(-1);
-              }}
-              aria-label="วันก่อนหน้า"
-              title="วันก่อนหน้า"
-            >
-              ‹
-            </button>
-            <button
-              type="button"
-              className={linkNavHoverDir === 1 ? "is-link-hover" : undefined}
-              onClick={() => onNavigateDay?.(1)}
-              onDragOver={(event) => handleLinkNavDragOver(event, 1)}
-              onDragLeave={clearLinkNavHover}
-              onDrop={(event) => {
-                if (!isAnyLinkDragActive) return;
-                event.preventDefault();
-                clearLinkNavHover();
-                onNavigateDay?.(1);
-              }}
-              aria-label="วันถัดไป"
-              title="วันถัดไป"
-            >
-              ›
-            </button>
-            <ThemeToggleButton isDark={isDarkTheme} onToggle={handleToggleDayViewTheme} />
-            <button
-              type="button"
-              onClick={onToggleFullscreen}
-              aria-label={timelineFullscreen ? "ออกจากเต็มจอ" : "แสดงปฏิทินเต็มจอ"}
-              title={timelineFullscreen ? "ออกจากเต็มจอ" : "แสดงปฏิทินเต็มจอ"}
-            >
-              {timelineFullscreen ? "×" : "⛶"}
-            </button>
-          </div>
-        </div>
-        {headerUtilities}
-        </div>
+        <ActivityHeaderRight
+          onSelectAppMode={onSelectAppMode}
+          cozyUnreadCount={cozyUnreadCount}
+          onAddActivity={() => onAddActivity?.(day)}
+          stepGroupLabel="เปลี่ยนวัน"
+          prevLabel="วันก่อนหน้า"
+          nextLabel="วันถัดไป"
+          onPrev={() => onNavigateDay?.(-1)}
+          onNext={() => onNavigateDay?.(1)}
+          prevButtonProps={{
+            className: linkNavHoverDir === -1 ? "is-link-hover" : undefined,
+            onDragOver: (event) => handleLinkNavDragOver(event, -1),
+            onDragLeave: clearLinkNavHover,
+            onDrop: (event) => {
+              if (!isAnyLinkDragActive) return;
+              event.preventDefault();
+              clearLinkNavHover();
+              onNavigateDay?.(-1);
+            }
+          }}
+          nextButtonProps={{
+            className: linkNavHoverDir === 1 ? "is-link-hover" : undefined,
+            onDragOver: (event) => handleLinkNavDragOver(event, 1),
+            onDragLeave: clearLinkNavHover,
+            onDrop: (event) => {
+              if (!isAnyLinkDragActive) return;
+              event.preventDefault();
+              clearLinkNavHover();
+              onNavigateDay?.(1);
+            }
+          }}
+          isDarkTheme={isDarkTheme}
+          onToggleTheme={handleToggleDayViewTheme}
+          timelineFullscreen={timelineFullscreen}
+          onToggleFullscreen={onToggleFullscreen}
+          headerUtilities={headerUtilities}
+        />
       </header>
 
       <div
@@ -1251,6 +1211,9 @@ export default function ActivityDayView({
             onToggleReminderChips={() => setShowReminderChips((prev) => !prev)}
             showAgendaPanel={showAgendaPanel}
             onToggleAgendaPanel={() => setShowAgendaPanel((prev) => !prev)}
+            showArchivePanel={Boolean(archive && isArchiveOpen)}
+            archiveCount={archive ? archive.items.length + (linkVault?.items?.length || 0) : null}
+            onToggleArchivePanel={archive ? () => setIsArchiveOpen((open) => !open) : null}
             viewMode={viewMode}
             onSelectViewMode={onSelectViewMode}
           />

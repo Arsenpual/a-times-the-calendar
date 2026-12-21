@@ -10,7 +10,6 @@ import { isStagedDuplicateId, useWeekSpineTimeChanges } from "../hooks/use-week-
 import { activityDate } from "../../../shared/lib/date-utils.js";
 import { applyTimeDraft } from "../lib/planner-time-draft.js";
 import { getNowIndicatorMetrics } from "../lib/daily-planner-layout.js";
-import ThemeToggleButton from "../../../shared/ui/theme-toggle-button.jsx";
 import ActivityDailyPlanner from "./activity-daily-planner.jsx";
 import { PopupLayerItem } from "../../../shared/ui/popup-layer.jsx";
 import { useWeekNames } from "../hooks/use-week-names.js";
@@ -21,7 +20,7 @@ import DayTabDatePicker from "./day-tab-date-picker.jsx";
 import CycleYearDatePicker from "./cycle-year-date-picker.jsx";
 import WeekViewTabs, { reorderWeekTabKeys, toWeekTabKey } from "./week-view-tabs.jsx";
 import { fromDayTabKey, toDayTabKey } from "./day-view-tabs.jsx";
-import ActivityAppModeSwitch from "./activity-app-mode-switch.jsx";
+import ActivityHeaderRight from "./activity-header-right.jsx";
 import BrandWordmark from "../../../shared/ui/brand-wordmark.jsx";
 import ActivityArchivePanel, { readInitialArchiveWidth } from "./activity-archive-panel.jsx";
 import { useWeekSpineSelection } from "../hooks/use-week-spine-selection.js";
@@ -1319,62 +1318,21 @@ function WeekSpineContent({
 
           <div className="unified-header-center" />
 
-          <div className="unified-header-right">
-            <ActivityAppModeSwitch
-              mode="activity"
-              onSelectMode={onSelectAppMode}
-              unreadCount={cozyUnreadCount}
-            />
-
-            <div className="week-spine-view-actions">
-            <button
-              type="button"
-              className={`activity-day-view-archive-toggle${isArchiveOpen ? " is-active" : ""}`}
-              onClick={() => setIsArchiveOpen((current) => !current)}
-              aria-expanded={isArchiveOpen}
-              aria-controls="week-spine-archive-panel"
-              title={isArchiveOpen ? "ซ่อนคลัง" : "เปิดคลังข้างตารางเวลา"}
-            >
-              <span>คลัง</span>
-              <span className="activity-day-view-archive-badge">{activityArchive.length + linkVault.items.length}</span>
-            </button>
-            <button
-              type="button"
-              className="week-spine-view-add-btn"
-              onClick={() => onAddActivity?.(visibleSelectedDay)}
-            >
-              + เพิ่มกิจกรรม
-            </button>
-            <div className="week-spine-view-step-group" role="group" aria-label="เปลี่ยนสัปดาห์">
-              <button
-                type="button"
-                onClick={() => navigateWeekBy(-1)}
-                aria-label="สัปดาห์ก่อนหน้า"
-                title="สัปดาห์ก่อนหน้า"
-              >
-                ‹
-              </button>
-              <button
-                type="button"
-                onClick={() => navigateWeekBy(1)}
-                aria-label="สัปดาห์ถัดไป"
-                title="สัปดาห์ถัดไป"
-              >
-                ›
-              </button>
-              <ThemeToggleButton isDark={isDarkActivityTheme} onToggle={handleToggleActivityViewTheme} />
-              <button
-                type="button"
-                onClick={toggleTimelineFullscreen}
-                aria-label={timelineFullscreen ? "ออกจากเต็มจอ" : "แสดงปฏิทินเต็มจอ"}
-                title={timelineFullscreen ? "ออกจากเต็มจอ" : "แสดงปฏิทินเต็มจอ"}
-              >
-                {timelineFullscreen ? "×" : "⛶"}
-              </button>
-            </div>
-          </div>
-          {headerUtilities}
-          </div>
+          <ActivityHeaderRight
+            onSelectAppMode={onSelectAppMode}
+            cozyUnreadCount={cozyUnreadCount}
+            onAddActivity={() => onAddActivity?.(visibleSelectedDay)}
+            stepGroupLabel="เปลี่ยนสัปดาห์"
+            prevLabel="สัปดาห์ก่อนหน้า"
+            nextLabel="สัปดาห์ถัดไป"
+            onPrev={() => navigateWeekBy(-1)}
+            onNext={() => navigateWeekBy(1)}
+            isDarkTheme={isDarkActivityTheme}
+            onToggleTheme={handleToggleActivityViewTheme}
+            timelineFullscreen={timelineFullscreen}
+            onToggleFullscreen={toggleTimelineFullscreen}
+            headerUtilities={headerUtilities}
+          />
         </header>
         <div
           ref={weekBodyRef}
@@ -1503,6 +1461,9 @@ function WeekSpineContent({
           onToggleAllPlanners={handleToggleAllPlanners}
           showAgendaPanel={showWeekAgendaPanel}
           onToggleAgendaPanel={() => setShowWeekAgendaPanel((prev) => !prev)}
+          showArchivePanel={isArchiveOpen}
+          archiveCount={activityArchive.length + linkVault.items.length}
+          onToggleArchivePanel={() => setIsArchiveOpen((current) => !current)}
           viewMode={viewMode}
           onSelectViewMode={onSelectViewMode}
         />

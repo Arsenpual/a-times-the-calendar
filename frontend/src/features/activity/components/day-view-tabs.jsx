@@ -42,6 +42,9 @@ export default function DayViewTabs({
   onToggleReminderChips = null,
   showAgendaPanel = true,
   onToggleAgendaPanel = null,
+  showArchivePanel = false,
+  archiveCount = null,
+  onToggleArchivePanel = null,
   viewMode = "day",
   onSelectViewMode = null,
   onOpenMoreMenu
@@ -102,14 +105,16 @@ export default function DayViewTabs({
 
   return (
     <div ref={barRef} className="activity-day-view-schedule-bar" aria-live="polite">
-      <div className="activity-day-view-tabs-left-spacer">
-        <ActivityViewModeSwitch
-          viewMode={viewMode}
-          onSelectViewMode={onSelectViewMode}
-        />
-      </div>
-      <div className="activity-day-view-tabs-row">
-        <div className="activity-day-view-tabs" role="tablist" aria-label="แท็บวันที่เปิดอยู่">
+      <div className="activity-day-view-tabs-row activity-day-view-tabs-split">
+        <div className="activity-day-view-tabs-left-spacer">
+          <ActivityViewModeSwitch
+            viewMode={viewMode}
+            onSelectViewMode={onSelectViewMode}
+          />
+        </div>
+
+        <div className="activity-day-view-tabs-right">
+          <div className="activity-day-view-tabs" role="tablist" aria-label="แท็บวันที่เปิดอยู่">
           {tabKeys.map((key) => {
           const tabDate = fromDayTabKey(key);
           const isActive = key === activeKey;
@@ -261,10 +266,10 @@ export default function DayViewTabs({
               ⇅
             </button>
           )}
+          </div>
         </div>
-      </div>
 
-      <div className="activity-day-view-schedule-bar-end">
+        <div className="activity-day-view-schedule-bar-end">
         {showZoomIndicator && (
           <span className="activity-day-view-zoom-indicator" role="status">
             {zoomLabel}
@@ -322,9 +327,28 @@ export default function DayViewTabs({
                 </span>
                 <span className={`activity-day-view-schedule-bar-switch${showAgendaPanel ? " is-on" : ""}`} aria-hidden="true" />
               </button>
+              {onToggleArchivePanel && (
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={showArchivePanel}
+                  className={`activity-day-view-schedule-bar-menu-item${showArchivePanel ? " is-active" : ""}`}
+                  onClick={() => onToggleArchivePanel()}
+                >
+                  <span className="activity-day-view-schedule-bar-menu-label">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect x="3" y="4" width="18" height="16" rx="2" />
+                      <path d="M15 4v16" />
+                    </svg>
+                    <span>{typeof archiveCount === "number" ? `แสดงคลัง (${archiveCount})` : "แสดงคลัง"}</span>
+                  </span>
+                  <span className={`activity-day-view-schedule-bar-switch${showArchivePanel ? " is-on" : ""}`} aria-hidden="true" />
+                </button>
+              )}
             </div>
           )}
         </div>
+      </div>
       </div>
     </div>
   );

@@ -505,5 +505,26 @@ html[data-reminder-theme="dark"] .reminder-app-container :is(.reminder-card, .co
 }
 html.screen-reader-mode .app-main { background-image: none; }
 
-/* Settings drawer uses a neutral monochrome palette. */
-.settings-drawer { --bg: #fff; --bg-muted: #fafafa; --text: #171717; --text-primary: #171717; --text-secondary: #666; --border: #d4d4d4; --hover: #ededed; --blue: #333; --blue-dark: #292929; --blue-tint: #e5e5e5; --accent: #333; --danger: #333; color: #171717; }
+/* Settings drawer always stays on a light neutral monochrome palette, even in dark mode. */
+.settings-drawer {
+  color-scheme: light;
+  --bg: #fff;
+  --bg-muted: #fafafa;
+  --surface: #fff;
+  --portal-raised: #fff;
+  --portal-shadow: 0 12px 36px rgb(28 28 26 / 9%);
+  --text: #171717;
+  --text-primary: #171717;
+  --text-secondary: #666;
+  --border: #d4d4d4;
+  --divider: #d4d4d4;
+  --hover: #ededed;
+  --blue: #333;
+  --blue-dark: #292929;
+  --blue-tint: #e5e5e5;
+  --brand-accent: #333;
+  --accent: #333;
+  --danger: #333;
+  background: var(--bg-muted);
+  color: #171717;
+}

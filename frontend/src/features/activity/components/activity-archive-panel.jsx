@@ -592,15 +592,6 @@ export default function ActivityArchivePanel({
           >
             + เพิ่ม
           </button>
-          <button
-            type="button"
-            className="activity-day-view-archive-close"
-            onClick={onClose}
-            aria-label="ปิดคลัง"
-            title="ปิดคลัง"
-          >
-            ×
-          </button>
         </div>
       </div>
 

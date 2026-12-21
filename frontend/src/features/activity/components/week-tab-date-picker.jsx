@@ -1,21 +1,36 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { getYearWeekBlock } from "../../../shared/lib/date-utils.js";
+import {
+  CYCLES_PER_YEAR,
+  DAYS_PER_CYCLE_YEAR,
+  DAYS_PER_WEEK,
+  WEEKS_PER_CYCLE,
+  dayIndexToGregorian,
+  getCycleYearFromDate
+} from "../../../shared/lib/cycle-year-engine.js";
+import { createCalendarDate } from "../../../shared/lib/date-utils.js";
 import { toDayTabKey } from "./day-view-tabs.jsx";
 
-export function buildYearWeeks(year) {
+const WEEKS_PER_CYCLE_YEAR = CYCLES_PER_YEAR * WEEKS_PER_CYCLE;
+
+export function buildYearWeeks(cycleYear) {
+  const safeYear = Math.max(1, Math.trunc(cycleYear) || 1);
+  const yearStartDayIndex = (safeYear - 1) * DAYS_PER_CYCLE_YEAR;
   const weeks = [];
-  let cursor = new Date(year, 0, 1, 0, 0, 0, 0);
-  while (cursor.getFullYear() === year) {
-    const block = getYearWeekBlock(cursor);
+  for (let weekIndex = 0; weekIndex < WEEKS_PER_CYCLE_YEAR; weekIndex += 1) {
+    const startDayIndex = yearStartDayIndex + weekIndex * DAYS_PER_WEEK;
+    const endDayIndex = startDayIndex + DAYS_PER_WEEK - 1;
+    const startG = dayIndexToGregorian(startDayIndex);
+    const endG = dayIndexToGregorian(endDayIndex);
+    const start = createCalendarDate(startG.year, startG.month - 1, startG.day, 0, 0, 0, 0);
+    const end = createCalendarDate(endG.year, endG.month - 1, endG.day, 23, 59, 59, 999);
     weeks.push({
-      weekNumber: block.index + 1,
-      start: block.start,
-      end: block.end,
-      key: toDayTabKey(block.start)
+      cycleYear: safeYear,
+      cycle: Math.floor(weekIndex / WEEKS_PER_CYCLE) + 1,
+      weekNumber: weekIndex + 1,
+      start,
+      end,
+      key: toDayTabKey(start)
     });
-    const next = new Date(block.end.getFullYear(), block.end.getMonth(), block.end.getDate() + 1, 0, 0, 0, 0);
-    if (next <= cursor) break;
-    cursor = next;
   }
   return weeks;
 }
@@ -45,11 +60,13 @@ export default function WeekTabDatePicker({
   const safeInitial = initialDate instanceof Date && !Number.isNaN(initialDate.getTime())
     ? initialDate
     : new Date();
-  const [viewYear, setViewYear] = useState(() => safeInitial.getFullYear());
+  const [viewCycleYear, setViewCycleYear] = useState(
+    () => Math.max(1, getCycleYearFromDate(safeInitial).cycleYear || 1)
+  );
   const popoverRef = useRef(null);
   const openSet = useMemo(() => new Set(openTabKeys), [openTabKeys]);
   const locale = language === "th" ? "th-TH-u-ca-gregory" : "en-US";
-  const weeks = useMemo(() => buildYearWeeks(viewYear), [viewYear]);
+  const weeks = useMemo(() => buildYearWeeks(viewCycleYear), [viewCycleYear]);
 
   useEffect(() => {
     const onPointerDown = (event) => {
@@ -71,37 +88,42 @@ export default function WeekTabDatePicker({
     };
   }, [onClose]);
 
-  const yearLabel = language === "th"
-    ? `${viewYear + 543} (${viewYear})`
-    : String(viewYear);
+  const firstWeek = weeks[0];
+  const lastWeek = weeks[weeks.length - 1];
+  const yearSpanText = firstWeek && lastWeek
+    ? (firstWeek.start.getFullYear() === lastWeek.end.getFullYear()
+      ? `${firstWeek.start.getFullYear()}`
+      : `${firstWeek.start.getFullYear()}–${lastWeek.end.getFullYear()}`)
+    : "";
 
   return (
     <div
       ref={popoverRef}
       className="activity-day-view-tab-popover week-tab-year-popover"
       role="dialog"
-      aria-label={`ปฏิทิน ${weeks.length} สัปดาห์ ประจำปี ${viewYear}`}
+      aria-label={`ปฏิทิน ${weeks.length} สัปดาห์ ประจำ Cycle Year ${viewCycleYear}`}
     >
       <div className="activity-day-view-tab-popover-head">
         <button
           type="button"
           className="activity-day-view-tab-popover-nav"
-          onClick={() => setViewYear((y) => y - 1)}
-          aria-label="ปีก่อนหน้า"
-          title="ปีก่อนหน้า"
+          disabled={viewCycleYear <= 1}
+          onClick={() => setViewCycleYear((y) => Math.max(1, y - 1))}
+          aria-label="Cycle Year ก่อนหน้า"
+          title="Cycle Year ก่อนหน้า"
         >
           ‹
         </button>
         <div className="week-tab-year-heading">
-          <strong>{yearLabel}</strong>
-          <span>{weeks.length} สัปดาห์</span>
+          <strong>Year {viewCycleYear}</strong>
+          <span>{weeks.length} สัปดาห์{yearSpanText ? ` · ${yearSpanText}` : ""}</span>
         </div>
         <button
           type="button"
           className="activity-day-view-tab-popover-nav"
-          onClick={() => setViewYear((y) => y + 1)}
-          aria-label="ปีถัดไป"
-          title="ปีถัดไป"
+          onClick={() => setViewCycleYear((y) => y + 1)}
+          aria-label="Cycle Year ถัดไป"
+          title="Cycle Year ถัดไป"
         >
           ›
         </button>
@@ -113,7 +135,7 @@ export default function WeekTabDatePicker({
           const isActive = week.key === activeKey;
           const isOpen = openSet.has(week.key);
           const shortRange = formatShortWeekRange(week.start, week.end, locale);
-          const fullTitle = `W${week.weekNumber} · ${week.start.toLocaleDateString(locale, { day: "numeric", month: "long" })} – ${week.end.toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })}`;
+          const fullTitle = `Y${week.cycleYear} · C${week.cycle} · W${week.weekNumber} · ${week.start.toLocaleDateString(locale, { day: "numeric", month: "long" })} – ${week.end.toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })}`;
           return (
             <button
               key={week.key}

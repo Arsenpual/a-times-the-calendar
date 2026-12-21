@@ -6,6 +6,8 @@ import { parseActivityLocation } from "../lib/activity-location.js";
 import { AttachmentLinkIcon, LinkAttachIcon } from "./day-view-sheet-popover.jsx";
 import DayViewLocationCard, { LocationPinIcon } from "./day-view-location-popover.jsx";
 
+const LONG_DURATION_META_MINUTES = 180;
+
 function toTimeInputValue(date, isEndAtMidnight = false) {
   if (isEndAtMidnight) return "23:59";
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) return "09:00";
@@ -101,6 +103,7 @@ export default function DayViewEventBlock({
   const topPx = (entry.startMin / 60) * hourHeight;
   const heightPx = Math.max(24, ((entry.endMin - entry.startMin) / 60) * hourHeight - 2);
   const isCompact = heightPx < 44;
+  const isLongDuration = Number(entry.durationMin) >= LONG_DURATION_META_MINUTES;
   const isInlineEditing = isEditingTime || isEditingTitle || isLocationEditorOpen;
   const canDrag = !entry.isLocked && !entry.source?.isOnboardingSample && !isInlineEditing;
   const canInlineEditTime =
@@ -607,7 +610,7 @@ export default function DayViewEventBlock({
           )
         )}
         {!isCompact && heightPx >= 76 && !showEmbeddedMap && (
-          <span className="activity-day-view-event-meta">
+          <span className={`activity-day-view-event-meta${isLongDuration ? " is-long-duration" : ""}`}>
             <span>{durationLabel(entry.durationMin)}</span>
           </span>
         )}

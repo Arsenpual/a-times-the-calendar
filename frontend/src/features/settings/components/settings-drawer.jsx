@@ -1,5 +1,13 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLanguage } from "../../../shared/i18n/i18n.jsx";
+
+function getFullscreenPortalTarget() {
+  if (typeof document === "undefined") return null;
+  const target = document.fullscreenElement || document.webkitFullscreenElement || null;
+  if (!target || target === document.documentElement || target === document.body) return null;
+  return target.isConnected ? target : null;
+}
 
 /**
  * Slide-over settings drawer, opened from the ⚙️ icon in the header — in
@@ -44,6 +52,20 @@ export default function SettingsDrawer({
   onDisconnectCalendar
 }) {
   const { t } = useLanguage();
+  const [fullscreenTarget, setFullscreenTarget] = useState(getFullscreenPortalTarget);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return undefined;
+    const syncFullscreenTarget = () => setFullscreenTarget(getFullscreenPortalTarget());
+    syncFullscreenTarget();
+    document.addEventListener("fullscreenchange", syncFullscreenTarget);
+    document.addEventListener("webkitfullscreenchange", syncFullscreenTarget);
+    return () => {
+      document.removeEventListener("fullscreenchange", syncFullscreenTarget);
+      document.removeEventListener("webkitfullscreenchange", syncFullscreenTarget);
+    };
+  }, []);
+
   // Escape ปิด drawer ได้ — เหมือน pattern เดียวกับ ActivityModal
   useEffect(() => {
     if (!open) return;
@@ -56,7 +78,7 @@ export default function SettingsDrawer({
 
   if (!open) return null;
 
-  return (
+  const drawerContent = (
     <div className="settings-overlay" onClick={onClose}>
       <div
         className="settings-drawer"
@@ -138,4 +160,8 @@ export default function SettingsDrawer({
       </div>
     </div>
   );
+
+  return fullscreenTarget && fullscreenTarget.isConnected
+    ? createPortal(drawerContent, fullscreenTarget)
+    : drawerContent;
 }

@@ -355,6 +355,7 @@
 }
 
 .activity-day-view.is-dark .activity-day-view-add-btn,
+.week-spine-list-grid.is-dark .activity-day-view-add-btn,
 html[data-theme="dark"] .activity-day-view-add-btn {
   border-color: #ffffff;
   background: #ffffff;
@@ -362,6 +363,7 @@ html[data-theme="dark"] .activity-day-view-add-btn {
 }
 
 .activity-day-view.is-dark .activity-day-view-add-btn:hover,
+.week-spine-list-grid.is-dark .activity-day-view-add-btn:hover,
 html[data-theme="dark"] .activity-day-view-add-btn:hover {
   background: #f0ede6;
   border-color: #f0ede6;
@@ -623,12 +625,11 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   align-items: stretch;
   justify-content: space-between;
   gap: 0;
-  min-height: 34px;
-  padding: 0 6px 0 0;
+  min-height: 29px;
+  padding: 0;
   border: 0;
-  border-bottom: 1px solid var(--dv-border);
   border-radius: 0;
-  background: #ffffff;
+  background: var(--dv-bg);
   z-index: var(--activity-z-schedule-bar, 120);
 }
 
@@ -640,7 +641,8 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   justify-content: center;
   padding: 0 5px;
   box-sizing: border-box;
-  border-right: 1px solid var(--dv-border, #ece9e1);
+  border-right: 0;
+  background: transparent;
 }
 
 .activity-day-view-tabs-left-spacer .activity-view-mode-switch {
@@ -674,7 +676,10 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   align-items: center;
   gap: 4px;
   flex: 0 0 auto;
-  margin-left: 8px;
+  margin-left: 0;
+  padding: 0 6px;
+  border-left: 0;
+  background: transparent;
 }
 
 .activity-day-view-schedule-bar-more-wrap {
@@ -821,13 +826,50 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   align-items: stretch;
   flex: 1 1 0%;
   min-width: 0;
-  border-top-left-radius: 0;
-  overflow: hidden;
+  gap: 4px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 0;
+  background: #e6e4de;
+  overflow: visible;
+}
+
+.activity-day-view-tabs-row.activity-day-view-tabs-split {
+  display: grid;
+  grid-template-columns: var(--week-heading-width, 104px) minmax(0, 1fr) auto;
+  align-items: stretch;
+  width: 100%;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.activity-day-view-tabs-right {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 0;
+  background: #e6e4de;
+  min-width: 0;
+  overflow: visible;
+}
+
+.activity-day-view.is-dark .activity-day-view-tabs-row:not(.activity-day-view-tabs-split),
+.activity-day-view.is-dark .activity-day-view-tabs-right {
+  background: #23211d;
+  border: 0;
 }
 
 .activity-day-view-tabs {
   display: flex;
   align-items: stretch;
+  gap: 3px;
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -835,8 +877,13 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
 
 .activity-day-view-tab-tools {
   display: inline-flex;
-  align-items: stretch;
+  align-items: center;
+  align-self: flex-end;
   flex: 0 0 auto;
+  gap: 2px;
+  margin-left: -4px;
+  margin-bottom: 2px;
+  padding-bottom: 0;
 }
 
 .activity-day-view-tab {
@@ -847,28 +894,31 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   min-width: 34px;
   max-width: 148px;
   overflow: hidden;
-  border-right: 1px solid var(--dv-border);
-  border-top: 2px solid transparent;
-  background: #ffffff;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: transparent;
   color: var(--text-secondary);
-  transition: background-color 120ms ease, color 120ms ease;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 
 .activity-day-view-tab:hover,
 .activity-day-view-tab.is-link-hover {
-  background: #faf6ec;
+  background: color-mix(in srgb, var(--dv-surface, #ffffff) 68%, transparent);
   color: var(--text-primary);
 }
 
 .activity-day-view-tab.is-link-hover {
-  border-top-color: var(--text-primary);
+  border-color: var(--dv-border-strong);
 }
 
 .activity-day-view-tab.is-active {
-  border-top-color: var(--text-primary);
-  background: var(--dv-surface);
+  border-color: var(--dv-border);
+  background: var(--dv-surface, #ffffff);
   color: var(--text-primary);
-  box-shadow: 0 1px 0 var(--dv-surface);
+  margin-bottom: -1px;
+  padding-bottom: 1px;
+  box-shadow: none;
 }
 
 .activity-day-view-tab[draggable="true"] {
@@ -905,8 +955,8 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   gap: 5px;
   flex: 1 1 0%;
   min-width: 0;
-  height: 32px;
-  padding: 0 4px 0 8px;
+  height: 29px;
+  padding: 0 4px 0 9px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -955,37 +1005,41 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
 }
 
 .activity-day-view-tab-add {
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: 0 0 auto;
-  width: 32px;
-  height: 34px;
-  padding: 0;
+  width: 22px;
+  height: 22px;
+  padding: 1px 0 0 0;
   border: 0;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-secondary, #566174);
-  font: 600 17px/1 inherit;
+  font: 600 14px/1 inherit;
   cursor: pointer;
   transition: background-color 120ms ease, color 120ms ease;
 }
 
 .activity-day-view-tab-add:hover,
 .activity-day-view-tab-sort:hover {
-  background: color-mix(in srgb, var(--today, #16a34a) 12%, transparent);
-  color: var(--today, #16a34a);
+  background: var(--dv-hover);
+  color: var(--text-primary);
 }
 
 .activity-day-view-tab-sort {
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: 0 0 auto;
-  width: 28px;
-  height: 34px;
+  width: 22px;
+  height: 22px;
   padding: 0;
   border: 0;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-secondary, #566174);
-  font: 600 13px/1 inherit;
+  font: 600 12px/1 inherit;
   cursor: pointer;
   transition: background-color 120ms ease, color 120ms ease;
 }
@@ -993,13 +1047,13 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
 .activity-day-view-tab-add-wrap {
   position: static;
   display: inline-flex;
-  align-items: stretch;
+  align-items: center;
   flex: 0 0 auto;
 }
 
 .activity-day-view-tab-add.is-open {
-  background: color-mix(in srgb, var(--today, #16a34a) 14%, transparent);
-  color: var(--today, #16a34a);
+  background: var(--dv-hover);
+  color: var(--text-primary);
 }
 
 .activity-day-view-tab-popover {
@@ -2115,6 +2169,19 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   text-overflow: ellipsis;
   color: var(--text-secondary, #566174);
   font-size: 11px;
+}
+
+.activity-day-view-event-meta.is-long-duration {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--dv-active-bg, #1c1b18);
+  color: var(--dv-active-text, #ffffff);
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
 }
 
 .activity-day-view-event-time-actions {
@@ -3998,27 +4065,6 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   background: var(--dv-hover);
 }
 
-.activity-day-view-archive-close {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 16px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.activity-day-view-archive-close:hover {
-  background: var(--dv-hover);
-  color: var(--text-primary);
-}
-
 /* Unified Vault Segmented Switch (กิจกรรม / ลิ้งค์) */
 .activity-vault-switch {
   display: inline-flex;
@@ -5502,11 +5548,13 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
 
 /* Schedule Bar, Day Tabs & Date Picker Popover */
 .activity-day-view.is-dark .activity-day-view-schedule-bar {
-  background: var(--dv-surface);
+  background: var(--dv-bg);
+  border: 0;
 }
 
 .activity-day-view.is-dark .activity-day-view-tab {
-  background: var(--dv-surface);
+  background: transparent;
+  border-color: transparent;
 }
 
 .activity-day-view.is-dark .activity-day-view-tab:hover,
@@ -5515,8 +5563,9 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
 }
 
 .activity-day-view.is-dark .activity-day-view-tab.is-active {
-  background: var(--dv-surface-subtle);
-  box-shadow: 0 1px 0 var(--dv-surface-subtle);
+  background: var(--dv-surface);
+  border-color: var(--dv-border);
+  box-shadow: none;
 }
 
 .activity-day-view.is-dark .activity-day-view-tab-close:hover {
