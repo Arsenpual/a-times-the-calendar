@@ -670,6 +670,16 @@ export function useGuestLocalActivities() {
       };
     });
     setActivities((prev) => [...prev, ...savedList]);
+    const sharedLinks = Array.isArray(share?.links)
+      ? share.links.filter((item) => item && typeof item.url === "string" && /^https?:\/\//i.test(item.url))
+      : [];
+    if (sharedLinks.length > 0) {
+      const normKey = normalizeActivityId(batchPrefix);
+      setActivitySheetMap((prev) => ({
+        ...prev,
+        [normKey]: sharedLinks.map((item) => ({ url: item.url, title: item.title || item.url }))
+      }));
+    }
     return savedList;
   }, []);
 

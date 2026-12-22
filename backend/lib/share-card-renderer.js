@@ -173,7 +173,8 @@ function buildShareCardSvg(share) {
 
   const scheduleLine = formatScheduleLine(share);
   const hasRecurrence = Array.isArray(share?.recurrence) && share.recurrence.length > 0;
-  const locationLine = wrapTextLines(share?.location || "", 46, 1)[0] || "";
+  const linkCount = Array.isArray(share?.links) ? share.links.length : 0;
+  const locationLine = wrapTextLines(share?.location || "", 40, 1)[0] || "";
   const descLine = wrapTextLines(share?.description || "", 58, 1)[0] || "";
 
   const titleStartY = titleLines.length > 1 ? 236 : 262;
@@ -182,7 +183,8 @@ function buildShareCardSvg(share) {
 
   const scheduleY = afterTitleY + 62;
   const metaRowY = scheduleY + 48;
-  const descY = (locationLine || hasRecurrence) ? metaRowY + 42 : scheduleY + 46;
+  const hasMetaRow = Boolean(hasRecurrence || linkCount > 0 || locationLine);
+  const descY = hasMetaRow ? metaRowY + 42 : scheduleY + 46;
 
   const titleSvg = titleLines
     .map(
@@ -209,6 +211,13 @@ function buildShareCardSvg(share) {
   <rect x="${metaCursorX}" y="${metaRowY - 26}" width="128" height="34" rx="17" fill="rgba(47, 91, 216, 0.22)" stroke="rgba(138, 180, 248, 0.45)" stroke-width="1.2"/>
   <text x="${metaCursorX + 64}" y="${metaRowY - 3}" text-anchor="middle" font-family="Sarabun" font-size="18" font-weight="700" fill="#A8C7FA">กิจกรรมทำซ้ำ</text>`;
     metaCursorX += 144;
+  }
+  if (linkCount > 0) {
+    const linkLabel = `${linkCount} ลิงก์แนบ`;
+    metaSvg += `
+  <rect x="${metaCursorX}" y="${metaRowY - 26}" width="118" height="34" rx="17" fill="rgba(216, 90, 48, 0.16)" stroke="rgba(216, 90, 48, 0.45)" stroke-width="1.2"/>
+  <text x="${metaCursorX + 59}" y="${metaRowY - 3}" text-anchor="middle" font-family="Sarabun" font-size="18" font-weight="700" fill="#F3A68C">${escapeXml(linkLabel)}</text>`;
+    metaCursorX += 134;
   }
   if (locationLine) {
     metaSvg += `

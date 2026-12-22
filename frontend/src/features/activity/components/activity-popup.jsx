@@ -24,6 +24,7 @@ import {
 import { getActivity } from "../../../shared/api/google-calendar.js";
 import { API_BASE } from "../../../shared/api/client.js";
 import { auth } from "../../../shared/config/firebase-auth.js";
+import { mergeActivitySheets } from "../lib/google-sheet-links.js";
 
 function getShareLinkOrigin() {
   const explicit = (import.meta.env.VITE_SHARE_BASE_URL || "").trim();
@@ -75,6 +76,7 @@ export default function ActivityPopup({
   categories = [],
   categoryId,
   tags = [],
+  sheets = [],
   displayColor,
   onClose,
   onAssignCategory,
@@ -439,12 +441,14 @@ export default function ActivityPopup({
   });
 
   const buildCurrentSharePayload = async () => {
+    const mergedLinks = mergeActivitySheets(sheets, activity?.attachments);
     if (isRecurring && activity?.recurringEventId) {
       try {
         const master = await getActivity(null, activity.recurringEventId);
         if (master && Array.isArray(master.recurrence) && master.recurrence.length > 0) {
           const masterStart = master.start?.dateTime ? new Date(master.start.dateTime) : effectiveStart;
           const masterEnd = master.end?.dateTime ? new Date(master.end.dateTime) : effectiveEnd;
+          const masterMergedLinks = mergeActivitySheets(mergedLinks, master.attachments);
           return extractSharePayloadFromActivity(
             {
               ...master,
@@ -456,7 +460,8 @@ export default function ActivityPopup({
             masterEnd,
             {
               activityId: activity.recurringEventId,
-              recurrence: master.recurrence
+              recurrence: master.recurrence,
+              links: masterMergedLinks
             }
           );
         }
@@ -467,7 +472,8 @@ export default function ActivityPopup({
     return extractSharePayloadFromActivity(
       { ...activity, summary: effectiveTitle },
       effectiveStart,
-      effectiveEnd
+      effectiveEnd,
+      { links: mergedLinks }
     );
   };
 

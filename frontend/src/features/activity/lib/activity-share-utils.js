@@ -1,4 +1,8 @@
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
+import {
+  defaultAttachmentLinkTitle,
+  normalizeAttachmentUrl
+} from "./google-sheet-links.js";
 import { describeRepeat, parseRRule } from "./rrule-utils.js";
 
 const SHARE_ID_RE = /^[A-Za-z0-9_-]{8,32}$/;
@@ -112,10 +116,36 @@ function localDateToIsoDate(date) {
   return `${yyyy}-${mm}-${dd}`;
 }
 
+function sanitizePublicShareLinks(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const item of raw) {
+    const rawUrl = typeof item === "string" ? item : item?.url;
+    const url = normalizeAttachmentUrl(rawUrl);
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    const rawTitle = typeof item === "object" && typeof item?.title === "string" ? item.title.trim() : "";
+    const title = (rawTitle || defaultAttachmentLinkTitle(url)).slice(0, 120);
+    out.push({ url, title });
+    if (out.length >= 10) break;
+  }
+  return out;
+}
+
+function buildDescriptionWithLinks(share) {
+  const baseDesc = typeof share?.description === "string" ? share.description.trim() : "";
+  const links = sanitizePublicShareLinks(Array.isArray(share?.links) ? share.links : share?.sheets);
+  if (links.length === 0) return baseDesc;
+  const linkLines = links.map((item) => (item.title && item.title !== item.url ? `- ${item.title}: ${item.url}` : `- ${item.url}`));
+  const linksBlock = `ลิงก์แนบ:\n${linkLines.join("\n")}`;
+  return baseDesc ? `${baseDesc}\n\n${linksBlock}` : linksBlock;
+}
+
 /**
- * Extracts only the public-safe fields of an Activity Mode event for sharing:
- * summary, start/end date-time, location, and description.
- * Explicitly excludes private attachments, sheets, tags, and account metadata.
+ * Extracts public-safe fields of an Activity Mode event for sharing:
+ * summary, start/end date-time, location, description, recurrence, and safe web links.
+ * Explicitly excludes private tags and account metadata.
  */
 export function extractSharePayloadFromActivity(activity, start, end, options = {}) {
   const isAllDay = Boolean(activity?.start?.date && !activity?.start?.dateTime);
@@ -137,6 +167,16 @@ export function extractSharePayloadFromActivity(activity, start, end, options = 
     .filter((line) => typeof line === "string" && /^(RRULE:|RDATE[;:]|EXDATE[;:])/i.test(line.trim()))
     .map((line) => line.trim())
     .slice(0, 4);
+  const rawLinks = Array.isArray(options.links)
+    ? options.links
+    : Array.isArray(options.sheets)
+      ? options.sheets
+      : Array.isArray(activity?.links)
+        ? activity.links
+        : Array.isArray(activity?.sheets)
+          ? activity.sheets
+          : [];
+  const links = sanitizePublicShareLinks(rawLinks);
 
   if (isAllDay) {
     const startDate =
@@ -159,7 +199,8 @@ export function extractSharePayloadFromActivity(activity, start, end, options = 
       startDateTime: null,
       endDateTime: null,
       timeZone,
-      recurrence
+      recurrence,
+      links
     };
   }
 
@@ -182,7 +223,8 @@ export function extractSharePayloadFromActivity(activity, start, end, options = 
     startDateTime: safeStart.toISOString(),
     endDateTime: safeEnd.toISOString(),
     timeZone,
-    recurrence
+    recurrence,
+    links
   };
 }
 
@@ -212,8 +254,9 @@ export function buildGoogleCalendarAddUrl(share) {
     }
   }
 
-  if (share.description) {
-    params.set("details", String(share.description));
+  const detailsText = buildDescriptionWithLinks(share);
+  if (detailsText) {
+    params.set("details", detailsText);
   }
   if (share.location) {
     params.set("location", String(share.location));
@@ -276,8 +319,9 @@ export function buildIcsFileContent(share) {
   if (share?.location) {
     lines.push(`LOCATION:${escapeIcsText(share.location)}`);
   }
-  if (share?.description) {
-    lines.push(`DESCRIPTION:${escapeIcsText(share.description)}`);
+  const icsDesc = buildDescriptionWithLinks(share);
+  if (icsDesc) {
+    lines.push(`DESCRIPTION:${escapeIcsText(icsDesc)}`);
   }
   if (Array.isArray(share?.recurrence)) {
     for (const line of share.recurrence) {

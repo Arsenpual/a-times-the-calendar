@@ -1197,6 +1197,7 @@ function WeekSpineContent({
             categories={categories}
             categoryId={effectiveCategoryMap[liveContextNormalizedId] || null}
             tags={effectiveTagMap?.[liveContextNormalizedId] || []}
+            sheets={activitySheetMap?.[liveContextNormalizedId] || []}
             displayColor={liveContextSegment.color.border}
             onClose={() => setContextMenu(null)}
             onAssignCategory={(categoryId) => onAssignCategory?.(liveContextNormalizedId, categoryId)}
@@ -1674,6 +1675,7 @@ function WeekSpineContent({
         categories={categories}
         categoryId={effectiveCategoryMap[liveContextNormalizedId] || null}
         tags={effectiveTagMap?.[liveContextNormalizedId] || []}
+        sheets={activitySheetMap?.[liveContextNormalizedId] || []}
         displayColor={liveContextSegment.color.border}
         onClose={() => setContextMenu(null)}
         onAssignCategory={(categoryId) => onAssignCategory?.(liveContextNormalizedId, categoryId)}

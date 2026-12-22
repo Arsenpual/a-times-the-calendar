@@ -180,12 +180,22 @@ test("Activity share validation rejects empty summary or invalid time range and 
         isAllDay: false,
         startDateTime: "2026-12-21T11:00:00.000Z",
         endDateTime: "2026-12-21T12:00:00.000Z",
-        recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=6", "INVALID:DROP_ME"]
+        location: "สวนลุมพินี",
+        recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=6", "INVALID:DROP_ME"],
+        links: [
+          { url: "https://docs.google.com/spreadsheets/d/workout-log", title: "ตารางออกกำลังกาย" },
+          { url: "javascript:alert(1)", title: "bad" },
+          { url: "http://127.0.0.1:4000/secret", title: "local" }
+        ]
       })
     });
     assert.equal(recRes.status, 200);
     const recData = await recRes.json();
     assert.deepEqual(recData.share.recurrence, ["RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=6"]);
+    assert.equal(recData.share.location, "สวนลุมพินี");
+    assert.deepEqual(recData.share.links, [
+      { url: "https://docs.google.com/spreadsheets/d/workout-log", title: "ตารางออกกำลังกาย" }
+    ]);
 
     // Social crawler receives dynamic Open Graph HTML with escaped activity details
     const botRes = await fetch(`${srv.baseUrl}/share/${recData.shareId}`, {
@@ -195,7 +205,7 @@ test("Activity share validation rejects empty summary or invalid time range and 
     assert.match(botRes.headers.get("content-type") || "", /text\/html/i);
     const botHtml = await botRes.text();
     assert.match(botHtml, /property="og:title" content="ออกกำลังกาย — T\.i\.M\.E\.S\."/);
-    assert.match(botHtml, /property="og:description" content="[^"]*🔁 ทำซ้ำ[^"]*"/);
+    assert.match(botHtml, /property="og:description" content="[^"]*🔁 ทำซ้ำ[^"]*📍 สวนลุมพินี[^"]*🔗 1 ลิงก์แนบ[^"]*"/);
     assert.match(botHtml, new RegExp(`property="og:image" content="http://127\\.0\\.0\\.1:\\d+/share/${recData.shareId}/og\\.png`));
 
     // Dynamic OG PNG endpoint stamps activity details onto share-card-template.png

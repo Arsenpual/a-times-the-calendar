@@ -5,6 +5,11 @@ const {
   sharedActivitiesCol
 } = require("../lib/firestore-db.js");
 const { isValidFirestoreDocId } = require("../lib/validation.js");
+const {
+  LINK_TITLE_MAX_LENGTH,
+  normalizeAttachmentUrl,
+  defaultAttachmentTitleForUrl
+} = require("../lib/attachment-links.js");
 const { renderShareCardPng } = require("../lib/share-card-renderer.js");
 
 const SHARE_ID_RE = /^[A-Za-z0-9_-]{8,32}$/;
@@ -16,6 +21,24 @@ const MAX_LOCATION_LENGTH = 300;
 const MAX_TIMEZONE_LENGTH = 80;
 const MAX_RECURRENCE_LINES = 4;
 const MAX_RECURRENCE_LINE_LENGTH = 1000;
+const MAX_SHARE_LINKS = 10;
+
+function sanitizeShareLinks(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const item of raw) {
+    const rawUrl = typeof item === "string" ? item : item?.url;
+    const url = normalizeAttachmentUrl(rawUrl);
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    const rawTitle = typeof item === "object" && typeof item?.title === "string" ? item.title.trim() : "";
+    const title = (rawTitle || defaultAttachmentTitleForUrl(url)).slice(0, LINK_TITLE_MAX_LENGTH);
+    out.push({ url, title });
+    if (out.length >= MAX_SHARE_LINKS) break;
+  }
+  return out;
+}
 
 function sanitizeRecurrenceLines(raw) {
   if (!Array.isArray(raw)) return [];
@@ -73,6 +96,7 @@ function validateAndSanitizeShareInput(body) {
   const rawTz = typeof body.timeZone === "string" ? body.timeZone.trim() : "";
   const timeZone = rawTz && isValidTimeZone(rawTz) ? rawTz : "Asia/Bangkok";
   const recurrence = sanitizeRecurrenceLines(body.recurrence);
+  const links = sanitizeShareLinks(Array.isArray(body.links) ? body.links : body.sheets);
 
   let activityId = null;
   if (body.activityId !== undefined && body.activityId !== null && String(body.activityId).trim() !== "") {
@@ -107,7 +131,8 @@ function validateAndSanitizeShareInput(body) {
         startDateTime: null,
         endDateTime: null,
         timeZone,
-        recurrence
+        recurrence,
+        links
       }
     };
   }
@@ -133,7 +158,8 @@ function validateAndSanitizeShareInput(body) {
       startDateTime: new Date(startDateTime).toISOString(),
       endDateTime: new Date(endDateTime).toISOString(),
       timeZone,
-      recurrence
+      recurrence,
+      links
     }
   };
 }
@@ -152,6 +178,7 @@ function toPublicSharePayload(docData) {
     endDateTime: docData.endDateTime || null,
     timeZone: docData.timeZone || "Asia/Bangkok",
     recurrence: Array.isArray(docData.recurrence) ? docData.recurrence : [],
+    links: sanitizeShareLinks(Array.isArray(docData.links) ? docData.links : docData.sheets),
     createdAt: docData.createdAt || null
   };
 }
@@ -233,6 +260,7 @@ function createActivitySharesRouter({
         endDateTime: data.endDateTime,
         timeZone: data.timeZone,
         recurrence: data.recurrence,
+        links: data.links,
         createdAt,
         updatedAt: nowIso
       };
@@ -382,6 +410,9 @@ function formatSharePreviewDescription(share) {
   }
   if (share.location) {
     parts.push(`📍 ${share.location}`);
+  }
+  if (Array.isArray(share.links) && share.links.length > 0) {
+    parts.push(`🔗 ${share.links.length} ลิงก์แนบ`);
   }
   if (share.description) {
     const compactDesc = share.description.replace(/\s+/g, " ").trim();

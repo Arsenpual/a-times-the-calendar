@@ -49,14 +49,18 @@ test("buildSharePageUrl preserves origin and base path for GitHub Pages compatib
   assert.equal(ogPreviewUrl, "https://times-the-calendar-backend.onrender.com/share/AbCdEf123456");
 });
 
-test("extractSharePayloadFromActivity excludes private attachments and keeps only public fields", () => {
+test("extractSharePayloadFromActivity includes sanitized public links and location while excluding private tags", () => {
   const payload = extractSharePayloadFromActivity(
     {
       id: "evt123_20261225T100000Z",
       summary: "ประชุมวางแผนทริป",
       description: "เตรียมแผนที่และงบประมาณ",
       location: "ร้านกาแฟอารีย์",
-      sheets: [{ url: "https://docs.google.com/spreadsheets/d/secret" }],
+      sheets: [
+        { url: "https://docs.google.com/spreadsheets/d/trip-budget", title: "งบประมาณทริป" },
+        { url: "javascript:alert(1)", title: "evil" },
+        { url: "http://localhost:3000/internal", title: "local" }
+      ],
       tags: ["private-tag"],
       start: { dateTime: "2026-12-25T10:00:00+07:00", timeZone: "Asia/Bangkok" },
       end: { dateTime: "2026-12-25T11:30:00+07:00", timeZone: "Asia/Bangkok" }
@@ -69,8 +73,15 @@ test("extractSharePayloadFromActivity excludes private attachments and keeps onl
   assert.equal(payload.location, "ร้านกาแฟอารีย์");
   assert.equal(payload.description, "เตรียมแผนที่และงบประมาณ");
   assert.equal(payload.isAllDay, false);
+  assert.deepEqual(payload.links, [
+    { url: "https://docs.google.com/spreadsheets/d/trip-budget", title: "งบประมาณทริป" }
+  ]);
   assert.equal("sheets" in payload, false);
   assert.equal("tags" in payload, false);
+
+  const gcalWithLinks = new URL(buildGoogleCalendarAddUrl(payload));
+  assert.match(gcalWithLinks.searchParams.get("details") || "", /งบประมาณทริป: https:\/\/docs\.google\.com\/spreadsheets\/d\/trip-budget/);
+  assert.equal(gcalWithLinks.searchParams.get("location"), "ร้านกาแฟอารีย์");
 });
 
 test("buildGoogleCalendarAddUrl and buildIcsFileContent format timed and all-day events accurately", () => {

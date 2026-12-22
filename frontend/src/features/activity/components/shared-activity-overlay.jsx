@@ -176,9 +176,21 @@ export function SharedActivityDetailModal({
   const schedule = useMemo(() => formatSharedActivitySchedule(share), [share]);
   const recurrenceSummary = useMemo(() => formatSharedRecurrenceSummary(share), [share]);
   const gcalUrl = useMemo(() => (share ? buildGoogleCalendarAddUrl(share) : ""), [share]);
+  const entryMapsUrl = useMemo(
+    () => (share?.location ? buildGoogleMapsSearchUrl(share.location) : null),
+    [share?.location]
+  );
+  const entrySafeLinks = useMemo(
+    () => (Array.isArray(share?.links) ? share.links.filter((item) => item?.url && /^https?:\/\//i.test(item.url)) : []),
+    [share?.links]
+  );
   const mapsUrl = useMemo(
     () => (share?.location ? buildGoogleMapsSearchUrl(share.location) : null),
     [share?.location]
+  );
+  const safeLinks = useMemo(
+    () => (Array.isArray(share?.links) ? share.links.filter((item) => item?.url && /^https?:\/\//i.test(item.url)) : []),
+    [share?.links]
   );
 
   if (!share) return null;
@@ -262,6 +274,26 @@ export function SharedActivityDetailModal({
             </div>
           )}
 
+          {safeLinks.length > 0 && (
+            <div className="ashare-meta-row">
+              <span className="ashare-meta-icon" aria-hidden="true">🔗</span>
+              <div className="ashare-meta-body">
+                <div className="ashare-meta-label">ลิงก์แนบ ({safeLinks.length})</div>
+                {safeLinks.map((link) => (
+                  <a
+                    key={link.url}
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ashare-inline-link"
+                  >
+                    {link.title || link.url} ↗
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+
           {share.description && (
             <div className="ashare-meta-row">
               <span className="ashare-meta-icon" aria-hidden="true">📝</span>
@@ -326,6 +358,14 @@ export function SharedActivityEntryModal({
   const schedule = useMemo(() => formatSharedActivitySchedule(share), [share]);
   const recurrenceSummary = useMemo(() => formatSharedRecurrenceSummary(share), [share]);
   const gcalUrl = useMemo(() => (share ? buildGoogleCalendarAddUrl(share) : ""), [share]);
+  const entryMapsUrl = useMemo(
+    () => (share?.location ? buildGoogleMapsSearchUrl(share.location) : null),
+    [share?.location]
+  );
+  const entrySafeLinks = useMemo(
+    () => (Array.isArray(share?.links) ? share.links.filter((item) => item?.url && /^https?:\/\//i.test(item.url)) : []),
+    [share?.links]
+  );
 
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -393,6 +433,36 @@ export function SharedActivityEntryModal({
               <span className="ashare-meta-icon" aria-hidden="true">📍</span>
               <div className="ashare-meta-body">
                 <div className="ashare-meta-primary">{share.location}</div>
+                {entryMapsUrl && (
+                  <a
+                    href={entryMapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ashare-inline-link"
+                  >
+                    เปิดใน Google Maps ↗
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+
+          {entrySafeLinks.length > 0 && (
+            <div className="ashare-meta-row">
+              <span className="ashare-meta-icon" aria-hidden="true">🔗</span>
+              <div className="ashare-meta-body">
+                <div className="ashare-meta-label">ลิงก์แนบ ({entrySafeLinks.length})</div>
+                {entrySafeLinks.map((link) => (
+                  <a
+                    key={link.url}
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ashare-inline-link"
+                  >
+                    {link.title || link.url} ↗
+                  </a>
+                ))}
               </div>
             </div>
           )}

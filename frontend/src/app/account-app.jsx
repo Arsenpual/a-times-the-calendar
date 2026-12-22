@@ -544,7 +544,17 @@ export default function AccountApp({ auth }) {
   }, [isGuestShareMode, guestLocal.activityCategoryMap, guestSharedEvents, displayedActivityCategoryMap]);
 
   const effectiveTimelineTagMap = isGuestShareMode ? guestLocal.activityTagMap : activityTagMap;
-  const effectiveTimelineSheetMap = isGuestShareMode ? guestLocal.activitySheetMap : activitySheetMap;
+  const effectiveTimelineSheetMap = useMemo(() => {
+    const base = isGuestShareMode ? guestLocal.activitySheetMap : activitySheetMap;
+    const sharedLinks = Array.isArray(sharedActivity?.links) ? sharedActivity.links : [];
+    if (guestSharedEvents.length === 0 || sharedLinks.length === 0) return base;
+    const next = { ...base };
+    for (const ev of guestSharedEvents) {
+      next[normalizeActivityId(ev.id)] = sharedLinks;
+      next[ev.id] = sharedLinks;
+    }
+    return next;
+  }, [isGuestShareMode, guestLocal.activitySheetMap, activitySheetMap, sharedActivity?.links, guestSharedEvents]);
 
   const guestTagFilteredActivities = useMemo(() => {
     if (!isGuestShareMode || tagSearchTerms.length === 0) return effectiveTimelineActivities;
