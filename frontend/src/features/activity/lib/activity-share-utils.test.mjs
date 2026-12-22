@@ -40,6 +40,13 @@ test("buildSharePageUrl preserves origin and base path for GitHub Pages compatib
     pathname: "/a-times-the-calendar/"
   });
   assert.equal(subpathUrl, "https://example.github.io/a-times-the-calendar/?share=AbCdEf123456");
+
+  const ogPreviewUrl = buildSharePageUrl(
+    "AbCdEf123456",
+    { origin: "https://timesapp.online", pathname: "/" },
+    { shareOrigin: "https://times-the-calendar-backend.onrender.com/" }
+  );
+  assert.equal(ogPreviewUrl, "https://times-the-calendar-backend.onrender.com/share/AbCdEf123456");
 });
 
 test("extractSharePayloadFromActivity excludes private attachments and keeps only public fields", () => {

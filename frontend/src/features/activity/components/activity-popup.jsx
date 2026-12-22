@@ -22,7 +22,15 @@ import {
   extractSharePayloadFromActivity
 } from "../lib/activity-share-utils.js";
 import { getActivity } from "../../../shared/api/google-calendar.js";
+import { API_BASE } from "../../../shared/api/client.js";
 import { auth } from "../../../shared/config/firebase-auth.js";
+
+function getShareLinkOrigin() {
+  const explicit = (import.meta.env.VITE_SHARE_BASE_URL || "").trim();
+  if (explicit && /^https?:\/\//i.test(explicit)) return explicit;
+  if (API_BASE && /^https:\/\//i.test(API_BASE)) return API_BASE;
+  return "";
+}
 
 function computeCategoryMenuPos(triggerEl) {
   if (!triggerEl || typeof window === "undefined") return null;
@@ -490,7 +498,7 @@ export default function ActivityPopup({
         throw new Error("ไม่สามารถสร้างลิงก์แชร์ได้ กรุณาลองใหม่");
       }
       setShareId(createdId);
-      setShareUrl(buildSharePageUrl(createdId));
+      setShareUrl(buildSharePageUrl(createdId, undefined, { shareOrigin: getShareLinkOrigin() }));
     } catch (err) {
       setShareError(err?.message || "ไม่สามารถสร้างลิงก์แชร์ได้ กรุณาลองใหม่");
     } finally {
@@ -544,7 +552,7 @@ export default function ActivityPopup({
         throw new Error("ไม่สามารถสร้างลิงก์แชร์ได้ กรุณาลองใหม่");
       }
       setShareId(createdId);
-      setShareUrl(buildSharePageUrl(createdId));
+      setShareUrl(buildSharePageUrl(createdId, undefined, { shareOrigin: getShareLinkOrigin() }));
     } catch (err) {
       setShareError(err?.message || "ไม่สามารถสร้างลิงก์แชร์ได้ กรุณาลองใหม่");
     } finally {

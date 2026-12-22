@@ -22,7 +22,7 @@ const isLocalBrowserHost =
 const pointsToLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(configuredApiBase);
 const effectiveConfiguredBase = !isLocalBrowserHost && pointsToLocalhost ? "" : configuredApiBase;
 
-const API_BASE =
+export const API_BASE =
   effectiveConfiguredBase ||
   (typeof window !== "undefined" &&
   window.location &&

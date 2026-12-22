@@ -172,6 +172,8 @@ const sharedActivityPublicLimiter = rateLimit({
 
 // ลิงก์แชร์กิจกรรมแบบสาธารณะ (เพื่อนไม่ต้องล็อกอิน — เปิดอ่านเฉพาะฟิลด์สาธารณะที่เจ้าของเลือกแชร์)
 app.use("/api/shared-activities", sharedActivityPublicLimiter, activitySharesRouter.createPublicSharedActivityRouter());
+// หน้าแชร์พร้อม Dynamic Open Graph tags สำหรับ Facebook/LINE/Discord crawler (คนจริง redirect เข้าหน้าเว็บทันที)
+app.use("/share", sharedActivityPublicLimiter, activitySharesRouter.createSharePreviewPageRouter());
 
 app.use("/api/categories", requireAuth, mutationLimiter, categoriesRouter);
 app.use("/api/activities", requireAuth, mutationLimiter, activityCategoriesRouter);

@@ -314,9 +314,204 @@ function createPublicSharedActivityRouter({
   return router;
 }
 
+const SOCIAL_CRAWLER_UA_RE =
+  /facebookexternalhit|facebot|meta-externalagent|facebookcatalog|line\/|twitterbot|discordbot|slackbot|telegrambot|whatsapp|linkedinbot|pinterest|kakaotalk|viber|skypeuripreview|embedly|applebot|bingbot|googlebot/i;
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function isSocialCrawler(userAgent) {
+  return typeof userAgent === "string" && SOCIAL_CRAWLER_UA_RE.test(userAgent);
+}
+
+function formatThaiIsoDate(isoDate) {
+  if (!ISO_DATE_RE.test(String(isoDate || ""))) return "";
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  return new Intl.DateTimeFormat("th-TH", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC"
+  }).format(dt);
+}
+
+function formatSharePreviewDescription(share) {
+  if (!share || typeof share !== "object") {
+    return "เปิดดูกิจกรรมที่แชร์บน T.i.M.E.S. หรือบันทึกลง Google Calendar ได้ทันที";
+  }
+  const parts = [];
+  const tz = isValidTimeZone(share.timeZone) ? share.timeZone : "Asia/Bangkok";
+
+  if (share.isAllDay) {
+    const startLabel = formatThaiIsoDate(share.startDate);
+    if (startLabel) {
+      parts.push(`📅 ${startLabel} · ทั้งวัน`);
+    }
+  } else if (share.startDateTime && share.endDateTime) {
+    const startDt = new Date(share.startDateTime);
+    const endDt = new Date(share.endDateTime);
+    if (!Number.isNaN(startDt.getTime()) && !Number.isNaN(endDt.getTime())) {
+      const dateStr = new Intl.DateTimeFormat("th-TH", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: tz
+      }).format(startDt);
+      const timeFmt = new Intl.DateTimeFormat("th-TH", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+        timeZone: tz
+      });
+      parts.push(`📅 ${dateStr} · ${timeFmt.format(startDt)}–${timeFmt.format(endDt)}`);
+    }
+  }
+
+  if (Array.isArray(share.recurrence) && share.recurrence.length > 0) {
+    parts.push("🔁 ทำซ้ำ");
+  }
+  if (share.location) {
+    parts.push(`📍 ${share.location}`);
+  }
+  if (share.description) {
+    const compactDesc = share.description.replace(/\s+/g, " ").trim();
+    if (compactDesc) {
+      parts.push(compactDesc.length > 110 ? `${compactDesc.slice(0, 107)}...` : compactDesc);
+    }
+  }
+
+  const joined = parts.join(" · ").trim();
+  if (!joined) {
+    return "เปิดดูกิจกรรมที่แชร์บน T.i.M.E.S. หรือบันทึกลง Google Calendar ได้ทันที";
+  }
+  return joined.length > 260 ? `${joined.slice(0, 257)}...` : joined;
+}
+
+function buildShareOgHtml({ title, description, shareUrl, appUrl, imageUrl }) {
+  const safeTitle = escapeHtml(title);
+  const safeDesc = escapeHtml(description);
+  const safeShareUrl = escapeHtml(shareUrl);
+  const safeAppUrl = escapeHtml(appUrl);
+  const safeImageUrl = escapeHtml(imageUrl);
+
+  return `<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>${safeTitle}</title>
+    <meta name="description" content="${safeDesc}" />
+    <meta property="og:site_name" content="T.i.M.E.S." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="${safeTitle}" />
+    <meta property="og:description" content="${safeDesc}" />
+    <meta property="og:url" content="${safeShareUrl}" />
+    <meta property="og:image" content="${safeImageUrl}" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="${safeTitle}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${safeTitle}" />
+    <meta name="twitter:description" content="${safeDesc}" />
+    <meta name="twitter:image" content="${safeImageUrl}" />
+  </head>
+  <body>
+    <p><a href="${safeAppUrl}">เปิดกิจกรรมใน T.i.M.E.S.</a></p>
+  </body>
+</html>`;
+}
+
+function createSharePreviewPageRouter({
+  publicColFn = sharedActivitiesCol,
+  frontendOrigin = process.env.PUBLIC_APP_URL || process.env.FRONTEND_URL || "https://timesapp.online",
+  ogImageUrl = null
+} = {}) {
+  const router = express.Router();
+  const cleanFrontendOrigin = String(frontendOrigin || "https://timesapp.online").replace(/\/+$/, "");
+  const resolvedOgImage = ogImageUrl || `${cleanFrontendOrigin}/logo/times-social.png`;
+
+  router.get("/:shareId", async (req, res, next) => {
+    try {
+      const shareId = String(req.params.shareId || "").trim();
+      const appUrl = SHARE_ID_RE.test(shareId)
+        ? `${cleanFrontendOrigin}/?share=${encodeURIComponent(shareId)}`
+        : cleanFrontendOrigin;
+
+      const forcePreview = req.query?.preview === "1";
+      const crawler = forcePreview || isSocialCrawler(req.get("user-agent"));
+
+      if (!crawler) {
+        res.set("Cache-Control", "no-store");
+        return res.redirect(302, appUrl);
+      }
+
+      const proto = req.get("x-forwarded-proto") || req.protocol || "https";
+      const host = req.get("host");
+      const shareUrl = host
+        ? `${proto}://${host}/share/${encodeURIComponent(shareId)}`
+        : appUrl;
+
+      if (!SHARE_ID_RE.test(shareId)) {
+        res.status(404).set("Content-Type", "text/html; charset=utf-8").set("Cache-Control", "no-store");
+        return res.send(buildShareOgHtml({
+          title: "ไม่พบกิจกรรมที่แชร์ — T.i.M.E.S.",
+          description: "ลิงก์กิจกรรมนี้อาจไม่ถูกต้องหรือถูกเจ้าของยกเลิกแล้ว",
+          shareUrl,
+          appUrl,
+          imageUrl: resolvedOgImage
+        }));
+      }
+
+      const snap = await publicColFn().doc(shareId).get();
+      if (!snap.exists) {
+        res.status(404).set("Content-Type", "text/html; charset=utf-8").set("Cache-Control", "no-store");
+        return res.send(buildShareOgHtml({
+          title: "ไม่พบกิจกรรมที่แชร์ — T.i.M.E.S.",
+          description: "ลิงก์กิจกรรมนี้อาจถูกเจ้าของยกเลิกแล้ว",
+          shareUrl,
+          appUrl,
+          imageUrl: resolvedOgImage
+        }));
+      }
+
+      const share = toPublicSharePayload(snap.data());
+      const title = share.summary ? `${share.summary} — T.i.M.E.S.` : "กิจกรรมที่แชร์ — T.i.M.E.S.";
+      const description = formatSharePreviewDescription(share);
+
+      res
+        .status(200)
+        .set("Content-Type", "text/html; charset=utf-8")
+        .set("Cache-Control", "public, max-age=60");
+      return res.send(buildShareOgHtml({
+        title,
+        description,
+        shareUrl,
+        appUrl,
+        imageUrl: resolvedOgImage
+      }));
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  return router;
+}
+
 const defaultRouter = createActivitySharesRouter();
 defaultRouter.createActivitySharesRouter = createActivitySharesRouter;
 defaultRouter.createPublicSharedActivityRouter = createPublicSharedActivityRouter;
+defaultRouter.createSharePreviewPageRouter = createSharePreviewPageRouter;
+defaultRouter.formatSharePreviewDescription = formatSharePreviewDescription;
+defaultRouter.isSocialCrawler = isSocialCrawler;
 defaultRouter.validateAndSanitizeShareInput = validateAndSanitizeShareInput;
 defaultRouter.toPublicSharePayload = toPublicSharePayload;
 

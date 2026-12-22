@@ -3,7 +3,8 @@ const assert = require("node:assert/strict");
 const express = require("express");
 const {
   createActivitySharesRouter,
-  createPublicSharedActivityRouter
+  createPublicSharedActivityRouter,
+  createSharePreviewPageRouter
 } = require("../routes/activity-shares.js");
 
 function createInMemoryCollection(store) {
@@ -41,6 +42,7 @@ function createTestServer() {
   const app = express();
   app.use(express.json());
   app.use("/api/shared-activities", createPublicSharedActivityRouter({ publicColFn }));
+  app.use("/share", createSharePreviewPageRouter({ publicColFn, frontendOrigin: "https://timesapp.online" }));
   app.use(
     "/api/activity-shares",
     (req, _res, next) => {
@@ -184,6 +186,25 @@ test("Activity share validation rejects empty summary or invalid time range and 
     assert.equal(recRes.status, 200);
     const recData = await recRes.json();
     assert.deepEqual(recData.share.recurrence, ["RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=6"]);
+
+    // Social crawler receives dynamic Open Graph HTML with escaped activity details
+    const botRes = await fetch(`${srv.baseUrl}/share/${recData.shareId}`, {
+      headers: { "user-agent": "facebookexternalhit/1.1" }
+    });
+    assert.equal(botRes.status, 200);
+    assert.match(botRes.headers.get("content-type") || "", /text\/html/i);
+    const botHtml = await botRes.text();
+    assert.match(botHtml, /property="og:title" content="ออกกำลังกาย — T\.i\.M\.E\.S\."/);
+    assert.match(botHtml, /property="og:description" content="[^"]*🔁 ทำซ้ำ[^"]*"/);
+    assert.match(botHtml, /property="og:image" content="https:\/\/timesapp\.online\/logo\/times-social\.png"/);
+
+    // Human browser gets an immediate 302 redirect to the frontend Guest Mode share URL
+    const humanRes = await fetch(`${srv.baseUrl}/share/${recData.shareId}`, {
+      redirect: "manual",
+      headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0" }
+    });
+    assert.equal(humanRes.status, 302);
+    assert.equal(humanRes.headers.get("location"), `https://timesapp.online/?share=${recData.shareId}`);
   } finally {
     await srv.close();
   }

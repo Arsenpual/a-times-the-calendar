@@ -59,8 +59,16 @@ export function parseShareIdFromLocation(loc = typeof window !== "undefined" ? w
 /**
  * Builds a shareable URL that works on both custom root domains and GitHub Pages subpaths.
  */
-export function buildSharePageUrl(shareId, loc = typeof window !== "undefined" ? window.location : null) {
+export function buildSharePageUrl(
+  shareId,
+  loc = typeof window !== "undefined" ? window.location : null,
+  { shareOrigin = "" } = {}
+) {
   const cleanId = String(shareId || "").trim();
+  const cleanShareOrigin = String(shareOrigin || "").trim().replace(/\/+$/, "");
+  if (cleanShareOrigin && /^https?:\/\//i.test(cleanShareOrigin)) {
+    return `${cleanShareOrigin}/share/${encodeURIComponent(cleanId)}`;
+  }
   if (!loc) return `?share=${encodeURIComponent(cleanId)}`;
   const origin = loc.origin || "";
   const rawPath = loc.pathname || "/";
