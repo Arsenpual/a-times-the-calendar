@@ -39,6 +39,7 @@ export default function DayViewTabs({
   onReorderTabs,
   onSortTabs,
   showReminderChips = false,
+  reminderChipsDisabled = false,
   onToggleReminderChips = null,
   showAgendaPanel = true,
   onToggleAgendaPanel = null,
@@ -299,9 +300,15 @@ export default function DayViewTabs({
               <button
                 type="button"
                 role="menuitemcheckbox"
-                aria-checked={showReminderChips}
-                className={`activity-day-view-schedule-bar-menu-item${showReminderChips ? " is-active" : ""}`}
-                onClick={() => onToggleReminderChips?.()}
+                aria-checked={reminderChipsDisabled ? false : showReminderChips}
+                disabled={reminderChipsDisabled}
+                aria-disabled={reminderChipsDisabled || undefined}
+                title={reminderChipsDisabled ? "ต้องเข้าสู่ระบบเพื่อใช้งาน Reminder Mode" : undefined}
+                className={`activity-day-view-schedule-bar-menu-item${!reminderChipsDisabled && showReminderChips ? " is-active" : ""}${reminderChipsDisabled ? " is-muted" : ""}`}
+                onClick={() => {
+                  if (reminderChipsDisabled) return;
+                  onToggleReminderChips?.();
+                }}
               >
                 <span className="activity-day-view-schedule-bar-menu-label">
                   <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -309,7 +316,7 @@ export default function DayViewTabs({
                   </svg>
                   <span>แสดง Reminder บน Timeline</span>
                 </span>
-                <span className={`activity-day-view-schedule-bar-switch${showReminderChips ? " is-on" : ""}`} aria-hidden="true" />
+                <span className={`activity-day-view-schedule-bar-switch${!reminderChipsDisabled && showReminderChips ? " is-on" : ""}`} aria-hidden="true" />
               </button>
               <button
                 type="button"

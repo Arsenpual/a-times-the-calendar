@@ -178,11 +178,13 @@ export default function ActivityModal({
   onSwitchToReminderMode,
   onSyncGoogleCalendar = null,
   googleCalendarSyncing = false,
+  isGuest = false,
   onImportSharedToLocal = null,
   onClose
 }) {
   const isEditing = Boolean(initialActivity);
   const isReadOnlySharedPreview = Boolean(initialActivity?.isSharedPreview);
+  const isBufferMuted = Boolean(isGuest);
 
   const initialStart = initialActivity
     ? activityDate(initialActivity.start)
@@ -1222,7 +1224,7 @@ export default function ActivityModal({
         )
       ))}
 
-      {showField("buffer") && wrapField("buffer", "Buffer", (() => {
+      {showField("buffer") && wrapField("buffer", isBufferMuted ? "Buffer (ต้องเข้าสู่ระบบ · Reminder Mode)" : "Buffer", (() => {
         const beforeParts = splitBufferMinutes(bufferBeforeMinutes);
         const afterParts = splitBufferMinutes(bufferAfterMinutes);
         const updateBeforePart = (part, raw) => {
@@ -1328,7 +1330,12 @@ export default function ActivityModal({
         );
 
         return (
-          <div className="aah-buffer-panel">
+          <fieldset
+            disabled={isBufferMuted}
+            className="aah-buffer-panel"
+            style={isBufferMuted ? { border: 0, margin: 0, padding: 0, opacity: 0.42, cursor: "not-allowed" } : { border: 0, margin: 0, padding: 0 }}
+            title={isBufferMuted ? "Buffer ใช้งานร่วมกับ Reminder Mode — ต้องเข้าสู่ระบบก่อน" : undefined}
+          >
             {renderCompactRow({
               idPrefix: "before",
               shortLabel: "ก่อน",
@@ -1366,7 +1373,7 @@ export default function ActivityModal({
                 {" · "}รวม {formatBufferDuration(bufferBeforeMinutes + bufferAfterMinutes, { compact: true })}
               </p>
             )}
-          </div>
+          </fieldset>
         );
       })())}
 
@@ -1406,7 +1413,15 @@ export default function ActivityModal({
             </button>
           )}
           {!shown.buffer && (
-            <button type="button" className="aah-addchip" onClick={() => openField("buffer")}>
+            <button
+              type="button"
+              className="aah-addchip"
+              disabled={isBufferMuted}
+              aria-disabled={isBufferMuted || undefined}
+              style={isBufferMuted ? { opacity: 0.42, cursor: "not-allowed" } : undefined}
+              title={isBufferMuted ? "Buffer ใช้งานร่วมกับ Reminder Mode — ต้องเข้าสู่ระบบก่อน" : undefined}
+              onClick={() => openField("buffer")}
+            >
               + Buffer
             </button>
           )}

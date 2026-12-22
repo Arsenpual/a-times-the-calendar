@@ -1165,6 +1165,7 @@ export default function AccountApp({ auth }) {
         onSwitchToReminderMode={firebaseUser ? () => setMode("reminder") : null}
         onSyncGoogleCalendar={firebaseUser ? handleManualCalendarSync : () => notifyGuestLimitation("ซิงก์ Google Calendar อัตโนมัติ")}
         googleCalendarSyncing={firebaseUser ? loading : false}
+        isGuest={isGuestShareMode}
         onImportSharedToLocal={isGuestShareMode && sharedActivity && !sharedImportedLocally ? handleImportSharedToLocal : null}
         onClose={closeModal}
       />

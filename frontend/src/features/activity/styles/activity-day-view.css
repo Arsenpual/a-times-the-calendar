@@ -774,6 +774,17 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   background: var(--dv-hover);
 }
 
+.activity-day-view-schedule-bar-menu-item:disabled,
+.activity-day-view-schedule-bar-menu-item.is-muted {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.activity-day-view-schedule-bar-menu-item:disabled:hover,
+.activity-day-view-schedule-bar-menu-item.is-muted:hover {
+  background: transparent;
+}
+
 .activity-day-view-schedule-bar-menu-label {
   display: inline-flex;
   align-items: center;

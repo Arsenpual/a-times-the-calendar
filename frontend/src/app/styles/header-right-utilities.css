@@ -28,6 +28,17 @@
   background: var(--dv-hover, var(--hover, #eef2f8));
 }
 
+.header-right-utilities .header-mina-chat-btn:disabled,
+.header-right-utilities .header-mina-chat-btn.is-muted {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.header-right-utilities .header-mina-chat-btn:disabled:hover,
+.header-right-utilities .header-mina-chat-btn.is-muted:hover {
+  background: var(--dv-bg, var(--bg-muted, #f4f7fb));
+}
+
 .header-right-utilities .header-mina-chat-btn.is-active {
   background: #2f6f6a;
   border-color: #2f6f6a;

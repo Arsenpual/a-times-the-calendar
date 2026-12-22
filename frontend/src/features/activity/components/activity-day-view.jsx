@@ -1116,7 +1116,8 @@ export default function ActivityDayView({
             onAddTab={handleAddDayTab}
             onReorderTabs={(src, dst, pos) => setOpenTabKeys((cur) => reorderDayTabKeys(cur, src, dst, pos))}
             onSortTabs={() => setOpenTabKeys((cur) => [...cur].sort())}
-            showReminderChips={showReminderChips}
+            showReminderChips={lockedAppModes.includes("reminder") ? false : showReminderChips}
+            reminderChipsDisabled={lockedAppModes.includes("reminder")}
             onToggleReminderChips={() => setShowReminderChips((prev) => !prev)}
             showAgendaPanel={showAgendaPanel}
             onToggleAgendaPanel={() => setShowAgendaPanel((prev) => !prev)}
