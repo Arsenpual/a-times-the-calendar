@@ -196,7 +196,15 @@ test("Activity share validation rejects empty summary or invalid time range and 
     const botHtml = await botRes.text();
     assert.match(botHtml, /property="og:title" content="ออกกำลังกาย — T\.i\.M\.E\.S\."/);
     assert.match(botHtml, /property="og:description" content="[^"]*🔁 ทำซ้ำ[^"]*"/);
-    assert.match(botHtml, /property="og:image" content="https:\/\/timesapp\.online\/logo\/times-social\.png"/);
+    assert.match(botHtml, new RegExp(`property="og:image" content="http://127\\.0\\.0\\.1:\\d+/share/${recData.shareId}/og\\.png`));
+
+    // Dynamic OG PNG endpoint stamps activity details onto share-card-template.png
+    const pngRes = await fetch(`${srv.baseUrl}/share/${recData.shareId}/og.png`);
+    assert.equal(pngRes.status, 200);
+    assert.match(pngRes.headers.get("content-type") || "", /image\/png/i);
+    const pngBytes = Buffer.from(await pngRes.arrayBuffer());
+    assert.equal(pngBytes.subarray(0, 4).toString("hex"), "89504e47");
+    assert.ok(pngBytes.length > 5000, "rendered PNG should contain full 1200x630 card");
 
     // Human browser gets an immediate 302 redirect to the frontend Guest Mode share URL
     const humanRes = await fetch(`${srv.baseUrl}/share/${recData.shareId}`, {

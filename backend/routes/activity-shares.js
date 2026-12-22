@@ -5,6 +5,7 @@ const {
   sharedActivitiesCol
 } = require("../lib/firestore-db.js");
 const { isValidFirestoreDocId } = require("../lib/validation.js");
+const { renderShareCardPng } = require("../lib/share-card-renderer.js");
 
 const SHARE_ID_RE = /^[A-Za-z0-9_-]{8,32}$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -439,6 +440,32 @@ function createSharePreviewPageRouter({
   const cleanFrontendOrigin = String(frontendOrigin || "https://timesapp.online").replace(/\/+$/, "");
   const resolvedOgImage = ogImageUrl || `${cleanFrontendOrigin}/logo/times-social.png`;
 
+  router.get("/:shareId/og.png", async (req, res, next) => {
+    try {
+      const shareId = String(req.params.shareId || "").trim();
+      if (!SHARE_ID_RE.test(shareId)) {
+        return res.status(404).end();
+      }
+      const snap = await publicColFn().doc(shareId).get();
+      if (!snap.exists) {
+        return res.status(404).end();
+      }
+      const docData = snap.data();
+      const share = {
+        ...toPublicSharePayload(docData),
+        updatedAt: docData?.updatedAt || docData?.createdAt || null
+      };
+      const pngBuffer = renderShareCardPng(share);
+      res
+        .status(200)
+        .set("Content-Type", "image/png")
+        .set("Cache-Control", "public, max-age=300");
+      return res.send(pngBuffer);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   router.get("/:shareId", async (req, res, next) => {
     try {
       const shareId = String(req.params.shareId || "").trim();
@@ -483,9 +510,14 @@ function createSharePreviewPageRouter({
         }));
       }
 
-      const share = toPublicSharePayload(snap.data());
+      const docData = snap.data();
+      const share = toPublicSharePayload(docData);
       const title = share.summary ? `${share.summary} — T.i.M.E.S.` : "กิจกรรมที่แชร์ — T.i.M.E.S.";
       const description = formatSharePreviewDescription(share);
+      const versionTag = docData?.updatedAt || docData?.createdAt || "";
+      const dynamicOgImage = host
+        ? `${proto}://${host}/share/${encodeURIComponent(shareId)}/og.png${versionTag ? `?v=${encodeURIComponent(versionTag)}` : ""}`
+        : resolvedOgImage;
 
       res
         .status(200)
@@ -496,7 +528,7 @@ function createSharePreviewPageRouter({
         description,
         shareUrl,
         appUrl,
-        imageUrl: resolvedOgImage
+        imageUrl: dynamicOgImage
       }));
     } catch (err) {
       return next(err);
