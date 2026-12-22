@@ -1205,20 +1205,46 @@ html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header
   background: var(--dv-hover);
   color: var(--text-primary);
 }
-.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-heading span,
-.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-cell.is-today:not(.is-active) {
-  color: var(--text-primary);
-  border-color: var(--dv-active-bg);
+.activity-dashboard.has-summary-hero[data-view="week"] .activity-day-view-tab-popover.week-tab-year-popover {
+  background: #1c1b18;
+  border-color: #3d3a33;
+  color: #f2efe9;
+  box-shadow: 0 16px 36px rgb(0 0 0 / 32%);
 }
-.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-cell.is-active {
-  border-color: var(--dv-active-bg);
-  background: var(--dv-active-bg);
-  color: var(--dv-active-text);
+.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-popover .week-tab-year-heading strong {
+  color: #f2efe9;
 }
-.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-cell:hover:not(.is-active),
-.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-cell.is-open-tab:not(.is-active) {
-  border-color: var(--dv-border-strong);
-  background: var(--dv-surface-subtle);
+.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-popover .week-tab-year-heading span {
+  color: #a8a398;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-popover .activity-day-view-tab-popover-nav {
+  background: #24221e;
+  border-color: #3d3a33;
+  color: #f2efe9;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-popover .activity-day-view-tab-popover-nav:hover:not(:disabled) {
+  background: #2f2c27;
+  border-color: #5c574d;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-popover .week-tab-year-cell {
+  background: #23211d;
+  border-color: #3d3a33;
+  color: #f2efe9;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-popover .week-tab-year-cell:hover:not(.is-active),
+.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-popover .week-tab-year-cell.is-open-tab:not(.is-active) {
+  border-color: #5c574d;
+  background: #2f2c27;
+  color: #f2efe9;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-popover .week-tab-year-cell.is-today:not(.is-active) {
+  border-color: #ffffff;
+  color: #ffffff;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-popover .week-tab-year-cell.is-active {
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #1c1b18;
 }
 .activity-dashboard.has-summary-hero[data-view="week"] .activity-summary-hero {
   border-radius: 0;
@@ -1293,7 +1319,7 @@ html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header
   right: auto;
 }
 .week-tab-year-popover {
-  width: min(360px, calc(100vw - 24px));
+  width: min(324px, calc(100vw - 24px));
 }
 .week-tab-year-heading {
   display: flex;
@@ -1313,9 +1339,9 @@ html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header
 }
 .week-tab-year-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
-  max-height: 290px;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+  max-height: 260px;
   overflow-y: auto;
   padding: 2px;
   scrollbar-width: thin;
@@ -1350,13 +1376,11 @@ html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header
 }
 .week-tab-year-cell {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
-  padding: 6px 4px;
+  padding: 5px 2px;
   border: 1px solid var(--border, #e3e8f0);
-  border-radius: 7px;
+  border-radius: 6px;
   background: #fff;
   color: var(--text-primary, #0f1a2e);
   font: inherit;
@@ -1381,20 +1405,10 @@ html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header
   color: #fff;
 }
 .week-tab-year-num {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
-}
-.week-tab-year-range {
-  font-size: 9.5px;
-  color: var(--text-secondary, #566174);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-.week-tab-year-cell.is-active .week-tab-year-range {
-  color: rgba(255, 255, 255, 0.92);
 }
 .week-spine-body {
   flex: 1 1 auto;
@@ -1411,10 +1425,10 @@ html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header
   transition: grid-template-columns 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .week-spine-body.has-agenda-open {
-  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-columns: var(--week-agenda-width, 260px) minmax(0, 1fr);
 }
 .week-spine-body.has-agenda-open.has-archive-open {
-  grid-template-columns: 228px minmax(260px, 1fr) var(--week-archive-width, 292px);
+  grid-template-columns: var(--week-agenda-width, 228px) minmax(260px, 1fr) var(--week-archive-width, 292px);
   transition: grid-template-columns 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .week-spine-body.has-agenda-open > .week-spine-agenda {
@@ -1681,31 +1695,54 @@ html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header
   color: var(--text-primary);
 }
 
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-cell {
-  background: var(--dv-surface);
-  border-color: var(--dv-border);
-  color: var(--text-primary);
-}
-
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-cell:hover:not(.is-active),
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-cell.is-open-tab:not(.is-active) {
-  border-color: var(--dv-border-strong);
-  background: var(--dv-hover);
-}
-
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-cell.is-today:not(.is-active) {
-  border-color: #ffffff;
-  color: #ffffff;
-}
-
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-cell.is-active {
-  border-color: #ffffff;
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .activity-day-view-tab-popover.week-tab-year-popover {
   background: #ffffff;
-  color: var(--dv-active-text, #161512);
+  border-color: #dcd8cd;
+  color: #1c1b18;
+  box-shadow: 0 16px 36px rgb(0 0 0 / 54%);
 }
 
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-cell.is-active .week-tab-year-range {
-  color: color-mix(in srgb, var(--dv-active-text, #161512) 78%, transparent);
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-popover .week-tab-year-heading strong {
+  color: #1c1b18;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-popover .week-tab-year-heading span {
+  color: #706c64;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-popover .activity-day-view-tab-popover-nav {
+  background: #f5f3ed;
+  border-color: #dcd8cd;
+  color: #1c1b18;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-popover .activity-day-view-tab-popover-nav:hover:not(:disabled) {
+  background: #ebe8e0;
+  border-color: #c9c4b8;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-popover .week-tab-year-cell {
+  background: #ffffff;
+  border-color: #e5e2d9;
+  color: #1c1b18;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-popover .week-tab-year-cell:hover:not(.is-active),
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-popover .week-tab-year-cell.is-open-tab:not(.is-active) {
+  border-color: #c9c4b8;
+  background: #f1efe8;
+  color: #1c1b18;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-popover .week-tab-year-cell.is-today:not(.is-active) {
+  border-color: #1c1b18;
+  color: #1c1b18;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-popover .week-tab-year-cell.is-active {
+  border-color: #1c1b18;
+  background: #1c1b18;
+  color: #ffffff;
 }
 
 /* 7-Day Rows, Headings & Resizer */

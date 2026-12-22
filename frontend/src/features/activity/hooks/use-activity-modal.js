@@ -61,7 +61,7 @@ export function useActivityModal({ calendarAccessToken, lockedActivities, setErr
   }, []);
 
   const openEditActivity = useCallback(
-    (activity) => {
+    (activity, { asSeries = false } = {}) => {
       pendingRequest.current++;
       if (lockedActivities[normalizeActivityId(activity.id)]) {
         setError("กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนแก้ไขหรือลบ");
@@ -75,7 +75,7 @@ export function useActivityModal({ calendarAccessToken, lockedActivities, setErr
       setModalInitialWarning("");
       setModalMissingFields([]);
       setModalEditingActivity(activity);
-      setModalEditingAsSeries(false);
+      setModalEditingAsSeries(Boolean(asSeries));
       setModalOpen(true);
     },
     [lockedActivities, setError]

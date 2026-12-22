@@ -515,6 +515,14 @@ function activityNotificationsCol(userId) {
   return activityModeDoc(userId).collection("activity-notifications");
 }
 
+function activitySharesCol(userId) {
+  return activityModeDoc(userId).collection("activityShares");
+}
+
+function sharedActivitiesCol() {
+  return db.collection("shared-activities");
+}
+
 // ---------------------------------------------------------------------------
 // Feature-storage migration
 // ---------------------------------------------------------------------------
@@ -787,6 +795,8 @@ module.exports = {
   activityArchiveCol,
   activityLinkVaultCol,
   activityNotificationsCol,
+  activitySharesCol,
+  sharedActivitiesCol,
   migrateUserFeatureStorage,
   repairLegacyActivityCategoryMappings,
   ensureDefaultCategoriesForUser

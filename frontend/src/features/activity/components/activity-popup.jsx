@@ -12,6 +12,17 @@ import {
   ActivityPopupPrimaryTier,
   ActivityPopupRecurringScope
 } from "./activity-popup-sections.jsx";
+import {
+  createOrUpdateActivityShare,
+  revokeActivityShare
+} from "../api/shares.js";
+import {
+  buildGoogleCalendarAddUrl,
+  buildSharePageUrl,
+  extractSharePayloadFromActivity
+} from "../lib/activity-share-utils.js";
+import { getActivity } from "../../../shared/api/google-calendar.js";
+import { auth } from "../../../shared/config/firebase-auth.js";
 
 function computeCategoryMenuPos(triggerEl) {
   if (!triggerEl || typeof window === "undefined") return null;
@@ -86,6 +97,14 @@ export default function ActivityPopup({
   const [catMenuPos, setCatMenuPos] = useState(null);
   const [scope, setScope] = useState("this"); // "this" | "all"
   const [weekOpen, setWeekOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareLoading, setShareLoading] = useState(false);
+  const [shareRevoking, setShareRevoking] = useState(false);
+  const [shareId, setShareId] = useState(null);
+  const [shareUrl, setShareUrl] = useState("");
+  const [shareCopied, setShareCopied] = useState(false);
+  const [shareNotice, setShareNotice] = useState(null);
+  const [shareError, setShareError] = useState(null);
   const [moveDate, setMoveDate] = useState(() => toDateInputValue(start));
   const [busyAction, setBusyAction] = useState(null);
   const [actionError, setActionError] = useState(null);
@@ -118,6 +137,12 @@ export default function ActivityPopup({
   useEffect(() => {
     setOptimisticTitle(null);
     setDraftTitle(activity.summary || "");
+    setShareOpen(false);
+    setShareId(null);
+    setShareUrl("");
+    setShareCopied(false);
+    setShareNotice(null);
+    setShareError(null);
   }, [activity.id, activity.summary]);
 
   useEffect(() => {
@@ -194,7 +219,7 @@ export default function ActivityPopup({
       observer?.disconnect();
       window.removeEventListener("resize", resolvePosition);
     };
-  }, [position?.x, position?.y, weekOpen, editField, scope, restrictedToLock, actionError]);
+  }, [position?.x, position?.y, weekOpen, shareOpen, shareUrl, shareError, editField, scope, restrictedToLock, actionError]);
 
   useEffect(() => {
     if (editField !== "cat") return undefined;
@@ -221,6 +246,7 @@ export default function ActivityPopup({
       if (event.key === "Escape") {
         event.preventDefault();
         if (editField) setEditField(null);
+        else if (shareOpen) setShareOpen(false);
         else if (weekOpen) setWeekOpen(false);
         else onClose?.();
         return;
@@ -404,6 +430,128 @@ export default function ActivityPopup({
     onClose?.();
   });
 
+  const buildCurrentSharePayload = async () => {
+    if (isRecurring && activity?.recurringEventId) {
+      try {
+        const master = await getActivity(null, activity.recurringEventId);
+        if (master && Array.isArray(master.recurrence) && master.recurrence.length > 0) {
+          const masterStart = master.start?.dateTime ? new Date(master.start.dateTime) : effectiveStart;
+          const masterEnd = master.end?.dateTime ? new Date(master.end.dateTime) : effectiveEnd;
+          return extractSharePayloadFromActivity(
+            {
+              ...master,
+              summary: effectiveTitle || master.summary,
+              description: activity.description ?? master.description,
+              location: activity.location ?? master.location
+            },
+            masterStart,
+            masterEnd,
+            {
+              activityId: activity.recurringEventId,
+              recurrence: master.recurrence
+            }
+          );
+        }
+      } catch {
+        // Fall back to current occurrence if master fetch fails
+      }
+    }
+    return extractSharePayloadFromActivity(
+      { ...activity, summary: effectiveTitle },
+      effectiveStart,
+      effectiveEnd
+    );
+  };
+
+  const handleToggleShare = async () => {
+    if (shareOpen) {
+      setShareOpen(false);
+      return;
+    }
+    setWeekOpen(false);
+    setShareOpen(true);
+    setShareNotice(null);
+    setShareError(null);
+    setShareCopied(false);
+    if (shareUrl && shareId) return;
+
+    setShareLoading(true);
+    try {
+      const payload = await buildCurrentSharePayload();
+      if (!auth.currentUser) {
+        // Guest mode: generate a direct Google Calendar Add Event link without needing server auth
+        setShareId(null);
+        setShareUrl(buildGoogleCalendarAddUrl(payload));
+        return;
+      }
+      const res = await createOrUpdateActivityShare(payload);
+      const createdId = res?.shareId;
+      if (!createdId) {
+        throw new Error("ไม่สามารถสร้างลิงก์แชร์ได้ กรุณาลองใหม่");
+      }
+      setShareId(createdId);
+      setShareUrl(buildSharePageUrl(createdId));
+    } catch (err) {
+      setShareError(err?.message || "ไม่สามารถสร้างลิงก์แชร์ได้ กรุณาลองใหม่");
+    } finally {
+      setShareLoading(false);
+    }
+  };
+
+  const handleCopyShareUrl = async () => {
+    if (!shareUrl) return;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setShareCopied(true);
+      window.setTimeout(() => setShareCopied(false), 2000);
+    } catch {
+      setShareError("ไม่สามารถคัดลอกอัตโนมัติได้ กรุณาคัดลอกจากช่องลิงก์ด้านบน");
+    }
+  };
+
+  const handleRevokeShare = async () => {
+    if (!shareId || shareRevoking) return;
+    setShareRevoking(true);
+    setShareError(null);
+    try {
+      await revokeActivityShare(shareId);
+      setShareId(null);
+      setShareUrl("");
+      setShareCopied(false);
+      setShareNotice("ยกเลิกการแชร์ลิงก์นี้แล้ว เพื่อนจะไม่สามารถเปิดดูได้อีก");
+    } catch (err) {
+      setShareError(err?.message || "ไม่สามารถยกเลิกลิงก์แชร์ได้");
+    } finally {
+      setShareRevoking(false);
+    }
+  };
+
+  const handleRetryShare = async () => {
+    setShareError(null);
+    setShareNotice(null);
+    setShareLoading(true);
+    try {
+      const payload = await buildCurrentSharePayload();
+      if (!auth.currentUser) {
+        // Guest mode: generate a direct Google Calendar Add Event link without needing server auth
+        setShareId(null);
+        setShareUrl(buildGoogleCalendarAddUrl(payload));
+        return;
+      }
+      const res = await createOrUpdateActivityShare(payload);
+      const createdId = res?.shareId;
+      if (!createdId) {
+        throw new Error("ไม่สามารถสร้างลิงก์แชร์ได้ กรุณาลองใหม่");
+      }
+      setShareId(createdId);
+      setShareUrl(buildSharePageUrl(createdId));
+    } catch (err) {
+      setShareError(err?.message || "ไม่สามารถสร้างลิงก์แชร์ได้ กรุณาลองใหม่");
+    } finally {
+      setShareLoading(false);
+    }
+  };
+
   return (
     <div
       ref={popupRef}
@@ -511,6 +659,17 @@ export default function ActivityPopup({
         isRecurring={isRecurring}
         hasSafeGoogleLink={hasSafeGoogleLink}
         googleLink={activity.htmlLink}
+        shareOpen={shareOpen}
+        shareLoading={shareLoading}
+        shareRevoking={shareRevoking}
+        shareUrl={shareUrl}
+        shareCopied={shareCopied}
+        shareNotice={shareNotice}
+        shareError={shareError}
+        onToggleShare={handleToggleShare}
+        onCopyShareUrl={handleCopyShareUrl}
+        onRevokeShare={shareId ? handleRevokeShare : null}
+        onRetryShare={handleRetryShare}
         onToggleLock={handleToggleLock}
         onArchive={onArchive ? handleArchive : null}
         onSelectSeriesDrag={onSelectSeriesDrag ? () => { onSelectSeriesDrag(); onClose?.(); } : null}

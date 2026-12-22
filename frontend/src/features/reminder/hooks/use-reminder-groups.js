@@ -18,13 +18,36 @@ import { fetchReminderGroups, createReminderGroup, deleteReminderGroup } from ".
  * เจ้าของแค่ "รายการกลุ่มที่มีอยู่" เท่านั้น ไม่รู้จักว่า reminder ไหนผูก
  * กับกลุ่มไหน (นั่นเป็นข้อมูลใน reminders state ของ reminder-mode.jsx เอง)
  */
+const GUEST_GROUPS_STORAGE_KEY = "times-guest-reminder-groups:v1";
+
+function readGuestGroups() {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(GUEST_GROUPS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeGuestGroups(groups) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(GUEST_GROUPS_STORAGE_KEY, JSON.stringify(groups));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function useReminderGroups({ firebaseUser }) {
-  const [groups, setGroups] = useState([]);
+  const [groups, setGroups] = useState(() => (firebaseUser ? [] : readGuestGroups()));
   const [groupsError, setGroupsError] = useState(null);
 
   useEffect(() => {
     if (!firebaseUser) {
-      setGroups([]);
+      setGroups(readGuestGroups());
+      setGroupsError(null);
       return;
     }
     let cancelled = false;
@@ -42,6 +65,19 @@ export function useReminderGroups({ firebaseUser }) {
 
   const addGroup = useCallback(async (name, color) => {
     setGroupsError(null);
+    if (!firebaseUser) {
+      const created = {
+        id: `guest_grp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        name: String(name || "").trim() || "กลุ่มใหม่",
+        color: color || "#2f5bd8"
+      };
+      setGroups((prev) => {
+        const next = [...prev, created];
+        writeGuestGroups(next);
+        return next;
+      });
+      return created;
+    }
     try {
       const created = await createReminderGroup(name, color);
       setGroups((prev) => [...prev, created]);
@@ -50,7 +86,7 @@ export function useReminderGroups({ firebaseUser }) {
       setGroupsError(e.message);
       throw e;
     }
-  }, []);
+  }, [firebaseUser]);
 
   /**
    * ลบกลุ่ม — backend เคลียร์ groupId ของ reminder ที่ผูกอยู่ให้เป็น null
@@ -62,6 +98,14 @@ export function useReminderGroups({ firebaseUser }) {
    */
   const removeGroup = useCallback(async (id) => {
     setGroupsError(null);
+    if (!firebaseUser) {
+      setGroups((prev) => {
+        const next = prev.filter((g) => g.id !== id);
+        writeGuestGroups(next);
+        return next;
+      });
+      return;
+    }
     try {
       await deleteReminderGroup(id);
       setGroups((prev) => prev.filter((g) => g.id !== id));
@@ -69,7 +113,7 @@ export function useReminderGroups({ firebaseUser }) {
       setGroupsError(e.message);
       throw e;
     }
-  }, []);
+  }, [firebaseUser]);
 
   return { groups, groupsError, addGroup, removeGroup };
 }

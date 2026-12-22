@@ -70,8 +70,8 @@ export function createActivityPopupActions({
       label: "เลือกรายการ",
       icon: "✓",
       visible: canUseFullMenu && isRecurring,
-      disabled: isBusy,
-      title: "เปิดโหมดเลือกหลายรายการ",
+      disabled: true,
+      title: "ปิดใช้งานชั่วคราว",
       execute: handlers.selectSeries
     },
     {

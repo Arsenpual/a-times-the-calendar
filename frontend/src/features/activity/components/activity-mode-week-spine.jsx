@@ -16,8 +16,7 @@ import { useWeekNames } from "../hooks/use-week-names.js";
 import CycleZeroView from "./cycle-zero-view.jsx";
 import WeekNameField from "./week-name-field.jsx";
 import ActivityDayView from "./activity-day-view.jsx";
-import DayTabDatePicker from "./day-tab-date-picker.jsx";
-import CycleYearDatePicker from "./cycle-year-date-picker.jsx";
+import ActivityAgendaPanel, { readInitialAgendaWidth } from "./activity-agenda-panel.jsx";
 import WeekViewTabs, { reorderWeekTabKeys, toWeekTabKey } from "./week-view-tabs.jsx";
 import { fromDayTabKey, toDayTabKey } from "./day-view-tabs.jsx";
 import ActivityHeaderRight from "./activity-header-right.jsx";
@@ -147,6 +146,7 @@ function WeekSpineContent({
   onFocusWeekSummary,
   onSwitchToReminderMode,
   onSelectAppMode = null,
+  lockedAppModes = [],
   cozyUnreadCount = 0,
   cycleData = { activities: [], loading: false, error: "" },
   weekNamesState = null,
@@ -232,22 +232,6 @@ function WeekSpineContent({
       // ignore storage errors
     }
   }, [showWeekAgendaPanel]);
-  const [weekAgendaCalendarType, setWeekAgendaCalendarType] = useState(() => {
-    try {
-      return window.localStorage.getItem("times-activity-day-view-agenda-calendar-type") === "cycle"
-        ? "cycle"
-        : "standard";
-    } catch {
-      return "standard";
-    }
-  });
-  useEffect(() => {
-    try {
-      window.localStorage.setItem("times-activity-day-view-agenda-calendar-type", weekAgendaCalendarType);
-    } catch {
-      // ignore storage errors
-    }
-  }, [weekAgendaCalendarType]);
   const activityViewTheme = typeof darkMode === "boolean" ? (darkMode ? "dark" : "light") : localActivityViewTheme;
   const isDarkActivityTheme = activityViewTheme === "dark";
   const handleToggleActivityViewTheme = () => {
@@ -270,6 +254,8 @@ function WeekSpineContent({
   const [archiveActiveTab, setArchiveActiveTab] = useState("activities");
   const [archiveSortMode, setArchiveSortMode] = useState("newest");
   const [isResizingWeekArchive, setIsResizingWeekArchive] = useState(false);
+  const [weekAgendaWidth, setWeekAgendaWidth] = useState(() => readInitialAgendaWidth("times-activity-week-agenda-width"));
+  const [isResizingWeekAgenda, setIsResizingWeekAgenda] = useState(false);
   const archivePanelState = useMemo(() => ({
     isOpen: isArchiveOpen,
     setIsOpen: setIsArchiveOpen,
@@ -1128,6 +1114,7 @@ function WeekSpineContent({
             onSelectViewMode={onSelectViewMode}
             onPickCycleDate={pickCycleDate}
             onSelectAppMode={onSelectAppMode}
+            lockedAppModes={lockedAppModes}
             cozyUnreadCount={cozyUnreadCount}
             headerUtilities={headerUtilities}
             reminderTimelineBridge={reminderTimelineBridge}
@@ -1320,6 +1307,7 @@ function WeekSpineContent({
 
           <ActivityHeaderRight
             onSelectAppMode={onSelectAppMode}
+            lockedAppModes={lockedAppModes}
             cozyUnreadCount={cozyUnreadCount}
             onAddActivity={() => onAddActivity?.(visibleSelectedDay)}
             stepGroupLabel="เปลี่ยนสัปดาห์"
@@ -1336,114 +1324,51 @@ function WeekSpineContent({
         </header>
         <div
           ref={weekBodyRef}
-          className={`week-spine-body${showWeekAgendaPanel ? " has-agenda-open" : ""}${isArchiveOpen ? " has-archive-open" : ""}${isResizingWeekArchive ? " is-resizing-archive" : ""}`}
-          style={isArchiveOpen ? { "--week-archive-width": `${archiveWidth}px` } : undefined}
+          className={`week-spine-body${showWeekAgendaPanel ? " has-agenda-open" : ""}${isArchiveOpen ? " has-archive-open" : ""}${isResizingWeekArchive || isResizingWeekAgenda ? " is-resizing-archive" : ""}`}
+          style={(isArchiveOpen || showWeekAgendaPanel) ? {
+            ...(showWeekAgendaPanel ? { "--week-agenda-width": `${weekAgendaWidth}px` } : {}),
+            ...(isArchiveOpen ? { "--week-archive-width": `${archiveWidth}px` } : {})
+          } : undefined}
         >
         {showWeekAgendaPanel && (
-          <aside className="activity-day-view-agenda week-spine-agenda" aria-label={isAgendaToday ? "รายการกิจกรรมของวันนี้" : "รายการกิจกรรมของวันที่เลือก"}>
-            <div className="activity-day-view-agenda-head">
-              <h3>
-                {isAgendaToday
-                  ? "กำหนดการวันนี้"
-                  : agendaDay
-                    ? `กำหนดการ ${agendaDay.toLocaleDateString(weekLocale, { weekday: "short", day: "numeric", month: "short" })}`
-                    : "กำหนดการวันนี้"}
-              </h3>
-              <span>{agendaDaySegments.length} รายการ</span>
-            </div>
-
-            {agendaDaySegments.length === 0 ? (
-              <div className="activity-day-view-empty">
-                <p>{isAgendaToday ? "ยังไม่มีกิจกรรมในวันนี้" : "ยังไม่มีกิจกรรมในวันที่เลือก"}</p>
-              </div>
-            ) : (
-              <ol className="activity-day-view-agenda-list">
-                {agendaDaySegments.map((entry) => {
-                    const isLocked = Boolean(lockedActivities?.[entry.calendarId] || lockedActivities?.[entry.id]);
-                    const isOngoing =
-                      isAgendaToday &&
-                      entry.start instanceof Date &&
-                      entry.end instanceof Date &&
-                      entry.start.getTime() <= agendaNowMs &&
-                      agendaNowMs < entry.end.getTime();
-                    return (
-                      <li key={entry.segmentId || `${entry.calendarId}-${+entry.start}`}>
-                        <button
-                          type="button"
-                          className={`activity-day-view-agenda-item${isOngoing ? " is-ongoing" : ""}`}
-                          style={{ "--block-color": entry.color?.border || "#1c1b18" }}
-                          onClick={() => onEditActivity?.(entry.raw || entry)}
-                        >
-                          <span className="activity-day-view-agenda-main">
-                            <span className="activity-day-view-agenda-meta">
-                              <span className="activity-day-view-agenda-dot" aria-hidden="true" />
-                              <small>
-                                {formatTime(entry.start, language)}–{formatTime(entry.end, language)}
-                              </small>
-                            </span>
-                            <strong>
-                              {isLocked ? "🔒 " : ""}
-                              {entry.title}
-                            </strong>
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-              </ol>
-            )}
-
-            <div className="activity-day-view-agenda-calendar">
-              <div className="activity-day-view-agenda-calendar-switch" role="group" aria-label="รูปแบบปฏิทินเลือกวัน">
-                <button
-                  type="button"
-                  className={`activity-day-view-agenda-calendar-switch-btn${weekAgendaCalendarType === "standard" ? " is-active" : ""}`}
-                  aria-pressed={weekAgendaCalendarType === "standard"}
-                  onClick={() => setWeekAgendaCalendarType("standard")}
-                >
-                  ปฏิทินปกติ
-                </button>
-                <button
-                  type="button"
-                  className={`activity-day-view-agenda-calendar-switch-btn${weekAgendaCalendarType === "cycle" ? " is-active" : ""}`}
-                  aria-pressed={weekAgendaCalendarType === "cycle"}
-                  onClick={() => setWeekAgendaCalendarType("cycle")}
-                >
-                  Cycle / Year
-                </button>
-              </div>
-              {weekAgendaCalendarType === "cycle" ? (
-                <CycleYearDatePicker
-                  inline
-                  selectedDate={anchorDate}
-                  today={today}
-                  language={language}
-                  onPickDate={(pickedDate) => {
-                    if (pickedDate instanceof Date && !Number.isNaN(pickedDate.getTime())) {
-                      const targetWeekKey = toWeekTabKey(pickedDate);
-                      handleAddWeekTab(targetWeekKey);
-                      onSelectDay?.(pickedDate);
-                    }
-                  }}
-                />
-              ) : (
-                <DayTabDatePicker
-                  inline
-                  initialDate={anchorDate}
-                  todayKey={toDayTabKey(today)}
-                  openTabKeys={openWeekTabKeys}
-                  language={language}
-                  ariaLabel="ปฏิทินเลือกสัปดาห์"
-                  onPickDate={(dateKey) => {
-                    const pickedDate = fromDayTabKey(dateKey);
-                    const targetWeekKey = toWeekTabKey(pickedDate);
-                    handleAddWeekTab(targetWeekKey);
-                    onSelectDay?.(pickedDate);
-                  }}
-                />
-              )}
-            </div>
-          </aside>
+          <ActivityAgendaPanel
+            className="week-spine-agenda"
+            ariaLabel={isAgendaToday ? "รายการกิจกรรมของวันนี้" : "รายการกิจกรรมของวันที่เลือก"}
+            heading={
+              isAgendaToday
+                ? "กำหนดการวันนี้"
+                : agendaDay
+                  ? `กำหนดการ ${agendaDay.toLocaleDateString(weekLocale, { weekday: "short", day: "numeric", month: "short" })}`
+                  : "กำหนดการวันนี้"
+            }
+            entries={agendaDaySegments}
+            isToday={isAgendaToday}
+            nowMs={agendaNowMs}
+            language={language}
+            getIsLocked={(entry) => Boolean(lockedActivities?.[entry.calendarId] || lockedActivities?.[entry.id])}
+            onSelectEntry={(_event, entry) => onEditActivity?.(entry.raw || entry)}
+            emptyText={isAgendaToday ? "ยังไม่มีกิจกรรมในวันนี้" : "ยังไม่มีกิจกรรมในวันที่เลือก"}
+            calendarDate={anchorDate}
+            today={today}
+            todayKey={toDayTabKey(today)}
+            openTabKeys={openWeekTabKeys}
+            calendarAriaLabel="ปฏิทินเลือกสัปดาห์"
+            widthStorageKey="times-activity-week-agenda-width"
+            onWidthChange={setWeekAgendaWidth}
+            onResizingChange={setIsResizingWeekAgenda}
+            onClose={() => setShowWeekAgendaPanel(false)}
+            onPickCycleDate={(pickedDate) => {
+              const targetWeekKey = toWeekTabKey(pickedDate);
+              handleAddWeekTab(targetWeekKey);
+              onSelectDay?.(pickedDate);
+            }}
+            onPickStandardDateKey={(dateKey) => {
+              const pickedDate = fromDayTabKey(dateKey);
+              const targetWeekKey = toWeekTabKey(pickedDate);
+              handleAddWeekTab(targetWeekKey);
+              onSelectDay?.(pickedDate);
+            }}
+          />
         )}
         <div className="week-spine-main">
         <WeekViewTabs

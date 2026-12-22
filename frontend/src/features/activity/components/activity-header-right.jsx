@@ -4,6 +4,7 @@ import ThemeToggleButton from "../../../shared/ui/theme-toggle-button.jsx";
 
 export default function ActivityHeaderRight({
   onSelectAppMode,
+  lockedAppModes = [],
   cozyUnreadCount = 0,
   onAddActivity,
   stepGroupLabel,
@@ -24,6 +25,7 @@ export default function ActivityHeaderRight({
       <ActivityAppModeSwitch
         mode="activity"
         onSelectMode={onSelectAppMode}
+        lockedModes={lockedAppModes}
         unreadCount={cozyUnreadCount}
       />
 

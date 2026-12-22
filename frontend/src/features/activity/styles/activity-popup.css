@@ -445,6 +445,10 @@
   gap: 4px;
 }
 
+.aap-icons--5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
 .aap-icons--4 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
@@ -658,6 +662,124 @@
   color: var(--aap-mute);
   text-align: center;
   margin-top: 4px;
+}
+
+/* ── Inline Share Link Panel ── */
+.aap-share-wrap {
+  margin-top: 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: var(--aap-week-bg);
+  border: 1px solid var(--aap-line);
+  display: grid;
+  gap: 7px;
+}
+
+.aap-share-status {
+  font-size: 12px;
+  color: var(--aap-mute);
+  text-align: center;
+  padding: 4px 0;
+}
+
+.aap-share-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.aap-share-input {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--aap-line);
+  background: var(--aap-card);
+  color: var(--aap-ink);
+}
+
+.aap-share-btn {
+  flex-shrink: 0;
+  border-radius: 7px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--aap-line);
+  background: var(--aap-card);
+  color: var(--aap-ink);
+}
+
+.aap-share-btn--primary {
+  background: var(--aap-accent);
+  border-color: var(--aap-accent);
+  color: #ffffff;
+}
+
+.aap-share-btn--primary:hover {
+  filter: brightness(0.94);
+}
+
+.aap-share-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.aap-share-link {
+  color: var(--aap-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.aap-share-link:hover {
+  text-decoration: underline;
+}
+
+.aap-share-revoke {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--aap-danger);
+  cursor: pointer;
+}
+
+.aap-share-revoke:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.aap-share-revoke:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.aap-share-hint {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--aap-mute);
+}
+
+.aap-share-err,
+.aap-share-revoked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.aap-share-err {
+  color: var(--aap-danger);
+}
+
+.aap-share-revoked {
+  color: var(--aap-mute);
 }
 
 @media (max-width: 700px) {

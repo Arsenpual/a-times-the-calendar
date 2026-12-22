@@ -15,6 +15,7 @@ const activityArchiveRouter = require("./routes/activity-archive.js");
 const linkVaultRouter = require("./routes/link-vault.js");
 const fcmTokensRouter = require("./routes/fcm-tokens.js");
 const activityNotificationsRouter = require("./routes/activity-notifications.js");
+const activitySharesRouter = require("./routes/activity-shares.js");
 const calendarAuthRouter = require("./routes/calendar-auth.js");
 const calendarRouter = require("./routes/calendar.js");
 const telegramRouter = require("./routes/telegram.js");
@@ -160,6 +161,18 @@ const telegramWebhookLimiter = rateLimit({
   message: { error: "Telegram webhook rate limit exceeded" }
 });
 
+const sharedActivityPublicLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => isLocalhostRequest(req),
+  message: { error: "เปิดดูลิงก์แชร์กิจกรรมถี่เกินไป กรุณารอสักครู่แล้วลองใหม่" }
+});
+
+// ลิงก์แชร์กิจกรรมแบบสาธารณะ (เพื่อนไม่ต้องล็อกอิน — เปิดอ่านเฉพาะฟิลด์สาธารณะที่เจ้าของเลือกแชร์)
+app.use("/api/shared-activities", sharedActivityPublicLimiter, activitySharesRouter.createPublicSharedActivityRouter());
+
 app.use("/api/categories", requireAuth, mutationLimiter, categoriesRouter);
 app.use("/api/activities", requireAuth, mutationLimiter, activityCategoriesRouter);
 // POST /api/summary/week และ /api/summary/day เป็น endpoint อ่านอย่างเดียว (ใช้ POST เพื่อส่ง list กิจกรรม)
@@ -175,6 +188,7 @@ app.use("/api/reminder-groups", requireAuth, mutationLimiter, reminderGroupsRout
 app.use("/api/activity-archive", requireAuth, mutationLimiter, activityArchiveRouter);
 app.use("/api/link-vault", requireAuth, mutationLimiter, linkVaultRouter);
 app.use("/api/activity-notifications", requireAuth, mutationLimiter, activityNotificationsRouter);
+app.use("/api/activity-shares", requireAuth, mutationLimiter, activitySharesRouter);
 app.use("/api/fcm-tokens", requireAuth, mutationLimiter, fcmTokensRouter);
 app.use("/api/calendar-auth", requireAuth, mutationLimiter, calendarAuthRouter);
 app.use("/api/calendar", requireAuth, mutationLimiter, calendarRouter);

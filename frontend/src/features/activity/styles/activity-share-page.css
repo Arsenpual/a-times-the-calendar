@@ -1,0 +1,523 @@
+/* Guest Mode Shell wrapping the real ActivityModeWeekSpine (1-day & 7-day views) */
+
+.ashare-guest-shell,
+.ashare-guest-banner,
+.ashare-modal-backdrop {
+  --as-bg: #fbfaf7;
+  --as-surface: #ffffff;
+  --as-subtle: #f5f3ed;
+  --as-border: #ece9e1;
+  --as-border-strong: #dcd8cd;
+  --as-ink: #1c1b18;
+  --as-secondary: #706c64;
+  --as-muted: #8c887e;
+  --as-accent: #1a56db;
+  --as-warn-bg: #fff8eb;
+  --as-warn-border: #f3d69b;
+  --as-warn-ink: #8a4b08;
+}
+
+.ashare-guest-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--as-bg);
+  color: var(--as-ink);
+  font-family: "Noto Sans Thai", "Sarabun", system-ui, -apple-system, sans-serif;
+}
+
+/* ── Sticky Guest Mode Warning & Quick Save Banner ── */
+.ashare-guest-banner {
+  position: sticky;
+  top: 0;
+  z-index: 900;
+  background: var(--as-warn-bg);
+  border-bottom: 1px solid var(--as-warn-border);
+  padding: 9px 16px;
+}
+
+.ashare-guest-banner-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+
+.ashare-guest-warn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 380px;
+}
+
+.ashare-guest-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--as-warn-ink);
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid var(--as-warn-border);
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.ashare-guest-msg {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--as-warn-ink);
+}
+
+.ashare-guest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.ashare-bar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.ashare-bar-btn--primary {
+  background: var(--as-accent);
+  color: #ffffff;
+  border: 1px solid var(--as-accent);
+}
+
+.ashare-bar-btn--primary:hover {
+  background: #1648b8;
+}
+
+.ashare-bar-btn--ghost {
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--as-ink);
+  border: 1px solid var(--as-warn-border);
+}
+
+.ashare-bar-btn--ghost:hover {
+  background: #ffffff;
+}
+
+.ashare-bar-btn--login {
+  background: var(--as-ink);
+  color: #ffffff;
+  border: 1px solid var(--as-ink);
+}
+
+.ashare-bar-btn--login:hover {
+  opacity: 0.9;
+}
+
+.ashare-bar-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--as-warn-border);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--as-warn-ink);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.ashare-bar-close:hover {
+  background: #ffffff;
+  color: var(--as-ink);
+}
+
+/* ── Floating Guest Limitation Toast ── */
+.ashare-guest-toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2600;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100dvw - 24px);
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: #1c1b18;
+  color: #fbfaf7;
+  font-size: 13px;
+  line-height: 1.45;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+}
+
+.ashare-guest-toast-link {
+  color: #93c5fd;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ashare-guest-toast-link:hover {
+  text-decoration: underline;
+}
+
+.ashare-timeline-host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Loading / Error States ── */
+.ashare-state-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+}
+
+.ashare-state-card {
+  max-width: 440px;
+  width: 100%;
+  background: var(--as-surface);
+  border: 1px solid var(--as-border);
+  border-radius: 18px;
+  padding: 34px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  box-shadow: 0 8px 28px rgba(28, 27, 24, 0.05);
+}
+
+.ashare-state-logo {
+  height: 22px;
+  width: auto;
+  margin-bottom: 4px;
+}
+
+.ashare-state-icon {
+  font-size: 30px;
+}
+
+.ashare-state-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--as-ink);
+}
+
+.ashare-state-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--as-secondary);
+}
+
+.ashare-spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 3px solid var(--as-border);
+  border-top-color: var(--as-accent);
+  animation: ashare-spin 0.75s linear infinite;
+}
+
+@keyframes ashare-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── Shared Activity Detail & Save Modal ── */
+.ashare-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  background: rgba(28, 27, 24, 0.48);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.ashare-modal-card {
+  width: 100%;
+  max-width: 480px;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  background: var(--as-surface);
+  border: 1px solid var(--as-border);
+  border-radius: 18px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.24);
+}
+
+.ashare-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ashare-modal-close {
+  border: 0;
+  background: var(--as-subtle);
+  color: var(--as-secondary);
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  cursor: pointer;
+  flex-shrink: 0;
+  font-size: 14px;
+}
+
+.ashare-modal-close:hover {
+  background: var(--as-border);
+  color: var(--as-ink);
+}
+
+.ashare-kicker {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--as-accent);
+  margin-bottom: 4px;
+}
+
+.ashare-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.35;
+  font-weight: 700;
+  color: var(--as-ink);
+  word-break: break-word;
+}
+
+.ashare-meta-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--as-bg);
+  border: 1px solid var(--as-border);
+}
+
+.ashare-meta-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ashare-meta-icon {
+  font-size: 15px;
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+
+.ashare-meta-body {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ashare-meta-primary {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--as-ink);
+  word-break: break-word;
+}
+
+.ashare-meta-secondary {
+  font-size: 12.5px;
+  color: var(--as-secondary);
+}
+
+.ashare-meta-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--as-muted);
+}
+
+.ashare-description {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #292524;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.ashare-inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--as-accent);
+  text-decoration: none;
+  margin-top: 2px;
+}
+
+.ashare-inline-link:hover {
+  text-decoration: underline;
+}
+
+.ashare-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.ashare-btn {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 11px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 14px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.ashare-btn--auto {
+  width: auto;
+  padding-inline: 18px;
+}
+
+.ashare-btn--primary {
+  background: var(--as-accent);
+  color: #ffffff;
+  border: 1px solid var(--as-accent);
+}
+
+.ashare-btn--primary:hover {
+  background: #1648b8;
+}
+
+.ashare-btn--secondary {
+  background: var(--as-surface);
+  color: var(--as-ink);
+  border: 1px solid var(--as-border-strong);
+}
+
+.ashare-btn--secondary:hover {
+  background: var(--as-subtle);
+}
+
+.ashare-footnote {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--as-muted);
+  text-align: center;
+}
+
+/* ── Shared Link Entry Choice Popup ── */
+.ashare-choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ashare-choice-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 13px;
+  font-family: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.ashare-choice-btn:active {
+  transform: scale(0.99);
+}
+
+.ashare-choice-btn--preview {
+  background: var(--as-surface);
+  color: var(--as-ink);
+  border: 1.5px solid var(--as-border-strong);
+}
+
+.ashare-choice-btn--preview:hover {
+  background: var(--as-subtle);
+  border-color: var(--as-ink);
+}
+
+.ashare-choice-btn--gcal {
+  background: var(--as-accent);
+  color: #ffffff;
+  border: 1.5px solid var(--as-accent);
+}
+
+.ashare-choice-btn--gcal:hover {
+  background: #1648b8;
+  border-color: #1648b8;
+}
+
+.ashare-choice-icon {
+  font-size: 20px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.ashare-choice-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ashare-choice-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.ashare-choice-sub {
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: 0.82;
+}
+
+.ashare-choice-arrow {
+  font-size: 15px;
+  opacity: 0.75;
+  flex-shrink: 0;
+}

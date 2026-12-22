@@ -35,19 +35,6 @@ export function buildYearWeeks(cycleYear) {
   return weeks;
 }
 
-function formatShortWeekRange(start, end, locale) {
-  const sameMonth = start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear();
-  if (sameMonth) {
-    const monthShort = end.toLocaleDateString(locale, { month: "short" });
-    return start.getDate() === end.getDate()
-      ? `${start.getDate()} ${monthShort}`
-      : `${start.getDate()}–${end.getDate()} ${monthShort}`;
-  }
-  const startText = start.toLocaleDateString(locale, { day: "numeric", month: "short" });
-  const endText = end.toLocaleDateString(locale, { day: "numeric", month: "short" });
-  return `${startText}–${endText}`;
-}
-
 export default function WeekTabDatePicker({
   initialDate,
   activeKey,
@@ -134,7 +121,6 @@ export default function WeekTabDatePicker({
           const isCurrent = week.key === currentWeekKey;
           const isActive = week.key === activeKey;
           const isOpen = openSet.has(week.key);
-          const shortRange = formatShortWeekRange(week.start, week.end, locale);
           const fullTitle = `Y${week.cycleYear} · C${week.cycle} · W${week.weekNumber} · ${week.start.toLocaleDateString(locale, { day: "numeric", month: "long" })} – ${week.end.toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })}`;
           return (
             <button
@@ -146,7 +132,6 @@ export default function WeekTabDatePicker({
               aria-current={isCurrent ? "date" : undefined}
             >
               <strong className="week-tab-year-num">W{week.weekNumber}</strong>
-              <span className="week-tab-year-range">{shortRange}</span>
             </button>
           );
         })}

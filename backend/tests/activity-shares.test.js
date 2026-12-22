@@ -1,0 +1,190 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const express = require("express");
+const {
+  createActivitySharesRouter,
+  createPublicSharedActivityRouter
+} = require("../routes/activity-shares.js");
+
+function createInMemoryCollection(store) {
+  return {
+    doc(id) {
+      return {
+        async get() {
+          const exists = store.has(id);
+          return {
+            exists,
+            id,
+            data: () => (exists ? store.get(id) : undefined)
+          };
+        },
+        async set(data) {
+          store.set(id, { ...data });
+        },
+        async delete() {
+          store.delete(id);
+        }
+      };
+    }
+  };
+}
+
+function createTestServer() {
+  const publicStore = new Map();
+  const userStores = new Map();
+  const sharesColFn = (userId) => {
+    if (!userStores.has(userId)) userStores.set(userId, new Map());
+    return createInMemoryCollection(userStores.get(userId));
+  };
+  const publicColFn = () => createInMemoryCollection(publicStore);
+
+  const app = express();
+  app.use(express.json());
+  app.use("/api/shared-activities", createPublicSharedActivityRouter({ publicColFn }));
+  app.use(
+    "/api/activity-shares",
+    (req, _res, next) => {
+      req.userId = req.headers["x-test-user"] || "alice";
+      next();
+    },
+    createActivitySharesRouter({ sharesColFn, publicColFn })
+  );
+
+  return new Promise((resolve) => {
+    const server = app.listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      resolve({
+        baseUrl: `http://127.0.0.1:${port}`,
+        close: () => new Promise((r) => server.close(r))
+      });
+    });
+  });
+}
+
+test("Activity share links can be created, read publicly without ownerId, updated idempotently, and revoked by owner only", async () => {
+  const srv = await createTestServer();
+  try {
+    // 1. Create share link as alice
+    const createRes = await fetch(`${srv.baseUrl}/api/activity-shares`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user": "alice" },
+      body: JSON.stringify({
+        activityId: "evt_dinner_1",
+        summary: "นัดทานข้าวเย็นกับเพื่อน",
+        description: "เจอกันชั้น 3 หน้าลิฟต์",
+        location: "Central World, Bangkok",
+        isAllDay: false,
+        startDateTime: "2026-12-25T11:30:00.000Z",
+        endDateTime: "2026-12-25T13:30:00.000Z",
+        timeZone: "Asia/Bangkok"
+      })
+    });
+    assert.equal(createRes.status, 200);
+    const created = await createRes.json();
+    assert.equal(created.ok, true);
+    assert.match(created.shareId, /^[A-Za-z0-9_-]{8,32}$/);
+    assert.equal(created.share.summary, "นัดทานข้าวเย็นกับเพื่อน");
+    assert.equal("ownerId" in created.share, false);
+    assert.equal("activityId" in created.share, false);
+
+    // 2. Friend (no auth header) reads public share link
+    const publicRes = await fetch(`${srv.baseUrl}/api/shared-activities/${created.shareId}`);
+    assert.equal(publicRes.status, 200);
+    const pub = await publicRes.json();
+    assert.equal(pub.ok, true);
+    assert.equal(pub.share.summary, "นัดทานข้าวเย็นกับเพื่อน");
+    assert.equal(pub.share.location, "Central World, Bangkok");
+    assert.equal(pub.share.description, "เจอกันชั้น 3 หน้าลิฟต์");
+    assert.equal("ownerId" in pub.share, false);
+    assert.equal("activityId" in pub.share, false);
+
+    // 3. Re-sharing same activityId updates payload and keeps same shareId
+    const updateRes = await fetch(`${srv.baseUrl}/api/activity-shares`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user": "alice" },
+      body: JSON.stringify({
+        activityId: "evt_dinner_1",
+        summary: "นัดทานข้าวเย็นกับเพื่อน (เลื่อนเวลา)",
+        location: "Siam Paragon",
+        isAllDay: false,
+        startDateTime: "2026-12-25T12:00:00.000Z",
+        endDateTime: "2026-12-25T14:00:00.000Z",
+        timeZone: "Asia/Bangkok"
+      })
+    });
+    assert.equal(updateRes.status, 200);
+    const updated = await updateRes.json();
+    assert.equal(updated.shareId, created.shareId);
+    assert.equal(updated.share.location, "Siam Paragon");
+
+    // 4. Another user (bob) CANNOT revoke alice's share link
+    const bobRevoke = await fetch(`${srv.baseUrl}/api/activity-shares/${created.shareId}`, {
+      method: "DELETE",
+      headers: { "x-test-user": "bob" }
+    });
+    assert.equal(bobRevoke.status, 403);
+
+    // 5. Alice revokes her own share link -> public endpoint now returns 404
+    const aliceRevoke = await fetch(`${srv.baseUrl}/api/activity-shares/${created.shareId}`, {
+      method: "DELETE",
+      headers: { "x-test-user": "alice" }
+    });
+    assert.equal(aliceRevoke.status, 200);
+
+    const afterRevoke = await fetch(`${srv.baseUrl}/api/shared-activities/${created.shareId}`);
+    assert.equal(afterRevoke.status, 404);
+  } finally {
+    await srv.close();
+  }
+});
+
+test("Activity share validation rejects empty summary or invalid time range and supports all-day events", async () => {
+  const srv = await createTestServer();
+  try {
+    const badRes = await fetch(`${srv.baseUrl}/api/activity-shares`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user": "alice" },
+      body: JSON.stringify({
+        summary: "   ",
+        startDateTime: "2026-12-25T12:00:00.000Z",
+        endDateTime: "2026-12-25T13:00:00.000Z"
+      })
+    });
+    assert.equal(badRes.status, 400);
+
+    const allDayRes = await fetch(`${srv.baseUrl}/api/activity-shares`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user": "alice" },
+      body: JSON.stringify({
+        summary: "ทริปเชียงใหม่",
+        isAllDay: true,
+        startDate: "2026-12-28",
+        endDate: "2026-12-30",
+        location: "Chiang Mai"
+      })
+    });
+    assert.equal(allDayRes.status, 200);
+    const allDay = await allDayRes.json();
+    assert.equal(allDay.share.isAllDay, true);
+    assert.equal(allDay.share.startDate, "2026-12-28");
+    assert.equal(allDay.share.endDate, "2026-12-30");
+
+    // Recurring event preserves sanitized RRULE/RDATE lines and drops invalid lines
+    const recRes = await fetch(`${srv.baseUrl}/api/activity-shares`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user": "alice" },
+      body: JSON.stringify({
+        summary: "ออกกำลังกาย",
+        isAllDay: false,
+        startDateTime: "2026-12-21T11:00:00.000Z",
+        endDateTime: "2026-12-21T12:00:00.000Z",
+        recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=6", "INVALID:DROP_ME"]
+      })
+    });
+    assert.equal(recRes.status, 200);
+    const recData = await recRes.json();
+    assert.deepEqual(recData.share.recurrence, ["RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=6"]);
+  } finally {
+    await srv.close();
+  }
+});

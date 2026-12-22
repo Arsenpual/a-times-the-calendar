@@ -20,8 +20,7 @@ import { DAY_VIEW_ZOOM_SCALES, buildTimeSlots, getHourHeightForZoom } from "./da
 import DayViewEventBlock from "./day-view-event-block.jsx";
 import DayViewSheetPopover, { AttachmentLinkIcon } from "./day-view-sheet-popover.jsx";
 import DayViewTabs, { fromDayTabKey, reorderDayTabKeys, toDayTabKey } from "./day-view-tabs.jsx";
-import DayTabDatePicker from "./day-tab-date-picker.jsx";
-import CycleYearDatePicker from "./cycle-year-date-picker.jsx";
+import ActivityAgendaPanel, { readInitialAgendaWidth } from "./activity-agenda-panel.jsx";
 import ActivityArchivePanel, { DEFAULT_ARCHIVE_WIDTH } from "./activity-archive-panel.jsx";
 import ActivityHeaderRight from "./activity-header-right.jsx";
 import BrandWordmark from "../../../shared/ui/brand-wordmark.jsx";
@@ -53,6 +52,7 @@ export default function ActivityDayView({
   onSelectViewMode = null,
   onPickCycleDate = null,
   onSelectAppMode = null,
+  lockedAppModes = [],
   cozyUnreadCount = 0,
   headerUtilities = null,
   reminderTimelineBridge = null,
@@ -131,24 +131,7 @@ export default function ActivityDayView({
       // ignore storage errors
     }
   }, [showAgendaPanel]);
-  const [agendaCalendarType, setAgendaCalendarType] = useState(() => {
-    try {
-      return window.localStorage.getItem("times-activity-day-view-agenda-calendar-type") === "cycle"
-        ? "cycle"
-        : "standard";
-    } catch {
-      return "standard";
-    }
-  });
-  useEffect(() => {
-    try {
-      window.localStorage.setItem("times-activity-day-view-agenda-calendar-type", agendaCalendarType);
-    } catch {
-      // ignore storage errors
-    }
-  }, [agendaCalendarType]);
   const [isPointerInArchiveSlot, setIsPointerInArchiveSlot] = useState(false);
-  const [lockedAgendaShimmer, setLockedAgendaShimmer] = useState(null);
   const todayTabKey = toDayTabKey(today);
   const activeTabKey = toDayTabKey(day);
   const [openTabKeys, setOpenTabKeys] = useState(() => (
@@ -180,6 +163,8 @@ export default function ActivityDayView({
   const archiveWidth = archivePanelState ? archivePanelState.width : localArchiveWidth;
   const setArchiveWidth = archivePanelState ? archivePanelState.setWidth : setLocalArchiveWidth;
   const [isResizingArchive, setIsResizingArchive] = useState(false);
+  const [agendaWidth, setAgendaWidth] = useState(() => readInitialAgendaWidth("times-activity-day-agenda-width"));
+  const [isResizingAgenda, setIsResizingAgenda] = useState(false);
   const [sheetPopover, setSheetPopover] = useState(null);
   const [editingLocationCalendarId, setEditingLocationCalendarId] = useState(null);
   const [pendingTrashEntry, setPendingTrashEntry] = useState(null);
@@ -900,7 +885,7 @@ export default function ActivityDayView({
 
   return (
     <div
-      className={`activity-day-view${isDarkTheme ? " is-dark" : ""}${isResizingArchive ? " is-resizing-archive" : ""}${dragMode ? " is-dragging-event" : ""}${dragMode && dragMode !== "move" ? " is-resizing-event" : ""}${scheduleDrag.activeDrag?.isDetachedToCursor ? " is-detached-drag" : ""}`}
+      className={`activity-day-view${isDarkTheme ? " is-dark" : ""}${isResizingArchive || isResizingAgenda ? " is-resizing-archive" : ""}${dragMode ? " is-dragging-event" : ""}${dragMode && dragMode !== "move" ? " is-resizing-event" : ""}${scheduleDrag.activeDrag?.isDetachedToCursor ? " is-detached-drag" : ""}`}
       data-day-view-theme={dayViewTheme}
     >
       <header className="activity-day-view-header">
@@ -933,6 +918,7 @@ export default function ActivityDayView({
 
         <ActivityHeaderRight
           onSelectAppMode={onSelectAppMode}
+          lockedAppModes={lockedAppModes}
           cozyUnreadCount={cozyUnreadCount}
           onAddActivity={() => onAddActivity?.(day)}
           stepGroupLabel="เปลี่ยนวัน"
@@ -973,156 +959,72 @@ export default function ActivityDayView({
       <div
         ref={bodyRef}
         className={`activity-day-view-body${showArchivePanel ? " has-archive-open" : ""}${showAgendaPanel ? "" : " is-agenda-hidden"}`}
-        style={showArchivePanel ? {
-          "--day-archive-width": `${archiveWidth}px`
+        style={(showArchivePanel || showAgendaPanel) ? {
+          ...(showAgendaPanel ? { "--day-agenda-width": `${agendaWidth}px` } : {}),
+          ...(showArchivePanel ? { "--day-archive-width": `${archiveWidth}px` } : {})
         } : undefined}
       >
         {showAgendaPanel && (
-        <aside
-          ref={agendaRef}
-          className={`activity-day-view-agenda${scheduleDrag.activeDrag?.isInTrashZone ? " is-trash-armed" : ""}${scheduleDrag.activeDrag?.isOverTrash ? " is-trash-active" : ""}`}
-          aria-label="รายการกิจกรรมของวันนี้"
-        >
-          {scheduleDrag.activeDrag?.mode === "move" && scheduleDrag.activeDrag?.isInTrashZone && (onDeleteActivity || onDeleteSeries) && (
-            <div
-              className={`activity-day-view-trash-zone${scheduleDrag.activeDrag?.isOverTrash ? " is-active" : ""}`}
-              aria-live="polite"
-            >
-              <span className="activity-day-view-trash-edge-rail" aria-hidden="true" />
-              <div className="activity-day-view-trash-icon-wrap" aria-hidden="true">
-                <svg viewBox="0 0 64 64" width="54" height="54" fill="none">
-                  <g className="activity-day-view-trash-lid">
-                    <path d="M24 14v-3.5A2.5 2.5 0 0 1 26.5 8h11A2.5 2.5 0 0 1 40 10.5V14" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
-                    <path d="M12 16h40" stroke="currentColor" strokeWidth="3.8" strokeLinecap="round" />
-                  </g>
-                  <g className="activity-day-view-trash-body">
-                    <path d="M17 21h30l-2.6 31.2A4 4 0 0 1 40.4 56H23.6a4 4 0 0 1-4-3.8L17 21Z" stroke="currentColor" strokeWidth="3.2" strokeLinejoin="round" />
-                    <path d="M26 28v20M32 28v20M38 28v20" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
-                  </g>
-                </svg>
+        <ActivityAgendaPanel
+          asideRef={agendaRef}
+          className={`${scheduleDrag.activeDrag?.isInTrashZone ? "is-trash-armed" : ""}${scheduleDrag.activeDrag?.isOverTrash ? " is-trash-active" : ""}`.trim()}
+          ariaLabel="รายการกิจกรรมของวันนี้"
+          overlay={
+            scheduleDrag.activeDrag?.mode === "move" && scheduleDrag.activeDrag?.isInTrashZone && (onDeleteActivity || onDeleteSeries) ? (
+              <div
+                className={`activity-day-view-trash-zone${scheduleDrag.activeDrag?.isOverTrash ? " is-active" : ""}`}
+                aria-live="polite"
+              >
+                <span className="activity-day-view-trash-edge-rail" aria-hidden="true" />
+                <div className="activity-day-view-trash-icon-wrap" aria-hidden="true">
+                  <svg viewBox="0 0 64 64" width="54" height="54" fill="none">
+                    <g className="activity-day-view-trash-lid">
+                      <path d="M24 14v-3.5A2.5 2.5 0 0 1 26.5 8h11A2.5 2.5 0 0 1 40 10.5V14" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
+                      <path d="M12 16h40" stroke="currentColor" strokeWidth="3.8" strokeLinecap="round" />
+                    </g>
+                    <g className="activity-day-view-trash-body">
+                      <path d="M17 21h30l-2.6 31.2A4 4 0 0 1 40.4 56H23.6a4 4 0 0 1-4-3.8L17 21Z" stroke="currentColor" strokeWidth="3.2" strokeLinejoin="round" />
+                      <path d="M26 28v20M32 28v20M38 28v20" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+                    </g>
+                  </svg>
+                </div>
+                <strong className="activity-day-view-trash-title">
+                  {scheduleDrag.activeDrag?.isOverTrash
+                    ? (scheduleDrag.activeDrag?.isRecurring ? "ปล่อยเพื่อเลือกลบ" : "ปล่อยเพื่อลบกิจกรรม")
+                    : "← ลากไปซ้ายสุดเพื่อทิ้ง"}
+                </strong>
+                <span className="activity-day-view-trash-sub">
+                  {scheduleDrag.activeDrag?.isOverTrash
+                    ? (scheduleDrag.activeDrag?.isRecurring ? "เลือกได้: เฉพาะครั้งนี้ หรือทั้งหมด" : scheduleDrag.activeDrag.title)
+                    : "ปล่อยตรงนี้จะยังไม่ลบ"}
+                </span>
               </div>
-              <strong className="activity-day-view-trash-title">
-                {scheduleDrag.activeDrag?.isOverTrash
-                  ? (scheduleDrag.activeDrag?.isRecurring ? "ปล่อยเพื่อเลือกลบ" : "ปล่อยเพื่อลบกิจกรรม")
-                  : "← ลากไปซ้ายสุดเพื่อทิ้ง"}
-              </strong>
-              <span className="activity-day-view-trash-sub">
-                {scheduleDrag.activeDrag?.isOverTrash
-                  ? (scheduleDrag.activeDrag?.isRecurring ? "เลือกได้: เฉพาะครั้งนี้ หรือทั้งหมด" : scheduleDrag.activeDrag.title)
-                  : "ปล่อยตรงนี้จะยังไม่ลบ"}
-              </span>
-            </div>
-          )}
-          <div className="activity-day-view-agenda-head">
-            <h3>กำหนดการวันนี้</h3>
-            <span>{totalCount} รายการ</span>
-          </div>
-
-          {totalCount === 0 ? (
-            <div className="activity-day-view-empty">
-              <p>ยังไม่มีกิจกรรมในวันนี้</p>
-              <button type="button" onClick={() => onAddActivity?.(day)}>
-                + เพิ่มกิจกรรมแรกของวันนี้
-              </button>
-            </div>
-          ) : (
-            <ol className="activity-day-view-agenda-list">
-              {dayTimedEntries.map((entry) => {
-                const isOngoing =
-                  isToday &&
-                  entry.start instanceof Date &&
-                  entry.end instanceof Date &&
-                  entry.start.getTime() <= nowMs &&
-                  nowMs < entry.end.getTime();
-                return (
-                <li key={`agenda:${entry.segmentId}`}>
-                  <button
-                    type="button"
-                    className={`activity-day-view-agenda-item${isOngoing ? " is-ongoing" : ""}${selectedActivityIds?.has(entry.calendarId) ? " is-series-selected" : ""}`}
-                    style={{ "--block-color": entry.color.border }}
-                    onPointerDown={(event) => {
-                      if (entry.isLocked && (event.button === 0 || event.pointerType !== "mouse")) {
-                        setLockedAgendaShimmer((current) => ({
-                          id: entry.segmentId,
-                          key: (current?.key || 0) + 1
-                        }));
-                      }
-                    }}
-                    onClick={(event) => handleOpenActivity(event, entry)}
-                    onContextMenu={(event) => onOpenContextMenu?.(event, entry)}
-                  >
-                    {entry.isLocked && lockedAgendaShimmer?.id === entry.segmentId && (
-                      <span
-                        key={lockedAgendaShimmer.key}
-                        className="activity-day-view-lock-shimmer"
-                        onAnimationEnd={() => setLockedAgendaShimmer(null)}
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span className="activity-day-view-agenda-main">
-                      <span className="activity-day-view-agenda-meta">
-                        <span className="activity-day-view-agenda-dot" aria-hidden="true" />
-                        <small>
-                          {formatTime(entry.start, language)}–{formatTime(entry.end, language)}
-                          {isOngoing && " · กำลังทำอยู่"}
-                        </small>
-                      </span>
-                      <strong>
-                        {entry.isLocked ? "🔒 " : ""}
-                        {entry.title}
-                      </strong>
-                    </span>
-                  </button>
-                </li>
-                );
-              })}
-            </ol>
-          )}
-
-          <div className="activity-day-view-agenda-calendar">
-            <div className="activity-day-view-agenda-calendar-switch" role="group" aria-label="รูปแบบปฏิทินเลือกวัน">
-              <button
-                type="button"
-                className={`activity-day-view-agenda-calendar-switch-btn${agendaCalendarType === "standard" ? " is-active" : ""}`}
-                aria-pressed={agendaCalendarType === "standard"}
-                onClick={() => setAgendaCalendarType("standard")}
-              >
-                ปฏิทินปกติ
-              </button>
-              <button
-                type="button"
-                className={`activity-day-view-agenda-calendar-switch-btn${agendaCalendarType === "cycle" ? " is-active" : ""}`}
-                aria-pressed={agendaCalendarType === "cycle"}
-                onClick={() => setAgendaCalendarType("cycle")}
-              >
-                Cycle / Year
-              </button>
-            </div>
-            {agendaCalendarType === "cycle" ? (
-              <CycleYearDatePicker
-                inline
-                selectedDate={day}
-                today={today}
-                language={language}
-                onPickDate={(pickedDate) => {
-                  if (pickedDate instanceof Date && !Number.isNaN(pickedDate.getTime())) {
-                    onSelectDay?.(pickedDate);
-                  }
-                }}
-              />
-            ) : (
-              <DayTabDatePicker
-                inline
-                initialDate={day}
-                todayKey={todayTabKey}
-                openTabKeys={openTabKeys}
-                language={language}
-                ariaLabel="ปฏิทินเลือกวัน"
-                onPickDate={handleSelectDayTab}
-              />
-            )}
-          </div>
-        </aside>
+            ) : null
+          }
+          heading="กำหนดการวันนี้"
+          count={totalCount}
+          entries={dayTimedEntries}
+          isToday={isToday}
+          nowMs={nowMs}
+          language={language}
+          selectedActivityIds={selectedActivityIds}
+          onSelectEntry={handleOpenActivity}
+          onContextMenuEntry={onOpenContextMenu}
+          emptyText="ยังไม่มีกิจกรรมในวันนี้"
+          emptyActionLabel="+ เพิ่มกิจกรรมแรกของวันนี้"
+          onEmptyAction={() => onAddActivity?.(day)}
+          calendarDate={day}
+          today={today}
+          todayKey={todayTabKey}
+          openTabKeys={openTabKeys}
+          calendarAriaLabel="ปฏิทินเลือกวัน"
+          widthStorageKey="times-activity-day-agenda-width"
+          onWidthChange={setAgendaWidth}
+          onResizingChange={setIsResizingAgenda}
+          onClose={() => setShowAgendaPanel(false)}
+          onPickCycleDate={(pickedDate) => onSelectDay?.(pickedDate)}
+          onPickStandardDateKey={handleSelectDayTab}
+        />
         )}
 
         <div

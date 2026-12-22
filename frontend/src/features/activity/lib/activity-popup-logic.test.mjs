@@ -43,6 +43,17 @@ const lockedActions = createActivityPopupActions({
 assert.ok(lockedActions.some((action) => action.id === "unlock" && action.group === "frequent"));
 assert.ok(lockedActions.find((action) => action.id === "edit")?.disabled);
 assert.ok(lockedActions.find((action) => action.id === "duplicate")?.disabled);
+assert.equal(lockedActions.find((action) => action.id === "select-series")?.disabled, true);
+
+const recurringUnlockedActions = createActivityPopupActions({
+  activity: {}, locked: false, isRecurring: true, restrictedToLock: false,
+  busyAction: null, lockFeedback: null, handlers
+});
+assert.equal(
+  recurringUnlockedActions.find((action) => action.id === "select-series")?.disabled,
+  true,
+  "select-series must stay visible but disabled while paused"
+);
 
 const allDayActions = createActivityPopupActions({
   activity: { start: { date: "2027-09-02" }, end: { date: "2027-09-03" } },

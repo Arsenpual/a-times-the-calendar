@@ -402,13 +402,13 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
 /* Main workspace: left agenda + vertical hourly grid + optional compact right archive */
 .activity-day-view-body {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-columns: var(--day-agenda-width, 260px) minmax(0, 1fr);
   min-width: 0;
   background: var(--dv-bg);
 }
 
 .activity-day-view-body.has-archive-open {
-  grid-template-columns: 228px minmax(260px, 1fr) var(--day-archive-width, 292px);
+  grid-template-columns: var(--day-agenda-width, 228px) minmax(260px, 1fr) var(--day-archive-width, 292px);
   transition: grid-template-columns 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -3494,6 +3494,40 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   background: #ffffff;
 }
 
+.activity-day-view-agenda.is-closing-by-drag {
+  opacity: 0.45;
+  transition: opacity 120ms ease;
+}
+
+.activity-day-view-agenda-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  z-index: 12;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.activity-day-view-agenda-resizer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 3px;
+  background: transparent;
+  transition: background-color 140ms ease;
+}
+
+.activity-day-view-agenda-resizer:hover::after,
+.activity-day-view-agenda-resizer:focus-visible::after,
+.activity-day-view-agenda-resizer.is-resizing::after {
+  background: var(--archive-accent, #16a34a);
+}
+
 @keyframes trashZoneFadeIn {
   from {
     opacity: 0;
@@ -5427,7 +5461,8 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
     border-left: 0;
     border-top: 1px solid var(--border, #e3e8f0);
   }
-  .activity-day-view-archive-resizer {
+  .activity-day-view-archive-resizer,
+  .activity-day-view-agenda-resizer {
     display: none;
   }
   .activity-day-view-grid-scroll {

@@ -1,0 +1,433 @@
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  buildGoogleCalendarAddUrl,
+  buildGoogleMapsSearchUrl,
+  downloadIcsFile,
+  formatSharedActivitySchedule,
+  formatSharedRecurrenceSummary
+} from "../lib/activity-share-utils.js";
+import "../styles/activity-share-page.css";
+
+/**
+ * Lightweight Guest Local Mode Warning Banner + Shared Activity Detail Modal
+ * mounted directly inside AccountApp (reusing the real ActivityModeWeekSpine).
+ */
+export function SharedActivityBanner({
+  isGuest,
+  hasShareLink,
+  status,
+  share,
+  errorMessage,
+  sharedImportedLocally = false,
+  onImportToLocal = null,
+  onRetry,
+  onOpenDetail,
+  onLogin,
+  onDismiss,
+  onCloseBanner = null
+}) {
+  const [icsDownloaded, setIcsDownloaded] = useState(false);
+  const gcalUrl = useMemo(() => (share ? buildGoogleCalendarAddUrl(share) : ""), [share]);
+
+  const handleDownloadIcs = () => {
+    if (!share) return;
+    downloadIcsFile(share);
+    setIcsDownloaded(true);
+    window.setTimeout(() => setIcsDownloaded(false), 2400);
+  };
+
+  return (
+    <div className="ashare-guest-banner" role="region" aria-label="แถบสถานะโหมดผู้เยี่ยมชมและกิจกรรมที่แชร์">
+      <div className="ashare-guest-banner-row">
+        <div className="ashare-guest-warn">
+          <span className="ashare-guest-badge">
+            {isGuest ? "โหมดไม่เข้าสู่ระบบ · เก็บข้อมูลบนเบราว์เซอร์" : "พรีวิวกิจกรรมที่แชร์"}
+          </span>
+
+          {hasShareLink && status === "loading" && (
+            <span className="ashare-guest-msg">กำลังโหลดรายละเอียดกิจกรรมที่แชร์…</span>
+          )}
+          {hasShareLink && status === "not_found" && (
+            <span className="ashare-guest-msg">
+              ⚠️ ไม่พบกิจกรรมที่แชร์นี้ หรือลิงก์อาจถูกเจ้าของยกเลิกแล้ว (คุณยังสร้างตารางส่วนตัวบนเบราว์เซอร์นี้ได้ปกติ)
+            </span>
+          )}
+          {hasShareLink && status === "error" && (
+            <span className="ashare-guest-msg">
+              ⚠️ {errorMessage || "ไม่สามารถโหลดข้อมูลกิจกรรมได้ชั่วคราว"}
+            </span>
+          )}
+          {hasShareLink && status === "ready" && share && (
+            <span className="ashare-guest-msg">
+              {isGuest ? (
+                <>
+                  ⚠️ กำลังแสดงกิจกรรม <strong>{share.summary}</strong> — ข้อมูลทั้งหมดเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น{" "}
+                  <strong>บางฟีเจอร์จะใช้งานไม่ได้</strong> (ซิงก์ Google Calendar อัตโนมัติ, แชร์ลิงก์, Telegram และผู้ช่วย AI)
+                </>
+              ) : (
+                <>
+                  กำลังแสดงกิจกรรมที่แชร์: <strong>{share.summary}</strong> บน Timeline ของคุณ
+                </>
+              )}
+            </span>
+          )}
+          {!hasShareLink && isGuest && (
+            <span className="ashare-guest-msg">
+              ⚠️ โหมดผู้เยี่ยมชมใช้งานได้เฉพาะ <strong>Activity Mode</strong> โดยเก็บข้อมูลบนเบราว์เซอร์เครื่องนี้เท่านั้น (ไม่ซิงก์ข้ามอุปกรณ์) —{" "}
+              <strong>ฟีเจอร์อื่นจะใช้งานไม่ได้</strong> เช่น Reminder, Cozy Desk, ซิงก์ Google Calendar, แจ้งเตือน Telegram และผู้ช่วย AI
+            </span>
+          )}
+        </div>
+
+        <div className="ashare-guest-actions">
+          {hasShareLink && status === "error" && onRetry && (
+            <button
+              type="button"
+              className="ashare-bar-btn ashare-bar-btn--ghost"
+              onClick={onRetry}
+            >
+              ลองใหม่
+            </button>
+          )}
+          {hasShareLink && status === "ready" && share && (
+            <>
+              <button
+                type="button"
+                className="ashare-bar-btn ashare-bar-btn--ghost"
+                onClick={onOpenDetail}
+              >
+                รายละเอียด
+              </button>
+              {isGuest && onImportToLocal && (
+                <button
+                  type="button"
+                  className="ashare-bar-btn ashare-bar-btn--ghost"
+                  disabled={sharedImportedLocally}
+                  onClick={onImportToLocal}
+                >
+                  {sharedImportedLocally ? "บันทึกบนเครื่องแล้ว ✓" : "+ บันทึกลงตารางเครื่องนี้"}
+                </button>
+              )}
+              <a
+                href={gcalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ashare-bar-btn ashare-bar-btn--primary"
+              >
+                <span aria-hidden="true">📆</span>
+                <span>เพิ่มลง Google Calendar</span>
+              </a>
+              <button
+                type="button"
+                className="ashare-bar-btn ashare-bar-btn--ghost"
+                onClick={handleDownloadIcs}
+                title="ดาวน์โหลดไฟล์ปฏิทิน (.ics) สำหรับ Apple Calendar / Outlook"
+              >
+                {icsDownloaded ? "โหลด .ics แล้ว ✓" : "⬇ .ics"}
+              </button>
+            </>
+          )}
+          {isGuest ? (
+            <>
+              <button
+                type="button"
+                className="ashare-bar-btn ashare-bar-btn--login"
+                onClick={onLogin}
+              >
+                เข้าสู่ระบบ
+              </button>
+              {onCloseBanner && (
+                <button
+                  type="button"
+                  className="ashare-bar-close"
+                  onClick={onCloseBanner}
+                  aria-label="ปิดแถบแจ้งเตือน"
+                  title="ปิดแถบแจ้งเตือนเพื่อใช้งานต่อ"
+                >
+                  ✕
+                </button>
+              )}
+            </>
+          ) : (
+            onDismiss && (
+              <button
+                type="button"
+                className="ashare-bar-btn ashare-bar-btn--ghost"
+                onClick={onDismiss}
+              >
+                ปิดพรีวิว
+              </button>
+            )
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function SharedActivityDetailModal({
+  share,
+  isGuest = false,
+  sharedImportedLocally = false,
+  onImportToLocal = null,
+  onClose
+}) {
+  const [icsDownloaded, setIcsDownloaded] = useState(false);
+  const schedule = useMemo(() => formatSharedActivitySchedule(share), [share]);
+  const recurrenceSummary = useMemo(() => formatSharedRecurrenceSummary(share), [share]);
+  const gcalUrl = useMemo(() => (share ? buildGoogleCalendarAddUrl(share) : ""), [share]);
+  const mapsUrl = useMemo(
+    () => (share?.location ? buildGoogleMapsSearchUrl(share.location) : null),
+    [share?.location]
+  );
+
+  if (!share) return null;
+
+  const handleDownloadIcs = () => {
+    downloadIcsFile(share);
+    setIcsDownloaded(true);
+    window.setTimeout(() => setIcsDownloaded(false), 2400);
+  };
+
+  return (
+    <div
+      className="ashare-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`รายละเอียดกิจกรรม ${share.summary}`}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose?.();
+      }}
+    >
+      <div className="ashare-modal-card">
+        <div className="ashare-modal-head">
+          <div>
+            <div className="ashare-kicker">รายละเอียดกิจกรรมที่แชร์</div>
+            <h2 className="ashare-title">{share.summary}</h2>
+          </div>
+          <button
+            type="button"
+            className="ashare-modal-close"
+            onClick={onClose}
+            aria-label="ปิดหน้าต่างรายละเอียด"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="ashare-meta-list">
+          <div className="ashare-meta-row">
+            <span className="ashare-meta-icon" aria-hidden="true">📅</span>
+            <div className="ashare-meta-body">
+              <div className="ashare-meta-primary">{schedule.dateText || "ไม่ระบุวันที่"}</div>
+              <div className="ashare-meta-secondary">
+                <span>{schedule.timeText}</span>
+                {schedule.durationText && (
+                  <>
+                    <span aria-hidden="true"> · </span>
+                    <span>{schedule.durationText}</span>
+                  </>
+                )}
+                {share.timeZone && !share.isAllDay && (
+                  <>
+                    <span aria-hidden="true"> · </span>
+                    <span>{share.timeZone}</span>
+                  </>
+                )}
+              </div>
+              {recurrenceSummary && (
+                <div className="ashare-meta-secondary" style={{ color: "#2f5bd8", fontWeight: 600, marginTop: "2px" }}>
+                  🔁 {recurrenceSummary}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {share.location && (
+            <div className="ashare-meta-row">
+              <span className="ashare-meta-icon" aria-hidden="true">📍</span>
+              <div className="ashare-meta-body">
+                <div className="ashare-meta-primary">{share.location}</div>
+                {mapsUrl && (
+                  <a
+                    href={mapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ashare-inline-link"
+                  >
+                    เปิดใน Google Maps ↗
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+
+          {share.description && (
+            <div className="ashare-meta-row">
+              <span className="ashare-meta-icon" aria-hidden="true">📝</span>
+              <div className="ashare-meta-body">
+                <div className="ashare-meta-label">รายละเอียด</div>
+                <p className="ashare-description">{share.description}</p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="ashare-actions">
+          <a
+            href={gcalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="ashare-btn ashare-btn--primary"
+          >
+            <span aria-hidden="true">📆</span>
+            <span>เพิ่มลง Google Calendar</span>
+          </a>
+
+          {isGuest && onImportToLocal && (
+            <button
+              type="button"
+              className="ashare-btn ashare-btn--secondary"
+              disabled={sharedImportedLocally}
+              onClick={onImportToLocal}
+            >
+              <span aria-hidden="true">💾</span>
+              <span>
+                {sharedImportedLocally
+                  ? "บันทึกลงตารางบนเครื่องนี้แล้ว ✓"
+                  : "บันทึกลงตารางบนเครื่องนี้ (แก้ไขต่อได้)"}
+              </span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="ashare-btn ashare-btn--secondary"
+            onClick={handleDownloadIcs}
+          >
+            <span aria-hidden="true">⬇</span>
+            <span>{icsDownloaded ? "ดาวน์โหลดไฟล์ .ics แล้ว ✓" : "ดาวน์โหลดไฟล์ปฏิทิน (.ics)"}</span>
+          </button>
+        </div>
+
+        <p className="ashare-footnote">
+          ไม่ต้องสมัครสมาชิกหรือเข้าสู่ระบบใน T.i.M.E.S. — บันทึกเข้า Google Calendar หรือเก็บไว้ในเบราว์เซอร์เครื่องนี้ได้ทันที
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function SharedActivityEntryModal({
+  share,
+  onPreviewInApp,
+  onSaveToGoogleCalendar
+}) {
+  const schedule = useMemo(() => formatSharedActivitySchedule(share), [share]);
+  const recurrenceSummary = useMemo(() => formatSharedRecurrenceSummary(share), [share]);
+  const gcalUrl = useMemo(() => (share ? buildGoogleCalendarAddUrl(share) : ""), [share]);
+
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onPreviewInApp?.();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onPreviewInApp]);
+
+  if (!share) return null;
+
+  return (
+    <div
+      className="ashare-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`เลือกวิธีเปิดกิจกรรม ${share.summary}`}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onPreviewInApp?.();
+      }}
+    >
+      <div className="ashare-modal-card">
+        <div className="ashare-modal-head">
+          <div>
+            <div className="ashare-kicker">มีคนแชร์กิจกรรมให้คุณ</div>
+            <h2 className="ashare-title">{share.summary}</h2>
+          </div>
+          <button
+            type="button"
+            className="ashare-modal-close"
+            onClick={onPreviewInApp}
+            aria-label="ปิดและดูพรีวิวบนแอพ"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="ashare-meta-list">
+          <div className="ashare-meta-row">
+            <span className="ashare-meta-icon" aria-hidden="true">📅</span>
+            <div className="ashare-meta-body">
+              <div className="ashare-meta-primary">{schedule.dateText || "ไม่ระบุวันที่"}</div>
+              <div className="ashare-meta-secondary">
+                <span>{schedule.timeText}</span>
+                {schedule.durationText && (
+                  <>
+                    <span aria-hidden="true"> · </span>
+                    <span>{schedule.durationText}</span>
+                  </>
+                )}
+              </div>
+              {recurrenceSummary && (
+                <div className="ashare-meta-secondary" style={{ color: "#2f5bd8", fontWeight: 600, marginTop: "2px" }}>
+                  🔁 {recurrenceSummary}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {share.location && (
+            <div className="ashare-meta-row">
+              <span className="ashare-meta-icon" aria-hidden="true">📍</span>
+              <div className="ashare-meta-body">
+                <div className="ashare-meta-primary">{share.location}</div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="ashare-choice-list">
+          <button
+            type="button"
+            className="ashare-choice-btn ashare-choice-btn--preview"
+            onClick={onPreviewInApp}
+          >
+            <span className="ashare-choice-icon" aria-hidden="true">👀</span>
+            <span className="ashare-choice-copy">
+              <span className="ashare-choice-title">ดูพรีวิวบนแอพ แบบไม่ระบุตัวตน</span>
+              <span className="ashare-choice-sub">เปิดดูกิจกรรมบนไทม์ไลน์ในโหมดผู้เยี่ยมชมโดยไม่ต้องเข้าสู่ระบบ</span>
+            </span>
+            <span className="ashare-choice-arrow" aria-hidden="true">→</span>
+          </button>
+
+          <a
+            href={gcalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="ashare-choice-btn ashare-choice-btn--gcal"
+            onClick={() => onSaveToGoogleCalendar?.()}
+          >
+            <span className="ashare-choice-icon" aria-hidden="true">📆</span>
+            <span className="ashare-choice-copy">
+              <span className="ashare-choice-title">บันทึกไปที่ Google Calendar ทันที</span>
+              <span className="ashare-choice-sub">เปิดหน้าเพิ่มกิจกรรมเข้า Google Calendar ของคุณได้ทันที</span>
+            </span>
+            <span className="ashare-choice-arrow" aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}

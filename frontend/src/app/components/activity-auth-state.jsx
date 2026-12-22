@@ -6,6 +6,7 @@ export default function ActivityAuthState({
   firebaseUser,
   privacyPolicyUrl,
   handleLogin,
+  onEnterGuestMode = null,
 }) {
   return (
     <>
@@ -19,6 +20,7 @@ export default function ActivityAuthState({
         <BentoLoginScreen
           privacyPolicyUrl={privacyPolicyUrl}
           handleLogin={handleLogin}
+          onEnterGuestMode={onEnterGuestMode}
         />
       )}
     </>

@@ -3,6 +3,9 @@ import "../styles/header-right-utilities.css";
 
 export default function HeaderRightUtilities({
   firebaseUser,
+  isGuest = false,
+  onLogin = null,
+  onExitGuestMode = null,
   tagSearchTerms = [],
   setTagSearchTerms,
   tagSearchDraft = "",
@@ -19,7 +22,7 @@ export default function HeaderRightUtilities({
   const inputRef = useRef(null);
   const isSearchExpanded = searchExpanded || tagSearchTerms.length > 0 || Boolean(tagSearchDraft);
 
-  if (!firebaseUser) return null;
+  if (!firebaseUser && !isGuest) return null;
 
   const openSearch = () => {
     setSearchExpanded(true);
@@ -137,19 +140,28 @@ export default function HeaderRightUtilities({
           aria-expanded={accountMenuOpen}
           aria-haspopup="menu"
         >
-          {firebaseUser.photoURL
+          {firebaseUser?.photoURL
             ? <img src={firebaseUser.photoURL} alt="" referrerPolicy="no-referrer" />
-            : <span className="account-menu-avatar-fallback" aria-hidden="true">{(firebaseUser.displayName || firebaseUser.email || "U").trim().charAt(0).toUpperCase()}</span>}
+            : <span className="account-menu-avatar-fallback" aria-hidden="true">{firebaseUser ? (firebaseUser.displayName || firebaseUser.email || "U").trim().charAt(0).toUpperCase() : "G"}</span>}
         </button>
         {accountMenuOpen && (
           <div className="account-menu" role="menu">
             <div className="account-menu-identity">
-              {firebaseUser.photoURL
+              {firebaseUser?.photoURL
                 ? <img src={firebaseUser.photoURL} alt="" referrerPolicy="no-referrer" />
-                : <span className="account-menu-avatar-fallback" aria-hidden="true">{(firebaseUser.displayName || firebaseUser.email || "U").trim().charAt(0).toUpperCase()}</span>}
+                : <span className="account-menu-avatar-fallback" aria-hidden="true">{firebaseUser ? (firebaseUser.displayName || firebaseUser.email || "U").trim().charAt(0).toUpperCase() : "G"}</span>}
               <div>
-                {firebaseUser.displayName && <strong>{firebaseUser.displayName}</strong>}
-                <span>{firebaseUser.email || "ไม่พบอีเมลบัญชี"}</span>
+                {firebaseUser ? (
+                  <>
+                    {firebaseUser.displayName && <strong>{firebaseUser.displayName}</strong>}
+                    <span>{firebaseUser.email || "ไม่พบอีเมลบัญชี"}</span>
+                  </>
+                ) : (
+                  <>
+                    <strong>โหมดผู้เยี่ยมชม</strong>
+                    <span>เก็บข้อมูลบนเบราว์เซอร์เครื่องนี้</span>
+                  </>
+                )}
               </div>
             </div>
             <div className="account-menu-actions">
@@ -157,9 +169,24 @@ export default function HeaderRightUtilities({
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a8 8 0 0 0 0-3l1.5-1.2-1.5-2.6-1.8.6a8 8 0 0 0-2.6-1.5L14.7 4h-3l-.3 1.8a8 8 0 0 0-2.6 1.5L7 6.7 5.5 9.3 7 10.5a8 8 0 0 0 0 3l-1.5 1.2L7 17.3l1.8-.6a8 8 0 0 0 2.6 1.5l.3 1.8h3l.3-1.8a8 8 0 0 0 2.6-1.5l1.8.6 1.5-2.6z"/></svg>
                 <span>การตั้งค่า</span>
               </button>
-              <button type="button" role="menuitem" className="is-danger" onClick={() => { setAccountMenuOpen(false); handleLogout(); }}>
-                ออกจากระบบ
-              </button>
+              {firebaseUser ? (
+                <button type="button" role="menuitem" className="is-danger" onClick={() => { setAccountMenuOpen(false); handleLogout(); }}>
+                  ออกจากระบบ
+                </button>
+              ) : (
+                <>
+                  {onLogin && (
+                    <button type="button" role="menuitem" onClick={() => { setAccountMenuOpen(false); onLogin(); }}>
+                      เข้าสู่ระบบด้วย Google
+                    </button>
+                  )}
+                  {onExitGuestMode && (
+                    <button type="button" role="menuitem" className="is-danger" onClick={() => { setAccountMenuOpen(false); onExitGuestMode(); }}>
+                      กลับไปหน้าเข้าสู่ระบบ
+                    </button>
+                  )}
+                </>
+              )}
             </div>
           </div>
         )}

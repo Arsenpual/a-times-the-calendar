@@ -24,6 +24,7 @@ export default function ActivityAppModeSwitch({
   mode = "activity",
   onSelectMode,
   unreadCount = 0,
+  lockedModes = [],
   className = ""
 }) {
   if (!onSelectMode) return null;
@@ -36,16 +37,20 @@ export default function ActivityAppModeSwitch({
     >
       {APP_MODES.map((option) => {
         const isActive = mode === option.id;
-        const hasUnread = option.id === "cozy" && unreadCount > 0;
-        const labelText = hasUnread
-          ? `${option.label} (มี ${unreadCount} ข้อความที่ยังไม่อ่าน)`
-          : option.label;
+        const isLocked = lockedModes.includes(option.id);
+        const hasUnread = !isLocked && option.id === "cozy" && unreadCount > 0;
+        const labelText = isLocked
+          ? `${option.label} (ต้องเข้าสู่ระบบเพื่อใช้งาน)`
+          : hasUnread
+            ? `${option.label} (มี ${unreadCount} ข้อความที่ยังไม่อ่าน)`
+            : option.label;
         return (
           <button
             key={option.id}
             type="button"
-            className={`activity-app-mode-switch-btn${isActive ? " is-active" : ""}`}
+            className={`activity-app-mode-switch-btn${isActive ? " is-active" : ""}${isLocked ? " is-locked" : ""}`}
             aria-pressed={isActive}
+            aria-disabled={isLocked || undefined}
             aria-label={labelText}
             title={labelText}
             onClick={() => onSelectMode(option.id)}

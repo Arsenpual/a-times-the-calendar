@@ -459,6 +459,17 @@ export function ActivityPopupManagementTier({
   isRecurring,
   hasSafeGoogleLink,
   googleLink,
+  shareOpen = false,
+  shareLoading = false,
+  shareRevoking = false,
+  shareUrl = "",
+  shareCopied = false,
+  shareNotice = null,
+  shareError = null,
+  onToggleShare = null,
+  onCopyShareUrl = null,
+  onRevokeShare = null,
+  onRetryShare = null,
   onToggleLock,
   onArchive,
   onSelectSeriesDrag
@@ -488,7 +499,7 @@ export function ActivityPopupManagementTier({
 
   return (
     <div className="aap-tier">
-      <div className={`aap-icons ${showSelectSeries ? "aap-icons--4" : "aap-icons--3"}`}>
+      <div className={`aap-icons ${showSelectSeries ? "aap-icons--5" : "aap-icons--4"}`}>
         <button
           type="button"
           className={`aap-act${locked ? " aap-act--unlock" : ""}`}
@@ -501,6 +512,19 @@ export function ActivityPopupManagementTier({
             {lockFeedback || (locked ? "🔓" : "🔒")}
           </span>
           <span>{locked ? "ปลดล็อก" : "ล็อก"}</span>
+        </button>
+
+        <button
+          type="button"
+          className={`aap-act${shareOpen ? " aap-act--on" : ""}`}
+          data-nav=""
+          disabled={busy || !onToggleShare}
+          onClick={onToggleShare || undefined}
+          aria-expanded={shareOpen}
+          title="สร้างลิงก์แชร์ให้เพื่อนเพิ่มลง Google Calendar โดยไม่ต้องสมัครสมาชิก"
+        >
+          <span className="aap-act-icon">🔗</span>
+          <span>แชร์ลิงก์</span>
         </button>
 
         <button
@@ -545,15 +569,93 @@ export function ActivityPopupManagementTier({
             type="button"
             className="aap-act"
             data-nav=""
-            disabled={busy}
+            disabled
+            aria-disabled="true"
             onClick={onSelectSeriesDrag}
-            title="เปิดโหมดเลือกหลายรายการ"
+            title="ปิดใช้งานชั่วคราว"
           >
             <span className="aap-act-icon">✓</span>
             <span>เลือกรายการ</span>
           </button>
         )}
       </div>
+
+      {shareOpen && (
+        <div className="aap-share-wrap">
+          {shareLoading ? (
+            <div className="aap-share-status">กำลังสร้างลิงก์แชร์…</div>
+          ) : shareError ? (
+            <div className="aap-share-err">
+              <span>{shareError}</span>
+              {onRetryShare && (
+                <button
+                  type="button"
+                  className="aap-share-btn aap-share-btn--primary"
+                  onClick={onRetryShare}
+                >
+                  ลองใหม่
+                </button>
+              )}
+            </div>
+          ) : shareUrl ? (
+            <>
+              <div className="aap-share-row">
+                <input
+                  type="text"
+                  readOnly
+                  value={shareUrl}
+                  aria-label="ลิงก์แชร์กิจกรรม"
+                  className="aap-in aap-share-input"
+                  onFocus={(event) => event.target.select()}
+                />
+                <button
+                  type="button"
+                  className="aap-share-btn aap-share-btn--primary"
+                  onClick={onCopyShareUrl || undefined}
+                >
+                  {shareCopied ? "คัดลอกแล้ว ✓" : "คัดลอก"}
+                </button>
+              </div>
+              <div className="aap-share-links">
+                <a
+                  href={shareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="aap-share-link"
+                >
+                  เปิดหน้าพรีวิว ↗
+                </a>
+                {onRevokeShare && (
+                  <button
+                    type="button"
+                    className="aap-share-revoke"
+                    disabled={shareRevoking}
+                    onClick={onRevokeShare}
+                  >
+                    {shareRevoking ? "กำลังยกเลิก…" : "ยกเลิกการแชร์"}
+                  </button>
+                )}
+              </div>
+              <div className="aap-share-hint">
+                เพื่อนเปิดลิงก์แล้วเพิ่มลง Google Calendar ได้ทันทีโดยไม่ต้องสมัครสมาชิก (แชร์เฉพาะชื่อ วัน-เวลา สถานที่ และรายละเอียด)
+              </div>
+            </>
+          ) : (
+            <div className="aap-share-revoked">
+              <span>{shareNotice || "ยกเลิกการแชร์แล้ว"}</span>
+              {onRetryShare && (
+                <button
+                  type="button"
+                  className="aap-share-btn aap-share-btn--primary"
+                  onClick={onRetryShare}
+                >
+                  สร้างลิงก์ใหม่
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

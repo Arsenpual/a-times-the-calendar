@@ -250,6 +250,16 @@ html[data-reminder-theme="dark"] .unified-header-center,
   color: #ffffff;
 }
 
+.activity-app-mode-switch-btn.is-locked {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.activity-app-mode-switch-btn.is-locked:hover {
+  background: rgba(15, 23, 42, 0.04);
+  color: #5b677c;
+}
+
 .activity-app-mode-switch-btn .activity-app-mode-unread {
   position: absolute;
   top: -4px;

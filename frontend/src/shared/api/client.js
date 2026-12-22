@@ -43,6 +43,16 @@ let readOwner;
  * @param {string} path e.g. "/api/categories"
  * @param {RequestInit} [options]
  */
+export async function publicApiRequest(path, options = {}) {
+  return fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: {
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...Object.fromEntries(new Headers(options.headers))
+    }
+  });
+}
+
 export async function apiRequest(path, options = {}) {
   const user = auth.currentUser;
   if (!user) throw new Error("ยังไม่ได้เข้าสู่ระบบ — กรุณาเข้าสู่ระบบก่อนใช้งาน");

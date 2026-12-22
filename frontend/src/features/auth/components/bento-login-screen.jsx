@@ -39,6 +39,7 @@ const COZY_PREVIEWS = {
 export default function BentoLoginScreen({
   privacyPolicyUrl = DEFAULT_PRIVACY_URL,
   handleLogin,
+  onEnterGuestMode = null,
 }) {
   const [now, setNow] = useState(() => new Date());
   const [selectedDayIdx, setSelectedDayIdx] = useState(2);
@@ -277,6 +278,29 @@ export default function BentoLoginScreen({
                   </svg>
                   <span>เข้าสู่ระบบด้วย Google</span>
                 </button>
+
+                {onEnterGuestMode && (
+                  <button
+                    type="button"
+                    className="bento-guest-btn"
+                    onClick={onEnterGuestMode}
+                    style={{
+                      width: "100%",
+                      marginTop: "10px",
+                      padding: "10px 14px",
+                      borderRadius: "12px",
+                      border: "1px solid rgba(28, 27, 24, 0.16)",
+                      background: "rgba(255, 255, 255, 0.72)",
+                      color: "#1c1b18",
+                      fontSize: "13px",
+                      fontWeight: 600,
+                      fontFamily: "inherit",
+                      cursor: "pointer"
+                    }}
+                  >
+                    ใช้งานแบบไม่เข้าสู่ระบบ (เก็บข้อมูลบนเครื่องนี้)
+                  </button>
+                )}
 
                 <p className="bento-privacy-note">
                   การเข้าสู่ระบบใช้สำหรับระบุตัวตนเท่านั้น คุณจะเลือกเชื่อมต่อ Google Calendar ในขั้นตอนถัดไป{" "}
