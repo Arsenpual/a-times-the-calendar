@@ -147,6 +147,7 @@ function WeekSpineContent({
   onSwitchToReminderMode,
   onSelectAppMode = null,
   lockedAppModes = [],
+  onRequireSaveSharedActivity = null,
   cozyUnreadCount = 0,
   cycleData = { activities: [], loading: false, error: "" },
   weekNamesState = null,
@@ -1115,6 +1116,7 @@ function WeekSpineContent({
             onPickCycleDate={pickCycleDate}
             onSelectAppMode={onSelectAppMode}
             lockedAppModes={lockedAppModes}
+            onRequireSaveSharedActivity={onRequireSaveSharedActivity}
             cozyUnreadCount={cozyUnreadCount}
             headerUtilities={headerUtilities}
             reminderTimelineBridge={reminderTimelineBridge}
@@ -1308,6 +1310,7 @@ function WeekSpineContent({
           <ActivityHeaderRight
             onSelectAppMode={onSelectAppMode}
             lockedAppModes={lockedAppModes}
+            onRequireSaveSharedActivity={onRequireSaveSharedActivity}
             cozyUnreadCount={cozyUnreadCount}
             onAddActivity={() => onAddActivity?.(visibleSelectedDay)}
             stepGroupLabel="เปลี่ยนสัปดาห์"
@@ -1535,7 +1538,12 @@ function WeekSpineContent({
                   return <button
                   type="button"
                   draggable={!activity.isLocked && !activity.source.isOnboardingSample}
-                  onDragStart={event => { if (activity.isLocked || activity.source.isOnboardingSample) { event.preventDefault(); return; } event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", activity.title); setSummaryDrag({ activity, sourceDay: day }); }}
+                  onDragStart={event => {
+                    if (activity.isLocked || activity.source.isOnboardingSample) { event.preventDefault(); return; }
+                    event.dataTransfer.effectAllowed = "move";
+                    event.dataTransfer.setData("text/plain", activity.title);
+                    setSummaryDrag({ activity, sourceDay: day });
+                  }}
                   onDragEnd={() => setSummaryDrag(null)}
                   key={activity.segmentId || `all-day:${activity.calendarId}`}
                   title={`${activity.title}${activity.continuesFromPreviousDay ? " (ต่อเนื่องจากวันก่อน)" : ""}${activity.continuesIntoNextDay ? " (ต่อเนื่องวันถัดไป)" : ""}`}

@@ -103,7 +103,8 @@ export function useDayViewScheduleDrag({
   onArchiveActivity = null,
   onTrashActivity = null,
   onSaveTimes,
-  onShowWarning
+  onShowWarning,
+  onRequireSaveSharedActivity = null
 }) {
   const [draftTimes, setDraftTimes] = useState(() => new Map());
   const [activeDrag, setActiveDrag] = useState(null);
@@ -479,6 +480,12 @@ export function useDayViewScheduleDrag({
       return false;
     }
 
+    const targetEntry = dayTimedEntries.find((item) => item.calendarId === calendarId);
+    if (targetEntry?.source?.isSharedPreview) {
+      onRequireSaveSharedActivity?.("บันทึกการแก้ไข");
+      return false;
+    }
+
     setSavingIds((current) => new Set(current).add(calendarId));
     try {
       const saved = await onSaveTimes([{ id: calendarId, start: draft.start, end: draft.end }]);
@@ -502,7 +509,7 @@ export function useDayViewScheduleDrag({
         return next;
       });
     }
-  }, [draftTimes, savingIds, onSaveTimes, dayTimedEntries, onShowWarning]);
+  }, [draftTimes, savingIds, onSaveTimes, dayTimedEntries, onShowWarning, onRequireSaveSharedActivity]);
 
   return {
     draftTimes,

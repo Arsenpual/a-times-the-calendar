@@ -347,6 +347,8 @@ export default function AccountApp({ auth }) {
   const [sharedImportedLocally, setSharedImportedLocally] = useState(false);
   const [guestFeatureToast, setGuestFeatureToast] = useState("");
   const guestToastTimerRef = React.useRef(null);
+  const [sharedSaveToast, setSharedSaveToast] = useState("");
+  const sharedSaveToastTimerRef = React.useRef(null);
   const isGuestShareMode = !firebaseUser && (guestModeEnabled || Boolean(sharedActivityId));
   const effectiveMode = isGuestShareMode ? "activity" : mode;
   const effectiveHeaderInSummary = effectiveMode === "activity" && !isSearchingTags;
@@ -405,6 +407,7 @@ export default function AccountApp({ auth }) {
 
   useEffect(() => () => {
     window.clearTimeout(guestToastTimerRef.current);
+    window.clearTimeout(sharedSaveToastTimerRef.current);
   }, []);
 
   const notifyGuestLimitation = useCallback((featureLabel) => {
@@ -413,6 +416,14 @@ export default function AccountApp({ auth }) {
     );
     window.clearTimeout(guestToastTimerRef.current);
     guestToastTimerRef.current = window.setTimeout(() => setGuestFeatureToast(""), 4200);
+  }, []);
+
+  const notifySaveSharedRequired = useCallback((actionLabel = "แก้ไข") => {
+    setSharedSaveToast(
+      `กิจกรรมที่แชร์นี้ยังไม่ได้บันทึกลงอุปกรณ์ — กรุณากดบันทึกลงอุปกรณ์นี้ก่อน เพื่อ${actionLabel}กิจกรรมต่อ`
+    );
+    window.clearTimeout(sharedSaveToastTimerRef.current);
+    sharedSaveToastTimerRef.current = window.setTimeout(() => setSharedSaveToast(""), 5200);
   }, []);
 
   const handleSelectAppMode = useCallback((nextMode) => {
@@ -469,7 +480,9 @@ export default function AccountApp({ auth }) {
   }, []);
 
   const guestSharedEvents = useMemo(
-    () => (sharedActivity && !sharedImportedLocally ? expandSharedActivityEvents(sharedActivity) : []),
+    () => (sharedActivity && !sharedImportedLocally
+      ? expandSharedActivityEvents(sharedActivity).map((ev) => ({ ...ev, isSharedPreview: true }))
+      : []),
     [sharedActivity, sharedImportedLocally]
   );
 
@@ -478,11 +491,29 @@ export default function AccountApp({ auth }) {
     [guestSharedEvents]
   );
 
+  const isUnsavedSharedTarget = useCallback((target) => {
+    if (guestSharedEvents.length === 0) return false;
+    if (Array.isArray(target)) {
+      return target.some((entry) => {
+        const id = typeof entry === "string" ? entry : entry?.id;
+        return Boolean(id && (guestSharedEventIdSet.has(id) || guestSharedEvents.some((ev) => ev.recurringEventId === id || normalizeActivityId(ev.id) === normalizeActivityId(id))));
+      });
+    }
+    const id = typeof target === "string" ? target : target?.id;
+    if (!id) return false;
+    const norm = normalizeActivityId(id);
+    return (
+      guestSharedEventIdSet.has(id) ||
+      guestSharedEvents.some((ev) => ev.recurringEventId === id || normalizeActivityId(ev.id) === norm)
+    );
+  }, [guestSharedEvents, guestSharedEventIdSet]);
+
   const handleImportSharedToLocal = useCallback(() => {
     if (!sharedActivity || sharedImportedLocally) return;
     guestLocal.importSharedActivity(sharedActivity);
     setSharedImportedLocally(true);
     setSharedDetailOpen(false);
+    setSharedSaveToast("");
   }, [sharedActivity, sharedImportedLocally, guestLocal]);
 
   const effectiveTimelineActivities = useMemo(() => {
@@ -588,24 +619,10 @@ export default function AccountApp({ auth }) {
     />
   );
 
-  const effectiveLockedActivities = useMemo(() => {
-    const base = isGuestShareMode ? guestLocal.lockedActivities : lockedActivities;
-    if (guestSharedEvents.length === 0) return base;
-    if (base instanceof Set) {
-      const next = new Set(base);
-      for (const ev of guestSharedEvents) {
-        next.add(ev.id);
-        next.add(normalizeActivityId(ev.id));
-      }
-      return next;
-    }
-    const next = { ...(base || {}) };
-    for (const ev of guestSharedEvents) {
-      next[ev.id] = true;
-      next[normalizeActivityId(ev.id)] = true;
-    }
-    return next;
-  }, [isGuestShareMode, guestLocal.lockedActivities, guestSharedEvents, lockedActivities]);
+  const effectiveLockedActivities = useMemo(
+    () => (isGuestShareMode ? guestLocal.lockedActivities : lockedActivities),
+    [isGuestShareMode, guestLocal.lockedActivities, lockedActivities]
+  );
 
   const headerRightUtilities = (
     <HeaderRightUtilities
@@ -723,6 +740,22 @@ export default function AccountApp({ auth }) {
           >
             เข้าสู่ระบบ
           </button>
+        </div>
+      )}
+
+      {sharedSaveToast && (
+        <div className="ashare-guest-toast" role="alert" aria-live="assertive">
+          <span>💾 {sharedSaveToast}</span>
+          {isGuestShareMode && sharedActivity && !sharedImportedLocally && (
+            <button
+              type="button"
+              className="ashare-guest-toast-link"
+              style={{ background: "transparent", border: 0, cursor: "pointer", padding: 0, fontFamily: "inherit" }}
+              onClick={handleImportSharedToLocal}
+            >
+              บันทึกลงอุปกรณ์นี้
+            </button>
+          )}
         </div>
       )}
 
@@ -879,9 +912,8 @@ export default function AccountApp({ auth }) {
                     loading={firebaseUser ? tagSearchLoading : false}
                     error={firebaseUser ? tagSearchError : null}
                     onEditActivity={(activity) => {
-                      if (activity?.id && guestSharedEventIdSet.has(activity.id)) {
-                        setSharedDetailOpen(true);
-                        return;
+                      if (isUnsavedSharedTarget(activity)) {
+                        notifySaveSharedRequired("แก้ไข");
                       }
                       openEditActivity(activity);
                     }}
@@ -899,8 +931,19 @@ export default function AccountApp({ auth }) {
                     activitiesLoading={isGuestShareMode ? sharedActivityStatus === "loading" : loading}
                     activityTagMap={effectiveTimelineTagMap}
                     activitySheetMap={effectiveTimelineSheetMap}
-                    onSetActivitySheets={firebaseUser ? handleSetActivitySheets : guestLocal.setSheets}
-                    onSetActivityLocation={firebaseUser ? async (activity, nextLocation) => {
+                    onSetActivitySheets={async (normalizedId, sheets) => {
+                      if (isUnsavedSharedTarget(normalizedId)) {
+                        notifySaveSharedRequired("แก้ไข");
+                        return;
+                      }
+                      return (firebaseUser ? handleSetActivitySheets : guestLocal.setSheets)(normalizedId, sheets);
+                    }}
+                    onSetActivityLocation={async (activity, nextLocation) => {
+                      if (isUnsavedSharedTarget(activity)) {
+                        notifySaveSharedRequired("แก้ไข");
+                        return false;
+                      }
+                      if (!firebaseUser) return guestLocal.setLocation(activity, nextLocation);
                       if (!activity?.id) return false;
                       const normalizedId = normalizeActivityId(activity.id);
                       const trimmed = String(nextLocation || "").trim();
@@ -919,9 +962,20 @@ export default function AccountApp({ auth }) {
                         existingId: activity.id
                       });
                       return true;
-                    } : guestLocal.setLocation}
-                    onSetActivityTags={firebaseUser ? handleSetActivityTags : guestLocal.setTags}
-                    onQuickRenameActivity={firebaseUser ? async (activity, nextTitle) => {
+                    }}
+                    onSetActivityTags={async (normalizedId, tags) => {
+                      if (isUnsavedSharedTarget(normalizedId)) {
+                        notifySaveSharedRequired("แก้ไข");
+                        return;
+                      }
+                      return (firebaseUser ? handleSetActivityTags : guestLocal.setTags)(normalizedId, tags);
+                    }}
+                    onQuickRenameActivity={async (activity, nextTitle) => {
+                      if (isUnsavedSharedTarget(activity)) {
+                        notifySaveSharedRequired("แก้ไข");
+                        return false;
+                      }
+                      if (!firebaseUser) return guestLocal.quickRename(activity, nextTitle);
                       const trimmed = String(nextTitle || "").trim();
                       if (!activity?.id || !trimmed || trimmed === (activity.summary || "").trim()) return true;
                       const normalizedId = normalizeActivityId(activity.id);
@@ -940,17 +994,22 @@ export default function AccountApp({ auth }) {
                         existingId: activity.id
                       });
                       return true;
-                    } : guestLocal.quickRename}
+                    }}
                     onAddActivity={openAddActivity}
                     onSelectDay={openDay}
                     onEditActivity={(activity) => {
-                      if (activity?.id && guestSharedEventIdSet.has(activity.id)) {
-                        setSharedDetailOpen(true);
-                        return;
+                      if (isUnsavedSharedTarget(activity)) {
+                        notifySaveSharedRequired("แก้ไข");
                       }
                       openEditActivity(activity);
                     }}
-                    onSaveTimes={firebaseUser ? handleSaveTimes : guestLocal.saveTimes}
+                    onSaveTimes={async (...args) => {
+                      if (isUnsavedSharedTarget(args[0])) {
+                        notifySaveSharedRequired("ลากหรือปรับเวลา");
+                        return false;
+                      }
+                      return (firebaseUser ? handleSaveTimes : guestLocal.saveTimes)(...args);
+                    }}
                     onRestoreArchivedActivity={firebaseUser ? async ({ calendarId, title, start, end, categoryId, tags, skipReload = false }) => handleSaveActivity({
                       activityBody: {
                         summary: title,
@@ -972,15 +1031,58 @@ export default function AccountApp({ auth }) {
                       existingId: calendarId || null
                     })}
                     lockedActivities={effectiveLockedActivities}
-                    onAssignCategory={firebaseUser ? handleAssignCategory : guestLocal.assignCategory}
-                    onToggleLock={firebaseUser ? handleToggleLock : guestLocal.toggleLock}
-                    onDeleteActivity={firebaseUser ? handleDeleteActivity : guestLocal.deleteActivity}
-                    onDeleteSeries={firebaseUser ? handleDeleteSeries : guestLocal.deleteSeries}
+                    onAssignCategory={async (normalizedId, categoryId) => {
+                      if (isUnsavedSharedTarget(normalizedId)) {
+                        notifySaveSharedRequired("แก้ไข");
+                        return;
+                      }
+                      return (firebaseUser ? handleAssignCategory : guestLocal.assignCategory)(normalizedId, categoryId);
+                    }}
+                    onToggleLock={async (normalizedId, nextLocked) => {
+                      if (isUnsavedSharedTarget(normalizedId)) {
+                        notifySaveSharedRequired("แก้ไข");
+                        return;
+                      }
+                      return (firebaseUser ? handleToggleLock : guestLocal.toggleLock)(normalizedId, nextLocked);
+                    }}
+                    onDeleteActivity={async (activityId) => {
+                      if (isUnsavedSharedTarget(activityId)) {
+                        notifySaveSharedRequired("ลบ");
+                        return;
+                      }
+                      return (firebaseUser ? handleDeleteActivity : guestLocal.deleteActivity)(activityId);
+                    }}
+                    onDeleteSeries={async (recurringEventId) => {
+                      if (isUnsavedSharedTarget(recurringEventId)) {
+                        notifySaveSharedRequired("ลบ");
+                        return;
+                      }
+                      return (firebaseUser ? handleDeleteSeries : guestLocal.deleteSeries)(recurringEventId);
+                    }}
                     onDuplicateActivity={firebaseUser ? handleDuplicateActivity : guestLocal.duplicateActivity}
-                    onMoveActivityToDay={firebaseUser ? handleMoveActivityToDay : guestLocal.moveActivityToDay}
-                    onEditSeries={firebaseUser ? handleEditSeries : handleGuestEditSeries}
-                    onQuickUpdateSeries={firebaseUser ? handleQuickUpdateSeries : guestLocal.quickUpdateSeries}
+                    onMoveActivityToDay={async (...args) => {
+                      if (isUnsavedSharedTarget(args[0])) {
+                        notifySaveSharedRequired("ย้ายวัน");
+                        return false;
+                      }
+                      return (firebaseUser ? handleMoveActivityToDay : guestLocal.moveActivityToDay)(...args);
+                    }}
+                    onEditSeries={async (activity) => {
+                      if (isUnsavedSharedTarget(activity)) {
+                        notifySaveSharedRequired("แก้ไข");
+                        return false;
+                      }
+                      return (firebaseUser ? handleEditSeries : handleGuestEditSeries)(activity);
+                    }}
+                    onQuickUpdateSeries={async (recurringEventId, patch) => {
+                      if (isUnsavedSharedTarget(recurringEventId)) {
+                        notifySaveSharedRequired("แก้ไข");
+                        return false;
+                      }
+                      return (firebaseUser ? handleQuickUpdateSeries : guestLocal.quickUpdateSeries)(recurringEventId, patch);
+                    }}
                     onFetchSeriesCount={firebaseUser ? handleFetchSeriesCount : guestLocal.fetchSeriesCount}
+                    onRequireSaveSharedActivity={notifySaveSharedRequired}
                     onNavigateWeek={navigateWeek}
                     onNavigateDay={navigateDay}
                     onShiftDay={shiftDay}
@@ -1053,6 +1155,7 @@ export default function AccountApp({ auth }) {
         onSwitchToReminderMode={firebaseUser ? () => setMode("reminder") : null}
         onSyncGoogleCalendar={firebaseUser ? handleManualCalendarSync : () => notifyGuestLimitation("ซิงก์ Google Calendar อัตโนมัติ")}
         googleCalendarSyncing={firebaseUser ? loading : false}
+        onImportSharedToLocal={isGuestShareMode && sharedActivity && !sharedImportedLocally ? handleImportSharedToLocal : null}
         onClose={closeModal}
       />
 

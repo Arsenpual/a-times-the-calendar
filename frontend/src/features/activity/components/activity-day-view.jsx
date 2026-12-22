@@ -53,6 +53,7 @@ export default function ActivityDayView({
   onPickCycleDate = null,
   onSelectAppMode = null,
   lockedAppModes = [],
+  onRequireSaveSharedActivity = null,
   cozyUnreadCount = 0,
   headerUtilities = null,
   reminderTimelineBridge = null,
@@ -335,7 +336,12 @@ export default function ActivityDayView({
   );
 
   const handleTrashActivity = (entry) => {
-    if (!entry || entry.isLocked) {
+    if (!entry) return;
+    if (entry.source?.isSharedPreview) {
+      onRequireSaveSharedActivity?.("ลบ");
+      return;
+    }
+    if (entry.isLocked) {
       onShowWarning?.("กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนลบ");
       return;
     }
@@ -394,7 +400,8 @@ export default function ActivityDayView({
       : null,
     onTrashActivity: (onDeleteActivity || onDeleteSeries) ? handleTrashActivity : null,
     onSaveTimes,
-    onShowWarning
+    onShowWarning,
+    onRequireSaveSharedActivity
   });
 
   const linkDrag = useDayViewLinkDrag({

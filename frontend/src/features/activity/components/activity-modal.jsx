@@ -178,9 +178,11 @@ export default function ActivityModal({
   onSwitchToReminderMode,
   onSyncGoogleCalendar = null,
   googleCalendarSyncing = false,
+  onImportSharedToLocal = null,
   onClose
 }) {
   const isEditing = Boolean(initialActivity);
+  const isReadOnlySharedPreview = Boolean(initialActivity?.isSharedPreview);
 
   const initialStart = initialActivity
     ? activityDate(initialActivity.start)
@@ -745,7 +747,7 @@ export default function ActivityModal({
   };
 
   const handleDeleteClick = async () => {
-    if (!initialActivity) return;
+    if (!initialActivity || isReadOnlySharedPreview) return;
     if (!confirmingDelete) {
       setConfirmingDelete(true);
       return;
@@ -786,13 +788,46 @@ export default function ActivityModal({
   );
 
   const formBody = (
-    <form id="activity-hybrid-form" onSubmit={handleFormSubmit} className={`aah-form${isFull ? " aah-form--full" : ""}`}>
+    <form id="activity-hybrid-form" onSubmit={(event) => {
+      if (isReadOnlySharedPreview) {
+        event.preventDefault();
+        return;
+      }
+      handleFormSubmit(event);
+    }} className={`aah-form${isFull ? " aah-form--full" : ""}`}>
+      {isReadOnlySharedPreview && (
+        <div
+          className="aah-note aah-note--warn"
+          role="alert"
+          style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap" }}
+        >
+          <span>💾 กิจกรรมที่แชร์นี้ยังไม่ได้บันทึกลงอุปกรณ์ — กรุณากดบันทึกลงอุปกรณ์นี้ก่อน เพื่อแก้ไขกิจกรรมต่อ</span>
+          {onImportSharedToLocal && (
+            <button
+              type="button"
+              className="aah-primary"
+              style={{ padding: "5px 10px", fontSize: "12px", minHeight: "unset" }}
+              onClick={() => {
+                onImportSharedToLocal();
+                onClose();
+              }}
+            >
+              บันทึกลงอุปกรณ์นี้
+            </button>
+          )}
+        </div>
+      )}
+
       {initialWarning && (
         <div className="aah-note aah-note--warn" role="alert">
           <strong>ต้องกรอกข้อมูลเพิ่มเติม:</strong> {initialWarning}
         </div>
       )}
 
+      <fieldset
+        disabled={isReadOnlySharedPreview}
+        style={{ border: 0, margin: 0, padding: 0, minWidth: 0, display: "contents" }}
+      >
       <input
         className="aah-titlein"
         type="text"
@@ -1409,6 +1444,8 @@ export default function ActivityModal({
         </div>
       )}
 
+      </fieldset>
+
       {!isFull && (
         <div className="aah-acts">
           <div className="aah-acts-left">
@@ -1434,7 +1471,7 @@ export default function ActivityModal({
                 type="button"
                 className="aah-danger-link"
                 onClick={handleDeleteClick}
-                disabled={saving || switchingToSeries}
+                disabled={saving || switchingToSeries || isReadOnlySharedPreview}
               >
                 {confirmingDelete
                   ? "ยืนยันลบ?"
@@ -1448,9 +1485,9 @@ export default function ActivityModal({
           </div>
           <div className="aah-row">
             <button type="button" className="aah-ghost" onClick={onClose} disabled={saving || switchingToSeries}>
-              ยกเลิก
+              {isReadOnlySharedPreview ? "ปิด" : "ยกเลิก"}
             </button>
-            <button type="submit" className="aah-primary" disabled={saving || switchingToSeries}>
+            <button type="submit" className="aah-primary" disabled={saving || switchingToSeries || isReadOnlySharedPreview}>
               {saving ? "กำลังบันทึก…" : isSeries && isEditing ? "บันทึกทั้งชุด" : "บันทึก"}
             </button>
           </div>
@@ -1564,7 +1601,7 @@ export default function ActivityModal({
                   type="button"
                   className="aah-danger-btn"
                   onClick={handleDeleteClick}
-                  disabled={saving || switchingToSeries}
+                  disabled={saving || switchingToSeries || isReadOnlySharedPreview}
                 >
                   {confirmingDelete
                     ? isSeries
@@ -1590,13 +1627,13 @@ export default function ActivityModal({
             )}
             <div className="aah-dfoot-right">
               <button type="button" className="aah-ghost" onClick={onClose} disabled={saving || switchingToSeries}>
-                ยกเลิก
+                {isReadOnlySharedPreview ? "ปิด" : "ยกเลิก"}
               </button>
               <button
                 type="submit"
                 form="activity-hybrid-form"
                 className="aah-primary"
-                disabled={saving || switchingToSeries}
+                disabled={saving || switchingToSeries || isReadOnlySharedPreview}
               >
                 {saving
                   ? "กำลังบันทึก…"
