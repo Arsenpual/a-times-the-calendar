@@ -173,8 +173,8 @@ function buildShareCardSvg(share) {
 
   const scheduleLine = formatScheduleLine(share);
   const hasRecurrence = Array.isArray(share?.recurrence) && share.recurrence.length > 0;
-  const linkCount = Array.isArray(share?.links) ? share.links.length : 0;
-  const locationLine = wrapTextLines(share?.location || "", 40, 1)[0] || "";
+  const hasLinks = Array.isArray(share?.links) && share.links.length > 0;
+  const hasLocation = Boolean(typeof share?.location === "string" && share.location.trim());
   const descLine = wrapTextLines(share?.description || "", 58, 1)[0] || "";
 
   const titleStartY = titleLines.length > 1 ? 236 : 262;
@@ -183,7 +183,7 @@ function buildShareCardSvg(share) {
 
   const scheduleY = afterTitleY + 62;
   const metaRowY = scheduleY + 48;
-  const hasMetaRow = Boolean(hasRecurrence || linkCount > 0 || locationLine);
+  const hasMetaRow = Boolean(hasRecurrence || hasLinks || hasLocation);
   const descY = hasMetaRow ? metaRowY + 42 : scheduleY + 46;
 
   const titleSvg = titleLines
@@ -210,22 +210,19 @@ function buildShareCardSvg(share) {
     metaSvg += `
   <rect x="${metaCursorX}" y="${metaRowY - 26}" width="128" height="34" rx="17" fill="rgba(47, 91, 216, 0.22)" stroke="rgba(138, 180, 248, 0.45)" stroke-width="1.2"/>
   <text x="${metaCursorX + 64}" y="${metaRowY - 3}" text-anchor="middle" font-family="Sarabun" font-size="18" font-weight="700" fill="#A8C7FA">กิจกรรมทำซ้ำ</text>`;
-    metaCursorX += 144;
+    metaCursorX += 142;
   }
-  if (linkCount > 0) {
-    const linkLabel = `${linkCount} ลิงก์แนบ`;
+  if (hasLinks) {
     metaSvg += `
-  <rect x="${metaCursorX}" y="${metaRowY - 26}" width="118" height="34" rx="17" fill="rgba(216, 90, 48, 0.16)" stroke="rgba(216, 90, 48, 0.45)" stroke-width="1.2"/>
-  <text x="${metaCursorX + 59}" y="${metaRowY - 3}" text-anchor="middle" font-family="Sarabun" font-size="18" font-weight="700" fill="#F3A68C">${escapeXml(linkLabel)}</text>`;
-    metaCursorX += 134;
+  <rect x="${metaCursorX}" y="${metaRowY - 26}" width="108" height="34" rx="17" fill="rgba(216, 90, 48, 0.18)" stroke="rgba(216, 90, 48, 0.48)" stroke-width="1.2"/>
+  <text x="${metaCursorX + 54}" y="${metaRowY - 3}" text-anchor="middle" font-family="Sarabun" font-size="18" font-weight="700" fill="#F3A68C">แนบลิ้งค์</text>`;
+    metaCursorX += 122;
   }
-  if (locationLine) {
+  if (hasLocation) {
     metaSvg += `
-  <g transform="translate(${metaCursorX}, ${metaRowY - 20})">
-    <path d="M10 1C5.6 1 2 4.5 2 8.9C2 14.5 10 22 10 22C10 22 18 14.5 18 8.9C18 4.5 14.4 1 10 1Z" fill="none" stroke="#9B9A94" stroke-width="2"/>
-    <circle cx="10" cy="9" r="2.6" fill="#D85A30"/>
-  </g>
-  <text x="${metaCursorX + 30}" y="${metaRowY - 1}" font-family="Sarabun" font-size="22" font-weight="400" fill="#D2D0C8">${escapeXml(locationLine)}</text>`;
+  <rect x="${metaCursorX}" y="${metaRowY - 26}" width="128" height="34" rx="17" fill="rgba(35, 123, 75, 0.22)" stroke="rgba(110, 207, 151, 0.45)" stroke-width="1.2"/>
+  <text x="${metaCursorX + 64}" y="${metaRowY - 3}" text-anchor="middle" font-family="Sarabun" font-size="18" font-weight="700" fill="#8BE0B0">แนบโลเคชั่น</text>`;
+    metaCursorX += 142;
   }
 
   const showDesc = Boolean(descLine) && descY <= 488;
