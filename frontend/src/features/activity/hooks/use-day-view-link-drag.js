@@ -281,12 +281,10 @@ export function useDayViewLinkDrag({
     const entry = resolveLatestEntry(rawEntry);
     if (!entry || !onSetActivitySheets) return;
 
-    const targetNormalizedId = normalizeActivityId(entry.calendarId);
-    const sourceNormalizedId = eventPayload
-      ? (eventPayload.normalizedId || normalizeActivityId(eventPayload.calendarId))
-      : null;
+    const targetSheetKey = entry.calendarId;
+    const sourceSheetKey = eventPayload?.calendarId || null;
 
-    if (eventPayload && targetNormalizedId === sourceNormalizedId) {
+    if (eventPayload && targetSheetKey === sourceSheetKey) {
       return;
     }
 
@@ -325,14 +323,14 @@ export function useDayViewLinkDrag({
       if (linkItem.linkId) {
         linkVault?.onDeleteLink?.(linkItem.linkId);
       }
-      const ok = await onSetActivitySheets(targetNormalizedId, nextTargetSheets);
+      const ok = await onSetActivitySheets(targetSheetKey, nextTargetSheets);
       if (ok === false && linkItem.linkId) {
         linkVault?.onAddLink?.({ url: cleanUrl, title });
       }
       return;
     }
 
-    const ok = await onSetActivitySheets(targetNormalizedId, nextTargetSheets);
+    const ok = await onSetActivitySheets(targetSheetKey, nextTargetSheets);
     if (ok === false) return;
 
     if (eventPayload.sheet?.readOnly) {
@@ -348,7 +346,7 @@ export function useDayViewLinkDrag({
           .map(({ url, title: sheetTitle }) => ({ url, title: sheetTitle }))
       : (Array.isArray(eventPayload.sourceEditableSheets) ? eventPayload.sourceEditableSheets : []);
     const nextSourceSheets = baseSourceEditable.filter((sheet) => sheet.url !== cleanUrl);
-    await onSetActivitySheets(sourceNormalizedId, nextSourceSheets);
+    await onSetActivitySheets(sourceSheetKey, nextSourceSheets);
   }, [resetAllDragState, resolveLatestEntry, onSetActivitySheets, onShowWarning, linkVault]);
 
   const handleEventSheetDragStart = useCallback((event, entry, sheet) => {
@@ -443,7 +441,7 @@ export function useDayViewLinkDrag({
       .filter((sheet) => sheet.url !== cleanUrl)
       .map(({ url, title }) => ({ url, title }));
 
-    const targetId = payload.normalizedId || normalizeActivityId(payload.calendarId);
+    const targetId = payload.calendarId || payload.normalizedId;
     await onSetActivitySheets(targetId, nextSheets);
   }, [resetAllDragState, linkVault, onShowWarning, resolveLatestEntry, onSetActivitySheets]);
 
@@ -460,7 +458,7 @@ export function useDayViewLinkDrag({
     const nextSheets = editableSheets
       .filter((sheet) => sheet.url !== sheetToRemove.url)
       .map(({ url, title }) => ({ url, title }));
-    await onSetActivitySheets(normalizeActivityId(entry.calendarId), nextSheets);
+    await onSetActivitySheets(entry.calendarId, nextSheets);
   }, [resolveLatestEntry, onSetActivitySheets, onShowWarning]);
 
   return {

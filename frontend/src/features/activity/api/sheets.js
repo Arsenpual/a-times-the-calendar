@@ -32,7 +32,7 @@ export async function fetchActivitySheetMap() {
  * @param {Array<{ url: string, title?: string }>} sheets ส่ง [] เพื่อล้างทั้งหมดออก
  */
 export async function setActivitySheets(activityId, sheets) {
-  const res = await apiRequest(`/api/activities/${activityId}/sheets`, {
+  const res = await apiRequest(`/api/activities/${encodeURIComponent(activityId)}/sheets`, {
     method: "PUT",
     body: JSON.stringify({ sheets })
   });

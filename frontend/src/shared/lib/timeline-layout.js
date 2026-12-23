@@ -6,7 +6,7 @@
 // before it was centralized in id-utils.js.
 
 export const SNAP_MINUTES = 15;
-export const MAX_OVERLAP_STACKS = 3;
+export const MAX_OVERLAP_STACKS = 2;
 export const MAX_STAGING_OVERLAP_STACKS = MAX_OVERLAP_STACKS + 1;
 export const REMINDER_MODE_RECOMMENDATION =
   "หากต้องการตารางเวลาที่มีรายละเอียดซับซ้อนขึ้น แนะนำให้ไปใช้ Reminder Mode เพื่อช่วยแบ่งเบาภาระได้ครับ";
@@ -19,7 +19,7 @@ function startMinuteBucket(date) {
 }
 
 /**
- * Returns true only when four or more timed entries occupy the same instant.
+ * Returns true only when three or more timed entries occupy the same instant.
  * Endpoints that merely touch (09:00–10:00 followed by 10:00–11:00) are not
  * an overlap. Lock state is intentionally absent here: a lock protects the
  * entry itself, never the empty/occupied time around it.
@@ -246,8 +246,8 @@ export function minutesFromDayStart(date, day) {
  * timeline move preview, and archive drag preview).
  *
  * Invariants:
- *  1. Saveable overlap limit is 3 concurrent layers (`MAX_OVERLAP_STACKS = 3`),
- *     plus 1 extra staging column (`MAX_STAGING_OVERLAP_STACKS = 4`, i.e. 3+1)
+ *  1. Saveable overlap limit is 2 concurrent layers (`MAX_OVERLAP_STACKS = 2`),
+ *     plus 1 extra staging column (`MAX_STAGING_OVERLAP_STACKS = 3`, i.e. 2+1)
  *     for temporary rearrangement without hiding entries into a "+N" badge.
  *  2. Whenever two entries overlap in time, the longer-duration entry is
  *     always placed strictly to the right (`col(shorter) < col(longer)`).

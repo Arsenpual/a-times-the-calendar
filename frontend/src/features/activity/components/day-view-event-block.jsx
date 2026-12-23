@@ -8,6 +8,14 @@ import DayViewLocationCard, { LocationPinIcon } from "./day-view-location-popove
 
 const LONG_DURATION_META_MINUTES = 180;
 
+function getTitleSizeClass(title, isOverlapping = false) {
+  if (isOverlapping) return "is-title-sm";
+  const len = String(title || "").trim().length;
+  if (len <= 14) return "is-title-lg";
+  if (len <= 28) return "is-title-md";
+  return "is-title-sm";
+}
+
 function toTimeInputValue(date, isEndAtMidnight = false) {
   if (isEndAtMidnight) return "23:59";
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) return "09:00";
@@ -104,6 +112,8 @@ export default function DayViewEventBlock({
   const topPx = (entry.startMin / 60) * hourHeight;
   const heightPx = Math.max(24, ((entry.endMin - entry.startMin) / 60) * hourHeight - 2);
   const isCompact = heightPx < 44;
+  const isOverlapping = (placement?.columns || 1) > 1;
+  const titleSizeClass = getTitleSizeClass(entry.title, isOverlapping);
   const isLongDuration = Number(entry.durationMin) >= LONG_DURATION_META_MINUTES;
   const isInlineEditing = isEditingTime || isEditingTitle || isLocationEditorOpen;
   const canDrag = !entry.isLocked && !entry.source?.isOnboardingSample && !isInlineEditing;
@@ -379,7 +389,7 @@ export default function DayViewEventBlock({
                 event.stopPropagation();
                 onSaveDraft?.(entry.calendarId);
               }}
-              title={isStagingOverflow ? "อยู่ในพื้นที่เสริม (3+1) — ย้ายออกก่อนบันทึก" : "บันทึกเวลาใหม่"}
+              title={isStagingOverflow ? "อยู่ในพื้นที่เสริม (2+1) — ย้ายออกก่อนบันทึก" : "บันทึกเวลาใหม่"}
             >
               {isSaving ? "กำลังบันทึก…" : isStagingOverflow ? "บันทึกไม่ได้" : "บันทึก"}
             </button>
@@ -440,7 +450,7 @@ export default function DayViewEventBlock({
           <span
             className="activity-day-view-staging-badge"
             role="status"
-            title="พื้นที่เสริม (3+1) ใช้สำหรับพักจัดเรียงกิจกรรมชั่วคราว ไม่สามารถบันทึกได้จนกว่าจะเหลือซ้อนกันไม่เกิน 3 กิจกรรม"
+            title="พื้นที่เสริม (2+1) ใช้สำหรับพักจัดเรียงกิจกรรมชั่วคราว ไม่สามารถบันทึกได้จนกว่าจะเหลือซ้อนกันไม่เกิน 2 กิจกรรม"
           >
             ⚠ พื้นที่เสริม · บันทึกไม่ได้
           </span>
@@ -470,7 +480,7 @@ export default function DayViewEventBlock({
           />
         ) : (
           <strong
-            className={`activity-day-view-event-title${canInlineRename ? " is-editable" : ""}`}
+            className={`activity-day-view-event-title ${titleSizeClass}${canInlineRename ? " is-editable" : ""}`}
             onPointerDown={canInlineRename ? (event) => event.stopPropagation() : undefined}
             onClick={canInlineRename ? openInlineTitleEditor : undefined}
             title={

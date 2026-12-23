@@ -55,8 +55,7 @@ export function useCozyAssistantStreaming(ctx: any) {
     messages,
     workMode,
     isStreaming,
-    setDrafts,
-    cozyActivityAssistantBridge,
+    setDrafts, cozyActivityAssistantBridge, screenContext = null,
   } = ctx;
 
   const syncGmailUnreadStatus = useCallback(
@@ -380,6 +379,7 @@ export function useCozyAssistantStreaming(ctx: any) {
             localDate,
             tasksContext,
             sleepLogsContext: sleepLogs.slice(0, 14),
+            ...(screenContext ? { screenContext } : {}),
           }),
           signal: controller.signal,
         });
@@ -552,7 +552,7 @@ export function useCozyAssistantStreaming(ctx: any) {
       sleepLogs,
       syncedTaskLists,
       timeOfDay,
-      youtubeToken,
+      youtubeToken, screenContext,
     ]
   );
 
@@ -748,7 +748,7 @@ export function useCozyAssistantStreaming(ctx: any) {
 
   const handleRunVisualOverview = () => {
     if (isStreaming) return;
-    void executeMinaVisualOverview({ todayIsoDate, setMessages, setIsStreaming, setApiError, setAssistantMood, showMinaBubble });
+    void executeMinaVisualOverview({ todayIsoDate: screenContext?.focusedDate || todayIsoDate, setMessages, setIsStreaming, setApiError, setAssistantMood, showMinaBubble });
   };
 
   const handleSendGeneralQuestion = (question: string) => {

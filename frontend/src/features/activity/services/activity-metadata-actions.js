@@ -60,7 +60,8 @@ export function createActivityMetadataActions({
   };
 
   const handleSetActivitySheets = async (activityId, sheets) => {
-    if (lockedActivities[activityId]) {
+    const normalizedId = typeof activityId === "string" ? activityId.replace(/_\d{8}T\d{6}Z$/, "") : activityId;
+    if (lockedActivities[activityId] || lockedActivities[normalizedId]) {
       setError("กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนแก้ไขลิ้งค์แนบ");
       return false;
     }

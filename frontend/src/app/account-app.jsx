@@ -10,16 +10,16 @@ import ReminderMode from "../features/reminder/components/reminder-mode.jsx";
 import CozyDeskMode from "../features/cozy-desk/cozy-desk-mode.jsx";
 import AnnouncementTicker from "../features/announcements/components/announcement-ticker.jsx";
 import SettingsDrawer from "../features/settings/components/settings-drawer.jsx";
-import ThemeToggleButton from "../shared/ui/theme-toggle-button.jsx";
 import { useActivityWorkspace } from "../features/activity/hooks/use-activity-workspace.js";
 import { useCozyActivityBridge } from "./hooks/use-cozy-activity-bridge.js";
+import { buildActivityScreenContext } from "./lib/mina-screen-context.js";
 import { useAnnouncementMessage } from "../features/announcements/hooks/use-announcement-message.js";
 import { useActivityTelegramNotifications } from "../features/notifications/hooks/use-activity-telegram-notifications.js";
 import { usePushNotifications } from "../features/notifications/hooks/use-push-notifications.js";
 import { useTelegramConnection } from "../features/notifications/hooks/use-telegram-connection.js";
 import { useTelegramWebChat } from "../features/notifications/hooks/use-telegram-web-chat.js";
 import AppHeader from "./components/app-header.jsx";
-import HeaderRightUtilities from "./components/header-right-utilities.jsx";
+import HeaderRightUtilities, { TagSearchBar } from "./components/header-right-utilities.jsx";
 import BrandWordmark from "../shared/ui/brand-wordmark.jsx";
 import ActivityAppModeSwitch from "../features/activity/components/activity-app-mode-switch.jsx";
 import CalendarConnectionOverlays from "../features/calendar-connection/components/calendar-connection-overlays.jsx";
@@ -116,9 +116,11 @@ export default function AccountApp({ auth }) {
   } = auth;
   const { isEnabled: isPushEnabled, unregisterOnLogout: unregisterPushOnLogout } = usePushNotifications({ firebaseUser });
   const { mode, setMode, settingsOpen, setSettingsOpen } = useAppNavigation();
+  const [activityMinaOpen, setActivityMinaOpen] = useState(false);
+  const [activityTagSearchOpen, setActivityTagSearchOpen] = useState(false);
   const telegramIntegration = useTelegramConnection(firebaseUser);
   const telegramChat = useTelegramWebChat(firebaseUser, telegramIntegration.telegramConnection.isConnected, {
-    active: mode === "cozy"
+    active: mode === "cozy" || (mode === "activity" && activityMinaOpen)
   });
   const handleOpenTelegramChatInCozy = useCallback(() => {
     setMode("cozy");
@@ -296,6 +298,17 @@ export default function AccountApp({ auth }) {
     };
   }, [cozyReminderBridge, activityNotifications]);
 
+  // Immediately refresh Telegram unread count / chat when a due Reminder or Activity notification fires
+  const lastDueNotificationId = mergedCozyReminderBridge?.dueNotifications?.at(-1)?.id ?? null;
+  const telegramRefreshNow = telegramChat.refreshNow;
+  useEffect(() => {
+    if (!lastDueNotificationId || !telegramIntegration.telegramConnection.isConnected) return undefined;
+    const timer = window.setTimeout(() => {
+      void telegramRefreshNow?.();
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [lastDueNotificationId, telegramIntegration.telegramConnection.isConnected, telegramRefreshNow]);
+
   const reminderTimelineBridge = useMemo(() => {
     if (!cozyReminderBridge) return null;
     return {
@@ -329,8 +342,6 @@ export default function AccountApp({ auth }) {
     }
   };
 
-  const [activityMinaOpen, setActivityMinaOpen] = useState(false);
-
   // Guest Local Mode + Shared Activity preview inside the existing AccountApp shell
   const guestLocal = useGuestLocalActivities();
   const [guestModeEnabled, setGuestModeEnabled] = useState(() => readInitialGuestModeEnabled());
@@ -351,6 +362,41 @@ export default function AccountApp({ auth }) {
   const sharedSaveToastTimerRef = React.useRef(null);
   const isGuestShareMode = !firebaseUser && (guestModeEnabled || Boolean(sharedActivityId));
   const effectiveMode = isGuestShareMode ? "activity" : mode;
+  const activityScreenContext = useMemo(
+    () =>
+      buildActivityScreenContext({
+        active: effectiveMode === "activity" && activityMinaOpen,
+        viewMode: weekSpineViewMode,
+        cursorDate,
+        monthAnchorDate,
+        cycleAnchorDate,
+        weekRangeOverride,
+        headerTitle: activityHeaderTitle,
+        activities: calendarActivities.length > 0 ? calendarActivities : visibleActivities,
+        archivedActivityIds,
+        categories,
+        activityCategoryMap: displayedActivityCategoryMap,
+        activityTagMap,
+        lockedActivities,
+      }),
+    [
+      effectiveMode,
+      activityMinaOpen,
+      weekSpineViewMode,
+      cursorDate,
+      monthAnchorDate,
+      cycleAnchorDate,
+      weekRangeOverride,
+      activityHeaderTitle,
+      calendarActivities,
+      visibleActivities,
+      archivedActivityIds,
+      categories,
+      displayedActivityCategoryMap,
+      activityTagMap,
+      lockedActivities,
+    ]
+  );
   const effectiveHeaderInSummary = effectiveMode === "activity" && !isSearchingTags;
 
   const enterGuestMode = useCallback(() => {
@@ -652,6 +698,32 @@ export default function AccountApp({ auth }) {
     [isGuestShareMode, guestLocal.lockedActivities, lockedActivities]
   );
 
+  const isActivityTagSearchVisible = activityTagSearchOpen || tagSearchTerms.length > 0 || Boolean(tagSearchDraft);
+  const handleToggleActivityTagSearch = useCallback(() => {
+    if (isActivityTagSearchVisible) {
+      setTagSearchTerms([]);
+      setTagSearchDraft("");
+      setActivityTagSearchOpen(false);
+    } else {
+      setActivityTagSearchOpen(true);
+    }
+  }, [isActivityTagSearchVisible, setTagSearchTerms, setTagSearchDraft]);
+  const activityTagSearchBar = isActivityTagSearchVisible ? (
+    <TagSearchBar
+      alwaysExpanded
+      autoFocus={activityTagSearchOpen}
+      tagSearchTerms={tagSearchTerms}
+      setTagSearchTerms={setTagSearchTerms}
+      tagSearchDraft={tagSearchDraft}
+      setTagSearchDraft={setTagSearchDraft}
+      onClose={() => {
+        setTagSearchTerms([]);
+        setTagSearchDraft("");
+        setActivityTagSearchOpen(false);
+      }}
+    />
+  ) : null;
+
   const headerRightUtilities = (
     <HeaderRightUtilities
       firebaseUser={firebaseUser}
@@ -663,6 +735,7 @@ export default function AccountApp({ auth }) {
       setTagSearchTerms={setTagSearchTerms}
       tagSearchDraft={tagSearchDraft}
       setTagSearchDraft={setTagSearchDraft}
+      hideTagSearch={effectiveMode === "activity"}
       accountMenuRef={accountMenuRef}
       accountMenuOpen={accountMenuOpen}
       setAccountMenuOpen={setAccountMenuOpen}
@@ -708,7 +781,6 @@ export default function AccountApp({ auth }) {
                 <div className="week-spine-view-actions">
                   <div className="week-spine-view-actions" ref={setReminderHeaderActionsEl} />
                   <div className="week-spine-view-step-group">
-                    <ThemeToggleButton isDark={darkMode} onToggle={toggleDarkMode} />
                     <button
                       type="button"
                       onClick={toggleReminderFullscreen}
@@ -885,6 +957,7 @@ export default function AccountApp({ auth }) {
             onSwitchToReminderMode={() => setMode("reminder")}
             floatingChatOpen={effectiveMode === "activity" && activityMinaOpen}
             onCloseFloatingChat={() => setActivityMinaOpen(false)}
+            screenContext={activityScreenContext}
           />
         )}
 
@@ -952,6 +1025,9 @@ export default function AccountApp({ auth }) {
                   <ActivityModeWeekSpine
                     summaryHeader={null}
                     headerUtilities={headerRightUtilities}
+                    tagSearchOpen={isActivityTagSearchVisible}
+                    onToggleTagSearch={handleToggleActivityTagSearch}
+                    tagSearchBar={activityTagSearchBar}
                     reminderTimelineBridge={firebaseUser ? reminderTimelineBridge : null}
                     weekNamesState={weekNamesState}
                     anchorDate={cursorDate}
@@ -961,12 +1037,12 @@ export default function AccountApp({ auth }) {
                     activitiesLoading={isGuestShareMode ? sharedActivityStatus === "loading" : loading}
                     activityTagMap={effectiveTimelineTagMap}
                     activitySheetMap={effectiveTimelineSheetMap}
-                    onSetActivitySheets={async (normalizedId, sheets) => {
-                      if (isUnsavedSharedTarget(normalizedId)) {
+                    onSetActivitySheets={async (activityId, sheets) => {
+                      if (isUnsavedSharedTarget(activityId)) {
                         notifySaveSharedRequired("แก้ไข");
                         return;
                       }
-                      return (firebaseUser ? handleSetActivitySheets : guestLocal.setSheets)(normalizedId, sheets);
+                      return (firebaseUser ? handleSetActivitySheets : guestLocal.setSheets)(activityId, sheets);
                     }}
                     onSetActivityLocation={async (activity, nextLocation) => {
                       if (isUnsavedSharedTarget(activity)) {
@@ -988,7 +1064,6 @@ export default function AccountApp({ auth }) {
                         activityBody: body,
                         categoryId: activityCategoryMap[normalizedId] || null,
                         tags: activityTagMap[normalizedId] || [],
-                        sheets: activitySheetMap[normalizedId] || [],
                         existingId: activity.id
                       });
                       return true;
@@ -1020,7 +1095,6 @@ export default function AccountApp({ auth }) {
                         activityBody: body,
                         categoryId: activityCategoryMap[normalizedId] || null,
                         tags: activityTagMap[normalizedId] || [],
-                        sheets: activitySheetMap[normalizedId] || [],
                         existingId: activity.id
                       });
                       return true;
@@ -1213,6 +1287,8 @@ export default function AccountApp({ auth }) {
         onTestFirestoreQuota={handleTestFirestoreQuota}
         firestoreQuotaTestActive={Boolean(firestoreQuota?.simulated)}
         onClose={() => setSettingsOpen(false)}
+        darkMode={darkMode}
+        onToggleDarkMode={toggleDarkMode}
         reminderTimelineColors={reminderTimelineColors}
         onReminderTimelineColorsChange={setReminderTimelineColors}
         calendarConnected={calendarConnectionState === "connected"}

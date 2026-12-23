@@ -95,5 +95,6 @@ export function useTelegramWebChat(firebaseUser, connected, { active = false } =
     if (state.current) state.current.revision = "";
     setChat((previous) => ({ ...previous, messages: [], unreadCount: 0, error: "" }));
   }, []);
-  return { ...chat, openChat, closeChat, markTelegramChatRead: markRead, sendChatMessage: send, clearChatMessages: clear };
+  const refreshNow = useCallback(() => refresh(isMessagesActive, true), [isMessagesActive, refresh]);
+  return { ...chat, openChat, closeChat, markTelegramChatRead: markRead, sendChatMessage: send, clearChatMessages: clear, refreshNow };
 }

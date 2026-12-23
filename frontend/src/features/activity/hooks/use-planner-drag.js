@@ -159,7 +159,7 @@ export function usePlannerDrag({ day, activities = [], changes, onArchiveActivit
       const violationHint = violation === "same-start-time"
         ? " · ⚠ เวลาเริ่มซ้ำกับกิจกรรมอื่น"
         : violation === "overlap-limit"
-          ? " · ⚠ ซ้อนกันเกิน 3 กิจกรรม"
+          ? " · ⚠ ซ้อนกันเกิน 2 กิจกรรม"
           : "";
       setPreview(`${item.title}: ${format(newStart)} – ${format(newEnd)} (${deltaLabel})${violationHint} · ปล่อยเพื่อใช้ฉบับร่าง · Esc ยกเลิก`);
       ensureAutoScroll();

@@ -201,6 +201,133 @@ html[data-theme="dark"] .header-right-utilities .header-mina-chat-btn:not(.is-ac
   border-radius: 50%;
 }
 
+.header-right-utilities .account-menu-trigger.is-mina-active {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  overflow: visible;
+}
+
+.header-right-utilities .account-menu-trigger.is-mina-active:hover {
+  background: transparent;
+}
+
+.account-menu-copilot-stack {
+  display: inline-flex;
+  align-items: center;
+}
+
+.account-menu-copilot-avatar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1.5px solid var(--dv-surface, var(--bg, #ffffff));
+  background: var(--dv-surface, var(--bg, #ffffff));
+  box-shadow: 0 1px 3px rgb(0 0 0 / 16%);
+  flex: 0 0 auto;
+}
+
+.account-menu-copilot-avatar.is-user {
+  z-index: 2;
+  border-width: 2px;
+}
+
+.account-menu-copilot-avatar.is-mina {
+  z-index: 1;
+  margin-left: -10px;
+  border-width: 1.5px;
+  box-shadow: 0 0 0 1.5px #2f6f6a, 0 2px 6px rgb(0 0 0 / 20%);
+  animation: accountMinaCopilotPop 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.account-menu-copilot-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.account-menu-copilot-avatar.is-mina img,
+.account-mina-duo-item.is-mina img {
+  image-rendering: pixelated;
+}
+
+.app-header .account-menu-trigger.is-mina-active {
+  width: auto;
+  height: 48px;
+}
+
+.app-header .account-menu-copilot-avatar {
+  width: 40px;
+  height: 40px;
+}
+
+.app-header .account-menu-copilot-avatar.is-mina {
+  margin-left: -14px;
+}
+
+@keyframes accountMinaCopilotPop {
+  from {
+    opacity: 0;
+    transform: translateX(-8px) scale(0.75);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.account-mina-duo-avatars {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.account-mina-duo-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1.5px solid #2f6f6a;
+  background: #ffffff;
+  flex: 0 0 auto;
+}
+
+.account-mina-duo-item.is-user {
+  z-index: 2;
+}
+
+.account-mina-duo-item.is-mina {
+  z-index: 1;
+  margin-left: -6px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 72%);
+}
+
+.account-mina-duo-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.account-mina-duo-item .account-menu-avatar-fallback {
+  font-size: 9px;
+}
+
 .header-right-utilities .account-menu-avatar-fallback {
   font-size: 12px;
 }
@@ -210,4 +337,216 @@ html[data-theme="dark"] .header-right-utilities .header-mina-chat-btn:not(.is-ac
   top: calc(100% + 8px);
   right: 0;
   z-index: 8600;
+}
+
+.account-menu-actions .account-mina-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.account-menu-actions .account-mina-button .account-mina-icon {
+  flex: 0 0 auto;
+  color: #2f6f6a;
+}
+
+.account-menu-actions .account-mina-button.is-active {
+  background: #2f6f6a;
+  color: #ffffff;
+}
+
+.account-menu-actions .account-mina-button.is-active .account-mina-icon {
+  color: #ffffff;
+}
+
+.account-menu-actions .account-mina-button:disabled,
+.account-menu-actions .account-mina-button.is-muted {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+html[data-theme="dark"] .account-menu-actions .account-mina-button:not(.is-active) .account-mina-icon {
+  color: #5eead4;
+}
+
+/* Left-column placement (Account → Search → Mina) */
+.activity-day-view-agenda:has(.account-menu) {
+  overflow: visible;
+  z-index: 60;
+}
+
+.activity-day-view-agenda-utilities {
+  position: relative;
+  z-index: 40;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--dv-border, #ece9e1);
+}
+
+.activity-day-view-agenda-utilities .header-right-utilities {
+  width: auto;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.activity-day-view-agenda-utilities .activity-app-mode-switch {
+  flex: 0 0 auto;
+}
+
+.activity-left-utilities-fallback {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  z-index: 40;
+}
+
+.activity-left-utilities-fallback .header-right-utilities {
+  gap: 6px;
+}
+
+:is(.activity-day-view-agenda-utilities, .activity-left-utilities-fallback) .header-right-utilities .account-menu-wrap {
+  order: 1;
+}
+
+:is(.activity-day-view-agenda-utilities, .activity-left-utilities-fallback) .header-right-utilities .tag-search-wrap {
+  order: 2;
+}
+
+:is(.activity-day-view-agenda-utilities, .activity-left-utilities-fallback) .header-right-utilities .header-mina-chat-btn {
+  order: 3;
+}
+
+.activity-day-view-agenda-utilities .header-right-utilities .tag-search-wrap.is-expanded {
+  flex: 1 1 140px;
+  min-width: 120px;
+  max-width: 100%;
+}
+
+:is(.activity-day-view-agenda-utilities, .activity-left-utilities-fallback) .header-right-utilities .account-menu {
+  left: 0;
+  right: auto;
+}
+
+/* Floating tag-search bar centered over the week spine / day timeline */
+.activity-timeline-search-float {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 48;
+  display: flex;
+  justify-content: center;
+  width: min(440px, calc(100% - 28px));
+  pointer-events: none;
+}
+
+.activity-day-view-schedule > .activity-timeline-search-float {
+  top: 48px;
+}
+
+.activity-timeline-search-float .tag-search-wrap.is-centered {
+  pointer-events: auto;
+  width: 100%;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 18%);
+}
+
+/* Centered tag-search bar (opened from the 3-dot menu) */
+.tag-search-wrap.is-centered {
+  color-scheme: light;
+  --bg: #ffffff;
+  --bg-muted: #f4f7fb;
+  --dv-surface: #ffffff;
+  --dv-hover: #f1efe8;
+  --dv-border: #dcd8cd;
+  --dv-active-bg: #1c1b18;
+  --border: #dcd8cd;
+  --text-primary: #1c1b18;
+  --text-secondary: #706c64;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  width: min(420px, 60vw);
+  max-width: 100%;
+  padding: 3px 10px 3px 12px;
+  border: 1.5px solid var(--dv-active-bg, #1c1b18);
+  border-radius: 999px;
+  background: var(--dv-surface, #ffffff);
+  color: var(--text-primary, #1c1b18);
+  box-shadow: 0 4px 14px rgb(15 26 46 / 10%);
+}
+
+.tag-search-wrap.is-centered .tag-search-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.tag-search-wrap.is-centered .tag-search-input {
+  flex: 1 1 auto;
+  min-width: 80px;
+  border: 0;
+  background: transparent;
+  color: #1c1b18;
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.tag-search-wrap.is-centered .tag-search-input::placeholder {
+  color: #706c64;
+}
+
+.tag-search-wrap.is-centered .tag-search-clear,
+.tag-search-wrap.is-centered .tag-search-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #706c64;
+  font-size: 11px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.tag-search-wrap.is-centered .tag-search-clear:hover,
+.tag-search-wrap.is-centered .tag-search-chip-remove:hover {
+  background: #f1efe8;
+  color: #1c1b18;
+}
+
+html[data-theme="dark"] .tag-search-wrap.is-centered {
+  color-scheme: dark;
+  border-color: #f2efe9;
+  background: #23211d;
+  color: #f2efe9;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 42%);
+}
+
+html[data-theme="dark"] .tag-search-wrap.is-centered .tag-search-input {
+  color: #f2efe9;
+}
+
+html[data-theme="dark"] .tag-search-wrap.is-centered .tag-search-input::placeholder {
+  color: #a8a398;
+}
+
+html[data-theme="dark"] .tag-search-wrap.is-centered .tag-search-clear:hover,
+html[data-theme="dark"] .tag-search-wrap.is-centered .tag-search-chip-remove:hover {
+  background: #33302a;
+  color: #f2efe9;
 }

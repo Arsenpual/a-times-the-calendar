@@ -117,6 +117,7 @@ export default function CozyDeskMode({
   onToggleNavigation,
   floatingChatOpen = false,
   onCloseFloatingChat = null,
+  screenContext = null,
 }) {
   // Mount lazily on first visit to Cozy Desk mode, then stay mounted while hidden
   // (like Reminder Mode) so scheduled Mina tasks, character positions, and TV state persist.
@@ -174,6 +175,7 @@ export default function CozyDeskMode({
             onToggleNavigation={onToggleNavigation}
             floatingChatOpen={floatingChatOpen}
             onCloseFloatingChat={onCloseFloatingChat}
+            screenContext={screenContext}
           />
         </Suspense>
       </CozyDeskErrorBoundary>

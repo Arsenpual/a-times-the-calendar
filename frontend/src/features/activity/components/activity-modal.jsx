@@ -231,8 +231,8 @@ export default function ActivityModal({
   const [tagDraft, setTagDraft] = useState("");
 
   const initialSheets =
-    (initialActivity && Array.isArray(activitySheetMap?.[normalizeActivityId(initialActivity.id)]))
-      ? activitySheetMap[normalizeActivityId(initialActivity.id)].map((item) => ({ url: item.url, title: item.title }))
+    (initialActivity && Array.isArray(activitySheetMap?.[initialActivity.id]))
+      ? activitySheetMap[initialActivity.id].map((item) => ({ url: item.url, title: item.title }))
       : (Array.isArray(initialActivity?.sheets)
         ? initialActivity.sheets.map((item) => ({ url: item.url, title: item.title }))
         : []);

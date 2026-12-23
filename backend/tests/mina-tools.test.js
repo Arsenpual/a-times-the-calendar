@@ -393,6 +393,78 @@ test("GET /api/cozy-desk/visual-overview/daily renders user-scoped overview with
   });
 });
 
+test("Screen-Aware Focus injects sanitized Activity 1-day screenContext into Mina prompt and focuses tools on focusedDate", async () => {
+  let capturedSystemPrompt = "";
+  let capturedToolLocalDate = "";
+
+  const router = createCozyDeskRouter({
+    env: {
+      GEMINI_API_KEY: "test-key-screen-focus",
+      COZY_DESK_ALLOW_NON_LOCALHOST_MINA: "1",
+    },
+    createToolExecutor: ({ localDate }) => {
+      capturedToolLocalDate = localDate;
+      return {
+        getStatusLabel: () => "checking...",
+        executeTool: async () => ({ status: "ok", events: [] }),
+      };
+    },
+    generateContent: async (body) => {
+      capturedSystemPrompt = body.systemInstruction?.parts?.[0]?.text || "";
+      return {
+        candidates: [
+          {
+            content: {
+              role: "model",
+              parts: [{ text: "วันที่ 25 ธ.ค. คุณมีประชุมทีมตอน 09:00-10:30 (ล็อกไว้) ครับ" }],
+            },
+          },
+        ],
+      };
+    },
+  });
+
+  await withServer(router, async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/cozy-desk/assistant/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages: [{ role: "user", content: "หน้านี้มีงานไหนล็อกไว้บ้าง" }],
+        localDate: "2026-12-23",
+        screenContext: {
+          surface: "activity-mode",
+          viewMode: "day",
+          focusedDate: "2026-12-25",
+          startDate: "2026-12-25",
+          endDate: "2026-12-25",
+          summaryLabel: "มุมมอง 1 วัน · 25 ธ.ค. 69",
+          activities: [
+            {
+              title: "ประชุมทีมประจำปี",
+              date: "2026-12-25",
+              timeLabel: "09:00-10:30",
+              allDay: false,
+              locked: true,
+              category: "งาน",
+              tags: ["สำคัญ"],
+              secretFieldThatMustBeIgnored: "SHOULD_NOT_APPEAR_IN_PROMPT",
+            },
+          ],
+        },
+      }),
+    });
+    assert.equal(res.status, 200);
+    const sseText = await res.text();
+    assert.equal(capturedToolLocalDate, "2026-12-25");
+    assert.match(capturedSystemPrompt, /โฟกัสหน้าจอปัจจุบันของผู้ใช้/);
+    assert.match(capturedSystemPrompt, /2026-12-25/);
+    assert.match(capturedSystemPrompt, /ประชุมทีมประจำปี/);
+    assert.match(capturedSystemPrompt, /\[ล็อกไว้\]/);
+    assert.doesNotMatch(capturedSystemPrompt, /SHOULD_NOT_APPEAR_IN_PROMPT/);
+    assert.match(sseText, /ประชุมทีมตอน 09:00-10:30/);
+  });
+});
+
 test("Bounded tool loop stops safely after max 3 tool rounds even if model keeps requesting tools", async () => {
   let rounds = 0;
   const router = createCozyDeskRouter({

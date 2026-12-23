@@ -107,17 +107,18 @@ export function createActivityCalendarActions({
       }
     }
     if (sheets !== undefined) {
+      const sheetKey = savedActivity.id || normalizedId;
       const cleanSheets = Array.isArray(sheets) ? sheets : [];
-      const prevSheets = Array.isArray(activitySheetMap?.[normalizedId]) ? activitySheetMap[normalizedId] : [];
+      const prevSheets = Array.isArray(activitySheetMap?.[sheetKey]) ? activitySheetMap[sheetKey] : [];
       setActivitySheetMap?.((previous) => {
         const next = { ...previous };
-        if (cleanSheets.length > 0) next[normalizedId] = cleanSheets;
-        else delete next[normalizedId];
+        if (cleanSheets.length > 0) next[sheetKey] = cleanSheets;
+        else delete next[sheetKey];
         return next;
       });
       if (!sameSheetList(cleanSheets, prevSheets) && typeof setActivitySheets === "function") {
         try {
-          await setActivitySheets(normalizedId, cleanSheets);
+          await setActivitySheets(sheetKey, cleanSheets);
         } catch (error) {
           setError(`บันทึกลิ้งค์แนบไม่สำเร็จ: ${error.message}`);
         }

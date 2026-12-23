@@ -606,10 +606,12 @@ function createActivityCategoriesRouter({
     }
   });
 
-  // PUT /api/activities/:activityId/sheets — แทนที่รายการลิ้งค์แนบของกิจกรรมนี้ { sheets: Array<{ url, title? }> }
+  // PUT /api/activities/:activityId/sheets — แทนที่รายการลิ้งค์แนบเฉพาะกิจกรรม/ครั้งนี้ { sheets: Array<{ url, title? }> }
   router.put("/:activityId/sheets", async (req, res, next) => {
     try {
-      const id = normalizeId(req.params.activityId);
+      // Keep the exact instance id (including _YYYYMMDDTHHMMSSZ) so recurring
+      // occurrences store links strictly for that single occurrence.
+      const id = typeof req.params.activityId === "string" ? req.params.activityId.trim() : "";
       if (!isValidFirestoreDocId(id)) {
         return res.status(400).json({ error: "รหัสกิจกรรมไม่ถูกต้อง" });
       }

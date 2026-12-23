@@ -1091,10 +1091,96 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 8px 10px 10px;
+  padding: 0;
   border-top: 1px solid var(--dv-border);
   background: var(--dv-surface);
+}
+
+.activity-day-view-agenda-calendar-toggle {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  width: 100%;
+  padding: 5px 10px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.activity-day-view-agenda-calendar-toggle:hover {
+  background: var(--dv-hover, #f1efe8);
+  color: var(--text-primary);
+}
+
+.activity-day-view-agenda-calendar-grip {
+  align-self: center;
+  width: 28px;
+  height: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-secondary, #706c64) 38%, transparent);
+}
+
+.activity-day-view-agenda-calendar-toggle:hover .activity-day-view-agenda-calendar-grip {
+  background: color-mix(in srgb, var(--text-primary, #1c1b18) 55%, transparent);
+}
+
+.activity-day-view-agenda-calendar-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.activity-day-view-agenda-calendar-toggle-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.activity-day-view-agenda-calendar-chevron {
+  flex: 0 0 auto;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.activity-day-view-agenda-calendar.is-collapsed .activity-day-view-agenda-calendar-chevron {
+  transform: rotate(180deg);
+}
+
+.activity-day-view-agenda-calendar-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease;
+}
+
+.activity-day-view-agenda-calendar.is-collapsed .activity-day-view-agenda-calendar-body {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.activity-day-view-agenda-calendar-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden;
+  padding: 2px 10px 10px;
+  transition: padding 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.activity-day-view-agenda-calendar.is-collapsed .activity-day-view-agenda-calendar-inner {
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
 .activity-day-view-agenda-calendar-switch {
@@ -1532,6 +1618,15 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   background: #faf6ec;
 }
 
+.activity-day-view-hours-now-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  border-top: 2px solid var(--app-now-indicator-color, #ea4335);
+  pointer-events: none;
+}
+
 .activity-day-view-now-line {
   position: absolute;
   left: 0;
@@ -1575,10 +1670,10 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   gap: 0;
   padding: 0;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--block-color, #16a34a) 30%, transparent);
+  border: 1px solid color-mix(in srgb, var(--block-color, #16a34a) 82%, #000000);
   border-radius: 6px;
-  background: color-mix(in srgb, var(--block-color, #16a34a) 12%, #fff);
-  color: var(--text-primary, #0f1a2e);
+  background: color-mix(in srgb, var(--block-color, #16a34a) 68%, #18181b);
+  color: #ffffff;
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -1602,14 +1697,14 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   align-items: center;
   gap: 6px;
   padding: 2px 8px;
-  background: color-mix(in srgb, var(--block-color, #16a34a) 20%, #fff);
+  background: color-mix(in srgb, var(--block-color, #16a34a) 74%, #18181b);
 }
 
 .activity-day-view-event.is-locked {
-  opacity: 0.62;
+  opacity: 0.68;
   filter: saturate(0.45);
-  border-color: color-mix(in srgb, var(--block-color, #16a34a) 22%, #cbd5e1);
-  background: color-mix(in srgb, var(--block-color, #16a34a) 6%, #f8fafc);
+  border-color: color-mix(in srgb, var(--block-color, #16a34a) 40%, #3f3f46);
+  background: color-mix(in srgb, var(--block-color, #16a34a) 34%, #27272a);
   box-shadow: none;
   cursor: default;
 }
@@ -1984,9 +2079,9 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   width: 100%;
   box-sizing: border-box;
   padding: 4px 9px;
-  background: color-mix(in srgb, var(--block-color, #2d4fe8) 26%, #fff);
-  border-bottom: 1px dashed color-mix(in srgb, var(--block-color, #2d4fe8) 38%, transparent);
-  color: color-mix(in srgb, var(--text-primary, #0f1a2e) 82%, transparent);
+  background: color-mix(in srgb, var(--block-color, #2d4fe8) 54%, #111113);
+  border-bottom: 1px dashed rgb(255 255 255 / 24%);
+  color: rgb(255 255 255 / 92%);
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -2005,7 +2100,7 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
 }
 
 .activity-day-view-event-time-text.is-editable:hover {
-  background: rgb(28 27 24 / 10%);
+  background: rgb(255 255 255 / 16%);
 }
 
 .activity-day-view-inline-time-form {
@@ -2145,6 +2240,18 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   line-height: 1.32;
 }
 
+.activity-day-view-event-title.is-title-lg {
+  font-size: 13.5px;
+}
+
+.activity-day-view-event-title.is-title-md {
+  font-size: 12px;
+}
+
+.activity-day-view-event-title.is-title-sm {
+  font-size: 10.5px;
+}
+
 .activity-day-view-event-title.is-editable {
   align-self: flex-start;
   max-width: 100%;
@@ -2156,7 +2263,7 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
 }
 
 .activity-day-view-event-title.is-editable:hover {
-  background: rgb(28 27 24 / 8%);
+  background: rgb(255 255 255 / 16%);
 }
 
 .activity-day-view-event-title-input {
@@ -2202,7 +2309,7 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--text-secondary, #566174);
+  color: rgb(255 255 255 / 84%);
   font-size: 11px;
 }
 
@@ -2210,9 +2317,10 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   align-self: flex-start;
   max-width: 100%;
   padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--block-color, #1c1b18) 26%, rgb(28 27 24 / 12%));
   border-radius: 4px;
-  background: var(--dv-active-bg, #1c1b18);
-  color: var(--dv-active-text, #ffffff);
+  background: #ffffff;
+  color: #1c1b18;
   font-size: 10px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -2326,6 +2434,14 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
+  filter: grayscale(1);
+  transition: filter 200ms ease;
+}
+
+.activity-day-view-event-map-wrap:hover .activity-day-view-imap,
+.activity-day-view-event-map-wrap:focus-within .activity-day-view-imap,
+.activity-day-view-event-map-wrap.is-editing .activity-day-view-imap {
+  filter: grayscale(0);
 }
 
 .activity-day-view-event-map-wrap.is-editing .activity-day-view-imap {
@@ -4747,7 +4863,7 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   justify-content: space-between;
   gap: 8px;
   width: var(--day-archive-card-width, 216px);
-  height: var(--day-archive-card-height, 192px);
+  height: var(--day-archive-card-height, 56px);
   padding: 10px;
   border: 2px dashed var(--slot-color, var(--archive-accent, #16a34a));
   border-radius: 9px;
@@ -4848,11 +4964,11 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 6px;
+  justify-content: center;
+  gap: 4px;
   width: var(--day-archive-card-width, 216px);
-  height: var(--day-archive-card-height, 192px);
-  padding: 10px 11px;
+  height: var(--day-archive-card-height, 56px);
+  padding: 8px 11px;
   border: 1.5px solid var(--archive-accent, #16a34a);
   border-radius: 10px;
   background: #fff;
@@ -4923,7 +5039,7 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
 
 .activity-day-view-archive-list {
   --day-archive-card-width: 216px;
-  --day-archive-card-height: 192px;
+  --day-archive-card-height: 56px;
   display: grid;
   grid-template-columns: repeat(auto-fill, var(--day-archive-card-width));
   grid-auto-rows: var(--day-archive-card-height);
@@ -4968,10 +5084,10 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 6px;
+  justify-content: center;
+  gap: 4px;
   width: var(--day-archive-card-width, 216px);
-  height: var(--day-archive-card-height, 192px);
+  height: var(--day-archive-card-height, 56px);
   padding: 8px 9px;
   border: 1px solid color-mix(in srgb, var(--dv-border) 72%, transparent);
   border-radius: 9px;
@@ -5041,6 +5157,15 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
 
 .activity-day-view-archive-card-actions .is-delete {
   background: #d93025;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms ease, background-color 140ms ease;
+}
+
+.activity-day-view-archive-card:hover .activity-day-view-archive-card-actions .is-delete,
+.activity-day-view-archive-card:focus-within .activity-day-view-archive-card-actions .is-delete {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .activity-day-view-archive-card-actions .is-delete:hover {
@@ -5713,6 +5838,7 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   background: rgb(242 239 233 / 4%);
 }
 
+.activity-day-view.is-dark .activity-day-view-hours-now-line,
 .activity-day-view.is-dark .activity-day-view-now-line {
   border-top-color: var(--app-now-indicator-color, #ea4335);
 }
@@ -5760,27 +5886,35 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   color: var(--text-primary);
 }
 
-/* Event Blocks */
+/* Event Blocks: keep each card's own rich color independent of light/dark theme */
 .activity-day-view.is-dark .activity-day-view-event {
-  border-color: color-mix(in srgb, var(--block-color, #16a34a) 44%, #3d3a33);
-  background: color-mix(in srgb, var(--block-color, #16a34a) 18%, #1e1d19);
-  color: var(--text-primary);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 32%);
+  color-scheme: light;
+  --dv-surface: #ffffff;
+  --dv-surface-subtle: #f5f3ed;
+  --dv-hover: #f1efe8;
+  --dv-active-bg: #1c1b18;
+  --dv-active-text: #ffffff;
+  --text-primary: #1c1b18;
+  --text-secondary: #566174;
+  border-color: color-mix(in srgb, var(--block-color, #16a34a) 82%, #000000);
+  background: color-mix(in srgb, var(--block-color, #16a34a) 68%, #18181b);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 34%);
 }
 
 .activity-day-view.is-dark .activity-day-view-event:not(.has-embedded-map):not(.is-location-editing):hover {
-  filter: brightness(1.08);
+  filter: brightness(1.06);
   box-shadow: 0 4px 14px rgb(0 0 0 / 44%);
 }
 
 .activity-day-view.is-dark .activity-day-view-event.is-compact {
-  background: color-mix(in srgb, var(--block-color, #16a34a) 24%, #1e1d19);
+  background: color-mix(in srgb, var(--block-color, #16a34a) 74%, #18181b);
 }
 
 .activity-day-view.is-dark .activity-day-view-event-time {
-  background: color-mix(in srgb, var(--block-color, #2d4fe8) 30%, #1e1d19);
-  border-bottom-color: color-mix(in srgb, var(--block-color, #2d4fe8) 42%, transparent);
-  color: color-mix(in srgb, var(--text-primary) 92%, transparent);
+  background: color-mix(in srgb, var(--block-color, #2d4fe8) 54%, #111113);
+  border-bottom-color: rgb(255 255 255 / 24%);
+  color: rgb(255 255 255 / 92%);
 }
 
 .activity-day-view.is-dark .activity-day-view-event.is-compact .activity-day-view-event-time {
@@ -5788,22 +5922,22 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
 }
 
 .activity-day-view.is-dark .activity-day-view-event.is-locked {
-  border-color: color-mix(in srgb, var(--block-color, #16a34a) 22%, #3a3730);
-  background: color-mix(in srgb, var(--block-color, #16a34a) 8%, #1b1a17);
+  border-color: color-mix(in srgb, var(--block-color, #16a34a) 40%, #3f3f46);
+  background: color-mix(in srgb, var(--block-color, #16a34a) 34%, #27272a);
 }
 
 .activity-day-view.is-dark .activity-day-view-event.is-locked.is-compact {
-  background: color-mix(in srgb, var(--block-color, #16a34a) 12%, #1b1a17);
+  background: color-mix(in srgb, var(--block-color, #16a34a) 38%, #27272a);
 }
 
 .activity-day-view.is-dark .activity-day-view-event.is-locked .activity-day-view-event-time {
-  background: color-mix(in srgb, var(--block-color, #2d4fe8) 14%, #23211d);
-  border-bottom-color: color-mix(in srgb, var(--block-color, #2d4fe8) 22%, #3a3730);
-  color: color-mix(in srgb, var(--text-primary) 62%, transparent);
+  background: color-mix(in srgb, var(--block-color, #2d4fe8) 28%, #1e1e22);
+  border-bottom-color: rgb(255 255 255 / 16%);
+  color: rgb(255 255 255 / 72%);
 }
 
 .activity-day-view.is-dark .activity-day-view-event.is-locked .activity-day-view-event-title {
-  color: color-mix(in srgb, var(--text-primary) 72%, transparent);
+  color: rgb(255 255 255 / 78%);
 }
 
 .activity-day-view.is-dark .activity-day-view-lock-shimmer::after {
@@ -5866,45 +6000,45 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
 }
 
 .activity-day-view.is-dark .activity-day-view-event-save {
-  background: var(--dv-active-bg);
-  color: var(--dv-active-text);
+  background: #1c1b18;
+  color: #ffffff;
 }
 
 .activity-day-view.is-dark .activity-day-view-event-discard {
-  border-color: rgb(242 239 233 / 24%);
-  background: rgb(27 26 23 / 82%);
-  color: var(--text-primary);
+  border-color: rgb(28 27 24 / 22%);
+  background: rgb(255 255 255 / 86%);
+  color: #1c1b18;
 }
 
 .activity-day-view.is-dark .activity-day-view-event-discard:hover:not(:disabled) {
-  background: var(--dv-hover);
+  background: #ffffff;
 }
 
 .activity-day-view.is-dark .activity-day-view-event-time-text.is-editable:hover,
 .activity-day-view.is-dark .activity-day-view-event-title.is-editable:hover {
-  background: rgb(242 239 233 / 12%);
+  background: rgb(255 255 255 / 16%);
 }
 
 .activity-day-view.is-dark .activity-day-view-inline-time-input,
 .activity-day-view.is-dark .activity-day-view-event-title-input {
-  border-color: rgb(242 239 233 / 28%);
-  background: rgb(20 19 17 / 92%);
-  color: var(--text-primary);
+  border-color: rgb(28 27 24 / 28%);
+  background: rgb(255 255 255 / 94%);
+  color: #1c1b18;
 }
 
 .activity-day-view.is-dark .activity-day-view-inline-time-apply {
-  background: var(--dv-active-bg);
-  color: var(--dv-active-text);
+  background: var(--today, #16a34a);
+  color: #ffffff;
 }
 
 .activity-day-view.is-dark .activity-day-view-inline-time-cancel {
-  border-color: rgb(242 239 233 / 24%);
-  background: rgb(27 26 23 / 86%);
-  color: var(--text-primary);
+  border-color: rgb(28 27 24 / 22%);
+  background: rgb(255 255 255 / 86%);
+  color: #1c1b18;
 }
 
 .activity-day-view.is-dark .activity-day-view-inline-time-cancel:hover {
-  background: var(--dv-hover);
+  background: #ffffff;
 }
 
 .activity-day-view.is-dark .activity-day-view-event-link-drop-badge {

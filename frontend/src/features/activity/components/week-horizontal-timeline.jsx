@@ -1,7 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { formatTime, isSameDay, weekdayShortLabels } from "../../../shared/lib/date-utils.js";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
-import { SNAP_MINUTES, layoutOverlaps } from "../../../shared/lib/timeline-layout.js";
+import {
+  MAX_OVERLAP_STACKS,
+  MAX_STAGING_OVERLAP_STACKS,
+  SNAP_MINUTES,
+  exceedsOverlapLimit,
+  layoutOverlaps
+} from "../../../shared/lib/timeline-layout.js";
 import { minuteLabel } from "../lib/daily-planner-layout.js";
 import { mergeActivitySheets } from "../lib/google-sheet-links.js";
 import { isStagedDuplicateId } from "../hooks/use-week-spine-time-changes.js";
@@ -11,6 +17,7 @@ import WeekHorizontalEventCard from "./week-horizontal-event-card.jsx";
 import "../styles/week-horizontal-timeline.css";
 
 const HOURS_GUTTER_WIDTH = 58;
+const DAY_COLUMN_WIDTH = 280;
 const DRAG_THRESHOLD_PX = 5;
 
 function minutesInDay(date, dayStart) {
@@ -65,7 +72,7 @@ export default function WeekHorizontalTimeline({
   const [activeDrag, setActiveDrag] = useState(null);
   const [zoomIndex, setZoomIndex] = useState(0);
   const [showZoomIndicator, setShowZoomIndicator] = useState(false);
-  const [colWidth, setColWidth] = useState(280);
+  const colWidth = DAY_COLUMN_WIDTH;
   const [sheetPopover, setSheetPopover] = useState(null);
   const [editingLocationCalendarId, setEditingLocationCalendarId] = useState(null);
   const activeZoom = DAY_VIEW_ZOOM_SCALES[zoomIndex] || DAY_VIEW_ZOOM_SCALES[0];
@@ -74,22 +81,6 @@ export default function WeekHorizontalTimeline({
   const timeSlots = useMemo(() => buildTimeSlots(activeZoom.minutes), [activeZoom.minutes]);
   const locale = language === "th" ? "th-TH-u-ca-gregory" : "en-US";
   const shortWeekdays = useMemo(() => weekdayShortLabels(language), [language]);
-
-  // Keep each day column wide enough so ~3.4 days fit in the viewport on any screen size
-  useEffect(() => {
-    const container = scrollRef.current;
-    if (!container) return undefined;
-    const updateWidth = () => {
-      const usable = Math.max(0, container.clientWidth - HOURS_GUTTER_WIDTH);
-      const next = Math.max(268, Math.floor(usable / 3.4));
-      setColWidth((prev) => (Math.abs(prev - next) >= 4 ? next : prev));
-    };
-    updateWidth();
-    if (typeof ResizeObserver === "undefined") return undefined;
-    const observer = new ResizeObserver(updateWidth);
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, []);
 
   // Auto-scroll vertically to daytime (07:00 or ~1.5h before current time) on first mount
   useEffect(() => {
@@ -251,7 +242,7 @@ export default function WeekHorizontalTimeline({
           const isStaged = Boolean(segment.source?.isStagedDuplicate || isStagedDuplicateId(segment.calendarId));
           const isLocked = Boolean(!isStaged && (lockedActivities?.[normalizedId] || lockedActivities?.[segment.calendarId]));
           const tags = Array.isArray(activityTagMap?.[normalizedId]) ? activityTagMap[normalizedId] : [];
-          const sheets = mergeActivitySheets(activitySheetMap?.[normalizedId] || [], segment.source);
+          const sheets = mergeActivitySheets(activitySheetMap?.[segment.calendarId] || [], segment.source);
           const location = typeof segment.source?.location === "string" ? segment.source.location : "";
           return {
             ...segment,
@@ -313,6 +304,10 @@ export default function WeekHorizontalTimeline({
   const nowTopPx = nowMinutes !== null ? (nowMinutes / 60) * hourHeight : null;
   const nowMs = today instanceof Date ? today.getTime() : Date.now();
   const pendingCount = pendingTimeChanges?.size || 0;
+  const hasStagingOverflow = useMemo(
+    () => dayColumns.some((col) => exceedsOverlapLimit(col.placed, MAX_OVERLAP_STACKS)),
+    [dayColumns]
+  );
 
   const reminderChipGroupsByDayKey = useMemo(() => {
     const byDayKey = new Map();
@@ -410,7 +405,7 @@ export default function WeekHorizontalTimeline({
     const nextSheets = (entry.sheets || [])
       .filter((item) => item.url !== sheetToRemove.url && !item.readOnly)
       .map((item) => ({ url: item.url, title: item.title }));
-    onSetActivitySheets(normalizeActivityId(entry.calendarId), nextSheets);
+    onSetActivitySheets(entry.calendarId, nextSheets);
   };
 
   const beginEventInteraction = (event, entry, col, mode) => {
@@ -473,11 +468,18 @@ export default function WeekHorizontalTimeline({
         suppressClickRef.current = true;
         window.setTimeout(() => { suppressClickRef.current = false; }, 120);
         if (latestState?.changed) {
-          onQueueTimeChange?.(latestState.targetDayKey, {
-            id: latestState.calendarId,
-            start: latestState.start,
-            end: latestState.end
-          });
+          const destCol = dayColumns.find((c) => c.dayKey === latestState.targetDayKey);
+          const proposedColEntries = [
+            ...(destCol?.placed || []).filter((item) => item.calendarId !== latestState.calendarId),
+            { id: latestState.calendarId, start: latestState.start, end: latestState.end }
+          ];
+          if (!exceedsOverlapLimit(proposedColEntries, MAX_STAGING_OVERLAP_STACKS)) {
+            onQueueTimeChange?.(latestState.targetDayKey, {
+              id: latestState.calendarId,
+              start: latestState.start,
+              end: latestState.end
+            });
+          }
         }
       }
     };
@@ -587,6 +589,13 @@ export default function WeekHorizontalTimeline({
                   </span>
                 );
               })}
+              {nowTopPx !== null && (
+                <div
+                  className="week-horizontal-hours-now-line"
+                  style={{ top: `${nowTopPx}px` }}
+                  aria-hidden="true"
+                />
+              )}
             </div>
 
             {/* 7 day columns */}
@@ -629,15 +638,6 @@ export default function WeekHorizontalTimeline({
                     />
                   );
                 })}
-
-                {/* Current time line */}
-                {col.isToday && nowTopPx !== null && (
-                  <div
-                    className="week-horizontal-now-line"
-                    style={{ top: `${nowTopPx}px` }}
-                    aria-hidden="true"
-                  />
-                )}
 
                 {/* Reminder overlay layer (all 7 days) */}
                 {showReminderChips && (
@@ -696,6 +696,7 @@ export default function WeekHorizontalTimeline({
                       hourHeight={hourHeight}
                       language={language}
                       isDarkTheme={isDarkTheme}
+                      isStagingOverflow={Boolean(entry.box?.isStagingColumn)}
                       isLocationEditorOpen={editingLocationCalendarId === entry.calendarId}
                       suppressClickRef={suppressClickRef}
                       onSelectDay={onSelectDay}
@@ -726,7 +727,7 @@ export default function WeekHorizontalTimeline({
           anchorRect={sheetPopover.anchorRect}
           sheets={activeSheetEntry.sheets || []}
           onSaveSheets={(calendarId, nextSheets) => (
-            onSetActivitySheets?.(normalizeActivityId(calendarId), nextSheets)
+            onSetActivitySheets?.(calendarId, nextSheets)
           )}
           onClose={() => setSheetPopover(null)}
         />
@@ -735,7 +736,9 @@ export default function WeekHorizontalTimeline({
       {pendingCount > 0 && (
         <div className="week-horizontal-save-bar" role="status" aria-live="polite">
           <span className="week-horizontal-save-bar-label">
-            รอการบันทึก {pendingCount} รายการ
+            {hasStagingOverflow
+              ? `⚠ ซ้อนกันเกิน ${MAX_OVERLAP_STACKS} กิจกรรม (พื้นที่เสริม ${MAX_OVERLAP_STACKS}+1) — ย้ายออกก่อนบันทึก`
+              : `รอการบันทึก ${pendingCount} รายการ`}
           </span>
           <div className="week-horizontal-save-bar-actions">
             <button
@@ -749,10 +752,11 @@ export default function WeekHorizontalTimeline({
             <button
               type="button"
               className="week-horizontal-save-bar-confirm"
-              disabled={isSavingPending}
+              disabled={isSavingPending || hasStagingOverflow}
+              title={hasStagingOverflow ? `พื้นที่เสริม (${MAX_OVERLAP_STACKS}+1) ไม่สามารถบันทึกได้จนกว่าจะเหลือซ้อนกันไม่เกิน ${MAX_OVERLAP_STACKS} กิจกรรม` : undefined}
               onClick={() => onSaveAllPending?.()}
             >
-              {isSavingPending ? "กำลังบันทึก..." : "บันทึกทั้งหมด"}
+              {isSavingPending ? "กำลังบันทึก..." : hasStagingOverflow ? "บันทึกไม่ได้" : "บันทึกทั้งหมด"}
             </button>
           </div>
         </div>

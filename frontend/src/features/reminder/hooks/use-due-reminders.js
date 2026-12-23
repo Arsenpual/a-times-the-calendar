@@ -8,14 +8,30 @@ import { logReminderEvent } from "../lib/reminder-telemetry.js";
 // Interval stays outside the actionable due/snooze checklist, while still
 // emitting standard `reminder/ทำซ้ำเป็นช่วง/...` notifications identically
 // across every environment (AI Studio, localhost, public app) and Telegram.
+const INTERVAL_GRACE_WINDOW_MINUTES = 2;
+
 function getIntervalNotificationSlot(reminder, nowMs, reminders, activities) {
   if (!reminder.enabled || reminder.completedAt || reminder.type !== REMINDER_TYPE.INTERVAL) return null;
   const now = new Date(nowMs);
   const minute = now.getHours() * 60 + now.getMinutes();
   const slots = resolveIntervalSlotsOnDate(reminder, now, { reminders, activities });
   const scheduleSignature = `${reminder.amount}:${reminder.unit}:${reminder.windowStart || "all-day"}:${reminder.windowEnd || "all-day"}`;
-  const active = slots.includes(minute);
-  return { active, scheduleSignature, slotKey: active ? `${scheduleSignature}:${localDateKey(now)}:${minute}` : "idle" };
+  // Allow a short grace window (<= 2 min) so browser battery-saver / background tab
+  // throttling never skips an interval slot whose exact minute passed during a pause.
+  let matchedSlot = null;
+  for (let i = slots.length - 1; i >= 0; i -= 1) {
+    const slotMinute = slots[i];
+    if (slotMinute <= minute && minute - slotMinute <= INTERVAL_GRACE_WINDOW_MINUTES) {
+      matchedSlot = slotMinute;
+      break;
+    }
+  }
+  const active = matchedSlot !== null;
+  return {
+    active,
+    scheduleSignature,
+    slotKey: active ? `${scheduleSignature}:${localDateKey(now)}:${matchedSlot}` : "idle"
+  };
 }
 
 /** Owns the mounted Reminder view's clock, due state, delivery and due actions.

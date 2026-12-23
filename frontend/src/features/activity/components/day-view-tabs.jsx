@@ -46,6 +46,8 @@ export default function DayViewTabs({
   showArchivePanel = false,
   archiveCount = null,
   onToggleArchivePanel = null,
+  tagSearchOpen = false,
+  onToggleTagSearch = null,
   viewMode = "day",
   onSelectViewMode = null,
   onOpenMoreMenu
@@ -279,7 +281,7 @@ export default function DayViewTabs({
         <div ref={moreMenuRef} className="activity-day-view-schedule-bar-more-wrap">
           <button
             type="button"
-            className={`activity-day-view-schedule-bar-more${moreMenuOpen ? " is-open" : ""}${showReminderChips ? " has-active" : ""}`}
+            className={`activity-day-view-schedule-bar-more${moreMenuOpen ? " is-open" : ""}${showReminderChips || tagSearchOpen ? " has-active" : ""}`}
             onClick={() => {
               setMoreMenuOpen((prev) => !prev);
               onOpenMoreMenu?.();
@@ -297,6 +299,27 @@ export default function DayViewTabs({
           </button>
           {moreMenuOpen && (
             <div className="activity-day-view-schedule-bar-menu" role="menu" aria-label="ตัวเลือก Timeline">
+              {onToggleTagSearch && (
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={tagSearchOpen}
+                  className={`activity-day-view-schedule-bar-menu-item${tagSearchOpen ? " is-active" : ""}`}
+                  onClick={() => {
+                    onToggleTagSearch();
+                    setMoreMenuOpen(false);
+                  }}
+                >
+                  <span className="activity-day-view-schedule-bar-menu-label">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <circle cx="10.5" cy="10.5" r="6.5" />
+                      <path d="m16 16 4.5 4.5" />
+                    </svg>
+                    <span>ค้นหาด้วย tag</span>
+                  </span>
+                  <span className={`activity-day-view-schedule-bar-switch${tagSearchOpen ? " is-on" : ""}`} aria-hidden="true" />
+                </button>
+              )}
               <button
                 type="button"
                 role="menuitemcheckbox"

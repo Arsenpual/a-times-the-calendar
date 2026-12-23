@@ -46,6 +46,8 @@ export default function SettingsDrawer({
   calendarTokenExpiresAtStorageKey,
   onTestFirestoreQuota,
   firestoreQuotaTestActive,
+  darkMode = false,
+  onToggleDarkMode,
   reminderTimelineColors,
   onReminderTimelineColorsChange,
   calendarConnected = false,
@@ -99,6 +101,29 @@ export default function SettingsDrawer({
         </div>
 
         <div className="settings-drawer-body">
+          <section className="settings-section">
+            <h3 className="settings-section-title">การแสดงผล</h3>
+            <div className="settings-row">
+              <div className="settings-row-label">
+                <span className="settings-row-title">โหมดมืด (Dark Mode)</span>
+                <span className="settings-row-desc">
+                  {darkMode ? "กำลังใช้งานโหมดมืดทั้ง Activity และ Reminder Mode" : "กำลังใช้งานโหมดสว่างทั้ง Activity และ Reminder Mode"}
+                </span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={darkMode}
+                className={`settings-theme-switch${darkMode ? " is-on" : ""}`}
+                onClick={() => onToggleDarkMode?.()}
+                aria-label={darkMode ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
+                title={darkMode ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
+              >
+                <span className="settings-theme-switch-thumb" aria-hidden="true" />
+              </button>
+            </div>
+          </section>
+
           {import.meta.env.DEV && <section className="settings-section">
             <h3 className="settings-section-title">เครื่องมือสำหรับนักพัฒนา</h3>
             <div className="settings-row">

@@ -6,6 +6,8 @@ import { parseActivityLocation } from "../lib/activity-location.js";
 import { AttachmentLinkIcon, LinkAttachIcon } from "./day-view-sheet-popover.jsx";
 import DayViewLocationCard, { LocationPinIcon } from "./day-view-location-popover.jsx";
 
+const LONG_DURATION_META_MINUTES = 180;
+
 function toTimeInputValue(date, isEndAtMidnight = false) {
   if (isEndAtMidnight) return "23:59";
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) return "09:00";
@@ -36,6 +38,7 @@ export default function WeekHorizontalEventCard({
   hourHeight,
   language,
   isDarkTheme,
+  isStagingOverflow = false,
   isLocationEditorOpen,
   suppressClickRef,
   onSelectDay,
@@ -78,8 +81,9 @@ export default function WeekHorizontalEventCard({
   const heightPx = Math.max(22, ((entry.endMin - entry.startMin) / 60) * hourHeight - 2);
   const widthPct = (entry.box.span / Math.max(1, entry.box.columns)) * 100;
   const leftPct = (entry.box.column / Math.max(1, entry.box.columns)) * 100;
-  const isCompact = heightPx < 40;
+  const isCompact = heightPx < 48;
   const durationMins = Math.max(0, entry.endMin - entry.startMin);
+  const isLongDuration = durationMins >= LONG_DURATION_META_MINUTES;
   const isPending = Boolean(entry.isStaged || entry.isDirty);
   const sheets = Array.isArray(entry.sheets) ? entry.sheets : [];
   const parsedLocation = parseActivityLocation(entry.location);
@@ -160,7 +164,7 @@ export default function WeekHorizontalEventCard({
     <div
       role="button"
       tabIndex={0}
-      className={`week-horizontal-event${isCompact && !isInlineEditing ? " is-compact" : ""}${isPending ? " is-staged-duplicate" : ""}${entry.isDragging ? " is-dragging" : ""}${entry.isLocked ? " is-locked" : ""}${isLocationEditorOpen ? " is-location-editing" : ""}${isEditingTime || isEditingTitle ? " is-inline-editing" : ""}`}
+      className={`week-horizontal-event${isCompact && !isLocationEditorOpen && !isEditingTime ? " is-compact" : ""}${showEmbeddedMap ? " has-embedded-map" : ""}${isPending ? " is-staged-duplicate" : ""}${isStagingOverflow ? " is-staging-overflow" : ""}${entry.isDragging ? " is-dragging" : ""}${entry.isLocked ? " is-locked" : ""}${isLocationEditorOpen ? " is-location-editing" : ""}${isEditingTime || isEditingTitle ? " is-inline-editing" : ""}`}
       style={{
         top: `${topPx}px`,
         height: `${heightPx}px`,
@@ -214,49 +218,85 @@ export default function WeekHorizontalEventCard({
         />
       )}
 
-      <span className="week-horizontal-event-head">
-        {isEditingTitle ? (
-          <input
-            ref={titleInputRef}
-            type="text"
-            className="activity-day-view-event-title-input"
-            value={titleDraft}
-            disabled={isRenaming}
+      <span className="activity-day-view-event-time">
+        {isEditingTime ? (
+          <form
+            className="activity-day-view-inline-time-form"
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => event.stopPropagation()}
-            onChange={(event) => setTitleDraft(event.target.value)}
-            onBlur={commitInlineRename}
-            onKeyDown={(event) => {
-              event.stopPropagation();
-              if (event.key === "Enter") {
-                event.preventDefault();
-                commitInlineRename();
-              } else if (event.key === "Escape") {
-                event.preventDefault();
-                setIsEditingTitle(false);
-              }
-            }}
-            aria-label={entry.source?.recurringEventId ? "เปลี่ยนชื่อกิจกรรมเฉพาะครั้งนี้" : "เปลี่ยนชื่อกิจกรรม"}
-          />
+            onSubmit={commitInlineTimeEdit}
+          >
+            <input
+              ref={startTimeInputRef}
+              type="time"
+              className="activity-day-view-inline-time-input"
+              value={startTimeDraft}
+              onChange={(event) => setStartTimeDraft(event.target.value)}
+              onKeyDown={(event) => {
+                event.stopPropagation();
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  setIsEditingTime(false);
+                }
+              }}
+              aria-label="เวลาเริ่ม (เฉพาะครั้งนี้)"
+            />
+            <span className="activity-day-view-inline-time-sep" aria-hidden="true">–</span>
+            <input
+              type="time"
+              className="activity-day-view-inline-time-input"
+              value={endTimeDraft}
+              onChange={(event) => setEndTimeDraft(event.target.value)}
+              onKeyDown={(event) => {
+                event.stopPropagation();
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  setIsEditingTime(false);
+                }
+              }}
+              aria-label="เวลาจบ (เฉพาะครั้งนี้)"
+            />
+            <button
+              type="submit"
+              className="activity-day-view-inline-time-apply"
+              aria-label="ยืนยันเวลาใหม่ (รอบันทึก)"
+              title="ยืนยันเวลาใหม่ (เฉพาะครั้งนี้)"
+            >
+              ✓
+            </button>
+            <button
+              type="button"
+              className="activity-day-view-inline-time-cancel"
+              onClick={(event) => {
+                event.stopPropagation();
+                setIsEditingTime(false);
+              }}
+              aria-label="ยกเลิกการแก้เวลา"
+              title="ยกเลิก"
+            >
+              ✕
+            </button>
+          </form>
         ) : (
-          <strong
-            className={`week-horizontal-event-title ${titleSizeClass}${canInlineRename ? " is-editable" : ""}`}
-            onPointerDown={canInlineRename ? (event) => event.stopPropagation() : undefined}
-            onClick={canInlineRename ? openInlineTitleEditor : undefined}
+          <span
+            className={`activity-day-view-event-time-text${canInlineEditTime ? " is-editable" : ""}`}
+            onPointerDown={canInlineEditTime ? (event) => event.stopPropagation() : undefined}
+            onClick={canInlineEditTime ? openInlineTimeEditor : undefined}
             title={
-              canInlineRename
-                ? (entry.source?.recurringEventId ? "คลิกเพื่อเปลี่ยนชื่อ (เฉพาะครั้งนี้)" : "คลิกเพื่อเปลี่ยนชื่อ")
-                : undefined
+              entry.isLocked
+                ? "กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนแก้ไขเวลา"
+                : canInlineEditTime
+                  ? "คลิกเพื่อแก้ไขเวลาเริ่ม–จบ (เฉพาะครั้งนี้)"
+                  : undefined
             }
           >
-            {entry.isLocked ? "🔒 " : ""}
-            {entry.title}
-          </strong>
+            {formatTime(entry.start, language)} – {formatTime(entry.end, language)}
+          </span>
         )}
 
-        {isPending ? (
+        {isEditingTime ? null : isPending ? (
           <span className="week-horizontal-event-badge">รอบันทึก</span>
-        ) : (!isEditingTitle && (canAttachLocation || canAttachSheet)) ? (
+        ) : (canAttachLocation || canAttachSheet) ? (
           <span className="activity-day-view-event-time-actions">
             {canAttachLocation && (
               <button
@@ -287,175 +327,157 @@ export default function WeekHorizontalEventCard({
         ) : null}
       </span>
 
-      {isEditingTime ? (
-        <form
-          className="activity-day-view-event-time-form week-horizontal-time-form"
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => event.stopPropagation()}
-          onSubmit={commitInlineTimeEdit}
-        >
-          <input
-            ref={startTimeInputRef}
-            type="time"
-            className="activity-day-view-event-time-input"
-            value={startTimeDraft}
-            onChange={(event) => setStartTimeDraft(event.target.value)}
-            onKeyDown={(event) => {
-              event.stopPropagation();
-              if (event.key === "Escape") {
-                event.preventDefault();
-                setIsEditingTime(false);
-              }
-            }}
-            aria-label="เวลาเริ่ม (เฉพาะครั้งนี้)"
-          />
-          <span className="activity-day-view-event-time-sep" aria-hidden="true">–</span>
-          <input
-            type="time"
-            className="activity-day-view-event-time-input"
-            value={endTimeDraft}
-            onChange={(event) => setEndTimeDraft(event.target.value)}
-            onKeyDown={(event) => {
-              event.stopPropagation();
-              if (event.key === "Escape") {
-                event.preventDefault();
-                setIsEditingTime(false);
-              }
-            }}
-            aria-label="เวลาจบ (เฉพาะครั้งนี้)"
-          />
-          <button
-            type="submit"
-            className="activity-day-view-event-time-ok"
-            aria-label="ตกลงเวลาใหม่"
-            title="ตกลง (เฉพาะครั้งนี้)"
+      <span className="activity-day-view-event-body">
+        {isStagingOverflow && (
+          <span
+            className="activity-day-view-staging-badge"
+            role="status"
+            title="พื้นที่เสริม (2+1) ใช้สำหรับพักจัดเรียงกิจกรรมชั่วคราว ไม่สามารถบันทึกได้จนกว่าจะเหลือซ้อนกันไม่เกิน 2 กิจกรรม"
           >
-            ✓
-          </button>
-          <button
-            type="button"
-            className="activity-day-view-event-time-cancel"
-            onClick={(event) => {
-              event.stopPropagation();
-              setIsEditingTime(false);
-            }}
-            aria-label="ยกเลิก"
-            title="ยกเลิก"
-          >
-            ✕
-          </button>
-        </form>
-      ) : (!isCompact || isEditingTitle) ? (
-        <span
-          className={`week-horizontal-event-time${canInlineEditTime ? " is-editable" : ""}`}
-          onPointerDown={canInlineEditTime ? (event) => event.stopPropagation() : undefined}
-          onClick={canInlineEditTime ? openInlineTimeEditor : undefined}
-          title={canInlineEditTime ? "คลิกเพื่อแก้ไขเวลาเริ่ม–จบ (เฉพาะครั้งนี้)" : undefined}
-        >
-          {formatTime(entry.start, language)}–{formatTime(entry.end, language)}
-          {durationMins > 0 ? ` · ${durationLabel(durationMins)}` : ""}
-        </span>
-      ) : null}
-
-      {sheets.length > 0 && (
-        <span className="activity-day-view-event-sheets">
-          {visibleSheets.map((sheet) => {
-            const linkType = detectAttachmentLinkType(sheet.url) || "web";
-            const serviceLabel = attachmentLinkServiceLabel(sheet.url);
-            const canRemoveThis = Boolean(onRemoveSheet && !entry.isLocked && !sheet.readOnly && !isPending);
-            const linkTooltip = sheet.title && sheet.title !== serviceLabel
-              ? `เปิด ${serviceLabel}: ${sheet.title}`
-              : `เปิด ${sheet.title || serviceLabel}`;
-            return (
-              <span
-                key={sheet.url}
-                className={`activity-day-view-event-sheet-chip is-${linkType}${canRemoveThis ? " has-remove" : ""}`}
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={(event) => event.stopPropagation()}
-              >
-                <a
-                  href={sheet.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  draggable={false}
-                  className="activity-day-view-event-sheet-link"
-                  aria-label={linkTooltip}
-                  title={linkTooltip}
-                >
-                  <AttachmentLinkIcon url={sheet.url} size={isCompact ? 11 : 12} />
-                  <span className="activity-day-view-event-sheet-title">{sheet.title}</span>
-                </a>
-                {canRemoveThis && (
-                  <button
-                    type="button"
-                    className="activity-day-view-event-sheet-remove"
-                    draggable={false}
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      onRemoveSheet(entry, sheet);
-                    }}
-                    aria-label={`ลบลิ้งค์ ${sheet.title}`}
-                    title={`ลบลิ้งค์ ${sheet.title}`}
-                  >
-                    ×
-                  </button>
-                )}
-              </span>
-            );
-          })}
-          {extraSheetCount > 0 && (
-            <button
-              type="button"
-              className="activity-day-view-event-sheet-more"
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={(event) => onOpenSheetAttach?.(event, entry)}
-              aria-label={`ดูลิ้งค์แนบอีก ${extraSheetCount} ลิ้งค์`}
-              title={`ดูลิ้งค์แนบอีก ${extraSheetCount} ลิ้งค์`}
-            >
-              +{extraSheetCount}
-            </button>
-          )}
-        </span>
-      )}
-
-      {(parsedLocation || isLocationEditorOpen) && (
-        showEmbeddedMap ? (
-          <DayViewLocationCard
-            entry={entry}
-            location={entry.location || ""}
-            isEditing={isLocationEditorOpen}
-            isDark={isDarkTheme}
-            onSaveLocation={(targetEntry, nextLocation) => (
-              onSaveLocation?.(targetEntry?.source || targetEntry, nextLocation)
-            )}
-            onCloseEditor={onCloseLocationEditor}
-          />
-        ) : (
-          <a
-            href={parsedLocation.externalUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            draggable={false}
-            className="activity-day-view-event-location-pill"
+            ⚠ พื้นที่เสริม · บันทึกไม่ได้
+          </span>
+        )}
+        {isEditingTitle ? (
+          <input
+            ref={titleInputRef}
+            type="text"
+            className="activity-day-view-event-title-input"
+            value={titleDraft}
+            disabled={isRenaming}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => event.stopPropagation()}
-            title={`เปิด ${parsedLocation.label} ใน Google Maps`}
+            onChange={(event) => setTitleDraft(event.target.value)}
+            onBlur={commitInlineRename}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+              if (event.key === "Enter") {
+                event.preventDefault();
+                commitInlineRename();
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                setIsEditingTitle(false);
+              }
+            }}
+            aria-label={entry.source?.recurringEventId ? "เปลี่ยนชื่อกิจกรรมเฉพาะครั้งนี้" : "เปลี่ยนชื่อกิจกรรม"}
+          />
+        ) : (
+          <strong
+            className={`activity-day-view-event-title week-horizontal-event-title ${titleSizeClass}${canInlineRename ? " is-editable" : ""}`}
+            onPointerDown={canInlineRename ? (event) => event.stopPropagation() : undefined}
+            onClick={canInlineRename ? openInlineTitleEditor : undefined}
+            title={
+              entry.isLocked
+                ? "กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนเปลี่ยนชื่อ"
+                : canInlineRename
+                  ? (entry.source?.recurringEventId ? "คลิกเพื่อเปลี่ยนชื่อ (เฉพาะครั้งนี้)" : "คลิกเพื่อเปลี่ยนชื่อ")
+                  : undefined
+            }
           >
-            <LocationPinIcon size={10} />
-            <span>{parsedLocation.label}</span>
-          </a>
-        )
-      )}
+            {entry.isLocked ? "🔒 " : ""}
+            {entry.continuesFromPreviousDay ? "↳ " : ""}
+            {entry.title}
+            {entry.continuesIntoNextDay ? " ↳" : ""}
+          </strong>
+        )}
 
-      {!isCompact && !showEmbeddedMap && heightPx >= 64 && entry.tags.length > 0 && (
-        <span className="week-horizontal-event-tags">
-          {entry.tags.slice(0, 3).map((tag) => (
-            <em key={tag}>#{tag}</em>
-          ))}
-        </span>
-      )}
+        {sheets.length > 0 && (
+          <span className="activity-day-view-event-sheets">
+            {visibleSheets.map((sheet) => {
+              const linkType = detectAttachmentLinkType(sheet.url) || "web";
+              const serviceLabel = attachmentLinkServiceLabel(sheet.url);
+              const canRemoveThis = Boolean(onRemoveSheet && !entry.isLocked && !sheet.readOnly && !isPending);
+              const linkTooltip = sheet.title && sheet.title !== serviceLabel
+                ? `เปิด ${serviceLabel}: ${sheet.title}`
+                : `เปิด ${sheet.title || serviceLabel}`;
+              return (
+                <span
+                  key={sheet.url}
+                  className={`activity-day-view-event-sheet-chip is-${linkType}${canRemoveThis ? " has-remove" : ""}`}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <a
+                    href={sheet.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    draggable={false}
+                    className="activity-day-view-event-sheet-link"
+                    aria-label={linkTooltip}
+                    title={linkTooltip}
+                  >
+                    <AttachmentLinkIcon url={sheet.url} size={isCompact ? 11 : 12} />
+                    <span className="activity-day-view-event-sheet-title">{sheet.title}</span>
+                  </a>
+                  {canRemoveThis && (
+                    <button
+                      type="button"
+                      className="activity-day-view-event-sheet-remove"
+                      draggable={false}
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        onRemoveSheet(entry, sheet);
+                      }}
+                      aria-label={`ลบลิ้งค์ ${sheet.title}`}
+                      title={`ลบลิ้งค์ ${sheet.title}`}
+                    >
+                      ×
+                    </button>
+                  )}
+                </span>
+              );
+            })}
+            {extraSheetCount > 0 && (
+              <button
+                type="button"
+                className="activity-day-view-event-sheet-more"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => onOpenSheetAttach?.(event, entry)}
+                aria-label={`ดูลิ้งค์แนบอีก ${extraSheetCount} ลิ้งค์`}
+                title={`ดูลิ้งค์แนบอีก ${extraSheetCount} ลิ้งค์`}
+              >
+                +{extraSheetCount}
+              </button>
+            )}
+          </span>
+        )}
+
+        {(parsedLocation || isLocationEditorOpen) && (
+          showEmbeddedMap ? (
+            <DayViewLocationCard
+              entry={entry}
+              location={entry.location || ""}
+              isEditing={isLocationEditorOpen}
+              isDark={isDarkTheme}
+              onSaveLocation={(targetEntry, nextLocation) => (
+                onSaveLocation?.(targetEntry?.source || targetEntry, nextLocation)
+              )}
+              onCloseEditor={onCloseLocationEditor}
+            />
+          ) : (
+            <a
+              href={parsedLocation.externalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              draggable={false}
+              className="activity-day-view-event-location-pill"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => event.stopPropagation()}
+              title={`เปิด ${parsedLocation.label} ใน Google Maps`}
+            >
+              <LocationPinIcon size={10} />
+              <span>{parsedLocation.label}</span>
+            </a>
+          )
+        )}
+
+        {!isCompact && heightPx >= 76 && !showEmbeddedMap && (
+          <span className={`activity-day-view-event-meta${isLongDuration ? " is-long-duration" : ""}`}>
+            <span>{durationLabel(durationMins)}</span>
+          </span>
+        )}
+      </span>
 
       {!entry.isLocked && !isInlineEditing && (
         <span

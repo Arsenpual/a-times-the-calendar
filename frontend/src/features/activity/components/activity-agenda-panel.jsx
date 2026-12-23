@@ -4,6 +4,8 @@ import DayTabDatePicker from "./day-tab-date-picker.jsx";
 import CycleYearDatePicker from "./cycle-year-date-picker.jsx";
 
 const AGENDA_CALENDAR_TYPE_KEY = "times-activity-day-view-agenda-calendar-type";
+const AGENDA_CALENDAR_OPEN_KEY = "times-activity-day-view-agenda-calendar-open";
+const CALENDAR_DRAG_COLLAPSE_THRESHOLD = 44;
 
 export const DEFAULT_AGENDA_WIDTH = 260;
 export const MIN_AGENDA_WIDTH = 200;
@@ -28,6 +30,8 @@ export default function ActivityAgendaPanel({
   className = "",
   ariaLabel = "รายการกิจกรรมของวันนี้",
   overlay = null,
+  topUtilities = null,
+  topModeSwitch = null,
   heading = "กำหนดการวันนี้",
   count = null,
   entries = [],
@@ -72,7 +76,55 @@ export default function ActivityAgendaPanel({
     }
   }, [agendaCalendarType]);
 
+  const [isCalendarOpen, setIsCalendarOpen] = useState(() => {
+    try {
+      return window.localStorage.getItem(AGENDA_CALENDAR_OPEN_KEY) !== "0";
+    } catch {
+      return true;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(AGENDA_CALENDAR_OPEN_KEY, isCalendarOpen ? "1" : "0");
+    } catch {
+      // ignore storage errors
+    }
+  }, [isCalendarOpen]);
+
+  const handleCalendarHandlePointerDown = (event) => {
+    if (event.button !== 0 && event.pointerType === "mouse") return;
+    const startY = event.clientY;
+    let dragged = false;
+    const handleMove = (moveEvent) => {
+      const deltaY = moveEvent.clientY - startY;
+      if (isCalendarOpen && deltaY > CALENDAR_DRAG_COLLAPSE_THRESHOLD) {
+        dragged = true;
+        setIsCalendarOpen(false);
+        cleanup();
+      } else if (!isCalendarOpen && deltaY < -CALENDAR_DRAG_COLLAPSE_THRESHOLD) {
+        dragged = true;
+        setIsCalendarOpen(true);
+        cleanup();
+      }
+    };
+    const cleanup = () => {
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", cleanup);
+      window.removeEventListener("pointercancel", cleanup);
+    };
+    const handleUp = () => {
+      cleanup();
+      if (!dragged) return;
+      suppressCalendarClickRef.current = true;
+      window.setTimeout(() => { suppressCalendarClickRef.current = false; }, 120);
+    };
+    window.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointerup", handleUp);
+    window.addEventListener("pointercancel", cleanup);
+  };
+
   const [lockedAgendaShimmer, setLockedAgendaShimmer] = useState(null);
+  const suppressCalendarClickRef = React.useRef(false);
   const [agendaWidth, setAgendaWidth] = useState(() => readInitialAgendaWidth(widthStorageKey, defaultWidth));
   const [isResizing, setIsResizing] = useState(false);
   const [isClosingByDrag, setIsClosingByDrag] = useState(false);
@@ -171,6 +223,12 @@ export default function ActivityAgendaPanel({
         />
       )}
       {overlay}
+      {(topUtilities || topModeSwitch) && (
+        <div className="activity-day-view-agenda-utilities">
+          {topUtilities}
+          {topModeSwitch}
+        </div>
+      )}
       <div className="activity-day-view-agenda-head">
         <h3>{heading}</h3>
         <span>{displayCount} รายการ</span>
@@ -245,48 +303,91 @@ export default function ActivityAgendaPanel({
         </ol>
       )}
 
-      <div className="activity-day-view-agenda-calendar">
-        <div className="activity-day-view-agenda-calendar-switch" role="group" aria-label="รูปแบบปฏิทินเลือกวัน">
-          <button
-            type="button"
-            className={`activity-day-view-agenda-calendar-switch-btn${agendaCalendarType === "standard" ? " is-active" : ""}`}
-            aria-pressed={agendaCalendarType === "standard"}
-            onClick={() => setAgendaCalendarType("standard")}
-          >
-            ปฏิทินปกติ
-          </button>
-          <button
-            type="button"
-            className={`activity-day-view-agenda-calendar-switch-btn${agendaCalendarType === "cycle" ? " is-active" : ""}`}
-            aria-pressed={agendaCalendarType === "cycle"}
-            onClick={() => setAgendaCalendarType("cycle")}
-          >
-            Cycle / Year
-          </button>
+      <div className={`activity-day-view-agenda-calendar${isCalendarOpen ? " is-open" : " is-collapsed"}`}>
+        <button
+          type="button"
+          className="activity-day-view-agenda-calendar-toggle"
+          aria-expanded={isCalendarOpen}
+          aria-label={isCalendarOpen ? "ซ่อนปฏิทินลงด้านล่าง" : "เปิดปฏิทิน"}
+          title={isCalendarOpen ? "คลิกหรือลากลงเพื่อซ่อนปฏิทิน" : "คลิกหรือลากขึ้นเพื่อแสดงปฏิทิน"}
+          onPointerDown={handleCalendarHandlePointerDown}
+          onClick={() => {
+            if (suppressCalendarClickRef.current) {
+              suppressCalendarClickRef.current = false;
+              return;
+            }
+            setIsCalendarOpen((open) => !open);
+          }}
+        >
+          <span className="activity-day-view-agenda-calendar-grip" aria-hidden="true" />
+          <span className="activity-day-view-agenda-calendar-toggle-row">
+            <span className="activity-day-view-agenda-calendar-toggle-label">
+              {agendaCalendarType === "cycle" ? "ปฏิทิน · Cycle / Year" : "ปฏิทิน"}
+            </span>
+            <svg
+              className="activity-day-view-agenda-calendar-chevron"
+              viewBox="0 0 16 16"
+              width="13"
+              height="13"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 6l4 4 4-4" />
+            </svg>
+          </span>
+        </button>
+
+        <div className="activity-day-view-agenda-calendar-body" aria-hidden={!isCalendarOpen}>
+          <div className="activity-day-view-agenda-calendar-inner">
+            <div className="activity-day-view-agenda-calendar-switch" role="group" aria-label="รูปแบบปฏิทินเลือกวัน">
+              <button
+                type="button"
+                className={`activity-day-view-agenda-calendar-switch-btn${agendaCalendarType === "standard" ? " is-active" : ""}`}
+                aria-pressed={agendaCalendarType === "standard"}
+                tabIndex={isCalendarOpen ? 0 : -1}
+                onClick={() => setAgendaCalendarType("standard")}
+              >
+                ปฏิทินปกติ
+              </button>
+              <button
+                type="button"
+                className={`activity-day-view-agenda-calendar-switch-btn${agendaCalendarType === "cycle" ? " is-active" : ""}`}
+                aria-pressed={agendaCalendarType === "cycle"}
+                tabIndex={isCalendarOpen ? 0 : -1}
+                onClick={() => setAgendaCalendarType("cycle")}
+              >
+                Cycle / Year
+              </button>
+            </div>
+            {agendaCalendarType === "cycle" ? (
+              <CycleYearDatePicker
+                inline
+                selectedDate={calendarDate}
+                today={today}
+                language={language}
+                onPickDate={(pickedDate) => {
+                  if (pickedDate instanceof Date && !Number.isNaN(pickedDate.getTime())) {
+                    onPickCycleDate?.(pickedDate);
+                  }
+                }}
+              />
+            ) : (
+              <DayTabDatePicker
+                inline
+                initialDate={calendarDate}
+                todayKey={todayKey}
+                openTabKeys={openTabKeys}
+                language={language}
+                ariaLabel={calendarAriaLabel}
+                onPickDate={onPickStandardDateKey}
+              />
+            )}
+          </div>
         </div>
-        {agendaCalendarType === "cycle" ? (
-          <CycleYearDatePicker
-            inline
-            selectedDate={calendarDate}
-            today={today}
-            language={language}
-            onPickDate={(pickedDate) => {
-              if (pickedDate instanceof Date && !Number.isNaN(pickedDate.getTime())) {
-                onPickCycleDate?.(pickedDate);
-              }
-            }}
-          />
-        ) : (
-          <DayTabDatePicker
-            inline
-            initialDate={calendarDate}
-            todayKey={todayKey}
-            openTabKeys={openTabKeys}
-            language={language}
-            ariaLabel={calendarAriaLabel}
-            onPickDate={onPickStandardDateKey}
-          />
-        )}
       </div>
     </aside>
   );

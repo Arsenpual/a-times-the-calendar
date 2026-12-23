@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { getYearWeekRange, weekOfYear } from "../../../shared/lib/date-utils.js";
+import { weekNameKey } from "../hooks/use-week-names.js";
 import WeekTabDatePicker from "./week-tab-date-picker.jsx";
 import { fromDayTabKey, reorderDayTabKeys, toDayTabKey } from "./day-view-tabs.jsx";
 import ActivityViewModeSwitch from "./activity-view-mode-switch.jsx";
@@ -11,6 +12,13 @@ export function toWeekTabKey(date) {
 }
 
 export { reorderDayTabKeys as reorderWeekTabKeys };
+
+function getWeekTabTitleSizeClass(text) {
+  const len = String(text || "").trim().length;
+  if (len <= 10) return "is-size-lg";
+  if (len <= 18) return "is-size-md";
+  return "is-size-sm";
+}
 
 function formatWeekTabLabel(weekStart, weekEnd, locale) {
   const sameMonth = weekStart.getMonth() === weekEnd.getMonth()
@@ -35,6 +43,13 @@ export default function WeekViewTabs({
   onAddTab,
   onReorderTabs,
   onSortTabs,
+  weekNames = {},
+  editingWeekKey = null,
+  weekNameDraft = "",
+  onStartEditingWeekName = null,
+  onWeekNameDraftChange = null,
+  onCommitWeekName = null,
+  onCancelWeekNameEdit = null,
   allPlannersOpen = false,
   onToggleAllPlanners = null,
   horizontalTimeline = false,
@@ -48,6 +63,8 @@ export default function WeekViewTabs({
   showArchivePanel = false,
   archiveCount = null,
   onToggleArchivePanel = null,
+  tagSearchOpen = false,
+  onToggleTagSearch = null,
   viewMode = "week",
   onSelectViewMode = null,
   onOpenMoreMenu
@@ -110,14 +127,25 @@ export default function WeekViewTabs({
                 : " is-drop-before"
               : "";
             const shortRange = formatWeekTabLabel(weekStart, weekEnd, locale);
+            const nameKey = weekNameKey(weekStart);
+            const customName = String(weekNames?.[nameKey] || "").trim();
+            const displayLabel = customName || `W${weekNum} · ${shortRange}`;
+            const titleSizeClass = getWeekTabTitleSizeClass(displayLabel);
+            const isEditingName = editingWeekKey === nameKey;
             const fullLabel = `W${weekNum} · ${weekStart.toLocaleDateString(locale, { day: "numeric", month: "long" })} – ${weekEnd.toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })}`;
+            const canEditName = Boolean(onStartEditingWeekName);
+            const tabTooltip = [
+              customName ? `${customName} · ${fullLabel}` : fullLabel,
+              isActive && canEditName ? "คลิกเพื่อเปลี่ยนชื่อสัปดาห์" : null,
+              canReorder ? "ลากเพื่อจัดลำดับแท็บ" : null
+            ].filter(Boolean).join(" · ");
 
             return (
               <div
                 key={key}
-                draggable={canReorder}
+                draggable={canReorder && !isEditingName}
                 onDragStart={(event) => {
-                  if (!canReorder) return;
+                  if (!canReorder || isEditingName) return;
                   setDraggedKey(key);
                   event.dataTransfer.effectAllowed = "move";
                   event.dataTransfer.setData("text/plain", key);
@@ -151,22 +179,57 @@ export default function WeekViewTabs({
                   setDraggedKey(null);
                   setDropTarget(null);
                 }}
-                className={`activity-day-view-tab${isActive ? " is-active" : ""}${isCurrentWeekTab ? " is-today" : ""}${isDragging ? " is-dragging" : ""}${dropClass}`}
+                className={`activity-day-view-tab${isActive ? " is-active" : ""}${isCurrentWeekTab ? " is-today" : ""}${isDragging ? " is-dragging" : ""}${isEditingName ? " is-editing-name" : ""}${dropClass}`}
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  aria-current={isCurrentWeekTab ? "date" : undefined}
-                  className="activity-day-view-tab-btn"
-                  onClick={() => onSelectTab?.(key)}
-                  title={`${fullLabel}${canReorder ? " · ลากเพื่อจัดลำดับแท็บ" : ""}`}
-                >
-                  {isCurrentWeekTab && <span className="activity-day-view-tab-dot" aria-hidden="true" />}
-                  <span className="activity-day-view-tab-label">
-                    W{weekNum} · {shortRange}
-                  </span>
-                </button>
+                {isEditingName ? (
+                  <input
+                    type="text"
+                    className={`activity-day-view-tab-name-input ${getWeekTabTitleSizeClass(weekNameDraft || displayLabel)}`}
+                    value={weekNameDraft}
+                    autoFocus
+                    aria-label="ชื่อสัปดาห์"
+                    draggable={false}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={(event) => event.stopPropagation()}
+                    onChange={(event) => onWeekNameDraftChange?.(event.target.value)}
+                    onBlur={() => onCommitWeekName?.()}
+                    onKeyDown={(event) => {
+                      event.stopPropagation();
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        event.currentTarget.blur();
+                      } else if (event.key === "Escape") {
+                        event.preventDefault();
+                        onCancelWeekNameEdit?.();
+                      }
+                    }}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-current={isCurrentWeekTab ? "date" : undefined}
+                    className={`activity-day-view-tab-btn ${titleSizeClass}`}
+                    onClick={() => {
+                      if (isActive && canEditName) {
+                        onStartEditingWeekName(weekStart);
+                        return;
+                      }
+                      onSelectTab?.(key);
+                    }}
+                    onDoubleClick={canEditName ? (event) => {
+                      event.stopPropagation();
+                      onStartEditingWeekName(weekStart);
+                    } : undefined}
+                    title={tabTooltip}
+                  >
+                    {isCurrentWeekTab && <span className="activity-day-view-tab-dot" aria-hidden="true" />}
+                    <span className={`activity-day-view-tab-label ${titleSizeClass}`}>
+                      {displayLabel}
+                    </span>
+                  </button>
+                )}
                 {tabKeys.length > 1 && (
                   <button
                     type="button"
@@ -175,7 +238,7 @@ export default function WeekViewTabs({
                       event.stopPropagation();
                       onCloseTab?.(key);
                     }}
-                    aria-label={`ปิดแท็บ W${weekNum} ${shortRange}`}
+                    aria-label={`ปิดแท็บ ${displayLabel}`}
                     title="ปิดแท็บ"
                   >
                     ×
@@ -229,7 +292,7 @@ export default function WeekViewTabs({
             <div ref={moreMenuRef} className="activity-day-view-schedule-bar-more-wrap">
               <button
                 type="button"
-                className={`activity-day-view-schedule-bar-more${moreMenuOpen ? " is-open" : ""}${(!horizontalTimeline && allPlannersOpen) || horizontalTimeline || (horizontalTimeline && !reminderChipsDisabled && showReminderChips) ? " has-active" : ""}`}
+                className={`activity-day-view-schedule-bar-more${moreMenuOpen ? " is-open" : ""}${(!horizontalTimeline && allPlannersOpen) || horizontalTimeline || (horizontalTimeline && !reminderChipsDisabled && showReminderChips) || tagSearchOpen ? " has-active" : ""}`}
                 onClick={() => {
                   setMoreMenuOpen((prev) => !prev);
                   onOpenMoreMenu?.();
@@ -247,6 +310,27 @@ export default function WeekViewTabs({
               </button>
               {moreMenuOpen && (
                 <div className="activity-day-view-schedule-bar-menu" role="menu" aria-label="ตัวเลือกมุมมองสัปดาห์">
+                  {onToggleTagSearch && (
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={tagSearchOpen}
+                      className={`activity-day-view-schedule-bar-menu-item${tagSearchOpen ? " is-active" : ""}`}
+                      onClick={() => {
+                        onToggleTagSearch();
+                        setMoreMenuOpen(false);
+                      }}
+                    >
+                      <span className="activity-day-view-schedule-bar-menu-label">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <circle cx="10.5" cy="10.5" r="6.5" />
+                          <path d="m16 16 4.5 4.5" />
+                        </svg>
+                        <span>ค้นหาด้วย tag</span>
+                      </span>
+                      <span className={`activity-day-view-schedule-bar-switch${tagSearchOpen ? " is-on" : ""}`} aria-hidden="true" />
+                    </button>
+                  )}
                   {onToggleHorizontalTimeline && (
                     <button
                       type="button"

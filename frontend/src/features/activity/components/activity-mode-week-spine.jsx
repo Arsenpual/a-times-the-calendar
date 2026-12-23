@@ -14,14 +14,12 @@ import ActivityDailyPlanner from "./activity-daily-planner.jsx";
 import { PopupLayerItem } from "../../../shared/ui/popup-layer.jsx";
 import { useWeekNames } from "../hooks/use-week-names.js";
 import CycleZeroView from "./cycle-zero-view.jsx";
-import WeekNameField from "./week-name-field.jsx";
 import ActivityDayView from "./activity-day-view.jsx";
 import ActivityAgendaPanel, { readInitialAgendaWidth } from "./activity-agenda-panel.jsx";
 import WeekViewTabs, { reorderWeekTabKeys, toWeekTabKey } from "./week-view-tabs.jsx";
 import WeekHorizontalTimeline from "./week-horizontal-timeline.jsx";
 import { fromDayTabKey, toDayTabKey } from "./day-view-tabs.jsx";
-import ActivityHeaderRight from "./activity-header-right.jsx";
-import BrandWordmark from "../../../shared/ui/brand-wordmark.jsx";
+import ActivityAppModeSwitch from "./activity-app-mode-switch.jsx";
 import ActivityArchivePanel, { readInitialArchiveWidth } from "./activity-archive-panel.jsx";
 import { useWeekSpineSelection } from "../hooks/use-week-spine-selection.js";
 import { useWeekSpineUiState } from "../hooks/use-week-spine-ui-state.js";
@@ -96,6 +94,9 @@ function WeekSpineContent({
   activitiesLoading = false,
   summaryHeader,
   headerUtilities = null,
+  tagSearchOpen = false,
+  onToggleTagSearch = null,
+  tagSearchBar = null,
   reminderTimelineBridge = null,
   categories,
   activityCategoryMap,
@@ -530,6 +531,24 @@ function WeekSpineContent({
       else await timelineRef.current?.requestFullscreen();
     } catch { showInteractionWarning("ไม่สามารถเปิดเต็มจอได้ในขณะนี้"); }
   };
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+      if (String(event.key || "").toLowerCase() !== "f") return;
+      if (event.target?.closest?.("input, textarea, select, [contenteditable='true']")) return;
+      if (!timelineRef.current) return;
+      event.preventDefault();
+      if (document.fullscreenElement === timelineRef.current) {
+        document.exitFullscreen?.().catch(() => {});
+      } else {
+        timelineRef.current.requestFullscreen?.().catch(() => {
+          showInteractionWarning("ไม่สามารถเปิดเต็มจอได้ในขณะนี้");
+        });
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
   const [summaryDrag, setSummaryDrag] = useState(null);
   const [openPlannerDaysByWeek, setOpenPlannerDaysByWeek] = useState(() => new Map());
   const pendingScrollPlannerDayRef = useRef(null);
@@ -910,7 +929,7 @@ function WeekSpineContent({
         end,
         categoryId: dup.categoryId ?? activity.categoryId ?? null,
         tags: dup.tags ?? activity.tags ?? [],
-        sheets: sourceNormId && Array.isArray(activitySheetMap?.[sourceNormId]) ? activitySheetMap[sourceNormId] : [],
+        sheets: sourceActivity?.id && Array.isArray(activitySheetMap?.[sourceActivity.id]) ? activitySheetMap[sourceActivity.id] : [],
         onModalSaved: () => {
           discardStagedDuplicate(draftId);
           timeChanges.removeDraftId(draftId);
@@ -985,7 +1004,7 @@ function WeekSpineContent({
     const pad = 10;
     const gap = 8;
     const cardW = 216;
-    const cardH = 192;
+    const cardH = 56;
     const innerWidth = Math.max(cardW, rect.width - pad * 2);
     const cols = Math.max(1, Math.floor((innerWidth + gap) / (cardW + gap)));
     const relX = Math.max(0, clientX - rect.left - pad);
@@ -1242,6 +1261,9 @@ function WeekSpineContent({
             onRequireSaveSharedActivity={onRequireSaveSharedActivity}
             cozyUnreadCount={cozyUnreadCount}
             headerUtilities={headerUtilities}
+            tagSearchOpen={tagSearchOpen}
+            onToggleTagSearch={onToggleTagSearch}
+            tagSearchBar={tagSearchBar}
             reminderTimelineBridge={reminderTimelineBridge}
             language={language}
             timedSegments={timelineSegments}
@@ -1320,7 +1342,7 @@ function WeekSpineContent({
             categories={categories}
             categoryId={effectiveCategoryMap[liveContextNormalizedId] || null}
             tags={effectiveTagMap?.[liveContextNormalizedId] || []}
-            sheets={activitySheetMap?.[liveContextNormalizedId] || []}
+            sheets={activitySheetMap?.[liveContextSegment.calendarId] || []}
             displayColor={liveContextSegment.color.border}
             onClose={() => setContextMenu(null)}
             onAssignCategory={isStagedDuplicateId(liveContextSegment.calendarId) || liveContextSegment.isStagedArchive ? null : (categoryId) => onAssignCategory?.(liveContextNormalizedId, categoryId)}
@@ -1388,68 +1410,25 @@ function WeekSpineContent({
         className={`week-spine-grid-wrap week-spine-list-grid${isDarkActivityTheme ? " is-dark" : ""}`}
         data-week-view-theme={activityViewTheme}
       >
-        <header className="week-spine-view-header">
-          <div className="unified-header-left">
-            <BrandWordmark className="app-logo" textOnly monochrome />
-            <div className="week-spine-view-heading">
-              <div className={`week-spine-view-date-badge${isCurrentWeek ? " is-today" : ""}`}>
-                <span className="week-spine-view-badge-kicker">W</span>
-                <span className="week-spine-view-date-num">{weekNumber}</span>
-              </div>
-              <div className="week-spine-view-date-meta">
-                <div className="week-spine-view-date-title-row">
-                  <h2>
-                    <WeekNameField
-                      className="week-spine-view-title-field"
-                      weekStart={weekStart}
-                      weekNames={customWeekNames}
-                      editingWeekKey={editingWeekNameKey}
-                      weekNameDraft={weekNameDraft}
-                      onStartEditing={startEditingWeekName}
-                      onDraftChange={setWeekNameDraft}
-                      onCommit={commitWeekName}
-                      onCancel={cancelWeekNameEdit}
-                    />
-                  </h2>
-                  <button
-                    type="button"
-                    className={`week-spine-view-today-pill${isCurrentWeek ? " is-today" : ""}`}
-                    onClick={() => {
-                      onGoToday?.();
-                      selectDay(new Date(today));
-                    }}
-                    aria-current={isCurrentWeek ? "date" : undefined}
-                    title={isCurrentWeek ? "สัปดาห์ปัจจุบัน" : "กลับไปยังสัปดาห์ปัจจุบัน"}
-                  >
-                    สัปดาห์นี้
-                  </button>
-                  <span className="week-spine-view-count">{weekTotalCount} กิจกรรม</span>
-                </div>
-                <p>{weekRangeText}</p>
+        {!showWeekAgendaPanel && (headerUtilities || onSelectAppMode) && (
+          <header className="week-spine-view-header">
+            <div className="unified-header-left">
+              <div className="activity-left-utilities-fallback">
+                {headerUtilities}
+                <ActivityAppModeSwitch
+                  mode="activity"
+                  onSelectMode={onSelectAppMode}
+                  lockedModes={lockedAppModes}
+                  unreadCount={cozyUnreadCount}
+                />
               </div>
             </div>
-          </div>
 
-          <div className="unified-header-center" />
+            <div className="unified-header-center" />
 
-          <ActivityHeaderRight
-            onSelectAppMode={onSelectAppMode}
-            lockedAppModes={lockedAppModes}
-            onRequireSaveSharedActivity={onRequireSaveSharedActivity}
-            cozyUnreadCount={cozyUnreadCount}
-            onAddActivity={() => onAddActivity?.(visibleSelectedDay)}
-            stepGroupLabel="เปลี่ยนสัปดาห์"
-            prevLabel="สัปดาห์ก่อนหน้า"
-            nextLabel="สัปดาห์ถัดไป"
-            onPrev={() => navigateWeekBy(-1)}
-            onNext={() => navigateWeekBy(1)}
-            isDarkTheme={isDarkActivityTheme}
-            onToggleTheme={handleToggleActivityViewTheme}
-            timelineFullscreen={timelineFullscreen}
-            onToggleFullscreen={toggleTimelineFullscreen}
-            headerUtilities={headerUtilities}
-          />
-        </header>
+            <div className="unified-header-right" />
+          </header>
+        )}
         <div
           ref={weekBodyRef}
           className={`week-spine-body${showWeekAgendaPanel ? " has-agenda-open" : ""}${isArchiveOpen ? " has-archive-open" : ""}${isResizingWeekArchive || isResizingWeekAgenda ? " is-resizing-archive" : ""}`}
@@ -1462,13 +1441,16 @@ function WeekSpineContent({
           <ActivityAgendaPanel
             className="week-spine-agenda"
             ariaLabel={isAgendaToday ? "รายการกิจกรรมของวันนี้" : "รายการกิจกรรมของวันที่เลือก"}
-            heading={
-              isAgendaToday
-                ? "กำหนดการวันนี้"
-                : agendaDay
-                  ? `กำหนดการ ${agendaDay.toLocaleDateString(weekLocale, { weekday: "short", day: "numeric", month: "short" })}`
-                  : "กำหนดการวันนี้"
+            topUtilities={headerUtilities}
+            topModeSwitch={
+              <ActivityAppModeSwitch
+                mode="activity"
+                onSelectMode={onSelectAppMode}
+                lockedModes={lockedAppModes}
+                unreadCount={cozyUnreadCount}
+              />
             }
+            heading="กำหนดการวันนี้"
             entries={agendaDaySegments}
             isToday={isAgendaToday}
             nowMs={agendaNowMs}
@@ -1510,6 +1492,13 @@ function WeekSpineContent({
           onAddTab={handleAddWeekTab}
           onReorderTabs={(src, dst, pos) => setOpenWeekTabKeys((cur) => reorderWeekTabKeys(cur, src, dst, pos))}
           onSortTabs={() => setOpenWeekTabKeys((cur) => [...cur].sort())}
+          weekNames={customWeekNames}
+          editingWeekKey={editingWeekNameKey}
+          weekNameDraft={weekNameDraft}
+          onStartEditingWeekName={startEditingWeekName}
+          onWeekNameDraftChange={setWeekNameDraft}
+          onCommitWeekName={commitWeekName}
+          onCancelWeekNameEdit={cancelWeekNameEdit}
           allPlannersOpen={areAllPlannersOpen}
           onToggleAllPlanners={handleToggleAllPlanners}
           horizontalTimeline={isHorizontalWeekView}
@@ -1523,10 +1512,17 @@ function WeekSpineContent({
           showArchivePanel={isArchiveOpen}
           archiveCount={activityArchive.length + linkVault.items.length}
           onToggleArchivePanel={() => setIsArchiveOpen((current) => !current)}
+          tagSearchOpen={tagSearchOpen}
+          onToggleTagSearch={onToggleTagSearch}
           viewMode={viewMode}
           onSelectViewMode={onSelectViewMode}
         />
         <div className="week-spine-days-wrap">
+        {tagSearchBar && (
+          <div className="activity-timeline-search-float">
+            {tagSearchBar}
+          </div>
+        )}
         {isHorizontalWeekView ? (
           <WeekHorizontalTimeline
             weekDays={weekDays}
@@ -1869,7 +1865,7 @@ function WeekSpineContent({
         categories={categories}
         categoryId={effectiveCategoryMap[liveContextNormalizedId] || null}
         tags={effectiveTagMap?.[liveContextNormalizedId] || []}
-        sheets={activitySheetMap?.[liveContextNormalizedId] || []}
+        sheets={activitySheetMap?.[liveContextSegment.calendarId] || []}
         displayColor={liveContextSegment.color.border}
         onClose={() => setContextMenu(null)}
         onAssignCategory={isStagedDuplicateId(liveContextSegment.calendarId) ? null : (categoryId) => onAssignCategory?.(liveContextNormalizedId, categoryId)}

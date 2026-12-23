@@ -108,6 +108,40 @@ test("GET/PUT /api/activities/sheets validates Google Sheets URLs, respects lock
     });
     assert.equal(lockedRes.status, 423);
 
+    // Recurring occurrence id must stay scoped to THAT single occurrence only,
+    // while still honoring locks stored on the base series id.
+    const occurrenceId = "rec-series_20261223T030000Z";
+    const putOccurrence = await fetch(`${baseUrl}/api/activities/${encodeURIComponent(occurrenceId)}/sheets`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sheets: [{ url: "https://docs.google.com/spreadsheets/d/only-today/edit", title: "เฉพาะวันนี้" }] })
+    });
+    assert.equal(putOccurrence.status, 200);
+    assert.deepEqual(await putOccurrence.json(), {
+      activityId: occurrenceId,
+      sheets: [{ url: "https://docs.google.com/spreadsheets/d/only-today/edit", title: "เฉพาะวันนี้" }]
+    });
+    const mapAfterOccurrence = await (await fetch(`${baseUrl}/api/activities/sheets`)).json();
+    assert.deepEqual(mapAfterOccurrence[occurrenceId], [
+      { url: "https://docs.google.com/spreadsheets/d/only-today/edit", title: "เฉพาะวันนี้" }
+    ]);
+    assert.equal(mapAfterOccurrence["rec-series"], undefined);
+    assert.equal(mapAfterOccurrence["rec-series_20261230T030000Z"], undefined);
+
+    const lockedOccurrenceRes = await fetch(`${baseUrl}/api/activities/${encodeURIComponent("locked-event_20261223T030000Z")}/sheets`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sheets: [{ url: "https://docs.google.com/spreadsheets/d/xyz/edit" }] })
+    });
+    assert.equal(lockedOccurrenceRes.status, 423);
+
+    const clearOccurrence = await fetch(`${baseUrl}/api/activities/${encodeURIComponent(occurrenceId)}/sheets`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sheets: [] })
+    });
+    assert.equal(clearOccurrence.status, 200);
+
     const clearRes = await fetch(`${baseUrl}/api/activities/evt-1/sheets`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },

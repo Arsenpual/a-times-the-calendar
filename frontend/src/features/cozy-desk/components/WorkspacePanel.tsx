@@ -22,6 +22,7 @@ import type {
   AssistantMood,
   ChatMessage,
   CozyReminderDueNotification,
+  CozyScreenContext,
   SavedDraft,
   TaskAssistantId,
   TelegramMirrorMessage,
@@ -58,6 +59,9 @@ interface WorkspacePanelProps {
   onSendMessage: (text: string) => void;
   onRunDailySummary?: () => void;
   onRunVisualOverview?: () => void;
+  screenContext?: CozyScreenContext | null;
+  screenFocusEnabled?: boolean;
+  onToggleScreenFocus?: () => void;
   onCreateActivity?: () => void;
   onReauthCalendar?: () => void;
   onSendGeneralQuestion: (question: string) => void;
@@ -115,6 +119,9 @@ export function WorkspacePanel({
   onChangeWorkMode,
   onSendMessage,
   onRunVisualOverview,
+  screenContext = null,
+  screenFocusEnabled = true,
+  onToggleScreenFocus,
   onCreateActivity,
   onSendGeneralQuestion,
   onRetryLast,
@@ -304,12 +311,6 @@ export function WorkspacePanel({
     URL.revokeObjectURL(url);
   };
 
-  const subtitleText =
-    !minaAllowed ? 'ใช้งานได้เฉพาะ localhost / สภาพแวดล้อมทดสอบ'
-    : assistantMood === 'pinning' ? 'กำลังเดินไปปักหมุดงานที่กระดานโน้ต...'
-    : assistantMood === 'thinking' ? 'กำลังคิดและพิมพ์คำตอบ...'
-    : 'ถาม-ตอบ · Google Tasks';
-
   return (
     <section
       aria-label="ลิ้นชักผู้ช่วย มีน่า"
@@ -347,7 +348,25 @@ export function WorkspacePanel({
               <img src={ASSETS.minaPortrait} alt="มีน่า ผู้ช่วยทำงาน AI" referrerPolicy="no-referrer" onError={() => setPortraitFailed(true)} className="pixelated h-full w-full object-cover" />
             ) : 'ม'}
           </div>
-          <div className="czd__name">มีน่า<small>{subtitleText}</small></div>
+          <div className="czd__name">
+            <div>มีน่า</div>
+            {screenContext && (
+              <button
+                type="button"
+                className={`czd__focus-btn${screenFocusEnabled ? '' : ' is-off'}`}
+                onClick={onToggleScreenFocus}
+                title={
+                  screenFocusEnabled
+                    ? `มีน่ากำลังโฟกัสข้อมูลบนหน้าจอ: ${screenContext.summaryLabel} (${screenContext.totalActivities} กิจกรรม) — คลิกเพื่อปิดโฟกัส`
+                    : `คลิกเพื่อเปิดโฟกัสข้อมูลหน้าจอ: ${screenContext.summaryLabel}`
+                }
+              >
+                {screenFocusEnabled
+                  ? `🎯 ${screenContext.summaryLabel} (${screenContext.totalActivities})`
+                  : `🎯 โฟกัสหน้าจอ (ปิด)`}
+              </button>
+            )}
+          </div>
           <button type="button" className={`czd__ib${layer === 'tg' ? ' is-active' : ''}`} onClick={() => openLayer('tg')} title="แชท Telegram 2 ทาง" aria-label={`Telegram ยังไม่ได้อ่าน ${telegramUnreadCount}`}>
             <Send className="h-4 w-4" />
             {telegramUnreadCount > 0 && <span className="czd__badge">{telegramUnreadCount > 99 ? '99+' : telegramUnreadCount}</span>}
@@ -500,12 +519,39 @@ export function WorkspacePanel({
         </div>
       )}
 
-      {level > 1 && (
-        <div className="czd__modes">
-          <button type="button" className={`czd__chip${activeModeKey === 'qa' ? ' on' : ''}`} onClick={() => onChangeWorkMode('qa')}>ถาม-ตอบ</button>
-          {onRunVisualOverview && (
-            <button type="button" className="czd__chip" disabled={isStreaming} onClick={onRunVisualOverview}>ภาพรวมวันนี้</button>
-          )}
+      {level > 1 && screenContext && (
+        <div className="czd__modes cozy-scroll">
+          {(screenContext.viewMode === 'day'
+            ? ([
+                'สรุปตารางหน้านี้',
+                'ช่วงไหนว่างบ้าง',
+                'กิจกรรมถัดไปคืออะไร',
+                'มีกิจกรรมชนกันไหม',
+                'ช่วงว่างที่ยาวที่สุดคือกี่โมง',
+                'วันนี้ยุ่งรวมกี่ชั่วโมง',
+                'งานไหนล็อกไว้บ้าง',
+                'ช่วงเช้าถึงเที่ยงมีอะไรบ้าง',
+                'ช่วงบ่ายถึงค่ำมีอะไรบ้าง',
+                'แยกกิจกรรมตามหมวดหมู่ให้หน่อย',
+                'มี Reminder อะไรบ้าง',
+              ] as const)
+            : ([
+                'สรุปตารางหน้านี้',
+                'ช่วงไหนว่างบ้าง',
+                'งานไหนล็อกไว้บ้าง',
+                'มี Reminder อะไรบ้าง',
+              ] as const)
+          ).map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              className="czd__chip"
+              disabled={isStreaming || !minaAllowed}
+              onClick={() => submitPrompt(prompt)}
+            >
+              {prompt}
+            </button>
+          ))}
         </div>
       )}
 

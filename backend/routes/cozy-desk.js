@@ -55,7 +55,7 @@ const {
 const MAX_SLEEP_IMAGE_BASE64_LENGTH = 5_500_000; // ~4 MB decoded image max
 const MID_TIER_SLEEP_MODEL = "gemini-3.6-flash";
 const MINA_DOMAIN_OVERRIDE_PATTERN =
-  /google\s*tasks?|pinboard|กระดานโน้ต|งานค้าง|มอบหมาย|สั่งให้มีน่า|การนอน|นอนหลับ|sleep\s*log|sleep\s*score|huawei\s*health|วันนี้|พรุ่งนี้|เมื่อวาน|สัปดาห์นี้|สัปดาห์หน้า|เดือนนี้|ว่างกี่โมง|เวลาว่าง|เช็กตาราง|ดูตาราง|ดูกิจกรรม|มีกิจกรรม|มีนัด|มีประชุม|(?:มี|ดู|เช็ก)\s*reminder|ของฉัน|ของผม/i;
+  /google\s*tasks?|pinboard|กระดานโน้ต|งานค้าง|มอบหมาย|สั่งให้มีน่า|การนอน|นอนหลับ|sleep\s*log|sleep\s*score|huawei\s*health|วันนี้|พรุ่งนี้|เมื่อวาน|สัปดาห์นี้|สัปดาห์หน้า|เดือนนี้|ว่างกี่โมง|เวลาว่าง|เช็กตาราง|ดูตาราง|ดูกิจกรรม|มีกิจกรรม|มีนัด|มีประชุม|(?:มี|ดู|เช็ก)\s*reminder|ของฉัน|ของผม|หน้านี้|หน้าจอนี้|ล็อกไว้|ชนกัน|แน่นไหม/i;
 
 function matchMinaProductKnowledge(text, matchKnowledgeFn) {
   const cleanText = String(text || "").trim();
@@ -1148,17 +1148,21 @@ function createCozyDeskRouter({
     res.flushHeaders?.();
 
     try {
+      const focusedScreenDate = isValidIsoDate(body.screenContext?.focusedDate)
+        ? body.screenContext.focusedDate.trim()
+        : localDate;
       const systemInstruction = buildMinaSystemInstruction(
         mode,
         timeOfDay,
         localDate,
         body.tasksContext,
-        body.sleepLogsContext
+        body.sleepLogsContext,
+        body.screenContext
       );
 
       const toolExecutor = createToolExecutor({
         userId: req.userId,
-        localDate,
+        localDate: focusedScreenDate,
         cozyGoogleOAuth,
         getSleepLogsCol: sleepLogsCol,
       });
@@ -1175,7 +1179,7 @@ function createCozyDeskRouter({
       let hasApiTokenCount = false;
       let emittedText = "";
       const collectedToolResults = {};
-      let visualTargetDate = localDate;
+      let visualTargetDate = focusedScreenDate;
       let shouldAttachDailyVisual = false;
       const VISUAL_TRIGGER_TOOLS = new Set([
         "get_calendar_events",

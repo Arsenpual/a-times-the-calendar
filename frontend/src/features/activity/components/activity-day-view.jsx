@@ -22,8 +22,7 @@ import DayViewSheetPopover, { AttachmentLinkIcon } from "./day-view-sheet-popove
 import DayViewTabs, { fromDayTabKey, reorderDayTabKeys, toDayTabKey } from "./day-view-tabs.jsx";
 import ActivityAgendaPanel, { readInitialAgendaWidth } from "./activity-agenda-panel.jsx";
 import ActivityArchivePanel, { DEFAULT_ARCHIVE_WIDTH } from "./activity-archive-panel.jsx";
-import ActivityHeaderRight from "./activity-header-right.jsx";
-import BrandWordmark from "../../../shared/ui/brand-wordmark.jsx";
+import ActivityAppModeSwitch from "./activity-app-mode-switch.jsx";
 import { mergeActivitySheets } from "../lib/google-sheet-links.js";
 import "../styles/activity-day-view.css";
 
@@ -56,6 +55,9 @@ export default function ActivityDayView({
   onRequireSaveSharedActivity = null,
   cozyUnreadCount = 0,
   headerUtilities = null,
+  tagSearchOpen = false,
+  onToggleTagSearch = null,
+  tagSearchBar = null,
   reminderTimelineBridge = null,
   language = "th",
   timedSegments = [],
@@ -287,7 +289,7 @@ export default function ActivityDayView({
         const categoryId = activityCategoryMap[normalizedId] || segment.source?.categoryId || null;
         const category = categoryId ? categoryById.get(categoryId) : null;
         const tags = activityTagMap?.[normalizedId] || [];
-        const sheets = mergeActivitySheets(activitySheetMap?.[normalizedId], segment.source);
+        const sheets = mergeActivitySheets(activitySheetMap?.[segment.calendarId], segment.source);
         return {
           ...segment,
           id: segment.segmentId,
@@ -958,73 +960,25 @@ export default function ActivityDayView({
       className={`activity-day-view${isDarkTheme ? " is-dark" : ""}${isResizingArchive || isResizingAgenda ? " is-resizing-archive" : ""}${dragMode ? " is-dragging-event" : ""}${dragMode && dragMode !== "move" ? " is-resizing-event" : ""}${scheduleDrag.activeDrag?.isDetachedToCursor ? " is-detached-drag" : ""}`}
       data-day-view-theme={dayViewTheme}
     >
-      <header className="activity-day-view-header">
-        <div className="unified-header-left">
-          <BrandWordmark className="app-logo" textOnly monochrome />
-          <div className="activity-day-view-heading">
-            <div className={`activity-day-view-date-badge${isToday ? " is-today" : ""}`}>
-              <span className="activity-day-view-date-num">{day.getDate()}</span>
-            </div>
-            <div className="activity-day-view-date-meta">
-              <div className="activity-day-view-date-title-row">
-                <h2>{weekdayText}</h2>
-                <button
-                  type="button"
-                  className={`activity-day-view-today-pill${isToday ? " is-today" : ""}`}
-                  onClick={() => (onGoToday ? onGoToday() : onSelectDay?.(new Date(today)))}
-                  aria-current={isToday ? "date" : undefined}
-                  title={isToday ? "วันนี้" : "กลับไปยังวันปัจจุบัน"}
-                >
-                  วันนี้
-                </button>
-                <span className="activity-day-view-count">{totalCount} กิจกรรม</span>
-              </div>
-              <p>{monthYearText}</p>
+      {!showAgendaPanel && (headerUtilities || onSelectAppMode) && (
+        <header className="activity-day-view-header">
+          <div className="unified-header-left">
+            <div className="activity-left-utilities-fallback">
+              {headerUtilities}
+              <ActivityAppModeSwitch
+                mode="activity"
+                onSelectMode={onSelectAppMode}
+                lockedModes={lockedAppModes}
+                unreadCount={cozyUnreadCount}
+              />
             </div>
           </div>
-        </div>
 
-        <div className="unified-header-center" />
+          <div className="unified-header-center" />
 
-        <ActivityHeaderRight
-          onSelectAppMode={onSelectAppMode}
-          lockedAppModes={lockedAppModes}
-          cozyUnreadCount={cozyUnreadCount}
-          onAddActivity={() => onAddActivity?.(day)}
-          stepGroupLabel="เปลี่ยนวัน"
-          prevLabel="วันก่อนหน้า"
-          nextLabel="วันถัดไป"
-          onPrev={() => onNavigateDay?.(-1)}
-          onNext={() => onNavigateDay?.(1)}
-          prevButtonProps={{
-            className: linkNavHoverDir === -1 ? "is-link-hover" : undefined,
-            onDragOver: (event) => handleLinkNavDragOver(event, -1),
-            onDragLeave: clearLinkNavHover,
-            onDrop: (event) => {
-              if (!isAnyLinkDragActive) return;
-              event.preventDefault();
-              clearLinkNavHover();
-              onNavigateDay?.(-1);
-            }
-          }}
-          nextButtonProps={{
-            className: linkNavHoverDir === 1 ? "is-link-hover" : undefined,
-            onDragOver: (event) => handleLinkNavDragOver(event, 1),
-            onDragLeave: clearLinkNavHover,
-            onDrop: (event) => {
-              if (!isAnyLinkDragActive) return;
-              event.preventDefault();
-              clearLinkNavHover();
-              onNavigateDay?.(1);
-            }
-          }}
-          isDarkTheme={isDarkTheme}
-          onToggleTheme={handleToggleDayViewTheme}
-          timelineFullscreen={timelineFullscreen}
-          onToggleFullscreen={onToggleFullscreen}
-          headerUtilities={headerUtilities}
-        />
-      </header>
+          <div className="unified-header-right" />
+        </header>
+      )}
 
       <div
         ref={bodyRef}
@@ -1039,6 +993,15 @@ export default function ActivityDayView({
           asideRef={agendaRef}
           className={`${scheduleDrag.activeDrag?.isInTrashZone ? "is-trash-armed" : ""}${scheduleDrag.activeDrag?.isOverTrash ? " is-trash-active" : ""}`.trim()}
           ariaLabel="รายการกิจกรรมของวันนี้"
+          topUtilities={headerUtilities}
+          topModeSwitch={
+            <ActivityAppModeSwitch
+              mode="activity"
+              onSelectMode={onSelectAppMode}
+              lockedModes={lockedAppModes}
+              unreadCount={cozyUnreadCount}
+            />
+          }
           overlay={
             scheduleDrag.activeDrag?.mode === "move" && scheduleDrag.activeDrag?.isInTrashZone && (onDeleteActivity || onDeleteSeries) ? (
               <div
@@ -1113,12 +1076,12 @@ export default function ActivityDayView({
               ? formatTime(pendingQuickMove.initialStart, language)
               : null;
             const conflictHeadline = pendingQuickMove.conflictReason === "overlap-limit"
-              ? `ย้าย “${pendingQuickMove.title}” ไปเวลาเดิม${requestedTimeText ? ` (${requestedTimeText})` : ""} ไม่ได้ — ช่วงเวลานี้มีกิจกรรมซ้อนกันครบ 3 กิจกรรมแล้ว`
+              ? `ย้าย “${pendingQuickMove.title}” ไปเวลาเดิม${requestedTimeText ? ` (${requestedTimeText})` : ""} ไม่ได้ — ช่วงเวลานี้มีกิจกรรมซ้อนกันครบ ${MAX_OVERLAP_STACKS} กิจกรรมแล้ว`
               : pendingQuickMove.conflictReason === "same-start-time"
                 ? `ย้าย “${pendingQuickMove.title}” ไปเวลาเดิม${requestedTimeText ? ` (${requestedTimeText})` : ""} ไม่ได้ — มีกิจกรรมที่เริ่มเวลาพร้อมกันอยู่แล้ว`
                 : `ย้าย “${pendingQuickMove.title}” มาวันนี้แล้ว · เลื่อนเลือกเวลาแล้วคลิกวางหรือลากบนตารางเพื่อบันทึกทันที`;
             const conflictRuleDetail = hasConflictNotice
-              ? `ข้อบังคับ: ห้ามซ้อนกันเกิน 3 กิจกรรม และห้ามมีกิจกรรมเริ่มเวลาพร้อมกัน · ระบบวางชั่วคราวไว้ที่ ${placedTimeText || "ช่องว่างใกล้สุด"} แล้ว เลื่อนเลือกเวลาใหม่บนตารางเพื่อบันทึกทันที`
+              ? `ข้อบังคับ: ห้ามซ้อนกันเกิน ${MAX_OVERLAP_STACKS} กิจกรรม และห้ามมีกิจกรรมเริ่มเวลาพร้อมกัน · ระบบวางชั่วคราวไว้ที่ ${placedTimeText || "ช่องว่างใกล้สุด"} แล้ว เลื่อนเลือกเวลาใหม่บนตารางเพื่อบันทึกทันที`
               : null;
             return (
               <div
@@ -1187,9 +1150,17 @@ export default function ActivityDayView({
             showArchivePanel={Boolean(archive && isArchiveOpen)}
             archiveCount={archive ? archive.items.length + (linkVault?.items?.length || 0) : null}
             onToggleArchivePanel={archive ? () => setIsArchiveOpen((open) => !open) : null}
+            tagSearchOpen={tagSearchOpen}
+            onToggleTagSearch={onToggleTagSearch}
             viewMode={viewMode}
             onSelectViewMode={onSelectViewMode}
           />
+
+          {tagSearchBar && (
+            <div className="activity-timeline-search-float">
+              {tagSearchBar}
+            </div>
+          )}
 
           {showZoomIndicator && (
             <div
@@ -1217,6 +1188,13 @@ export default function ActivityDayView({
                     {minuteLabel(startMin)}
                   </div>
                 ))}
+                {isToday && (
+                  <div
+                    className="activity-day-view-hours-now-line"
+                    style={{ top: `${(nowMinutes / 60) * hourHeight}px` }}
+                    aria-hidden="true"
+                  />
+                )}
               </div>
 
               <div
@@ -1243,16 +1221,6 @@ export default function ActivityDayView({
                     title={`คลิกเพื่อเพิ่มกิจกรรมเวลา ${minuteLabel(startMin)}`}
                   />
                 ))}
-
-                {isToday && (
-                  <div
-                    className="activity-day-view-now-line"
-                    style={{ top: `${(nowMinutes / 60) * hourHeight}px` }}
-                    aria-hidden="true"
-                  >
-                    <span className="activity-day-view-now-pill">{minuteLabel(nowMinutes)}</span>
-                  </div>
-                )}
 
                 {showReminderChips && (
                   <div
@@ -1452,7 +1420,7 @@ export default function ActivityDayView({
                   const previewBadgeText = isSameStartConflict
                     ? "⚠ ห้ามเริ่มพร้อมกัน"
                     : isOverflowConflict
-                      ? "⚠ เกินพื้นที่ 3+1"
+                      ? `⚠ เกินพื้นที่ ${MAX_OVERLAP_STACKS}+1`
                       : isStagingSlot
                         ? "⚠ พื้นที่เสริม · บันทึกไม่ได้"
                         : preview.isQuickMove
@@ -1553,7 +1521,7 @@ export default function ActivityDayView({
           anchorRect={sheetPopover.anchorRect}
           sheets={activeSheetEntry.sheets || []}
           onSaveSheets={(calendarId, nextSheets) => (
-            onSetActivitySheets?.(normalizeActivityId(calendarId), nextSheets)
+            onSetActivitySheets?.(calendarId, nextSheets)
           )}
           onClose={() => setSheetPopover(null)}
         />

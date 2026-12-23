@@ -1,7 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { formatTime } from "../../../shared/lib/date-utils.js";
 import { intersectRects, isPointInRect } from "../lib/day-view-drag-preview.js";
-import ArchiveCardFields from "./archive-card-fields.jsx";
 import LinkVaultSection from "./link-vault-section.jsx";
 
 export const DEFAULT_ARCHIVE_WIDTH = 292;
@@ -9,9 +7,9 @@ export const MIN_ARCHIVE_WIDTH = 240;
 export const ARCHIVE_COLLAPSE_THRESHOLD = 140;
 export const MAX_ARCHIVE_WIDTH = 720;
 export const ARCHIVE_CARD_WIDTH = 216;
-export const ARCHIVE_CARD_HEIGHT = 192;
+export const ARCHIVE_CARD_HEIGHT = 56;
 
-const INTERACTIVE_DRAG_IGNORE = 'button, select, textarea, input[type="datetime-local"], input[type="date"], input[type="time"], input[type="number"], .activity-day-view-archive-tag-input';
+const INTERACTIVE_DRAG_IGNORE = "button, select, textarea";
 const TRANSPARENT_DRAG_IMAGE = (() => {
   if (typeof Image === "undefined") return null;
   const img = new Image();
@@ -22,9 +20,7 @@ const TRANSPARENT_DRAG_IMAGE = (() => {
 const SORT_OPTIONS = [
   { key: "manual", label: "จัดเอง" },
   { key: "newest", label: "ล่าสุด" },
-  { key: "date", label: "วันเวลา" },
-  { key: "title", label: "ก-ฮ" },
-  { key: "category", label: "หมวดหมู่" }
+  { key: "title", label: "ก-ฮ" }
 ];
 
 export function readInitialArchiveWidth(storageKey) {
@@ -636,9 +632,6 @@ export default function ActivityArchivePanel({
             <ol className="activity-day-view-archive-list">
           {displayNodes.map((node) => {
             if (node.type === "drop-slot") {
-              const hasTime = incomingSlot?.start && incomingSlot?.end && !incomingSlot?.isAllDay &&
-                !Number.isNaN(new Date(incomingSlot.start).getTime()) &&
-                !Number.isNaN(new Date(incomingSlot.end).getTime());
               return (
                 <li
                   ref={dropSlotRef}
@@ -653,25 +646,12 @@ export default function ActivityArchivePanel({
                   <strong className="activity-day-view-archive-drop-slot-title">
                     {incomingSlot.title}
                   </strong>
-                  {hasTime && (
-                    <span className="activity-day-view-archive-drop-slot-time">
-                      {formatTime(incomingSlot.start, language)} – {formatTime(incomingSlot.end, language)}
-                    </span>
-                  )}
-                  <span className="activity-day-view-archive-drop-slot-hint">
-                    {incomingSlot.isReorder ? "ปล่อยเพื่อจัดลำดับ" : "ปล่อยเพื่อเก็บ · ลากออกเพื่อยกเลิก"}
-                  </span>
                 </li>
               );
             }
 
             const { item } = node;
-            const categoryColor = categoryById.get(item.categoryId)?.color || "transparent";
-            const isAddingTag = Object.hasOwn(archive?.tagDrafts || {}, item.archiveId);
-            const cardTitleTooltip = [
-              item.title?.trim() || "กิจกรรมใหม่",
-              (item.tags || []).length > 0 ? (item.tags || []).map((tag) => `#${tag}`).join(" ") : ""
-            ].filter(Boolean).join("\n");
+            const cardTitleTooltip = item.title?.trim() || "กิจกรรมใหม่";
 
             return (
               <li
@@ -709,75 +689,6 @@ export default function ActivityArchivePanel({
                     </button>
                   </div>
                 </div>
-
-                <div className="activity-day-view-archive-meta-row">
-                  {(item.tags || []).map((tag) => (
-                    <small className="activity-day-view-archive-tag" key={tag}>
-                      #{tag}
-                      <button
-                        type="button"
-                        onClick={() => archive?.onUpdateItem(
-                          item.archiveId,
-                          "tags",
-                          (item.tags || []).filter((savedTag) => savedTag !== tag)
-                        )}
-                        aria-label={`ลบ tag ${tag}`}
-                      >
-                        ✕
-                      </button>
-                    </small>
-                  ))}
-                  {isAddingTag ? (
-                    <input
-                      className="activity-day-view-archive-tag-input"
-                      autoFocus
-                      value={archive.tagDrafts[item.archiveId]}
-                      placeholder="tag"
-                      onChange={(event) => archive.setTagDrafts((current) => ({ ...current, [item.archiveId]: event.target.value }))}
-                      onBlur={() => archive.setTagDrafts((current) => {
-                        const next = { ...current };
-                        delete next[item.archiveId];
-                        return next;
-                      })}
-                      onKeyDown={(event) => {
-                        if (event.key !== "Enter") return;
-                        event.preventDefault();
-                        const tag = archive.tagDrafts[item.archiveId]?.trim();
-                        if (tag) archive.onUpdateItem(item.archiveId, "tags", [...(item.tags || []), tag]);
-                        archive.setTagDrafts((current) => {
-                          const next = { ...current };
-                          delete next[item.archiveId];
-                          return next;
-                        });
-                      }}
-                    />
-                  ) : (
-                    <button
-                      type="button"
-                      className="activity-day-view-archive-tag-add"
-                      onClick={() => archive?.setTagDrafts((current) => ({ ...current, [item.archiveId]: "" }))}
-                      aria-label="ใส่ tag"
-                      title="เพิ่ม tag"
-                    >
-                      + Tag
-                    </button>
-                  )}
-                  {item.start && (
-                    <span className="activity-day-view-archive-date">
-                      {new Date(item.start).toLocaleDateString(language === "th" ? "th-TH" : "en-GB", { day: "numeric", month: "short" })}
-                    </span>
-                  )}
-                </div>
-
-                <ArchiveCardFields
-                  item={item}
-                  categories={categories}
-                  categoryColor={categoryColor}
-                  language={language}
-                  onUpdateSchedule={archive?.onUpdateSchedule}
-                  onUpdateItem={archive?.onUpdateItem}
-                  onUpdateCategory={archive?.onUpdateCategory}
-                />
               </li>
             );
           })}
@@ -791,9 +702,6 @@ export default function ActivityArchivePanel({
         const { item, x, y } = activeGhostCursor;
         const category = categoryById.get(item.categoryId);
         const accentColor = category?.color || item.color || ghostAccentFallback;
-        const startDate = item.start ? new Date(item.start) : null;
-        const endDate = item.end ? new Date(item.end) : null;
-        const hasValidTime = startDate && endDate && !Number.isNaN(startDate.getTime()) && !Number.isNaN(endDate.getTime());
 
         let leftPx;
         let topPx;
@@ -823,23 +731,6 @@ export default function ActivityArchivePanel({
           >
             <div className="activity-day-view-archive-drag-ghost-top">
               <strong className="activity-day-view-archive-drag-ghost-title">{item.title || "กิจกรรมใหม่"}</strong>
-            </div>
-            {(item.tags || []).length > 0 && (
-              <div className="activity-day-view-archive-drag-ghost-tags">
-                {(item.tags || []).slice(0, 3).map((tag) => (
-                  <small className="activity-day-view-archive-tag" key={tag}>#{tag}</small>
-                ))}
-              </div>
-            )}
-            <div className="activity-day-view-archive-drag-ghost-fields">
-              <div className="activity-day-view-archive-drag-ghost-row">
-                <span>เวลา</span>
-                <em>{hasValidTime ? `${formatTime(startDate, language)} – ${formatTime(endDate, language)}` : "-- --"}</em>
-              </div>
-              <div className="activity-day-view-archive-drag-ghost-row">
-                <span className="activity-day-view-archive-category-dot" style={{ backgroundColor: category?.color || "transparent" }} />
-                <em>{category?.name || "ไม่กำหนดหมวดหมู่"}</em>
-              </div>
             </div>
           </div>
         );

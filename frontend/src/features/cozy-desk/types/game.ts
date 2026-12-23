@@ -598,6 +598,32 @@ export interface CozyVisualOverview {
   svg: string;
 }
 
+export interface CozyScreenActivityItem {
+  title: string;
+  date: string;
+  start: string;
+  end: string;
+  timeLabel: string;
+  allDay: boolean;
+  locked: boolean;
+  category?: string;
+  tags?: string[];
+  location?: string;
+  notesSnippet?: string;
+}
+
+export interface CozyScreenContext {
+  surface: 'activity-mode';
+  viewMode: 'day' | 'week' | 'month' | 'four-weeks' | 'cycle-zero';
+  viewLabel: string;
+  focusedDate: string;
+  startDate: string;
+  endDate: string;
+  summaryLabel: string;
+  totalActivities: number;
+  activities: CozyScreenActivityItem[];
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant' | 'system';

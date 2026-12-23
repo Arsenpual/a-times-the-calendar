@@ -111,6 +111,38 @@
   line-height: 1.4;
 }
 
+.settings-theme-switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 24px;
+  padding: 2px;
+  border: 1px solid var(--border, #d8d4c8);
+  border-radius: 999px;
+  background: var(--bg-muted, #e8e5dc);
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.settings-theme-switch.is-on {
+  background: var(--text-primary, #1c1b18);
+  border-color: var(--text-primary, #1c1b18);
+}
+
+.settings-theme-switch-thumb {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--bg, #ffffff);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 24%);
+  transition: transform 160ms ease;
+}
+
+.settings-theme-switch.is-on .settings-theme-switch-thumb {
+  transform: translateX(18px);
+}
+
 
 
 .settings-color-list {

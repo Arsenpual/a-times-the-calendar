@@ -246,19 +246,17 @@ test("layoutOverlaps expands entries and previews into non-overlapping space and
   assert.equal(layout.long.span, 1);
 });
 
-test("overlap rules: max 3 layers, longer duration always on the right, and zero visual intersection", () => {
+test("overlap rules: max 2 layers, longer duration always on the right, and zero visual intersection", () => {
   const mkDate = (min) => new Date(2026, 11, 3, Math.floor(min / 60), min % 60, 0, 0);
 
-  // 1) Locked event, saved event, and preview all follow duration order (longer -> right)
+  // 1) Locked event and saved event follow duration order (longer -> right) within max 2 saveable layers
   const items = [
     { id: "lockedLong", startMin: 540, endMin: 720, start: mkDate(540), end: mkDate(720) },   // 3h
-    { id: "previewMid", startMin: 570, endMin: 660, start: mkDate(570), end: mkDate(660) },   // 1.5h
     { id: "savedShort", startMin: 585, endMin: 615, start: mkDate(585), end: mkDate(615) }    // 0.5h
   ];
   assert.equal(exceedsOverlapLimit(items), false);
   const layout = layoutOverlaps(items);
-  assert.equal(layout.savedShort.column < layout.previewMid.column, true);
-  assert.equal(layout.previewMid.column < layout.lockedLong.column, true);
+  assert.equal(layout.savedShort.column < layout.lockedLong.column, true);
 
   // Verify zero horizontal overlap between any two concurrent visible items
   for (let i = 0; i < items.length; i += 1) {
@@ -277,21 +275,21 @@ test("overlap rules: max 3 layers, longer duration always on the right, and zero
     }
   }
 
-  // 2) Adding a 4th overlapping preview (3+1 staging rule):
-  //    - Exceeds save limit (MAX_OVERLAP_STACKS = 3) so saving is blocked
-  //    - Stays within staging workspace limit (MAX_STAGING_OVERLAP_STACKS = 4)
-  //    - All 4 entries remain visible (no "+N" hiding), and the 4th column is marked isStagingColumn
-  const withFourthShortPreview = [
+  // 2) Adding a 3rd overlapping preview (2+1 staging rule):
+  //    - Exceeds save limit (MAX_OVERLAP_STACKS = 2) so saving is blocked
+  //    - Stays within staging workspace limit (MAX_STAGING_OVERLAP_STACKS = 3)
+  //    - All 3 entries remain visible (no "+N" hiding), and the 3rd column is marked isStagingColumn
+  const withThirdShortPreview = [
     ...items,
-    { id: "fourthShortPreview", startMin: 590, endMin: 605, start: mkDate(590), end: mkDate(605) }
+    { id: "thirdShortPreview", startMin: 590, endMin: 605, start: mkDate(590), end: mkDate(605) }
   ];
-  assert.equal(exceedsOverlapLimit(withFourthShortPreview, MAX_OVERLAP_STACKS), true);
-  assert.equal(exceedsOverlapLimit(withFourthShortPreview, MAX_STAGING_OVERLAP_STACKS), false);
-  const fourColLayout = layoutOverlaps(withFourthShortPreview);
-  assert.equal(Object.values(fourColLayout).every((p) => p.hidden === false && p.hiddenCount === 0), true);
-  assert.equal(fourColLayout.lockedLong.column, 3);
-  assert.equal(fourColLayout.lockedLong.isStagingColumn, true);
-  assert.equal(fourColLayout.fourthShortPreview.isStagingColumn, false);
+  assert.equal(exceedsOverlapLimit(withThirdShortPreview, MAX_OVERLAP_STACKS), true);
+  assert.equal(exceedsOverlapLimit(withThirdShortPreview, MAX_STAGING_OVERLAP_STACKS), false);
+  const threeColLayout = layoutOverlaps(withThirdShortPreview);
+  assert.equal(Object.values(threeColLayout).every((p) => p.hidden === false && p.hiddenCount === 0), true);
+  assert.equal(threeColLayout.lockedLong.column, 2);
+  assert.equal(threeColLayout.lockedLong.isStagingColumn, true);
+  assert.equal(threeColLayout.thirdShortPreview.isStagingColumn, false);
 });
 
 test("layoutOverlaps invariants: deterministic order, NaN resilience, zero overlap, and longer always right", () => {

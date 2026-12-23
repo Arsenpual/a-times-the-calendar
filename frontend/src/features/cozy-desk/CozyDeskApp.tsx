@@ -60,7 +60,7 @@ import {
   type ActivityModeEvent,
 } from './hooks/useGrandfatherClockActivities';
 import { useRoomNotebookReminders } from './hooks/useRoomNotebookReminders';
-import type { CozyActivityAssistantBridge, TelegramMirrorMessage } from './types/game';
+import type { CozyActivityAssistantBridge, CozyScreenContext, TelegramMirrorMessage } from './types/game';
 
 export interface CozyDeskAppProps {
   isVisible?: boolean;
@@ -86,6 +86,7 @@ export interface CozyDeskAppProps {
   onToggleNavigation?: () => void;
   floatingChatOpen?: boolean;
   onCloseFloatingChat?: () => void;
+  screenContext?: CozyScreenContext | null;
 }
 
 export default function CozyDeskApp({
@@ -112,7 +113,10 @@ export default function CozyDeskApp({
   onToggleNavigation,
   floatingChatOpen = false,
   onCloseFloatingChat,
+  screenContext = null,
 }: CozyDeskAppProps) {
+  const [screenFocusEnabled, setScreenFocusEnabled] = useState(true);
+  const effectiveScreenContext = screenFocusEnabled ? screenContext : null;
   const [gameState, setGameState] = useState<GameState>('TITLE_MENU');
   const [zone, setZone] = useState<RoomZone>('living');
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('afternoon');
@@ -218,7 +222,12 @@ export default function CozyDeskApp({
   const [workMode, setWorkMode] = useState<WorkMode>('qa');
   const [messages, setMessages] = useState<ChatMessage[]>(() =>
     loadStorage<Array<ChatMessage & { source?: string }>>(STORAGE_MESSAGES_KEY, [])
-      .filter((m) => m.source !== 'telegram_notification' && !String(m.id || '').startsWith('tg-notif-'))
+      .filter(
+        (m) =>
+          m.source !== 'telegram_notification' &&
+          !String(m.id || '').startsWith('tg-notif-') &&
+          !String(m.id || '').startsWith('notif-')
+      )
       .map((m) =>
         m.taskProposal?.status === 'saving'
           ? { ...m, taskProposal: { ...m.taskProposal, status: 'pending' } }
@@ -235,38 +244,6 @@ export default function CozyDeskApp({
   const toastTimerRef = useRef<number | null>(null);
   const bubbleTimerRef = useRef<number | null>(null);
   const appRootRef = useRef<HTMLDivElement | null>(null);
-  const deliveredNotifIdsRef = useRef<Set<string>>(new Set());
-
-  // Deliver due Reminder & Activity notifications directly into Mina's AI chat (no popup banners)
-  useEffect(() => {
-    const items = cozyReminderBridge?.dueNotifications;
-    if (!Array.isArray(items) || items.length === 0) return;
-    const fresh = items.filter((item) => {
-      const id = String(item?.id || '').trim();
-      const text = String(item?.text || '').trim();
-      if (!id || !text || deliveredNotifIdsRef.current.has(id)) return false;
-      deliveredNotifIdsRef.current.add(id);
-      return true;
-    });
-    if (fresh.length === 0) return;
-    setMessages((prev) => {
-      const existingIds = new Set(prev.map((m) => m.id));
-      const toAppend: ChatMessage[] = [];
-      for (const item of fresh) {
-        const msgId = `notif-${item.id}`;
-        if (existingIds.has(msgId)) continue;
-        toAppend.push({
-          id: msgId,
-          role: 'assistant',
-          source: 'system',
-          mode: 'qa',
-          content: `🔔 ${String(item.text).trim()}`,
-          createdAt: Number(item.createdAt) || Date.now(),
-        });
-      }
-      return toAppend.length > 0 ? [...prev, ...toAppend] : prev;
-    });
-  }, [cozyReminderBridge?.dueNotifications]);
 
   const {
     fetchCharacterStatuses, handleUpdateCharacterActivity, characterStatuses, showToast, showMinaBubble,
@@ -430,6 +407,7 @@ export default function CozyDeskApp({
     isStreaming,
     setDrafts,
     cozyActivityAssistantBridge,
+    screenContext: effectiveScreenContext,
   });
 
   // Sync soundEngine mute state when Cozy Desk mode visibility changes
@@ -465,6 +443,9 @@ export default function CozyDeskApp({
       onSendMessage={handleSendMessage}
       onRunDailySummary={handleRunDailySummary}
       onRunVisualOverview={handleRunVisualOverview}
+      screenContext={screenContext}
+      screenFocusEnabled={screenFocusEnabled}
+      onToggleScreenFocus={() => setScreenFocusEnabled((v) => !v)}
       onCreateActivity={cozyActivityAssistantBridge?.openNewActivityForm}
       onReauthCalendar={cozyActivityAssistantBridge?.reauthCalendar}
       onSendGeneralQuestion={handleSendGeneralQuestion}
