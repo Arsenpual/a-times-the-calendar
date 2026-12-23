@@ -163,7 +163,7 @@ await overlapActions.handleSaveActivity({ activityBody: emptySlotBody, categoryI
 assert.equal(createdInEmptySlot, 1, "saving in an empty slot must ignore overcrowding elsewhere");
 await assert.rejects(
   overlapActions.handleSaveActivity({ activityBody: calendarEvent("draft", "08:30", "09:30"), categoryId: null, tags: [], existingId: null }),
-  /ซ้อนกันเกิน 3/
+  /ซ้อนกันเกิน 2/
 );
 assert.equal(createdInEmptySlot, 1, "a new conflict must be rejected before writing to Calendar");
 const planInEmptySlot = await overlapActions.handleSaveActivityPlan([
@@ -249,10 +249,9 @@ const singleDeleteActions = createActivityCalendarActions({
 await singleDeleteActions.handleDeleteActivity("all-day-1");
 assert.deepEqual(singleDeleteCalls, [["delete", "all-day-1"]]);
 
-// Same-start-time rule, max 3 staggered overlaps, duplicate shifting, and move validation.
+// Same-start-time rule, max 2 staggered overlaps, duplicate shifting, and move validation.
 const staggeredActivities = [
-  calendarEvent("slot-1", "10:00", "11:30"),
-  calendarEvent("slot-2", "10:15", "11:30")
+  calendarEvent("slot-1", "10:00", "11:30")
 ];
 const ruleCreated = [];
 const ruleActions = createActivityCalendarActions({
@@ -267,20 +266,42 @@ const ruleActions = createActivityCalendarActions({
   refreshTagSearchIfActive: () => {}
 });
 await ruleActions.handleSaveActivity({
-  activityBody: calendarEvent("slot-3", "10:30", "11:30"),
+  activityBody: calendarEvent("slot-2", "10:15", "11:30"),
   categoryId: null,
   tags: [],
   existingId: null
 });
-assert.equal(ruleCreated.length, 1, "3 overlapping activities with distinct start times must be allowed");
+assert.equal(ruleCreated.length, 1, "2 overlapping activities with distinct start times must be allowed");
 await assert.rejects(
   ruleActions.handleSaveActivity({
-    activityBody: calendarEvent("same-start", "10:15", "11:00"),
+    activityBody: calendarEvent("same-start", "10:00", "11:00"),
     categoryId: null,
     tags: [],
     existingId: null
   }),
   /เวลาเริ่มพร้อมกัน.*Reminder Mode/
+);
+const twoStaggeredActions = createActivityCalendarActions({
+  ...common,
+  activities: [
+    calendarEvent("slot-1", "10:00", "11:30"),
+    calendarEvent("slot-2", "10:15", "11:30")
+  ],
+  createActivity: async (_token, body) => ({ id: "unexpected", ...body }),
+  syncActivityNotification: async () => {},
+  assignActivityCategory: async () => {},
+  setActivityTags: async () => {},
+  loadActivities: async () => {},
+  refreshTagSearchIfActive: () => {}
+});
+await assert.rejects(
+  twoStaggeredActions.handleSaveActivity({
+    activityBody: calendarEvent("slot-3", "10:30", "11:30"),
+    categoryId: null,
+    tags: [],
+    existingId: null
+  }),
+  /ซ้อนกันเกิน 2/
 );
 await ruleActions.handleDuplicateActivity(staggeredActivities[0]);
 assert.equal(ruleCreated.length, 2, "duplicate without explicit timeOverride must pick a non-conflicting slot");

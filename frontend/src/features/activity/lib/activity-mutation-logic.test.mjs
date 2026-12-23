@@ -43,11 +43,14 @@ assert.equal(introducesOverlapLimitViolation(crowdedMorning, [...crowdedMorning,
 assert.equal(introducesOverlapLimitViolation(crowdedMorning, [...crowdedMorning, ...threeAfternoon, interval("14:30", "15:30")]), true,
   "a plan must reject new overcrowding");
 
-// Same-start-time rule and combined constraint checks.
+// Same-start-time rule and combined constraint checks (MAX_OVERLAP_STACKS = 2).
+const staggeredOne = [interval("14:00", "15:30")];
+assert.equal(detectScheduleConstraintViolation(staggeredOne, [...staggeredOne, interval("14:15", "15:30")]), null,
+  "up to 2 overlapping activities with distinct start times are allowed");
 const staggeredTwo = [interval("14:00", "15:30"), interval("14:15", "15:30")];
-assert.equal(detectScheduleConstraintViolation(staggeredTwo, [...staggeredTwo, interval("14:30", "15:30")]), null,
-  "up to 3 overlapping activities with distinct start times are allowed");
-assert.equal(detectScheduleConstraintViolation(staggeredTwo, [...staggeredTwo, interval("14:15", "15:00")]), "same-start-time",
+assert.equal(detectScheduleConstraintViolation(staggeredTwo, [...staggeredTwo, interval("14:30", "15:30")]), "overlap-limit",
+  "a third overlapping activity must be rejected");
+assert.equal(detectScheduleConstraintViolation(staggeredOne, [...staggeredOne, interval("14:00", "15:00")]), "same-start-time",
   "sharing a start time with an existing timed activity must be rejected");
 assert.equal(introducesSameStartTimeViolation(crowdedMorning, [...crowdedMorning, interval("14:00", "15:00")]), false,
   "pre-existing same-start-time collisions elsewhere must not block an unrelated slot");
@@ -172,22 +175,21 @@ assert.equal(
 // Detailed violation reporting includes rule, date, time, and conflicting activity titles
 const existingNamed = [
   { id: "a", title: "ประชุมทีม", start: new Date("2026-12-19T09:00:00"), end: new Date("2026-12-19T11:00:00") },
-  { id: "b", title: "รีวิวงาน", start: new Date("2026-12-19T09:15:00"), end: new Date("2026-12-19T11:00:00") },
-  { id: "c", title: "โฟกัสโค้ด", start: new Date("2026-12-19T09:30:00"), end: new Date("2026-12-19T11:00:00") }
+  { id: "b", title: "รีวิวงาน", start: new Date("2026-12-19T09:15:00"), end: new Date("2026-12-19T11:00:00") }
 ];
 const overlapDetail = detectScheduleConstraintDetail(existingNamed, [
   ...existingNamed,
   { id: "d", title: "งานใหม่", start: new Date("2026-12-19T09:45:00"), end: new Date("2026-12-19T10:30:00") }
 ]);
 assert.equal(overlapDetail.rule, "overlap-limit");
-assert.equal(overlapDetail.count, 4);
+assert.equal(overlapDetail.count, 3);
 const overlapMsg = formatScheduleConstraintError(overlapDetail, "บันทึกไม่ได้");
-assert.ok(overlapMsg.includes("ซ้อนกันเกิน 3 ชั้น"), "Message should name the overlap rule");
+assert.ok(overlapMsg.includes("ซ้อนกันเกิน 2 ชั้น"), "Message should name the overlap rule");
 assert.ok(overlapMsg.includes("19") && overlapMsg.includes("09:45"), "Message should include date and time");
 assert.ok(overlapMsg.includes("ประชุมทีม"), "Message should include conflicting activity title");
 
-const sameStartDetail = detectScheduleConstraintDetail(existingNamed, [
-  ...existingNamed,
+const sameStartDetail = detectScheduleConstraintDetail([existingNamed[0]], [
+  existingNamed[0],
   { id: "e", title: "ชนเวลาเริ่ม", start: new Date("2026-12-19T09:00:00"), end: new Date("2026-12-19T09:10:00") }
 ]);
 const sameStartMsg = formatScheduleConstraintError(sameStartDetail, "บันทึกไม่ได้");
