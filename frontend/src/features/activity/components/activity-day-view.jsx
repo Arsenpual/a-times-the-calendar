@@ -323,7 +323,18 @@ export default function ActivityDayView({
         categoryName: category?.name || null,
         tags: latestItem.tags || [],
         continuesFromPreviousDay: false,
-        continuesIntoNextDay: false
+        continuesIntoNextDay: false,
+        source: {
+          id: staged.stagedId,
+          isStagedArchive: true,
+          archiveId: staged.archiveId,
+          archiveItem: latestItem,
+          summary: latestItem.title || "กิจกรรมใหม่",
+          start: { dateTime: staged.start.toISOString() },
+          end: { dateTime: staged.end.toISOString() },
+          categoryId: latestItem.categoryId || null,
+          tags: latestItem.tags || []
+        }
       });
     }
 
@@ -610,6 +621,51 @@ export default function ActivityDayView({
     return ids;
   }, [dayTimedEntries]);
   const totalCount = dayTimedEntries.length;
+  const activeAlignmentSource = useMemo(() => {
+    if (scheduleDrag.activeDrag && !scheduleDrag.activeDrag.isDetachedToCursor) {
+      return {
+        startMin: scheduleDrag.activeDrag.startMin,
+        endMin: scheduleDrag.activeDrag.endMin,
+        excludedId: scheduleDrag.activeDrag.id,
+        excludedNormalizedId: null
+      };
+    }
+    if (activeTimelinePreview) {
+      return {
+        startMin: activeTimelinePreview.startMinute,
+        endMin: activeTimelinePreview.endMinute,
+        excludedId: activeTimelinePreview.excludedEntryId || null,
+        excludedNormalizedId: activeTimelinePreview.excludedNormalizedId || null
+      };
+    }
+    return null;
+  }, [scheduleDrag.activeDrag, activeTimelinePreview]);
+  const { alignedCalendarIds, alignedMinutes } = useMemo(() => {
+    if (!activeAlignmentSource) {
+      return { alignedCalendarIds: new Set(), alignedMinutes: [] };
+    }
+    const boundaries = [activeAlignmentSource.startMin, activeAlignmentSource.endMin];
+    const ids = new Set();
+    const minutes = new Set();
+    for (const entry of dayTimedEntries) {
+      if (entry.calendarId === activeAlignmentSource.excludedId) continue;
+      if (
+        activeAlignmentSource.excludedNormalizedId &&
+        normalizeActivityId(entry.calendarId) === activeAlignmentSource.excludedNormalizedId
+      ) {
+        continue;
+      }
+      let matched = false;
+      for (const edge of [entry.startMin, entry.endMin]) {
+        if (boundaries.includes(edge) || (edge === 1440 && boundaries.includes(0))) {
+          minutes.add(edge);
+          matched = true;
+        }
+      }
+      if (matched) ids.add(entry.calendarId);
+    }
+    return { alignedCalendarIds: ids, alignedMinutes: [...minutes] };
+  }, [activeAlignmentSource, dayTimedEntries]);
   const nowMinutes = today.getHours() * 60 + today.getMinutes();
 
   useEffect(() => {
@@ -668,9 +724,16 @@ export default function ActivityDayView({
       scheduleDrag.justDraggedRef.current ||
       quickMove.isActive ||
       quickMove.justCommittedRef.current ||
-      entry.isStagedArchive ||
-      entry.isStagedDuplicate
+      entry.isStagedArchive
     ) {
+      return;
+    }
+    if (entry.isStagedDuplicate) {
+      onEditActivity?.({
+        ...entry.source,
+        start: { dateTime: entry.start.toISOString() },
+        end: { dateTime: entry.end.toISOString() }
+      });
       return;
     }
     if (isSelectionMode || event?.ctrlKey || event?.metaKey) {
@@ -1267,6 +1330,7 @@ export default function ActivityDayView({
                       isDragOrigin={isMoveDraggingThis}
                       dragMode={scheduleDrag.activeDrag?.id === entry.calendarId ? scheduleDrag.activeDrag.mode : null}
                       isStagingOverflow={isInStagingArea}
+                      isAligned={alignedCalendarIds.has(entry.calendarId)}
                       isConflicting={Boolean(
                         (isResizeDraggingThis && scheduleDrag.activeDrag?.isConflicting) ||
                         (isDirty && conflictingCalendarIds.has(entry.calendarId))
@@ -1274,7 +1338,7 @@ export default function ActivityDayView({
                       isSaving={isSavingThis}
                       isQuickMoveTarget={isQuickMoveTarget}
                       onOpen={handleOpenActivity}
-                      onContextMenu={(entry.isStagedArchive || entry.isStagedDuplicate) ? undefined : onOpenContextMenu}
+                      onContextMenu={onOpenContextMenu}
                       onStartDrag={scheduleDrag.startDrag}
                       onStageDraftTime={scheduleDrag.stageDraftTime}
                       onInlineRename={onQuickRenameActivity ? async (targetEntry, nextTitle) => {
@@ -1330,6 +1394,16 @@ export default function ActivityDayView({
                     />
                   );
                 })}
+
+                {alignedMinutes.map((minute) => (
+                  <span
+                    key={`align-${minute}`}
+                    className="activity-day-view-alignment-guide"
+                    data-minute={minute}
+                    style={{ top: `${(minute / 60) * hourHeight}px` }}
+                    aria-hidden="true"
+                  />
+                ))}
 
                 {scheduleDrag.activeDrag && (scheduleDrag.activeDrag.mode === "resize-top" || scheduleDrag.activeDrag.mode === "resize-bottom") && (() => {
                   const resizeDrag = scheduleDrag.activeDrag;

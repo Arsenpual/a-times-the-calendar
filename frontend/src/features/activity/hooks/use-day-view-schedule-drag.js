@@ -11,6 +11,114 @@ const DRAG_THRESHOLD_PX = 4;
 const RESIZE_DRAG_THRESHOLD_PX = 2;
 const AUTO_SCROLL_EDGE_PX = 140;
 
+function intervalsTouchOrOverlap(a, b) {
+  if (!a?.start || !a?.end || !b?.start || !b?.end) return false;
+  const aStart = a.start.getTime();
+  const aEnd = a.end.getTime();
+  const bStart = b.start.getTime();
+  const bEnd = b.end.getTime();
+  if (Math.floor(aStart / 60000) === Math.floor(bStart / 60000)) return true;
+  return aStart < bEnd && bStart < aEnd;
+}
+
+export function buildLayer1ScheduleEntries(dayTimedEntries = [], draftTimes = null, overrideEntry = null) {
+  return dayTimedEntries.map((item) => {
+    if (overrideEntry && item.calendarId === overrideEntry.id) {
+      return {
+        id: item.calendarId,
+        title: item.title,
+        start: overrideEntry.start,
+        end: overrideEntry.end
+      };
+    }
+    const draft = draftTimes?.get?.(item.calendarId) || null;
+    return {
+      id: item.calendarId,
+      title: item.title,
+      start: draft?.start || item.origStart || item.start,
+      end: draft?.end || item.origEnd || item.end
+    };
+  });
+}
+
+export function resolveLayer2CommitBatch({ targetId = null, dayTimedEntries = [], draftTimes = null }) {
+  const layer2Entries = dayTimedEntries.map((item) => ({
+    id: item.calendarId,
+    title: item.title,
+    start: item.origStart || item.start,
+    end: item.origEnd || item.end
+  }));
+  const layer2ById = new Map(layer2Entries.map((entry) => [entry.id, entry]));
+
+  const dayDraftMap = new Map();
+  if (draftTimes) {
+    for (const item of dayTimedEntries) {
+      const draft = draftTimes.get(item.calendarId);
+      if (draft?.start && draft?.end) {
+        dayDraftMap.set(item.calendarId, { start: draft.start, end: draft.end });
+      }
+    }
+  }
+
+  const buildResult = (batchIds, violation) => ({
+    batchIds: [...batchIds],
+    changes: [...batchIds]
+      .filter((id) => dayDraftMap.has(id))
+      .map((id) => ({ id, ...dayDraftMap.get(id) })),
+    violation
+  });
+
+  if (targetId == null) {
+    const batchIds = new Set(dayDraftMap.keys());
+    if (batchIds.size === 0) return { batchIds: [], changes: [], violation: null };
+    const candidateEntries = layer2Entries.map((entry) => {
+      const draft = dayDraftMap.get(entry.id);
+      return draft ? { ...entry, start: draft.start, end: draft.end } : entry;
+    });
+    const violation = detectScheduleConstraintViolation(layer2Entries, candidateEntries);
+    return buildResult(batchIds, violation);
+  }
+
+  if (!dayDraftMap.has(targetId)) {
+    return { batchIds: [], changes: [], violation: null };
+  }
+
+  const batchIds = new Set([targetId]);
+  let lastViolation = null;
+
+  for (let pass = 0; pass <= dayDraftMap.size; pass += 1) {
+    const candidateEntries = layer2Entries.map((entry) => {
+      if (!batchIds.has(entry.id)) return entry;
+      const draft = dayDraftMap.get(entry.id);
+      return draft ? { ...entry, start: draft.start, end: draft.end } : entry;
+    });
+    const violation = detectScheduleConstraintViolation(layer2Entries, candidateEntries);
+    if (!violation) {
+      return buildResult(batchIds, null);
+    }
+    lastViolation = violation;
+
+    // Pull in any other Layer 1 draft whose Layer 2 position conflicts with a newly-placed item in batchIds.
+    let expanded = false;
+    for (const otherId of dayDraftMap.keys()) {
+      if (batchIds.has(otherId)) continue;
+      const otherLayer2 = layer2ById.get(otherId);
+      if (!otherLayer2) continue;
+      for (const memberId of batchIds) {
+        const memberLayer1 = dayDraftMap.get(memberId);
+        if (intervalsTouchOrOverlap(otherLayer2, memberLayer1)) {
+          batchIds.add(otherId);
+          expanded = true;
+          break;
+        }
+      }
+    }
+    if (!expanded) break;
+  }
+
+  return buildResult(batchIds, lastViolation);
+}
+
 export function computeScheduleDragMinutes({
   mode = "move",
   origStartMin,
@@ -217,19 +325,13 @@ export function useDayViewScheduleDrag({
     };
 
     const buildCandidateCheck = (nextStart, nextEnd) => {
-      const existingEntries = dayTimedEntries.map((item) => {
-        const draft = item.calendarId === entry.calendarId ? null : draftTimes.get(item.calendarId);
-        return {
-          id: item.calendarId,
-          title: item.title,
-          start: draft?.start || item.origStart || item.start,
-          end: draft?.end || item.origEnd || item.end
-        };
+      const layer1Entries = buildLayer1ScheduleEntries(dayTimedEntries, draftTimes);
+      const candidateEntries = buildLayer1ScheduleEntries(dayTimedEntries, draftTimes, {
+        id: entry.calendarId,
+        start: nextStart,
+        end: nextEnd
       });
-      const candidateEntries = existingEntries.map((item) => (
-        item.id === entry.calendarId ? { ...item, start: nextStart, end: nextEnd } : item
-      ));
-      return detectScheduleConstraintViolation(existingEntries, candidateEntries);
+      return detectScheduleConstraintViolation(layer1Entries, candidateEntries);
     };
 
     const updateFromPointer = (clientX, clientY) => {
@@ -389,6 +491,17 @@ export function useDayViewScheduleDrag({
       if (latestStartMin === origStartMin && latestEndMin === origEndMin) return;
       const nextStart = dateFromMinute(dayStart, latestStartMin);
       const nextEnd = dateFromMinute(dayStart, latestEndMin);
+      const layer2StartMs = (entry.origStart || entry.start)?.getTime?.();
+      const layer2EndMs = (entry.origEnd || entry.end)?.getTime?.();
+      if (nextStart.getTime() === layer2StartMs && nextEnd.getTime() === layer2EndMs) {
+        setDraftTimes((current) => {
+          if (!current.has(entry.calendarId)) return current;
+          const next = new Map(current);
+          next.delete(entry.calendarId);
+          return next;
+        });
+        return;
+      }
       const violation = buildCandidateCheck(nextStart, nextEnd);
       if (violation) {
         onShowWarning?.(formatScheduleConstraintError(violation, "วางชั่วคราวได้แต่บันทึกไม่ได้"));
@@ -436,16 +549,13 @@ export function useDayViewScheduleDrag({
       discardDraft(entry.calendarId);
       return true;
     }
-    const existingEntries = dayTimedEntries.map((item) => ({
-      id: item.calendarId,
-      title: item.title,
-      start: item.origStart || item.start,
-      end: item.origEnd || item.end
-    }));
-    const candidateEntries = existingEntries.map((item) => (
-      item.id === entry.calendarId ? { ...item, start: nextStart, end: nextEnd } : item
-    ));
-    const violation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
+    const layer1Entries = buildLayer1ScheduleEntries(dayTimedEntries, draftTimes);
+    const candidateEntries = buildLayer1ScheduleEntries(dayTimedEntries, draftTimes, {
+      id: entry.calendarId,
+      start: nextStart,
+      end: nextEnd
+    });
+    const violation = detectScheduleConstraintViolation(layer1Entries, candidateEntries);
     if (violation) {
       onShowWarning?.(formatScheduleConstraintError(violation, "วางชั่วคราวได้แต่บันทึกไม่ได้"));
     }
@@ -455,47 +565,49 @@ export function useDayViewScheduleDrag({
       return next;
     });
     return true;
-  }, [dayTimedEntries, discardDraft, onShowWarning]);
+  }, [dayTimedEntries, draftTimes, discardDraft, onShowWarning]);
 
-  const saveDraft = useCallback(async (calendarId) => {
-    const draft = draftTimes.get(calendarId);
-    if (!draft || savingIds.has(calendarId)) return false;
+  const commitBatch = useCallback(async (targetId = null) => {
     if (!onSaveTimes) {
       onShowWarning?.("ไม่พบคำสั่งบันทึกกิจกรรม");
       return false;
     }
 
-    const existingEntries = dayTimedEntries.map((item) => ({
-      id: item.calendarId,
-      title: item.title,
-      start: item.origStart || item.start,
-      end: item.origEnd || item.end
-    }));
-    const candidateEntries = existingEntries.map((item) => (
-      item.id === calendarId ? { ...item, start: draft.start, end: draft.end } : item
-    ));
-    const violation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
+    const { batchIds, changes, violation } = resolveLayer2CommitBatch({
+      targetId,
+      dayTimedEntries,
+      draftTimes
+    });
+    if (changes.length === 0) return false;
+    if (batchIds.some((id) => savingIds.has(id))) return false;
     if (violation) {
       onShowWarning?.(formatScheduleConstraintError(violation, "บันทึกไม่ได้"));
       return false;
     }
 
-    const targetEntry = dayTimedEntries.find((item) => item.calendarId === calendarId);
-    if (targetEntry?.source?.isSharedPreview) {
+    const hasSharedPreview = batchIds.some((id) => {
+      const targetEntry = dayTimedEntries.find((item) => item.calendarId === id);
+      return Boolean(targetEntry?.source?.isSharedPreview);
+    });
+    if (hasSharedPreview) {
       onRequireSaveSharedActivity?.("บันทึกการแก้ไข");
       return false;
     }
 
-    setSavingIds((current) => new Set(current).add(calendarId));
+    setSavingIds((current) => {
+      const next = new Set(current);
+      for (const id of batchIds) next.add(id);
+      return next;
+    });
     try {
-      const saved = await onSaveTimes([{ id: calendarId, start: draft.start, end: draft.end }]);
+      const saved = await onSaveTimes(changes);
       if (saved === false) {
         onShowWarning?.("บันทึกการปรับเวลาไม่สำเร็จ — กรุณาลองใหม่อีกครั้ง");
         return false;
       }
       setDraftTimes((current) => {
         const next = new Map(current);
-        next.delete(calendarId);
+        for (const id of batchIds) next.delete(id);
         return next;
       });
       return true;
@@ -505,11 +617,31 @@ export function useDayViewScheduleDrag({
     } finally {
       setSavingIds((current) => {
         const next = new Set(current);
-        next.delete(calendarId);
+        for (const id of batchIds) next.delete(id);
         return next;
       });
     }
   }, [draftTimes, savingIds, onSaveTimes, dayTimedEntries, onShowWarning, onRequireSaveSharedActivity]);
+
+  const saveDraft = useCallback(async (calendarId) => {
+    if (!draftTimes.has(calendarId) || savingIds.has(calendarId)) return false;
+    return commitBatch(calendarId);
+  }, [draftTimes, savingIds, commitBatch]);
+
+  const saveAllDrafts = useCallback(async () => commitBatch(null), [commitBatch]);
+
+  const discardAllDrafts = useCallback((calendarIds = null) => {
+    setDraftTimes((current) => {
+      if (current.size === 0) return current;
+      if (!Array.isArray(calendarIds)) return new Map();
+      const next = new Map(current);
+      let changed = false;
+      for (const id of calendarIds) {
+        if (next.delete(id)) changed = true;
+      }
+      return changed ? next : current;
+    });
+  }, []);
 
   return {
     draftTimes,
@@ -519,6 +651,8 @@ export function useDayViewScheduleDrag({
     startDrag,
     stageDraftTime,
     saveDraft,
-    discardDraft
+    saveAllDrafts,
+    discardDraft,
+    discardAllDrafts
   };
 }

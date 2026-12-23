@@ -1,0 +1,762 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { formatTime, isSameDay, weekdayShortLabels } from "../../../shared/lib/date-utils.js";
+import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
+import { SNAP_MINUTES, layoutOverlaps } from "../../../shared/lib/timeline-layout.js";
+import { minuteLabel } from "../lib/daily-planner-layout.js";
+import { mergeActivitySheets } from "../lib/google-sheet-links.js";
+import { isStagedDuplicateId } from "../hooks/use-week-spine-time-changes.js";
+import { DAY_VIEW_ZOOM_SCALES, buildTimeSlots, getHourHeightForZoom } from "./day-view-zoom-bar.jsx";
+import DayViewSheetPopover from "./day-view-sheet-popover.jsx";
+import WeekHorizontalEventCard from "./week-horizontal-event-card.jsx";
+import "../styles/week-horizontal-timeline.css";
+
+const HOURS_GUTTER_WIDTH = 58;
+const DRAG_THRESHOLD_PX = 5;
+
+function minutesInDay(date, dayStart) {
+  return Math.max(0, Math.min(1440, Math.round((date.getTime() - dayStart.getTime()) / 60000)));
+}
+
+function snapMinutes(rawMinutes) {
+  return Math.round(rawMinutes / SNAP_MINUTES) * SNAP_MINUTES;
+}
+
+function dateFromDayAndMinutes(dayStart, totalMinutes) {
+  return new Date(dayStart.getTime() + totalMinutes * 60000);
+}
+
+export default function WeekHorizontalTimeline({
+  weekDays = [],
+  today,
+  selectedDay,
+  language = "th",
+  timelineSegments = [],
+  allDayActivities = [],
+  lockedActivities = {},
+  activityTagMap = {},
+  activitySheetMap = {},
+  isDarkTheme = false,
+  showReminderChips = false,
+  reminderTimelineBridge = null,
+  pendingTimeChanges = null,
+  isSavingPending = false,
+  weekArchiveDrag = null,
+  isOutsideDay = null,
+  onSelectDay = null,
+  onAddActivity = null,
+  onEditActivity = null,
+  onContextMenu = null,
+  onSetActivitySheets = null,
+  onSetActivityLocation = null,
+  onQuickRenameActivity = null,
+  onQueueTimeChange = null,
+  onSaveAllPending = null,
+  onDiscardAllPending = null,
+  onDropArchiveOnDay = null
+}) {
+  const scrollRef = useRef(null);
+  const colRefs = useRef(new Map());
+  const hasAutoScrolledYRef = useRef(false);
+  const userScrolledXRef = useRef(false);
+  const lastProgrammaticScrollLeftRef = useRef(null);
+  const pendingZoomMinuteRef = useRef(null);
+  const zoomToastTimerRef = useRef(null);
+  const suppressClickRef = useRef(false);
+  const [activeDrag, setActiveDrag] = useState(null);
+  const [zoomIndex, setZoomIndex] = useState(0);
+  const [showZoomIndicator, setShowZoomIndicator] = useState(false);
+  const [colWidth, setColWidth] = useState(280);
+  const [sheetPopover, setSheetPopover] = useState(null);
+  const [editingLocationCalendarId, setEditingLocationCalendarId] = useState(null);
+  const activeZoom = DAY_VIEW_ZOOM_SCALES[zoomIndex] || DAY_VIEW_ZOOM_SCALES[0];
+  const hourHeight = getHourHeightForZoom(zoomIndex);
+  const gridHeight = 24 * hourHeight;
+  const timeSlots = useMemo(() => buildTimeSlots(activeZoom.minutes), [activeZoom.minutes]);
+  const locale = language === "th" ? "th-TH-u-ca-gregory" : "en-US";
+  const shortWeekdays = useMemo(() => weekdayShortLabels(language), [language]);
+
+  // Keep each day column wide enough so ~3.4 days fit in the viewport on any screen size
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (!container) return undefined;
+    const updateWidth = () => {
+      const usable = Math.max(0, container.clientWidth - HOURS_GUTTER_WIDTH);
+      const next = Math.max(268, Math.floor(usable / 3.4));
+      setColWidth((prev) => (Math.abs(prev - next) >= 4 ? next : prev));
+    };
+    updateWidth();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+
+  // Auto-scroll vertically to daytime (07:00 or ~1.5h before current time) on first mount
+  useEffect(() => {
+    if (hasAutoScrolledYRef.current || !scrollRef.current) return;
+    hasAutoScrolledYRef.current = true;
+    const nowHour = today instanceof Date ? today.getHours() : 8;
+    const targetHour = Math.max(0, Math.min(18, nowHour - 1.5));
+    scrollRef.current.scrollTop = Math.round(targetHour * hourHeight);
+  }, [today, hourHeight]);
+
+  // Preserve vertical center minute when zooming in/out
+  useEffect(() => {
+    const targetMinute = pendingZoomMinuteRef.current;
+    if (targetMinute == null) return;
+    pendingZoomMinuteRef.current = null;
+    const container = scrollRef.current;
+    if (!container) return;
+    container.scrollTop = Math.max(0, (targetMinute / 60) * hourHeight - container.clientHeight / 2);
+  }, [hourHeight]);
+
+  // Ctrl/Cmd + Wheel zoom (same scale & feel as Day View Timeline)
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (!container) return undefined;
+    const onNativeWheel = (event) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setZoomIndex((current) => {
+        const next = Math.max(0, Math.min(DAY_VIEW_ZOOM_SCALES.length - 1, current + (event.deltaY < 0 ? 1 : -1)));
+        if (next !== current) {
+          const currentHourHeight = getHourHeightForZoom(current);
+          pendingZoomMinuteRef.current = ((container.scrollTop + container.clientHeight / 2) / currentHourHeight) * 60;
+        }
+        return next;
+      });
+      setShowZoomIndicator(true);
+      if (zoomToastTimerRef.current) window.clearTimeout(zoomToastTimerRef.current);
+      zoomToastTimerRef.current = window.setTimeout(() => {
+        setShowZoomIndicator(false);
+        zoomToastTimerRef.current = null;
+      }, 1400);
+    };
+    container.addEventListener("wheel", onNativeWheel, { passive: false });
+    return () => {
+      container.removeEventListener("wheel", onNativeWheel);
+      if (zoomToastTimerRef.current) window.clearTimeout(zoomToastTimerRef.current);
+    };
+  }, []);
+
+  const normalizedWeekDays = useMemo(
+    () => weekDays.map((day) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, 0, 0, 0)),
+    [weekDays]
+  );
+  const weekSignature = normalizedWeekDays[0]?.getTime() || 0;
+  const todayColIndex = useMemo(
+    () => (today instanceof Date ? normalizedWeekDays.findIndex((d) => isSameDay(d, today)) : -1),
+    [normalizedWeekDays, today]
+  );
+
+  // Reset manual-scroll guard when switching to a different week
+  useEffect(() => {
+    userScrolledXRef.current = false;
+  }, [weekSignature]);
+
+  // Track whether the user manually scrolled horizontally so we never fight their scroll
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (!container) return undefined;
+    const handleScroll = () => {
+      if (
+        lastProgrammaticScrollLeftRef.current !== null &&
+        Math.abs(container.scrollLeft - lastProgrammaticScrollLeftRef.current) <= 2
+      ) {
+        return;
+      }
+      userScrolledXRef.current = true;
+    };
+    container.addEventListener("scroll", handleScroll, { passive: true });
+    return () => container.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  // Always align Today's column flush to the right of the 58px hours gutter on mount/week change/resize (unless user scrolled away)
+  useEffect(() => {
+    if (userScrolledXRef.current) return undefined;
+    const container = scrollRef.current;
+    if (!container) return undefined;
+    const frameId = window.requestAnimationFrame(() => {
+      if (userScrolledXRef.current) return;
+      let nextScrollLeft = 0;
+      if (todayColIndex >= 0) {
+        const todayColEl = colRefs.current.get(todayColIndex);
+        if (todayColEl) {
+          const containerRect = container.getBoundingClientRect();
+          const colRect = todayColEl.getBoundingClientRect();
+          const desiredLeft = containerRect.left + HOURS_GUTTER_WIDTH;
+          const delta = colRect.left - desiredLeft;
+          nextScrollLeft = Math.max(0, Math.round(container.scrollLeft + delta));
+        } else {
+          nextScrollLeft = Math.max(0, todayColIndex * colWidth);
+        }
+      }
+      lastProgrammaticScrollLeftRef.current = nextScrollLeft;
+      container.scrollLeft = nextScrollLeft;
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [weekSignature, todayColIndex, colWidth]);
+
+  // Deduplicate source activities so pending cross-day moves appear in their target day column
+  const effectiveSegments = useMemo(() => {
+    const byCalendarId = new Map();
+    for (const seg of timelineSegments) {
+      if (!byCalendarId.has(seg.calendarId)) byCalendarId.set(seg.calendarId, seg);
+    }
+    const result = [];
+    const handledMovedIds = new Set();
+
+    for (const seg of timelineSegments) {
+      const dragOverride = activeDrag && activeDrag.calendarId === seg.calendarId ? activeDrag : null;
+      const pending = pendingTimeChanges?.get(seg.calendarId);
+      if (dragOverride || pending) {
+        if (handledMovedIds.has(seg.calendarId)) continue;
+        handledMovedIds.add(seg.calendarId);
+        const start = dragOverride ? dragOverride.start : pending.start;
+        const end = dragOverride ? dragOverride.end : pending.end;
+        const startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate(), 0, 0, 0, 0);
+        result.push({
+          ...seg,
+          day: startDay,
+          start,
+          end,
+          isDirty: true,
+          isDragging: Boolean(dragOverride)
+        });
+      } else {
+        result.push({ ...seg, isDirty: false, isDragging: false });
+      }
+    }
+    return result;
+  }, [timelineSegments, pendingTimeChanges, activeDrag]);
+
+  const dayColumns = useMemo(() => {
+    return normalizedWeekDays.map((dayStart, index) => {
+      const dayEnd = new Date(dayStart);
+      dayEnd.setDate(dayEnd.getDate() + 1);
+
+      const dayAllDay = allDayActivities.filter(
+        (activity) => activity.start < dayEnd && activity.end > dayStart
+      );
+
+      const rawSegments = effectiveSegments
+        .filter((segment) => isSameDay(segment.day, dayStart))
+        .map((segment) => {
+          const clampedStart = segment.start < dayStart ? dayStart : segment.start;
+          const clampedEnd = segment.end > dayEnd ? dayEnd : segment.end;
+          const startMin = minutesInDay(clampedStart, dayStart);
+          const endMin = Math.max(startMin + SNAP_MINUTES, minutesInDay(clampedEnd, dayStart));
+          const normalizedId = normalizeActivityId(segment.calendarId);
+          const isStaged = Boolean(segment.source?.isStagedDuplicate || isStagedDuplicateId(segment.calendarId));
+          const isLocked = Boolean(!isStaged && (lockedActivities?.[normalizedId] || lockedActivities?.[segment.calendarId]));
+          const tags = Array.isArray(activityTagMap?.[normalizedId]) ? activityTagMap[normalizedId] : [];
+          const sheets = mergeActivitySheets(activitySheetMap?.[normalizedId] || [], segment.source);
+          const location = typeof segment.source?.location === "string" ? segment.source.location : "";
+          return {
+            ...segment,
+            id: segment.segmentId,
+            start: clampedStart,
+            end: clampedEnd,
+            startMin,
+            endMin,
+            isStaged,
+            isLocked,
+            tags,
+            sheets,
+            location
+          };
+        })
+        .sort((a, b) => a.startMin - b.startMin || (b.endMin - b.startMin) - (a.endMin - a.startMin));
+
+      const layoutMap = layoutOverlaps(rawSegments);
+      const placed = rawSegments.map((entry) => {
+        const box = layoutMap?.[entry.id] || { column: 0, columns: 1, span: 1, stackZ: 1 };
+        return { ...entry, box };
+      });
+
+      const isToday = today instanceof Date && isSameDay(dayStart, today);
+      const isSelected = selectedDay instanceof Date && isSameDay(dayStart, selectedDay);
+      const isWeekend = dayStart.getDay() === 0 || dayStart.getDay() === 6;
+      const outside = typeof isOutsideDay === "function" ? Boolean(isOutsideDay(dayStart)) : false;
+
+      return {
+        index,
+        day: dayStart,
+        dayKey: dayStart.toISOString(),
+        weekdayShort: shortWeekdays[dayStart.getDay()] || "",
+        monthShort: dayStart.toLocaleDateString(locale, { month: "short" }),
+        dayAllDay,
+        placed,
+        totalCount: dayAllDay.length + placed.length,
+        isToday,
+        isSelected,
+        isWeekend,
+        outside
+      };
+    });
+  }, [
+    normalizedWeekDays,
+    effectiveSegments,
+    allDayActivities,
+    lockedActivities,
+    activityTagMap,
+    activitySheetMap,
+    today,
+    selectedDay,
+    isOutsideDay,
+    shortWeekdays,
+    locale
+  ]);
+
+  const nowMinutes = today instanceof Date ? today.getHours() * 60 + today.getMinutes() : null;
+  const nowTopPx = nowMinutes !== null ? (nowMinutes / 60) * hourHeight : null;
+  const nowMs = today instanceof Date ? today.getTime() : Date.now();
+  const pendingCount = pendingTimeChanges?.size || 0;
+
+  const reminderChipGroupsByDayKey = useMemo(() => {
+    const byDayKey = new Map();
+    if (!showReminderChips) return byDayKey;
+    const reminders = reminderTimelineBridge?.reminders;
+    const getSlotsOnDate = reminderTimelineBridge?.getSlotsOnDate;
+    if (!Array.isArray(reminders) || reminders.length === 0 || typeof getSlotsOnDate !== "function") {
+      return byDayKey;
+    }
+    const activeReminders = reminders.filter((r) => r && r.enabled && !r.completedAt);
+    if (activeReminders.length === 0) return byDayKey;
+    const slotStep = activeZoom.minutes || 60;
+    for (const col of dayColumns) {
+      const reminderSlots = activeReminders
+        .map((r) => ({ reminder: r, minutes: getSlotsOnDate(r, col.day) || [] }))
+        .filter((item) => item.minutes.length > 0);
+      if (reminderSlots.length === 0) continue;
+      const groups = [];
+      for (const startMin of timeSlots) {
+        const endMin = startMin + slotStep;
+        const flags = [];
+        for (const { reminder, minutes } of reminderSlots) {
+          for (const slotMinute of minutes) {
+            if (slotMinute >= startMin && slotMinute < endMin) {
+              flags.push(reminder);
+              break;
+            }
+          }
+        }
+        if (flags.length > 0) {
+          groups.push({ startMin, flags });
+        }
+      }
+      if (groups.length > 0) {
+        byDayKey.set(col.dayKey, groups);
+      }
+    }
+    return byDayKey;
+  }, [showReminderChips, reminderTimelineBridge, dayColumns, timeSlots, activeZoom.minutes]);
+
+  const findColumnIndexAtX = (clientX, fallbackIndex) => {
+    for (const [idx, node] of colRefs.current.entries()) {
+      if (!node) continue;
+      const rect = node.getBoundingClientRect();
+      if (clientX >= rect.left && clientX <= rect.right) {
+        return idx;
+      }
+    }
+    return fallbackIndex;
+  };
+
+  const activeSheetEntry = useMemo(() => {
+    if (!sheetPopover?.calendarId) return null;
+    for (const col of dayColumns) {
+      const found = col.placed.find((entry) => entry.calendarId === sheetPopover.calendarId);
+      if (found) return found;
+    }
+    return null;
+  }, [dayColumns, sheetPopover]);
+
+  const handleOpenSheetAttach = (event, entry) => {
+    event?.stopPropagation?.();
+    if (!entry || !onSetActivitySheets) return;
+    const rect = event.currentTarget?.getBoundingClientRect?.();
+    if (!rect) return;
+    setEditingLocationCalendarId(null);
+    setSheetPopover((current) => (
+      current?.calendarId === entry.calendarId
+        ? null
+        : {
+            calendarId: entry.calendarId,
+            anchorRect: {
+              top: rect.top,
+              right: rect.right,
+              bottom: rect.bottom,
+              left: rect.left,
+              width: rect.width,
+              height: rect.height
+            }
+          }
+    ));
+  };
+
+  const handleOpenLocationAttach = (event, entry) => {
+    event?.stopPropagation?.();
+    if (!entry || !onSetActivityLocation) return;
+    setSheetPopover(null);
+    setEditingLocationCalendarId((current) => (
+      current === entry.calendarId ? null : entry.calendarId
+    ));
+  };
+
+  const handleRemoveSheet = (entry, sheetToRemove) => {
+    if (!entry || !sheetToRemove || !onSetActivitySheets) return;
+    const nextSheets = (entry.sheets || [])
+      .filter((item) => item.url !== sheetToRemove.url && !item.readOnly)
+      .map((item) => ({ url: item.url, title: item.title }));
+    onSetActivitySheets(normalizeActivityId(entry.calendarId), nextSheets);
+  };
+
+  const beginEventInteraction = (event, entry, col, mode) => {
+    if (event.button !== 0 && event.pointerType === "mouse") return;
+    if (entry.isLocked || isSavingPending || col.outside || editingLocationCalendarId === entry.calendarId) return;
+    event.stopPropagation();
+    if (mode !== "move") event.preventDefault();
+
+    const originX = event.clientX;
+    const originY = event.clientY;
+    const origStartMin = entry.startMin;
+    const origEndMin = entry.endMin;
+    const origDuration = Math.max(SNAP_MINUTES, origEndMin - origStartMin);
+    const origColIndex = col.index;
+    let hasMoved = false;
+    let latestState = null;
+
+    const handleMove = (moveEvent) => {
+      const dx = moveEvent.clientX - originX;
+      const dy = moveEvent.clientY - originY;
+      if (!hasMoved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+      hasMoved = true;
+
+      const deltaMinutes = snapMinutes((dy / hourHeight) * 60);
+      let nextColIndex = origColIndex;
+      let nextStartMin = origStartMin;
+      let nextEndMin = origEndMin;
+
+      if (mode === "move") {
+        const hoveredIdx = findColumnIndexAtX(moveEvent.clientX, origColIndex);
+        const hoveredCol = dayColumns[hoveredIdx];
+        if (hoveredCol && !hoveredCol.outside) nextColIndex = hoveredIdx;
+        nextStartMin = Math.max(0, Math.min(1440 - origDuration, origStartMin + deltaMinutes));
+        nextEndMin = nextStartMin + origDuration;
+      } else if (mode === "resize-start") {
+        nextStartMin = Math.max(0, Math.min(origEndMin - SNAP_MINUTES, origStartMin + deltaMinutes));
+      } else if (mode === "resize-end") {
+        nextEndMin = Math.min(1440, Math.max(origStartMin + SNAP_MINUTES, origEndMin + deltaMinutes));
+      }
+
+      const targetCol = dayColumns[nextColIndex] || col;
+      const nextStart = dateFromDayAndMinutes(targetCol.day, nextStartMin);
+      const nextEnd = dateFromDayAndMinutes(targetCol.day, nextEndMin);
+      latestState = {
+        calendarId: entry.calendarId,
+        targetDayKey: targetCol.dayKey,
+        start: nextStart,
+        end: nextEnd,
+        changed: nextColIndex !== origColIndex || nextStartMin !== origStartMin || nextEndMin !== origEndMin
+      };
+      setActiveDrag(latestState);
+    };
+
+    const handleEnd = () => {
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleEnd);
+      window.removeEventListener("pointercancel", handleEnd);
+      setActiveDrag(null);
+      if (hasMoved) {
+        suppressClickRef.current = true;
+        window.setTimeout(() => { suppressClickRef.current = false; }, 120);
+        if (latestState?.changed) {
+          onQueueTimeChange?.(latestState.targetDayKey, {
+            id: latestState.calendarId,
+            start: latestState.start,
+            end: latestState.end
+          });
+        }
+      }
+    };
+
+    window.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointerup", handleEnd);
+    window.addEventListener("pointercancel", handleEnd);
+  };
+
+  const handleColumnDrop = (event, col) => {
+    if (col.outside || !weekArchiveDrag || !onDropArchiveOnDay) return;
+    event.preventDefault();
+    const rect = event.currentTarget.getBoundingClientRect();
+    const offsetY = Math.max(0, Math.min(gridHeight - SNAP_MINUTES, event.clientY - rect.top));
+    const rawMinutes = Math.round((offsetY / hourHeight) * 60);
+    const startMinute = Math.max(0, Math.min(23 * 60 + 45, snapMinutes(rawMinutes)));
+    onDropArchiveOnDay(weekArchiveDrag, col.day, { dayKey: col.dayKey, startMinute });
+  };
+
+  return (
+    <div className="week-horizontal-shell">
+      {showZoomIndicator && (
+        <div
+          key={activeZoom.multiplier}
+          className="activity-day-view-zoom-overlay"
+          role="status"
+          aria-live="polite"
+        >
+          {activeZoom.multiplier}
+        </div>
+      )}
+      <div
+        ref={scrollRef}
+        className={`week-horizontal-scroll${activeDrag ? " is-dragging" : ""}`}
+        role="region"
+        aria-label="ปฏิทิน 7 วัน มุมมองแนวนอน"
+      >
+        <div
+          className="week-horizontal-canvas"
+          style={{
+            "--week-h-cols": String(Math.max(1, dayColumns.length)),
+            "--week-h-col-w": `${colWidth}px`
+          }}
+        >
+          {/* Sticky top header row */}
+          <div className="week-horizontal-header-row">
+            <div className="week-horizontal-corner" aria-hidden="true">เวลา</div>
+            {dayColumns.map((col) => (
+              <button
+                key={col.dayKey}
+                type="button"
+                className={`week-horizontal-day-head${col.isToday ? " is-today" : ""}${col.isSelected ? " is-selected" : ""}${col.isWeekend ? " is-weekend" : ""}${col.outside ? " is-outside" : ""}`}
+                onClick={() => !col.outside && onSelectDay?.(col.day)}
+              >
+                <span className="week-horizontal-day-head-top">
+                  <span className="week-horizontal-day-weekday">{col.weekdayShort}</span>
+                  <strong className="week-horizontal-day-num">{col.day.getDate()}</strong>
+                  <span className="week-horizontal-day-month">{col.monthShort}</span>
+                </span>
+                <span className="week-horizontal-day-count">
+                  {col.totalCount > 0 ? `${col.totalCount} รายการ` : "ว่าง"}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          {/* Optional all-day row */}
+          {dayColumns.some((col) => col.dayAllDay.length > 0) && (
+            <div className="week-horizontal-allday-row">
+              <div className="week-horizontal-allday-label">ทั้งวัน</div>
+              {dayColumns.map((col) => (
+                <div
+                  key={`allday-${col.dayKey}`}
+                  className={`week-horizontal-allday-cell${col.isToday ? " is-today" : ""}${col.isWeekend ? " is-weekend" : ""}`}
+                >
+                  {col.dayAllDay.map((activity) => (
+                    <button
+                      key={activity.segmentId || activity.calendarId}
+                      type="button"
+                      className="week-horizontal-allday-chip"
+                      style={{ "--block-color": activity.color?.border || "#16a34a" }}
+                      onClick={() => onEditActivity?.(activity.source)}
+                      onContextMenu={(event) => onContextMenu?.(event, activity)}
+                      title={activity.title}
+                    >
+                      {activity.title}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Main 24-hour vertical grid */}
+          <div className="week-horizontal-grid" style={{ height: `${gridHeight}px` }}>
+            {/* Sticky left hours gutter */}
+            <div className="week-horizontal-hours" aria-hidden="true">
+              {timeSlots.map((slotMinute) => {
+                const isSubhour = slotMinute % 60 !== 0;
+                return (
+                  <span
+                    key={slotMinute}
+                    className={`week-horizontal-hour-label${isSubhour ? " is-subhour" : ""}`}
+                    style={{ top: `${(slotMinute / 60) * hourHeight}px` }}
+                  >
+                    {minuteLabel(slotMinute)}
+                  </span>
+                );
+              })}
+            </div>
+
+            {/* 7 day columns */}
+            {dayColumns.map((col) => (
+              <div
+                key={`col-${col.dayKey}`}
+                ref={(node) => {
+                  if (node) colRefs.current.set(col.index, node);
+                  else colRefs.current.delete(col.index);
+                }}
+                data-day-index={col.index}
+                className={`week-horizontal-day-col${col.isToday ? " is-today" : ""}${col.isSelected ? " is-selected" : ""}${col.isWeekend ? " is-weekend" : ""}${col.outside ? " is-outside" : ""}`}
+                onDragOver={(event) => {
+                  if (col.outside || !weekArchiveDrag) return;
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = "move";
+                }}
+                onDrop={(event) => handleColumnDrop(event, col)}
+              >
+                {/* Hourly / sub-hourly grid slots */}
+                {timeSlots.map((slotMinute) => {
+                  const isSubhour = slotMinute % 60 !== 0;
+                  return (
+                    <div
+                      key={slotMinute}
+                      className={`week-horizontal-hour-slot${isSubhour ? " is-subhour" : ""}${zoomIndex > 0 ? " is-zoomed" : ""}`}
+                      style={{ height: `${activeZoom.slotHeight}px` }}
+                      onClick={() => {
+                        if (suppressClickRef.current || activeDrag || col.outside || !onAddActivity) return;
+                        if (editingLocationCalendarId || sheetPopover) {
+                          setEditingLocationCalendarId(null);
+                          setSheetPopover(null);
+                          return;
+                        }
+                        const slotDate = new Date(col.day);
+                        slotDate.setHours(Math.floor(slotMinute / 60), slotMinute % 60, 0, 0);
+                        onSelectDay?.(col.day);
+                        onAddActivity(slotDate, { preserveTime: true });
+                      }}
+                    />
+                  );
+                })}
+
+                {/* Current time line */}
+                {col.isToday && nowTopPx !== null && (
+                  <div
+                    className="week-horizontal-now-line"
+                    style={{ top: `${nowTopPx}px` }}
+                    aria-hidden="true"
+                  />
+                )}
+
+                {/* Reminder overlay layer (all 7 days) */}
+                {showReminderChips && (
+                  <div
+                    className="activity-day-view-reminder-layer week-horizontal-reminder-layer"
+                    role="region"
+                    aria-label={`ชั้นแสดง Reminder บน Timeline (${col.dayKey})`}
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    {(reminderChipGroupsByDayKey.get(col.dayKey) || []).map(({ startMin, flags }) => (
+                      <span
+                        key={`reminder-chips-${col.dayKey}-${startMin}`}
+                        className="event-chip-group activity-day-view-reminder-chip-group"
+                        style={{ top: `${(startMin / 60) * hourHeight + 3}px` }}
+                      >
+                        {flags.map((r) => (
+                          <button
+                            key={r.id}
+                            type="button"
+                            className={`event-chip${r.enabled ? "" : " disabled"}`}
+                            title={`แก้ไข: ${r.title}${reminderTimelineBridge?.describeReminder ? ` · ${reminderTimelineBridge.describeReminder(r, nowMs)}` : ""}`}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              reminderTimelineBridge?.onEditReminder?.(r);
+                            }}
+                          >
+                            <span className="chip-dot" />
+                            {r.title}
+                          </button>
+                        ))}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {/* Activity event blocks */}
+                {col.placed.map((entry) => {
+                  const isPending = Boolean(entry.isStaged || entry.isDirty);
+                  const canAttachLocation = Boolean(
+                    onSetActivityLocation &&
+                    !isPending &&
+                    !entry.source?.isOnboardingSample &&
+                    (!entry.isLocked || Boolean(entry.location))
+                  );
+                  const canAttachSheet = Boolean(
+                    onSetActivitySheets &&
+                    !isPending &&
+                    !entry.source?.isOnboardingSample &&
+                    (!entry.isLocked || (entry.sheets?.length || 0) > 0)
+                  );
+                  return (
+                    <WeekHorizontalEventCard
+                      key={entry.segmentId}
+                      entry={entry}
+                      col={col}
+                      hourHeight={hourHeight}
+                      language={language}
+                      isDarkTheme={isDarkTheme}
+                      isLocationEditorOpen={editingLocationCalendarId === entry.calendarId}
+                      suppressClickRef={suppressClickRef}
+                      onSelectDay={onSelectDay}
+                      onEditActivity={onEditActivity}
+                      onContextMenu={onContextMenu}
+                      onBeginInteraction={beginEventInteraction}
+                      onOpenLocationAttach={handleOpenLocationAttach}
+                      onOpenSheetAttach={handleOpenSheetAttach}
+                      onRemoveSheet={onSetActivitySheets ? handleRemoveSheet : null}
+                      onSaveLocation={onSetActivityLocation}
+                      onCloseLocationEditor={() => setEditingLocationCalendarId(null)}
+                      onQuickRenameActivity={onQuickRenameActivity}
+                      onQueueTimeChange={onQueueTimeChange}
+                      canAttachLocation={canAttachLocation}
+                      canAttachSheet={canAttachSheet}
+                    />
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {activeSheetEntry && sheetPopover && (
+        <DayViewSheetPopover
+          entry={activeSheetEntry}
+          anchorRect={sheetPopover.anchorRect}
+          sheets={activeSheetEntry.sheets || []}
+          onSaveSheets={(calendarId, nextSheets) => (
+            onSetActivitySheets?.(normalizeActivityId(calendarId), nextSheets)
+          )}
+          onClose={() => setSheetPopover(null)}
+        />
+      )}
+
+      {pendingCount > 0 && (
+        <div className="week-horizontal-save-bar" role="status" aria-live="polite">
+          <span className="week-horizontal-save-bar-label">
+            รอการบันทึก {pendingCount} รายการ
+          </span>
+          <div className="week-horizontal-save-bar-actions">
+            <button
+              type="button"
+              className="week-horizontal-save-bar-discard"
+              disabled={isSavingPending}
+              onClick={() => onDiscardAllPending?.()}
+            >
+              ยกเลิก
+            </button>
+            <button
+              type="button"
+              className="week-horizontal-save-bar-confirm"
+              disabled={isSavingPending}
+              onClick={() => onSaveAllPending?.()}
+            >
+              {isSavingPending ? "กำลังบันทึก..." : "บันทึกทั้งหมด"}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

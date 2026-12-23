@@ -133,14 +133,31 @@ export default function DayViewLocationCard({
           : (existingParsed?.label || formatCoords(activeMapCoords.lat, activeMapCoords.lng))
       );
 
-  const activeExternalUrl = useMemo(() => {
-    const query = pendingViewCoords
-      ? `${pendingViewCoords.lat},${pendingViewCoords.lng}`
-      : isEditing && editParsed
-        ? editParsed.query
-        : existingParsed?.query || `${activeMapCoords.lat},${activeMapCoords.lng}`;
-    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
-  }, [pendingViewCoords, isEditing, editParsed, existingParsed, activeMapCoords.lat, activeMapCoords.lng]);
+  const saveViewMovedPin = async (nextCoords) => {
+    if (!nextCoords || saving || entry?.isLocked) return;
+    const preservedLabel =
+      existingParsed?.coords && existingParsed.label !== formatCoords(existingParsed.coords.lat, existingParsed.coords.lng)
+        ? existingParsed.label
+        : (!existingParsed?.coords && existingParsed?.label ? existingParsed.label : "");
+    const valueToSave = normalizeActivityLocationInput(
+      formatCoords(nextCoords.lat, nextCoords.lng),
+      preservedLabel
+    );
+    setPendingViewCoords(nextCoords);
+    setSaving(true);
+    setError("");
+    try {
+      const ok = await onSaveLocation?.(entry, valueToSave);
+      if (ok !== false) {
+        setPendingViewCoords(null);
+      }
+    } catch (saveError) {
+      setError(saveError?.message || "บันทึกพิกัดใหม่ไม่สำเร็จ");
+      setPendingViewCoords(null);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleMapMovePin = (nextCoords) => {
     if (entry?.isLocked || saving) return;
@@ -150,7 +167,7 @@ export default function DayViewLocationCard({
       if (error) setError("");
       return;
     }
-    setPendingViewCoords(nextCoords);
+    saveViewMovedPin(nextCoords);
   };
 
   const handleUseCurrentGps = () => {
@@ -233,30 +250,6 @@ export default function DayViewLocationCard({
     }
   };
 
-  const handleSaveViewMovedPin = async () => {
-    if (!pendingViewCoords || saving || entry?.isLocked) return;
-    const preservedLabel =
-      existingParsed?.coords && existingParsed.label !== formatCoords(existingParsed.coords.lat, existingParsed.coords.lng)
-        ? existingParsed.label
-        : (!existingParsed?.coords && existingParsed?.label ? existingParsed.label : "");
-    const valueToSave = normalizeActivityLocationInput(
-      formatCoords(pendingViewCoords.lat, pendingViewCoords.lng),
-      preservedLabel
-    );
-    setSaving(true);
-    setError("");
-    try {
-      const ok = await onSaveLocation?.(entry, valueToSave);
-      if (ok !== false) {
-        setPendingViewCoords(null);
-      }
-    } catch (saveError) {
-      setError(saveError?.message || "บันทึกพิกัดใหม่ไม่สำเร็จ");
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const handleRemove = async () => {
     if (saving || entry?.isLocked) return;
     setSaving(true);
@@ -304,45 +297,15 @@ export default function DayViewLocationCard({
         </button>
       )}
 
-      <div className="activity-day-view-event-map-footer">
-        <span className="activity-day-view-event-map-label" title={existingParsed?.raw || activeDisplayLabel}>
-          <LocationPinIcon size={10} />
-          <span>{activeDisplayLabel}</span>
+      {!isEditing && saving && (
+        <span className="activity-day-view-event-map-saving-badge" role="status" aria-live="polite">
+          กำลังบันทึก…
         </span>
-        {!isEditing && pendingViewCoords ? (
-          <span className="activity-day-view-map-inline-save">
-            <button
-              type="button"
-              className="activity-day-view-map-save-btn"
-              onClick={handleSaveViewMovedPin}
-              disabled={saving}
-            >
-              {saving ? "กำลังบันทึก…" : "บันทึกพิกัด"}
-            </button>
-            <button
-              type="button"
-              className="activity-day-view-map-cancel-btn"
-              onClick={() => setPendingViewCoords(null)}
-              disabled={saving}
-              aria-label="ยกเลิกการย้ายหมุด"
-              title="ยกเลิกการย้ายหมุด"
-            >
-              ✕
-            </button>
-          </span>
-        ) : (
-          <a
-            href={activeExternalUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            draggable={false}
-            className="activity-day-view-event-map-open"
-            title={`เปิด ${activeDisplayLabel} ใน Google Maps`}
-          >
-            เปิดแผนที่ ↗
-          </a>
-        )}
-      </div>
+      )}
+
+      {!isEditing && error && (
+        <p className="activity-day-view-sheet-popover-error" role="alert">{error}</p>
+      )}
 
       {isEditing && (
         <div className="activity-day-view-location-inline-editor">

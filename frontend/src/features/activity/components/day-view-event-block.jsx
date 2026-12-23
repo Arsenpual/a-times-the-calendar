@@ -36,6 +36,7 @@ export default function DayViewEventBlock({
   isDragOrigin = false,
   dragMode = null,
   isStagingOverflow = false,
+  isAligned = false,
   isConflicting,
   isSaving,
   isQuickMoveTarget = false,
@@ -238,7 +239,7 @@ export default function DayViewEventBlock({
     <div
       role="button"
       tabIndex={0}
-      className={`activity-day-view-event${isCompact && !isLocationEditorOpen && !isEditingTime ? " is-compact" : ""}${showEmbeddedMap ? " has-embedded-map" : ""}${isLocationEditorOpen ? " is-location-editing" : ""}${isEditingTime || isEditingTitle ? " is-inline-editing" : ""}${entry.isLocked ? " is-locked" : ""}${isSelected ? " is-series-selected" : ""}${isDirty ? " is-dirty" : ""}${isDragging ? " is-dragging" : ""}${isDragOrigin ? " is-drag-origin" : ""}${isStagingOverflow ? " is-staging-overflow" : ""}${isConflicting ? " is-conflicting" : ""}${isQuickMoveTarget ? " is-quick-move-ready" : ""}${canDrag ? " is-draggable" : ""}${canDropLink ? " is-link-drop-ready" : ""}${isLinkDropHover ? " is-link-drop-hover" : ""}${isLinkDropInvalid ? " is-link-drop-invalid" : ""}`}
+      className={`activity-day-view-event${isCompact && !isLocationEditorOpen && !isEditingTime ? " is-compact" : ""}${showEmbeddedMap ? " has-embedded-map" : ""}${isLocationEditorOpen ? " is-location-editing" : ""}${isEditingTime || isEditingTitle ? " is-inline-editing" : ""}${entry.isLocked ? " is-locked" : ""}${isSelected ? " is-series-selected" : ""}${isDirty ? " is-dirty" : ""}${isDragging ? " is-dragging" : ""}${isDragOrigin ? " is-drag-origin" : ""}${isStagingOverflow ? " is-staging-overflow" : ""}${isAligned ? " is-aligned" : ""}${isConflicting ? " is-conflicting" : ""}${isQuickMoveTarget ? " is-quick-move-ready" : ""}${canDrag ? " is-draggable" : ""}${canDropLink ? " is-link-drop-ready" : ""}${isLinkDropHover ? " is-link-drop-hover" : ""}${isLinkDropInvalid ? " is-link-drop-invalid" : ""}`}
       style={{
         top: `${topPx}px`,
         height: isLocationEditorOpen ? "auto" : `${heightPx}px`,

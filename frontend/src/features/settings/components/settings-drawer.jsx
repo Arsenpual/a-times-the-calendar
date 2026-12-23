@@ -116,9 +116,9 @@ export default function SettingsDrawer({
           </section>}
 
           <section className="settings-section">
-            <h3 className="settings-section-title">Timeline Reminder</h3>
+            <h3 className="settings-section-title">Timeline</h3>
             <div className="settings-color-list">
-              {[["nowIndicator", "เส้นเวลาปัจจุบัน", "เส้น now-indicator และข้อความสถานะกลาง Timeline"]].map(([key, title, description]) => (
+              {[["nowIndicator", "เส้นเวลาปัจจุบัน (Now Indicator)", "ใช้สีเดียวกันทั้ง Activity Mode และ Reminder Mode"]].map(([key, title, description]) => (
                 <label className="settings-color-row" key={key}>
                   <span className="settings-row-label">
                     <span className="settings-row-title">{title}</span>

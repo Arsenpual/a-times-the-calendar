@@ -58,6 +58,11 @@ export function useDisplayPreferences() {
   // สีของเอฟเฟกต์เวลาใน Reminder Timeline เป็น preference ฝั่งเครื่อง:
   // ไม่เกี่ยวกับข้อมูล Activity/Reminder จึงไม่ควร sync ขึ้น Calendar หรือ Firebase.
   const [reminderTimelineColors, setReminderTimelineColorsState] = useState(loadReminderTimelineColors);
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const color = reminderTimelineColors?.nowIndicator || DEFAULT_REMINDER_TIMELINE_COLORS.nowIndicator;
+    document.documentElement.style.setProperty("--app-now-indicator-color", color);
+  }, [reminderTimelineColors?.nowIndicator]);
   const setReminderTimelineColors = useCallback((partialColors) => {
     setReminderTimelineColorsState((previous) => {
       const next = { ...previous, ...partialColors };

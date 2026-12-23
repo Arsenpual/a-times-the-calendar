@@ -313,11 +313,20 @@ function createCalendarOAuthService({
         grant_type: "refresh_token"
       })
     });
-    const data = await response.json();
+    let data = {};
+    try { data = await response.json(); } catch { data = {}; }
     if (!response.ok || !data.access_token) {
       clearAccessTokenCache(userId);
-      await ref.set({ status: "needs_reauth", updatedAt: new Date(nowFn()).toISOString() }, { merge: true });
-      throw new CalendarReauthRequiredError();
+      const oauthError = String(data?.error || "").toLowerCase();
+      const isPermanentRevocation =
+        oauthError === "invalid_grant" ||
+        oauthError === "unauthorized_client" ||
+        (response.status === 400 && !oauthError);
+      if (isPermanentRevocation) {
+        await ref.set({ status: "needs_reauth", updatedAt: new Date(nowFn()).toISOString() }, { merge: true });
+        throw new CalendarReauthRequiredError();
+      }
+      throw new Error(`Google Calendar token refresh failed (${response.status}${oauthError ? `: ${oauthError}` : ""})`);
     }
     writeCachedAccessToken(userId, data.access_token, data.expires_in);
     return data.access_token;

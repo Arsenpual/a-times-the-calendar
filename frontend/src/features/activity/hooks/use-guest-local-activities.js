@@ -6,6 +6,15 @@ import {
 } from "../lib/activity-buffer-utils.js";
 import { expandSharedActivityEvents } from "../lib/activity-share-utils.js";
 import { expandRepeatOccurrences, MAX_REPEAT_OCCURRENCES } from "../lib/rrule-utils.js";
+import {
+  activitySaveCandidateEntries,
+  nextActivityCopySummary,
+  overlapEntriesFromActivities
+} from "../lib/activity-mutation-logic.js";
+import {
+  detectScheduleConstraintDetail,
+  formatScheduleConstraintError
+} from "../../../shared/lib/timeline-layout.js";
 
 const STORAGE_KEYS = {
   enabled: "times-guest-mode-enabled:v1",
@@ -507,32 +516,62 @@ export function useGuestLocalActivities() {
     return true;
   }, [activities, lockedActivities]);
 
-  const duplicateActivity = useCallback(async (activity) => {
+  const duplicateActivity = useCallback(async (activity, timeOverride = null, options = {}) => {
     if (!activity) return null;
+    const oldNorm = activity.id ? normalizeActivityId(activity.id) : "";
+    if (oldNorm && lockedActivities[oldNorm]) {
+      throw new Error("กิจกรรมนี้ถูกล็อกไว้ — ปลดล็อกก่อนทำสำเนา");
+    }
+    if (Boolean(activity.start?.date && !activity.start?.dateTime)) {
+      throw new Error("ไม่รองรับการทำสำเนากิจกรรมทั้งวัน");
+    }
+    const baseActivities = Array.isArray(options?.referenceActivities) ? options.referenceActivities : activities;
+    const nextStart = timeOverride?.start || activity.start;
+    const nextEnd = timeOverride?.end || activity.end;
+    const summary = typeof options?.summaryOverride === "string" && options.summaryOverride.trim()
+      ? options.summaryOverride.trim()
+      : nextActivityCopySummary(baseActivities, activity.summary);
+    const candidateBody = {
+      summary,
+      start: nextStart,
+      end: nextEnd
+    };
+    const existingEntries = overlapEntriesFromActivities(baseActivities);
+    const candidateEntries = activitySaveCandidateEntries({
+      activities: baseActivities,
+      existingId: null,
+      activityBody: candidateBody
+    });
+    const duplicateViolation = detectScheduleConstraintDetail(existingEntries, candidateEntries);
+    if (duplicateViolation) {
+      throw new Error(formatScheduleConstraintError(duplicateViolation, "ทำสำเนาไม่ได้"));
+    }
     const newId = generateLocalId("local_act");
     const copy = {
-      ...activity,
       id: newId,
-      recurringEventId: undefined,
-      recurrence: undefined,
-      summary: `${activity.summary || "(ไม่มีชื่อกิจกรรม)"} (สำเนา)`
+      summary,
+      description: typeof activity.description === "string" ? activity.description : "",
+      location: typeof activity.location === "string" ? activity.location : "",
+      start: nextStart,
+      end: nextEnd
     };
-    const oldNorm = normalizeActivityId(activity.id);
     const newNorm = normalizeActivityId(newId);
     setActivities((prev) => [...prev, copy]);
-    if (activityCategoryMap[oldNorm]) {
-      setActivityCategoryMap((prev) => ({ ...prev, [newNorm]: activityCategoryMap[oldNorm] }));
+    const sourceCategoryId = (oldNorm && activityCategoryMap[oldNorm]) || activity.categoryId || null;
+    if (sourceCategoryId) {
+      setActivityCategoryMap((prev) => ({ ...prev, [newNorm]: sourceCategoryId }));
     }
-    if (activityTagMap[oldNorm]?.length) {
-      setActivityTagMap((prev) => ({ ...prev, [newNorm]: [...activityTagMap[oldNorm]] }));
+    const sourceTags = (oldNorm && activityTagMap[oldNorm]?.length) ? activityTagMap[oldNorm] : activity.tags;
+    if (Array.isArray(sourceTags) && sourceTags.length) {
+      setActivityTagMap((prev) => ({ ...prev, [newNorm]: [...sourceTags] }));
     }
-    if (activitySheetMap[oldNorm]?.length) {
+    if (oldNorm && activitySheetMap[oldNorm]?.length) {
       setActivitySheetMap((prev) => ({
         ...prev,
         [newNorm]: activitySheetMap[oldNorm].map((sheet) => ({ ...sheet }))
       }));
     }
-    if (activityBufferMap[oldNorm]) {
+    if (oldNorm && activityBufferMap[oldNorm]) {
       setActivityBufferMap((prev) => ({
         ...prev,
         [newNorm]: {
@@ -542,7 +581,7 @@ export function useGuestLocalActivities() {
       }));
     }
     return copy;
-  }, [activityCategoryMap, activityTagMap, activitySheetMap, activityBufferMap]);
+  }, [activities, lockedActivities, activityCategoryMap, activityTagMap, activitySheetMap, activityBufferMap]);
 
   const moveActivityToDay = useCallback(async (activityOrId, targetDateStr) => {
     const targetId = typeof activityOrId === "string" ? activityOrId : activityOrId?.id;

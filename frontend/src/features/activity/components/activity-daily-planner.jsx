@@ -66,7 +66,7 @@ function PlannerEventBar({ item, isAligned, isConflicting, timeText, isDisabled,
         width: `${(item.endMinute - item.startMinute) / 1440 * 100}%`,
         "--event-color": item.color.border,
       }}
-      onContextMenu={item.source?.isStagedDuplicate ? undefined : (event => onContextMenu?.(event, item))}
+      onContextMenu={event => onContextMenu?.(event, item)}
       onPointerDown={event => onPointerDown(event, item)}
       onClick={() => onClick(item)}
       title={`${item.title} · ${timeText} (${durationText})`}
@@ -86,6 +86,7 @@ export default function ActivityDailyPlanner({ id, embedded = false, timeChanges
   const layout = useMemo(() => buildDailyPlannerLayout(timedSegments, day), [timedSegments, day]);
   const nowIndicator = useMemo(() => getNowIndicatorMetrics(now instanceof Date ? now : new Date(), day), [now, day]);
   const { beginDrag, suppressClick, preview, ghost } = usePlannerDrag({ day, activities, changes: timeChanges, onArchiveActivity, onArchiveHover, onShowWarning });
+  const [hoverHour, setHoverHour] = useState(null);
   const conflictingCalendarIds = useMemo(() => {
     const startCounts = new Map();
     for (const item of layout.items) {
@@ -104,9 +105,15 @@ export default function ActivityDailyPlanner({ id, embedded = false, timeChanges
   const matches = item => draft && item.calendarId !== draft.id && boundaries.some(value => value === item.startMinute || value === item.endMinute || (value === 0 && item.endMinute === 1440));
   const matchedMinutes = [...new Set(layout.items.filter(matches).flatMap(item => [item.startMinute, item.endMinute].filter(value => boundaries.includes(value) || (value === 1440 && boundaries.includes(0)))))];
   const editActivity = item => {
-    if (item.isLocked || suppressClick.current || timeChanges.isSavingTimeChanges || item.source?.isStagedDuplicate) return;
-    if (item.source.isOnboardingSample) onAddActivity?.(item.start, { preserveTime: true, end: item.end, title: item.title });
-    else onEditActivity?.(item.source);
+    if (item.isLocked || suppressClick.current || timeChanges.isSavingTimeChanges) return;
+    if (item.source?.isOnboardingSample) onAddActivity?.(item.start, { preserveTime: true, end: item.end, title: item.title });
+    else if (item.source?.isStagedDuplicate) {
+      onEditActivity?.({
+        ...item.source,
+        start: { dateTime: item.start.toISOString() },
+        end: { dateTime: item.end.toISOString() }
+      });
+    } else onEditActivity?.(item.source);
   };
   const timeLabel = item => `${minuteLabel(item.startMinute)}–${minuteLabel(item.endMinute)}`;
   const dateLabel = day.toLocaleDateString("th-TH", { day: "numeric", month: "long" });
@@ -122,7 +129,58 @@ export default function ActivityDailyPlanner({ id, embedded = false, timeChanges
   return <section id={id} className="daily-planner" aria-label={`รายละเอียดวัน ${dateLabel}`}>
     {loading && all.length === 0 && <p role="status">กำลังโหลดกิจกรรม…</p>}
     <div className="daily-planner-axis" aria-hidden="true">{Array.from({ length: 23 }, (_, index) => { const hour = index + 1; return <span key={hour} style={{ left: `${hour / 24 * 100}%` }}>{minuteLabel(hour * 60)}</span>; })}</div>
-    <div data-day={day.toISOString()} className="daily-planner-lanes" aria-label="เส้นเวลา 00:00 ถึง 24:00">
+    <div
+      data-day={day.toISOString()}
+      className="daily-planner-lanes"
+      aria-label="เส้นเวลา 00:00 ถึง 24:00"
+      onPointerMove={(event) => {
+        if (timeChanges.dragPreview || timeChanges.isSavingTimeChanges || !onAddActivity) {
+          if (hoverHour !== null) setHoverHour(null);
+          return;
+        }
+        if (event.target.closest(".daily-planner-event, button, a, input")) {
+          if (hoverHour !== null) setHoverHour(null);
+          return;
+        }
+        const rect = event.currentTarget.getBoundingClientRect();
+        if (!rect.width) return;
+        const ratio = Math.max(0, Math.min(0.9999, (event.clientX - rect.left) / rect.width));
+        const nextHour = Math.max(0, Math.min(23, Math.floor(ratio * 24)));
+        if (nextHour !== hoverHour) setHoverHour(nextHour);
+      }}
+      onPointerLeave={() => {
+        if (hoverHour !== null) setHoverHour(null);
+      }}
+      onClick={(event) => {
+        if (suppressClick.current || timeChanges.isSavingTimeChanges || !onAddActivity) return;
+        if (event.target.closest(".daily-planner-event, button, a, input")) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        if (!rect.width) return;
+        const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+        const snappedMinutes = Math.max(0, Math.min(23 * 60 + 45, Math.floor((ratio * 1440) / 15) * 15));
+        const slotDate = new Date(
+          day.getFullYear(),
+          day.getMonth(),
+          day.getDate(),
+          Math.floor(snappedMinutes / 60),
+          snappedMinutes % 60,
+          0,
+          0
+        );
+        onAddActivity(slotDate, { preserveTime: true });
+      }}
+    >
+      {hoverHour !== null && !timeChanges.dragPreview && (
+        <span
+          key={hoverHour}
+          className="daily-planner-hour-chip"
+          style={{
+            left: `${(hoverHour / 24) * 100}%`,
+            width: `${100 / 24}%`
+          }}
+          aria-hidden="true"
+        />
+      )}
       {nowIndicator && (
         <div
           className={`daily-planner-now-line${nowIndicator.edge === "start" ? " is-edge-start" : nowIndicator.edge === "end" ? " is-edge-end" : ""}`}

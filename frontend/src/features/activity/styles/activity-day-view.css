@@ -768,10 +768,16 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   transition: background-color 120ms ease;
 }
 
-.activity-day-view-schedule-bar-menu-item:hover,
-.activity-day-view-schedule-bar-menu-item:focus-visible {
+.activity-day-view-schedule-bar-menu-item:hover:not(:disabled),
+.activity-day-view-schedule-bar-menu-item:focus-visible:not(:disabled) {
   outline: none;
   background: var(--dv-hover);
+}
+
+.activity-day-view-schedule-bar-menu-item:disabled,
+.activity-day-view-schedule-bar-menu-item.is-disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
 }
 
 .activity-day-view-schedule-bar-menu-item:disabled,
@@ -1159,14 +1165,15 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   justify-content: center;
   gap: 4px;
   min-width: 0;
-  padding: 3px 8px;
+  padding: 2px 6px;
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 12.5px;
+  font-size: 11px;
   font-weight: 700;
+  white-space: nowrap;
   text-align: center;
   cursor: pointer;
   transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease;
@@ -1530,7 +1537,7 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   left: 0;
   right: 0;
   z-index: 10;
-  border-top: 2px solid #d93025;
+  border-top: 2px solid var(--app-now-indicator-color, #ea4335);
   pointer-events: none;
 }
 
@@ -1542,7 +1549,7 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #d93025;
+  background: var(--app-now-indicator-color, #ea4335);
 }
 
 .activity-day-view-now-pill {
@@ -1551,7 +1558,7 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   right: 8px;
   padding: 1px 6px;
   border-radius: 999px;
-  background: #d93025;
+  background: var(--app-now-indicator-color, #ea4335);
   color: #fff;
   font-size: 10px;
   font-weight: 700;
@@ -1916,6 +1923,23 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   opacity: 1;
   width: 38px;
   background: var(--block-color, #2d4fe8);
+}
+
+.activity-day-view-alignment-guide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 22;
+  height: 1px;
+  background: color-mix(in srgb, var(--today, #1c1b18) 82%, transparent);
+  box-shadow: 0 0 5px color-mix(in srgb, var(--today, #1c1b18) 55%, transparent);
+  pointer-events: none;
+}
+
+.activity-day-view-event.is-aligned {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--today, #1c1b18) 55%, transparent),
+    0 0 7px color-mix(in srgb, var(--today, #1c1b18) 45%, transparent);
 }
 
 .activity-day-view-resize-guide {
@@ -2285,8 +2309,10 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
 
 .activity-day-view-event-map-wrap.is-editing {
   flex: 0 0 auto;
+  min-width: 320px;
+  max-width: 460px;
   max-height: none;
-  box-shadow: 0 6px 18px rgb(15 26 46 / 14%);
+  box-shadow: 0 10px 28px rgb(15 26 46 / 18%);
 }
 
 .activity-day-view-imap {
@@ -2304,7 +2330,11 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
 
 .activity-day-view-event-map-wrap.is-editing .activity-day-view-imap {
   flex: 0 0 auto;
-  height: 132px;
+  height: 220px;
+}
+
+.activity-day-view-imap.is-editable {
+  cursor: crosshair;
 }
 
 .activity-day-view-imap.is-panning {
@@ -2339,14 +2369,9 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   border: 0;
   background: transparent;
   transform: translate(-50%, -100%);
-  cursor: grab;
+  pointer-events: none;
   filter: drop-shadow(0 2px 4px rgb(0 0 0 / 32%));
   transition: transform 90ms ease;
-}
-
-.activity-day-view-imap-pin.is-dragging {
-  cursor: grabbing;
-  transform: translate(-50%, -108%) scale(1.1);
 }
 
 .activity-day-view-imap-pin svg {
@@ -2358,25 +2383,25 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
   position: absolute;
   top: 6px;
   right: 6px;
-  z-index: 6;
+  z-index: 10;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .activity-day-view-imap-controls button {
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   padding: 0;
-  border: 1px solid rgb(28 27 24 / 18%);
-  border-radius: 5px;
-  background: rgb(255 255 255 / 92%);
+  border: 1px solid rgb(28 27 24 / 22%);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 95%);
   color: #1c1b18;
-  font: 700 13px/1 inherit;
+  font: 700 14px/1 inherit;
   cursor: pointer;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 16%);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 20%);
   transition: background-color 110ms ease;
 }
 
@@ -5689,12 +5714,12 @@ html[data-theme="dark"] .activity-day-view-add-btn:hover {
 }
 
 .activity-day-view.is-dark .activity-day-view-now-line {
-  border-top-color: #ef4444;
+  border-top-color: var(--app-now-indicator-color, #ea4335);
 }
 
 .activity-day-view.is-dark .activity-day-view-now-line::before,
 .activity-day-view.is-dark .activity-day-view-now-pill {
-  background: #ef4444;
+  background: var(--app-now-indicator-color, #ea4335);
 }
 
 .activity-day-view.is-dark .activity-day-view-zoom-overlay {

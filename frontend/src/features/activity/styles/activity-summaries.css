@@ -110,8 +110,8 @@ html[data-theme="dark"] .activity-dashboard.has-summary-hero:is([data-view="mont
 .week-spine .week-spine-activity-list .week-spine-block:hover { filter: brightness(0.97); box-shadow: 0 3px 10px rgb(15 26 46 / 12%); }
 .week-spine .week-spine-activity-list .week-spine-block.is-now-active { box-shadow: 0 0 0 1.5px #d93025, 0 2px 6px rgba(217, 48, 37, 0.18); }
 .week-spine .week-spine-activity-list .week-spine-block-time { display: flex; align-items: center; gap: 4px; padding: 2px 7px; overflow: hidden; background: color-mix(in srgb, var(--block-color, #16a34a) 22%, #fff); border-bottom: 1px solid color-mix(in srgb, var(--block-color, #16a34a) 24%, transparent); color: color-mix(in srgb, var(--text-primary, #0f1a2e) 78%, transparent); font-size: 10.5px; font-weight: 600; line-height: 14px; white-space: nowrap; text-overflow: ellipsis; }
-.week-spine-block-now-dot { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: #d93025; box-shadow: 0 0 0 2px rgba(217, 48, 37, 0.22); }
-.week-spine-now-badge { display: inline-flex; align-items: center; gap: 4px; justify-self: start; margin-top: 2px; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: #d93025; color: #fff; font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.3; white-space: nowrap; }
+.week-spine-block-now-dot { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: var(--app-now-indicator-color, #ea4335); box-shadow: 0 0 0 2px color-mix(in srgb, var(--app-now-indicator-color, #ea4335) 24%, transparent); }
+.week-spine-now-badge { display: inline-flex; align-items: center; gap: 4px; justify-self: start; margin-top: 2px; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--app-now-indicator-color, #ea4335); color: #fff; font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.3; white-space: nowrap; }
 .week-spine-now-dot { width: 5px; height: 5px; border-radius: 50%; background: #fff; }
 .week-spine-now-progress { position: absolute; left: 10px; right: 48px; bottom: 2px; height: 2px; border-radius: 999px; background: color-mix(in srgb, #d93025 18%, transparent); pointer-events: none; z-index: 4; }
 .week-spine-now-progress-fill { position: absolute; top: 0; left: 0; bottom: 0; border-radius: 999px; background: #d93025; }
@@ -1818,14 +1818,14 @@ html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header
 }
 
 .activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-activity-list .week-spine-block.is-now-active {
-  box-shadow: 0 0 0 1.5px #ef4444, 0 2px 8px rgb(239 68 68 / 28%);
+  box-shadow: 0 0 0 1.5px var(--app-now-indicator-color, #ea4335), 0 2px 8px color-mix(in srgb, var(--app-now-indicator-color, #ea4335) 28%, transparent);
 }
 
 .activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-now-badge,
 .activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-now-progress-fill,
 .activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-now-progress-dot,
 .activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-block-now-dot {
-  background: #ef4444;
+  background: var(--app-now-indicator-color, #ea4335);
 }
 
 .activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-planner-open {
@@ -1994,4 +1994,30 @@ html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header
 
 .activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .activity-day-view-schedule-bar-switch.is-on::after {
   background: #1c1b18;
+}
+
+/* Subtle pulsing hourly slot highlight on Weekly Portrait Planner (.daily-planner-lanes) */
+@keyframes dailyPlannerHourChipPulse {
+  0%, 100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+.daily-planner-lanes {
+  cursor: pointer;
+}
+
+.daily-planner-hour-chip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--dv-active-bg, #1c1b18) 9%, transparent);
+  pointer-events: none;
+  animation: dailyPlannerHourChipPulse 1.2s ease-in-out infinite;
 }

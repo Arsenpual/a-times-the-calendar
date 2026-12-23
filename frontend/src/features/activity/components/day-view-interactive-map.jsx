@@ -26,7 +26,6 @@ export default function DayViewInteractiveMap({
   const [center, setCenter] = useState(() => ({ lat: effectivePin.lat, lng: effectivePin.lng }));
   const [zoom, setZoom] = useState(() => clampMapZoom(initialZoom));
   const [size, setSize] = useState({ width: 280, height: 140 });
-  const [isDraggingPin, setIsDraggingPin] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
 
   // Re-center when external coords change significantly (e.g. GPS button or search)
@@ -128,7 +127,7 @@ export default function DayViewInteractiveMap({
       window.removeEventListener("pointerup", handleUp);
       window.removeEventListener("pointercancel", handleUp);
       setIsPanning(false);
-      // Click without dragging moves the pin to the clicked position
+      // Click without dragging places the pin immediately at the clicked spot
       if (!moved && editable && onChangeCoords && containerRef.current) {
         const rect = containerRef.current.getBoundingClientRect();
         const offsetX = upEvent.clientX - rect.left - rect.width / 2;
@@ -148,35 +147,18 @@ export default function DayViewInteractiveMap({
     window.addEventListener("pointercancel", handleUp);
   };
 
-  const handlePinPointerDown = (event) => {
-    if (!editable || !onChangeCoords) return;
-    if (event.button !== 0 && event.pointerType === "mouse") return;
-    event.stopPropagation();
-    event.preventDefault();
-    const startX = event.clientX;
-    const startY = event.clientY;
-    const startPinWorld = { ...pinWorld };
-    setIsDraggingPin(true);
-
-    const handleMove = (moveEvent) => {
-      const dx = moveEvent.clientX - startX;
-      const dy = moveEvent.clientY - startY;
-      const nextCoords = worldPixelToLatLng(startPinWorld.x + dx, startPinWorld.y + dy, zoom);
-      prevExternalRef.current = nextCoords;
-      onChangeCoords(nextCoords);
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || !editable) return undefined;
+    const onWheel = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const delta = event.deltaY < 0 ? 1 : -1;
+      setZoom((current) => clampMapZoom(current + delta));
     };
-
-    const handleUp = () => {
-      window.removeEventListener("pointermove", handleMove);
-      window.removeEventListener("pointerup", handleUp);
-      window.removeEventListener("pointercancel", handleUp);
-      setIsDraggingPin(false);
-    };
-
-    window.addEventListener("pointermove", handleMove);
-    window.addEventListener("pointerup", handleUp);
-    window.addEventListener("pointercancel", handleUp);
-  };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [editable]);
 
   const handleZoomBy = (delta, event) => {
     event.stopPropagation();
@@ -191,7 +173,7 @@ export default function DayViewInteractiveMap({
   return (
     <div
       ref={containerRef}
-      className={`activity-day-view-imap${isPanning ? " is-panning" : ""}${isDraggingPin ? " is-dragging-pin" : ""}${editable ? " is-editable" : ""}${className ? ` ${className}` : ""}`}
+      className={`activity-day-view-imap${isPanning ? " is-panning" : ""}${editable ? " is-editable" : ""}${className ? ` ${className}` : ""}`}
       draggable={false}
       onPointerDown={handleViewportPointerDown}
       onClick={(event) => event.stopPropagation()}
@@ -200,7 +182,8 @@ export default function DayViewInteractiveMap({
         setZoom((current) => clampMapZoom(current + 1));
       }}
       role="application"
-      aria-label="แผนที่แบบโต้ตอบได้ — ลากเพื่อเลื่อนแผนที่ หรือคลิก/ลากหมุดเพื่อเปลี่ยนตำแหน่ง"
+      aria-label="แผนที่แบบโต้ตอบได้ — คลิกตำแหน่งที่ต้องการเพื่อปักหมุดทันที หรือลากเพื่อเลื่อนแผนที่"
+      title={editable ? "คลิกบนแผนที่เพื่อปักหมุดทันที (ลากเพื่อเลื่อนแผนที่)" : undefined}
     >
       <div className="activity-day-view-imap-tiles" aria-hidden="true">
         {tiles.map((tile) => (
@@ -222,15 +205,10 @@ export default function DayViewInteractiveMap({
         ))}
       </div>
 
-      <button
-        type="button"
-        className={`activity-day-view-imap-pin${isDraggingPin ? " is-dragging" : ""}`}
+      <span
+        className="activity-day-view-imap-pin"
         style={{ left: `${pinScreen.x}px`, top: `${pinScreen.y}px` }}
-        draggable={false}
-        onPointerDown={handlePinPointerDown}
-        onClick={(event) => event.stopPropagation()}
-        aria-label={editable ? "ลากหมุดเพื่อย้ายตำแหน่งสถานที่" : "ตำแหน่งสถานที่"}
-        title={editable ? "ลากหมุด หรือคลิกบนแผนที่เพื่อย้ายตำแหน่ง" : "ตำแหน่งสถานที่"}
+        aria-hidden="true"
       >
         <svg viewBox="0 0 28 36" width="24" height="31" aria-hidden="true">
           <path
@@ -241,7 +219,7 @@ export default function DayViewInteractiveMap({
           />
           <circle cx="14" cy="13" r="4.4" fill="#ffffff" />
         </svg>
-      </button>
+      </span>
 
       <div
         className="activity-day-view-imap-controls"

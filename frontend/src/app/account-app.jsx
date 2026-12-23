@@ -360,6 +360,23 @@ export default function AccountApp({ auth }) {
     persistGuestModeEnabled(true);
   }, [setMode]);
 
+  const handleEnterGuestModeFromAccount = async () => {
+    setAccountMenuOpen(false);
+    setSettingsOpen(false);
+    if (firebaseUser) {
+      enterGuestMode();
+      try {
+        await handleLogout();
+      } catch (logoutError) {
+        setGuestModeEnabled(false);
+        persistGuestModeEnabled(false);
+        throw logoutError;
+      }
+      return;
+    }
+    enterGuestMode();
+  };
+
   useEffect(() => {
     if (isGuestShareMode && mode !== "activity") {
       setMode("activity");
@@ -587,6 +604,7 @@ export default function AccountApp({ auth }) {
       firebaseUser={firebaseUser}
       isGuest={isGuestShareMode}
       onLogin={handleLogin}
+      onEnterGuestMode={handleEnterGuestModeFromAccount}
       onExitGuestMode={exitGuestMode}
       mode={effectiveMode}
       setMode={setMode}
@@ -639,6 +657,7 @@ export default function AccountApp({ auth }) {
       firebaseUser={firebaseUser}
       isGuest={isGuestShareMode}
       onLogin={handleLogin}
+      onEnterGuestMode={handleEnterGuestModeFromAccount}
       onExitGuestMode={exitGuestMode}
       tagSearchTerms={tagSearchTerms}
       setTagSearchTerms={setTagSearchTerms}
@@ -705,6 +724,7 @@ export default function AccountApp({ auth }) {
                   firebaseUser={firebaseUser}
                   isGuest={isGuestShareMode}
                   onLogin={handleLogin}
+                  onEnterGuestMode={handleEnterGuestModeFromAccount}
                   onExitGuestMode={exitGuestMode}
                   tagSearchTerms={reminderTagSearchTerms}
                   setTagSearchTerms={setReminderTagSearchTerms}
@@ -1158,8 +1178,22 @@ export default function AccountApp({ auth }) {
         onCreateCategory={firebaseUser ? handleCreateCategory : guestLocal.createCategory}
         onUpdateCategoryColor={firebaseUser ? handleUpdateCategoryColor : guestLocal.updateCategoryColor}
         onDeleteCategory={firebaseUser ? handleDeleteCategory : guestLocal.deleteCategory}
-        onSave={firebaseUser ? handleSaveActivity : guestLocal.saveActivity}
-        onDelete={firebaseUser ? handleDeleteActivity : guestLocal.deleteActivity}
+        onSave={async (payload) => {
+          const isStaged = Boolean(modalEditingActivity?.isStagedDuplicate);
+          const saveFn = firebaseUser ? handleSaveActivity : guestLocal.saveActivity;
+          const result = await saveFn(isStaged ? { ...payload, existingId: null } : payload);
+          if (isStaged && result !== false) {
+            modalEditingActivity?.onModalSaved?.();
+          }
+          return result;
+        }}
+        onDelete={async (id) => {
+          if (modalEditingActivity?.isStagedDuplicate) {
+            modalEditingActivity?.onModalDeleted?.();
+            return;
+          }
+          return (firebaseUser ? handleDeleteActivity : guestLocal.deleteActivity)(id);
+        }}
         onEditSeries={firebaseUser ? handleEditSeries : handleGuestEditSeries}
         onDeleteSeries={firebaseUser ? handleDeleteSeries : guestLocal.deleteSeries}
         onSwitchToReminderMode={firebaseUser ? () => setMode("reminder") : null}

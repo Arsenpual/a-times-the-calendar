@@ -132,5 +132,82 @@ export function useWeekSpineTimeChanges({ activities = [], onSaveTimes, onError,
       setStates(nextStates);
     }
   };
-  return { pendingTimeChanges, dragPreview, setDragPreview, forDay, removeDraftId };
+  const isSavingAny = Object.values(saving).some(Boolean);
+
+  const saveAllPendingChanges = async () => {
+    const dayKeys = Object.entries(statesRef.current)
+      .filter(([, state]) => state?.pending?.size > 0)
+      .map(([dayKey]) => dayKey);
+    if (dayKeys.length === 0) return true;
+    if (savingRef.current.size > 0) return false;
+    const submittedAll = new Map();
+    for (const dayKey of dayKeys) {
+      for (const [id, value] of statesRef.current[dayKey].pending.entries()) {
+        submittedAll.set(id, value);
+      }
+      savingRef.current.add(dayKey);
+    }
+    setSaving((current) => {
+      const next = { ...current };
+      for (const dayKey of dayKeys) next[dayKey] = true;
+      return next;
+    });
+    try {
+      if (!onSaveTimes) throw new Error("ไม่พบคำสั่งบันทึกกิจกรรม");
+      const submittedChanges = [...submittedAll].map(([id, value]) => ({ id, ...value }));
+      if (activities.length > 0) {
+        const changesById = new Map(submittedChanges.map((change) => [change.id, change]));
+        const realActivities = activities.filter((item) => !isStagedDuplicateId(item.id));
+        const existingEntries = overlapEntriesFromActivities(realActivities);
+        const candidateEntries = [
+          ...existingEntries.map((entry) => {
+            const change = changesById.get(entry.id);
+            return change ? { ...entry, start: change.start, end: change.end } : entry;
+          }),
+          ...submittedChanges
+            .filter((change) => isStagedDuplicateId(change.id))
+            .map((change) => ({ id: change.id, start: change.start, end: change.end, isAllDay: false }))
+        ];
+        const violation = detectScheduleConstraintViolation(existingEntries, candidateEntries);
+        if (violation) throw new Error(formatScheduleConstraintError(violation, "บันทึกไม่ได้"));
+      }
+      const saved = await onSaveTimes(submittedChanges, { allowLockedDrafts: true });
+      if (saved === false) throw new Error("บันทึกการปรับเวลาไม่สำเร็จ — กรุณาลองใหม่อีกครั้ง");
+      for (const dayKey of dayKeys) {
+        dispatch(dayKey, { type: "saved", submitted: submittedAll });
+      }
+      return true;
+    } catch (error) {
+      onError?.(error?.message || "บันทึกการปรับเวลาไม่สำเร็จ");
+      return false;
+    } finally {
+      for (const dayKey of dayKeys) savingRef.current.delete(dayKey);
+      setSaving((current) => {
+        const next = { ...current };
+        for (const dayKey of dayKeys) next[dayKey] = false;
+        return next;
+      });
+    }
+  };
+
+  const discardAllPendingChanges = () => {
+    if (savingRef.current.size > 0) return;
+    const dayKeys = Object.entries(statesRef.current)
+      .filter(([, state]) => state?.pending?.size > 0)
+      .map(([dayKey]) => dayKey);
+    for (const dayKey of dayKeys) {
+      dispatch(dayKey, { type: "discard" });
+    }
+  };
+
+  return {
+    pendingTimeChanges,
+    dragPreview,
+    setDragPreview,
+    forDay,
+    removeDraftId,
+    isSavingAny,
+    saveAllPendingChanges,
+    discardAllPendingChanges
+  };
 }

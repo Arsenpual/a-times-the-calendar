@@ -186,16 +186,16 @@ export default function ActivityModal({
   const isReadOnlySharedPreview = Boolean(initialActivity?.isSharedPreview);
   const isBufferMuted = Boolean(isGuest);
 
-  const initialStart = initialActivity
-    ? activityDate(initialActivity.start)
+  const initialStart = (initialActivity
+    ? (activityDate(initialActivity.start) || (initialActivity.start instanceof Date && !Number.isNaN(initialActivity.start.getTime()) ? initialActivity.start : null))
     : initialDraft?.startLocal
       ? new Date(initialDraft.startLocal)
-      : defaultDate || new Date();
-  const initialEnd = initialActivity
-    ? activityDate(initialActivity.end)
+      : null) || defaultDate || new Date();
+  const initialEnd = (initialActivity
+    ? (activityDate(initialActivity.end) || (initialActivity.end instanceof Date && !Number.isNaN(initialActivity.end.getTime()) ? initialActivity.end : null))
     : initialDraft?.endLocal
       ? new Date(initialDraft.endLocal)
-      : defaultEnd || new Date((defaultDate || new Date()).getTime() + 60 * 60000);
+      : null) || defaultEnd || new Date(initialStart.getTime() + 60 * 60000);
 
   const initDate = missingFields.includes("start") ? "" : toDateInputValue(initialStart);
   const initEndDate = missingFields.includes("end") ? "" : toDateInputValue(initialEnd);
@@ -217,12 +217,14 @@ export default function ActivityModal({
 
   const [categoryId, setCategoryId] = useState(
     (initialActivity && activityCategoryMap[normalizeActivityId(initialActivity.id)]) ||
+    initialActivity?.categoryId ||
     categories.find((category) => category.name === initialDraft?.categoryName)?.id ||
     ""
   );
 
   const initialTags =
     (initialActivity && activityTagMap?.[normalizeActivityId(initialActivity.id)]) ||
+    (Array.isArray(initialActivity?.tags) ? initialActivity.tags : null) ||
     initialDraft?.tags ||
     [];
   const [tags, setTags] = useState(initialTags);
@@ -231,7 +233,9 @@ export default function ActivityModal({
   const initialSheets =
     (initialActivity && Array.isArray(activitySheetMap?.[normalizeActivityId(initialActivity.id)]))
       ? activitySheetMap[normalizeActivityId(initialActivity.id)].map((item) => ({ url: item.url, title: item.title }))
-      : [];
+      : (Array.isArray(initialActivity?.sheets)
+        ? initialActivity.sheets.map((item) => ({ url: item.url, title: item.title }))
+        : []);
   const [sheets, setSheets] = useState(initialSheets);
   const [sheetUrlDraft, setSheetUrlDraft] = useState("");
   const [sheetTitleDraft, setSheetTitleDraft] = useState("");
@@ -646,7 +650,7 @@ export default function ActivityModal({
       overlapEntriesFromActivities(activeActivities),
       activitySaveCandidateEntries({
         activities: activeActivities,
-        existingId: initialActivity?.id || null,
+        existingId: initialActivity?.isStagedDuplicate ? null : (initialActivity?.id || null),
         activityBody: candidateBody
       })
     );

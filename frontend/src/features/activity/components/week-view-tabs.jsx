@@ -37,6 +37,12 @@ export default function WeekViewTabs({
   onSortTabs,
   allPlannersOpen = false,
   onToggleAllPlanners = null,
+  horizontalTimeline = false,
+  onToggleHorizontalTimeline = null,
+  showReminderChips = false,
+  reminderChipsDisabled = false,
+  reminderChipsDisabledReason = "",
+  onToggleReminderChips = null,
   showAgendaPanel = true,
   onToggleAgendaPanel = null,
   showArchivePanel = false,
@@ -223,7 +229,7 @@ export default function WeekViewTabs({
             <div ref={moreMenuRef} className="activity-day-view-schedule-bar-more-wrap">
               <button
                 type="button"
-                className={`activity-day-view-schedule-bar-more${moreMenuOpen ? " is-open" : ""}${allPlannersOpen ? " has-active" : ""}`}
+                className={`activity-day-view-schedule-bar-more${moreMenuOpen ? " is-open" : ""}${(!horizontalTimeline && allPlannersOpen) || horizontalTimeline || (horizontalTimeline && !reminderChipsDisabled && showReminderChips) ? " has-active" : ""}`}
                 onClick={() => {
                   setMoreMenuOpen((prev) => !prev);
                   onOpenMoreMenu?.();
@@ -241,12 +247,60 @@ export default function WeekViewTabs({
               </button>
               {moreMenuOpen && (
                 <div className="activity-day-view-schedule-bar-menu" role="menu" aria-label="ตัวเลือกมุมมองสัปดาห์">
+                  {onToggleHorizontalTimeline && (
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={horizontalTimeline}
+                      className={`activity-day-view-schedule-bar-menu-item${horizontalTimeline ? " is-active" : ""}`}
+                      onClick={() => onToggleHorizontalTimeline()}
+                    >
+                      <span className="activity-day-view-schedule-bar-menu-label">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <rect x="3" y="4" width="18" height="16" rx="2" />
+                          <path d="M9 4v16M15 4v16" />
+                        </svg>
+                        <span>มุมมองแนวนอน</span>
+                      </span>
+                      <span className={`activity-day-view-schedule-bar-switch${horizontalTimeline ? " is-on" : ""}`} aria-hidden="true" />
+                    </button>
+                  )}
+                  {onToggleReminderChips && (() => {
+                    const isReminderDisabled = reminderChipsDisabled || !horizontalTimeline;
+                    const isReminderActive = !isReminderDisabled && showReminderChips;
+                    const disabledTitle = reminderChipsDisabled
+                      ? (reminderChipsDisabledReason || "ต้องเข้าสู่ระบบเพื่อใช้งาน Reminder Mode")
+                      : (!horizontalTimeline ? "ใช้งานได้เฉพาะในมุมมองแนวนอน" : undefined);
+                    return (
+                      <button
+                        type="button"
+                        role="menuitemcheckbox"
+                        aria-checked={isReminderActive}
+                        disabled={isReminderDisabled}
+                        aria-disabled={isReminderDisabled || undefined}
+                        title={disabledTitle}
+                        className={`activity-day-view-schedule-bar-menu-item${isReminderActive ? " is-active" : ""}${isReminderDisabled ? " is-disabled is-muted" : ""}`}
+                        onClick={isReminderDisabled ? undefined : () => onToggleReminderChips()}
+                      >
+                        <span className="activity-day-view-schedule-bar-menu-label">
+                          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9m4 12h4" />
+                          </svg>
+                          <span>แสดง Reminder บน Timeline</span>
+                        </span>
+                        <span className={`activity-day-view-schedule-bar-switch${isReminderActive ? " is-on" : ""}`} aria-hidden="true" />
+                      </button>
+                    );
+                  })()}
                   <button
                     type="button"
                     role="menuitemcheckbox"
-                    aria-checked={allPlannersOpen}
-                    className={`activity-day-view-schedule-bar-menu-item${allPlannersOpen ? " is-active" : ""}`}
-                    onClick={() => onToggleAllPlanners?.()}
+                    aria-checked={horizontalTimeline ? false : allPlannersOpen}
+                    aria-disabled={horizontalTimeline || undefined}
+                    disabled={horizontalTimeline}
+                    className={`activity-day-view-schedule-bar-menu-item${!horizontalTimeline && allPlannersOpen ? " is-active" : ""}${horizontalTimeline ? " is-disabled" : ""}`}
+                    onClick={horizontalTimeline ? undefined : () => onToggleAllPlanners?.()}
+                    title={horizontalTimeline ? "ใช้งานได้เฉพาะในมุมมองปกติ" : undefined}
                   >
                     <span className="activity-day-view-schedule-bar-menu-label">
                       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -255,7 +309,7 @@ export default function WeekViewTabs({
                       </svg>
                       <span>เปิด Planner ทั้งสัปดาห์</span>
                     </span>
-                    <span className={`activity-day-view-schedule-bar-switch${allPlannersOpen ? " is-on" : ""}`} aria-hidden="true" />
+                    <span className={`activity-day-view-schedule-bar-switch${!horizontalTimeline && allPlannersOpen ? " is-on" : ""}`} aria-hidden="true" />
                   </button>
                   <button
                     type="button"

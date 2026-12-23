@@ -163,10 +163,16 @@ export function subscribeToAuthState(callback) {
   if (typeof auth?._subscribe === "function") {
     return auth._subscribe(callback);
   }
-  const ticketPromise = redeemPendingUnifiedLoginTicket();
+  let ticketPromise = redeemPendingUnifiedLoginTicket();
+  if (ticketPromise) {
+    ticketPromise.finally(() => {
+      ticketPromise = null;
+    });
+  }
   return onAuthStateChanged(auth, (user) => {
-    if (!user && ticketPromise) {
-      void ticketPromise.then((redeemed) => {
+    const activeTicketPromise = ticketPromise;
+    if (!user && activeTicketPromise) {
+      void activeTicketPromise.then((redeemed) => {
         if (!redeemed && !auth.currentUser) {
           callback(null);
         }
