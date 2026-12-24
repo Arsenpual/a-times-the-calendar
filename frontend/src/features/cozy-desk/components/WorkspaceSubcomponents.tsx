@@ -96,7 +96,7 @@ export function ChatTaskProposalCard({
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#3B7A67]" />
             <div className="min-w-0">
               <p className="text-xs font-semibold text-[#23473C]">
-                เพิ่มลง Google Tasks แล้ว · มีน่าไปปักหมุดที่กระดานโน้ตให้แล้วครับ
+                เพิ่มลง Google Tasks แล้ว · MR. Zettascale refacterไปปักหมุดที่กระดานโน้ตให้แล้วครับ
               </p>
               <p className="mt-1 text-sm font-semibold text-[#1B372E]">
                 {proposal.title}
@@ -204,7 +204,7 @@ export function ChatTaskProposalCard({
             }`}
           >
             <Sparkles className="h-3 w-3 text-[#3F6F62]" />
-            <span>{assignToMina ? 'มอบหมายมีน่าทำอัตโนมัติ' : 'สั่งให้มีน่าทำอัตโนมัติ'}</span>
+            <span>{assignToMina ? 'มอบหมายMR. Zettascale refacterทำอัตโนมัติ' : 'สั่งให้MR. Zettascale refacterทำอัตโนมัติ'}</span>
           </button>
 
           {assignToMina && (
@@ -215,7 +215,7 @@ export function ChatTaskProposalCard({
                 value={scheduledTime}
                 disabled={isSaving}
                 onChange={(e) => setScheduledTime(e.target.value)}
-                aria-label="เวลาที่ให้มีน่าเริ่มทำ"
+                aria-label="เวลาที่ให้MR. Zettascale refacterเริ่มทำ"
                 className="rounded-lg border border-[#9DC3B8] bg-white px-2 py-1 text-xs tabular-nums text-[#1F3F37] focus:border-[#3F6F62] focus:outline-none disabled:opacity-60"
               />
               {!scheduledTime && (
@@ -237,7 +237,7 @@ export function ChatTaskProposalCard({
       {!accessToken ? (
         <div className="mt-3 space-y-2 border-t border-[#EAE0D2] pt-2.5">
           <p className="text-xs text-[#6E6258]">
-            เชื่อมต่อบัญชี Google เพื่ออนุญาตให้มีน่าบันทึกงานนี้ลง Google Tasks ของคุณ
+            เชื่อมต่อบัญชี Google เพื่ออนุญาตให้MR. Zettascale refacterบันทึกงานนี้ลง Google Tasks ของคุณ
           </p>
           {googleAuthError && (
             <p className="text-xs text-[#8C2F1B]">{googleAuthError}</p>
@@ -546,7 +546,7 @@ export function WorkspaceDraftsTab({
             ยังไม่มีเอกสารร่างที่บันทึกไว้
           </p>
           <p className="mt-1.5 text-xs leading-relaxed text-[#6E6258]">
-            เมื่อมีน่าช่วยคิดไอเดียหรือร่างเอกสารในแท็บแชท สามารถกดปุ่ม “เก็บเป็นฉบับร่าง” ใต้คำตอบเพื่อเก็บไว้ใช้งานต่อที่นี่ได้ครับ
+            เมื่อMR. Zettascale refacterช่วยคิดไอเดียหรือร่างเอกสารในแท็บแชท สามารถกดปุ่ม “เก็บเป็นฉบับร่าง” ใต้คำตอบเพื่อเก็บไว้ใช้งานต่อที่นี่ได้ครับ
           </p>
         </div>
       ) : (
@@ -619,7 +619,7 @@ export function WorkspaceDraftsTab({
                       onSaveToDrive({
                         title: draft.title,
                         content: draft.content,
-                        assistantName: 'มีน่า',
+                        assistantName: 'MR. Zettascale refacter',
                       })
                     }
                     className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#2563EB] hover:text-[#1D4ED8]"

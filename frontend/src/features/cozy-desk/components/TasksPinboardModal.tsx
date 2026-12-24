@@ -303,16 +303,16 @@ export function TasksPinboardModal({
 
     const scheduleHint = assignedToMina
       ? effectiveDueDate || effectiveTime
-        ? ` โดยมอบหมายให้มีน่าทำอัตโนมัติ (งานครั้งเดียว)${effectiveDueDate ? ` วันที่ ${formatDueDate(effectiveDueDate) ?? effectiveDueDate}` : ''}${effectiveTime ? ` เวลา ${effectiveTime} น.` : ''} เมื่อเสร็จแล้วจะเดินมาเปิดแชทส่งงานให้ทันที`
-        : ' โดยมอบหมายให้มีน่าเริ่มทำทันที (งานครั้งเดียว) เมื่อเสร็จแล้วจะเดินมาเปิดแชทส่งงานให้ทันที'
+        ? ` โดยมอบหมายให้MR. Zettascale refacterทำอัตโนมัติ (งานครั้งเดียว)${effectiveDueDate ? ` วันที่ ${formatDueDate(effectiveDueDate) ?? effectiveDueDate}` : ''}${effectiveTime ? ` เวลา ${effectiveTime} น.` : ''} เมื่อเสร็จแล้วจะเดินมาเปิดแชทส่งงานให้ทันที`
+        : ' โดยมอบหมายให้MR. Zettascale refacterเริ่มทำทันที (งานครั้งเดียว) เมื่อเสร็จแล้วจะเดินมาเปิดแชทส่งงานให้ทันที'
       : '';
 
     setPendingConfirm({
       title: assignedToMina
-        ? 'ยืนยันการสั่งงานมีน่าลง Google Tasks'
+        ? 'ยืนยันการสั่งงานMR. Zettascale refacterลง Google Tasks'
         : 'ยืนยันการเพิ่มงานลง Google Tasks',
       description: `ต้องการสร้างงาน "${finalTitle}" ในรายการ "${currentListTitle}"${scheduleHint} หรือไม่?`,
-      confirmLabel: assignedToMina ? 'สั่งงานมีน่า' : 'เพิ่มงาน',
+      confirmLabel: assignedToMina ? 'สั่งงานMR. Zettascale refacter' : 'เพิ่มงาน',
       tone: 'primary',
       execute: async () => {
         const created = await createTask(accessToken, selectedListId, {
@@ -668,7 +668,7 @@ export function TasksPinboardModal({
                     placeholder={
                       isNewTaskAssignedToMina
                         ? 'พิมพ์ /mina เพื่อเลือกคำสั่งแนะนำ หรือระบุคำสั่งเอง...'
-                        : 'ปักโน้ตงานใหม่ หรือพิมพ์ /mina เพื่อสั่งงานมีน่า...'
+                        : 'ปักโน้ตงานใหม่ หรือพิมพ์ /mina เพื่อสั่งงานMR. Zettascale refacter...'
                     }
                     disabled={isMutating || !selectedListId}
                     className="h-10 w-full rounded-lg border border-[#D4C6B4] bg-white px-3.5 text-sm text-[#29221D] placeholder:text-[#96897D] focus:border-[#D97736] focus:outline-none disabled:opacity-60"
@@ -696,10 +696,10 @@ export function TasksPinboardModal({
                   <Sparkles className="h-3.5 w-3.5 text-[#3F6F62]" />
                   <span>
                     {newAssignToMina
-                      ? 'ตั้งเวลามีน่าแล้ว'
+                      ? 'ตั้งเวลาMR. Zettascale refacterแล้ว'
                       : newTitleMention.matched
                         ? 'พบ /mina · ตั้งเวลาเพิ่ม'
-                        : 'สั่งงานมีน่า (/mina)'}
+                        : 'สั่งงานMR. Zettascale refacter (/mina)'}
                   </span>
                 </button>
                 <button
@@ -710,9 +710,9 @@ export function TasksPinboardModal({
                   <Plus className="h-4 w-4" />
                   <span>
                     {newAssignToMina
-                      ? 'ตั้งเวลาสั่งมีน่า'
+                      ? 'ตั้งเวลาสั่งMR. Zettascale refacter'
                       : newTitleMention.matched
-                        ? 'สั่งงานมีน่า'
+                        ? 'สั่งงานMR. Zettascale refacter'
                         : 'เพิ่มงาน'}
                   </span>
                 </button>
@@ -738,13 +738,13 @@ export function TasksPinboardModal({
                   {counts.minaReview > 0 && (
                     <span className="inline-flex items-center gap-1.5 rounded-md border border-[#9DC3B8] bg-[#E5F2EE] px-2.5 py-1 font-semibold text-[#234C42]">
                       <Sparkles className="h-3 w-3 text-[#2E7D6B]" />
-                      <span>มีน่าส่งงานรอตรวจ {counts.minaReview} รายการ</span>
+                      <span>MR. Zettascale refacterส่งงานรอตรวจ {counts.minaReview} รายการ</span>
                     </span>
                   )}
                   {counts.minaScheduled > 0 && (
                     <span className="inline-flex items-center gap-1.5 rounded-md border border-[#E2D2B8] bg-[#FBF4E7] px-2.5 py-1 font-medium text-[#7B5224]">
                       <Clock className="h-3 w-3 text-[#C87A2B]" />
-                      <span>ตั้งเวลาให้มีน่าไว้ {counts.minaScheduled} รายการ</span>
+                      <span>ตั้งเวลาให้MR. Zettascale refacterไว้ {counts.minaScheduled} รายการ</span>
                     </span>
                   )}
                 </div>

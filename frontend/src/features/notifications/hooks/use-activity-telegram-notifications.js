@@ -30,6 +30,11 @@ export function useActivityTelegramNotifications({
     setActiveActivityNotifications((prev) => prev.filter((item) => item.id !== notificationId));
   }, []);
 
+  const clearActivityNotifications = useCallback(() => {
+    setActivityNotifications([]);
+    setActiveActivityNotifications([]);
+  }, []);
+
   useEffect(() => {
     if (!firebaseUser) return undefined;
     let active = true;
@@ -123,6 +128,7 @@ export function useActivityTelegramNotifications({
   return {
     activityNotifications,
     activeActivityNotifications,
-    dismissActivityNotification
+    dismissActivityNotification,
+    clearActivityNotifications
   };
 }

@@ -209,8 +209,8 @@ export function getEffectiveNearestInteractable(
   if (canTalkToMina && MINA_DESK_INTERACTABLE) {
     return {
       ...MINA_DESK_INTERACTABLE,
-      label: 'มีน่า (ผู้ช่วย AI)',
-      actionLabel: 'คุยงานกับมีน่า',
+      label: 'MR. Zettascale refacter (ผู้ช่วย AI)',
+      actionLabel: 'คุยงานกับMR. Zettascale refacter',
     };
   }
 

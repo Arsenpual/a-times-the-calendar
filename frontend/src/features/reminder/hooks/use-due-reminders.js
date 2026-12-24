@@ -71,6 +71,10 @@ export function useDueReminders({
     setIntervalNotifications((prev) => prev.filter((item) => item.id !== notificationId));
   }, []);
 
+  const clearDueNotifications = useCallback(() => {
+    setDueNotifications([]);
+  }, []);
+
   useEffect(() => {
     // Repair stale weekly nextDueAt values after a schedule was edited or a
     // remote mirror returned an older date. A deliberate snooze is runtime
@@ -112,17 +116,24 @@ export function useDueReminders({
         const newlyEmittedNotifications = [];
         const newlyEmittedIntervalNotifications = [];
         due.forEach((reminder) => {
-          const key = `${reminder.id}:${reminder.nextDueAt || reminder.atMs || reminder.startedAt || 0}`;
+          const scheduledDueAt = Number(reminder.nextDueAt || reminder.atMs || reminder.startedAt || 0);
+          const key = `${reminder.id}:${scheduledDueAt}`;
           const notificationPath = formatReminderNotificationPath(reminder, groups);
           const notificationText = formatReminderNotificationText(reminder, groups);
           if (!emittedDueNotificationKeysRef.current.has(key)) {
             emittedDueNotificationKeysRef.current.add(key);
+            // If a reminder was already overdue by >2 minutes when the page loaded,
+            // keep its original due timestamp so refresh never treats it as a fresh live alert.
+            const effectiveCreatedAt =
+              Number.isFinite(scheduledDueAt) && scheduledDueAt > 0 && now - scheduledDueAt > 2 * 60 * 1000
+                ? scheduledDueAt
+                : now;
             newlyEmittedNotifications.push({
               id: `rem:${key}`,
               reminderId: reminder.id,
               type: reminder.type,
               text: notificationText,
-              createdAt: now
+              createdAt: effectiveCreatedAt
             });
           }
           if (reminder.telegramMuted || !areTelegramNotificationsEnabled(firebaseUser?.uid) || sentTelegramReminderKeysRef.current.has(key)) return;
@@ -339,6 +350,7 @@ export function useDueReminders({
   return {
     dueReminders,
     dueNotifications,
+    clearDueNotifications,
     intervalNotifications,
     dismissIntervalNotification,
     nowTick,

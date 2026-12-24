@@ -28,7 +28,7 @@ function getUserState(userId = "global") {
     userCharacterRuntimes.set(key, {
       mina: {
         id: "mina",
-        name: "มีน่า",
+        name: "MR. Zettascale refacter",
         activeRequests: 0,
         currentTask: null,
         lastErrorReason: null,

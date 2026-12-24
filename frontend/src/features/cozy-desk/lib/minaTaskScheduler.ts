@@ -12,7 +12,7 @@ export type MinaTaskScheduleStatus =
   | 'failed';
 
 export const ASSISTANT_DISPLAY_NAMES: Record<TaskAssistantId, string> = {
-  mina: 'มีน่า',
+  mina: 'MR. Zettascale refacter',
 };
 
 export interface ParsedMinaTaskMeta {
@@ -38,7 +38,7 @@ export interface ParsedMinaTaskMeta {
 const AI_HEADER_REGEX = /^\[AI:Mina(?:\s*\|\s*([^\]]+))?\]\s*/i;
 
 const AI_SUMMARY_REGEX =
-  /\n*--- สรุปผลงานจากมีน่า(?:\s*\(([^)]+)\))?\s*---\n([\s\S]*?)\n--- จบสรุปมีน่า ---\s*$/;
+  /\n*--- สรุปผลงานจากMR. Zettascale refacter(?:\s*\(([^)]+)\))?\s*---\n([\s\S]*?)\n--- จบสรุปMR. Zettascale refacter ---\s*$/;
 
 // Strict shortcut: ONLY "/mina" delegates a task to Mina; everything else is ordinary text.
 const MINA_COMMAND_REGEX = /(?:^|\s)\/mina(?=$|\s|[:：\-–—])(?:\s*[:：\-–—]\s*)?/i;
@@ -301,7 +301,7 @@ export function buildMinaTaskNotes(options: {
   if (cleanSummary) {
     const label = options.minaSummaryHeader || options.completedAtLabel || formatThaiShortDateTime();
     sections.push(
-      `\n--- สรุปผลงานจากมีน่า (${label}) ---\n${cleanSummary}\n--- จบสรุปมีน่า ---`
+      `\n--- สรุปผลงานจากMR. Zettascale refacter (${label}) ---\n${cleanSummary}\n--- จบสรุปMR. Zettascale refacter ---`
     );
   }
 

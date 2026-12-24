@@ -160,7 +160,7 @@ export function useCozyWorldInteractions(ctx: any) {
     soundEngine.playInteract();
     setGameState('PLAYING');
     showToast(
-      'เดินสำรวจห้องพักผ่อน หรือข้ามประตูฝั่งขวาเข้าห้องทำงานไปหามีน่าได้เลยครับ',
+      'เดินสำรวจห้องพักผ่อน หรือข้ามประตูฝั่งขวาเข้าห้องทำงานไปหาMR. Zettascale refacterได้เลยครับ',
       'house'
     );
   };

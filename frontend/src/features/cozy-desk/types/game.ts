@@ -228,6 +228,67 @@ export interface CozyReminderDueNotification {
   createdAt: number;
 }
 
+export interface ActivityRoomVoiceOption {
+  id: string;
+  label: string;
+  description: string;
+  provider: string;
+  available: boolean;
+  statusNote: string;
+}
+
+export interface ActivityRoomVoiceBridge {
+  enabled: boolean;
+  supported: boolean;
+  isSpeaking: boolean;
+  speakingMessageId: string | null;
+  selectedVoiceId?: string;
+  voiceOptions?: readonly ActivityRoomVoiceOption[];
+  onSelectVoice?: (voiceId: string) => void;
+  onToggle: () => void;
+  onSpeak: (text: string, opts?: { id?: string | null; source?: string; force?: boolean }) => boolean;
+  onStop: () => void;
+}
+
+export interface SmartHomeSceneItem {
+  id: string;
+  label: string;
+  description: string;
+  safety: string;
+}
+
+export interface SmartHomeAuditEntry {
+  id: string;
+  sceneId: string;
+  sceneLabel: string;
+  source: string;
+  actor: string;
+  adapter: string;
+  status: string;
+  reason?: string;
+  timestamp: number;
+}
+
+export interface ActivityRoomSmartHomeBridge {
+  enabled: boolean;
+  preferenceEnabled: boolean;
+  adapter: 'simulator' | 'webhook';
+  activeSceneId: string;
+  devices: {
+    deskLamp: string;
+    ambientLight: string;
+    doNotDisturb: boolean;
+  };
+  auditLog: SmartHomeAuditEntry[];
+  scenes: readonly SmartHomeSceneItem[];
+  onToggle: () => void;
+  onTriggerScene: (
+    sceneId: string,
+    opts?: { source?: string; actor?: string }
+  ) => Promise<{ ok: boolean; status: string; reason?: string }>;
+  onClearLog: () => void;
+}
+
 export interface CozyReminderBridge {
   reminders: CozyReminderItem[];
   dueReminders: CozyReminderItem[];

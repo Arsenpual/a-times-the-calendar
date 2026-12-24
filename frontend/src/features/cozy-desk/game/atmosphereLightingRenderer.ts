@@ -214,7 +214,7 @@ export function drawAtmosphereLighting(
   ctx.fillText('ห้องน้ำ · ห้องอาบน้ำ', 1.4 * TILE, 21.65 * TILE);
   ctx.fillStyle = timeOfDay === 'evening' ? 'rgba(250, 246, 240, 0.55)' : 'rgba(65, 42, 26, 0.45)';
   ctx.textAlign = 'right';
-  ctx.fillText('ห้องทำงาน (+50%) · โต๊ะของมีน่า', 22.55 * TILE + CORE_OFFSET_X, 11.65 * TILE);
+  ctx.fillText('ห้องทำงาน (+50%) · โต๊ะของMR. Zettascale refacter', 22.55 * TILE + CORE_OFFSET_X, 11.65 * TILE);
   ctx.fillStyle = timeOfDay === 'evening' ? 'rgba(236, 244, 242, 0.58)' : 'rgba(244, 240, 232, 0.62)';
   ctx.textAlign = 'center';
   ctx.fillText('ห้องออกกำลังกาย', 24.8 * TILE, 19.72 * TILE);

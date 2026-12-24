@@ -55,7 +55,7 @@ export function useCozyAssistantStreaming(ctx: any) {
     messages,
     workMode,
     isStreaming,
-    setDrafts, cozyActivityAssistantBridge, screenContext = null,
+    setDrafts, cozyActivityAssistantBridge, screenContext = null, isVisible = true,
   } = ctx;
 
   const syncGmailUnreadStatus = useCallback(
@@ -107,9 +107,9 @@ export function useCozyAssistantStreaming(ctx: any) {
     [handleYouTubeTokenExpired, showToast, youtubeToken]
   );
 
-  // Poll Gmail unread inbox status every 30s while signed in so incoming messages alert right at the roadside mailbox
+  // Poll Gmail unread inbox status every 30s only while Cozy Desk is visible and signed in
   useEffect(() => {
-    if (!youtubeToken || gmailScopeMissing) {
+    if (!isVisible || !youtubeToken || gmailScopeMissing) {
       if (!youtubeToken) {
         setGmailUnreadTotal(0);
         setGmailFreshArrival(false);
@@ -127,7 +127,7 @@ export function useCozyAssistantStreaming(ctx: any) {
       void syncGmailUnreadStatus(youtubeToken);
     }, 30_000);
     return () => window.clearInterval(interval);
-  }, [gmailScopeMissing, syncGmailUnreadStatus, youtubeToken]);
+  }, [gmailScopeMissing, isVisible, syncGmailUnreadStatus, youtubeToken]);
 
   const handleMarkMailRead = useCallback((messageId: string, wasUnread: boolean) => {
     setLocallyReadMailIds((prev) => {
@@ -659,8 +659,8 @@ export function useCozyAssistantStreaming(ctx: any) {
         void scanAndRunDueMinaTasks();
         showToast(
           payload.assignToMina
-            ? `มอบหมายงาน “${created.title}” ให้มีน่าลง Google Tasks แล้ว`
-            : `เพิ่มงาน “${created.title}” ลง Google Tasks แล้ว — มีน่ากำลังเดินไปปักหมุดที่กระดานโน้ต`,
+            ? `มอบหมายงาน “${created.title}” ให้MR. Zettascale refacterลง Google Tasks แล้ว`
+            : `เพิ่มงาน “${created.title}” ลง Google Tasks แล้ว — MR. Zettascale refacterกำลังเดินไปปักหมุดที่กระดานโน้ต`,
           'mina'
         );
       } catch (err) {
@@ -780,7 +780,7 @@ export function useCozyAssistantStreaming(ctx: any) {
 
   const handleSaveDraft = (msg: ChatMessage) => {
     const firstLine = msg.content.split('\n').map((l) => l.replace(/^#+\s*/, '').replace(/[*`]/g, '').trim()).find((l) => l.length > 0);
-    const newDraft: SavedDraft = { id: `draft-${Date.now()}`, title: firstLine ? firstLine.slice(0, 48) : 'เอกสารร่างจากมีน่า', content: msg.content, mode: msg.mode, createdAt: Date.now() };
+    const newDraft: SavedDraft = { id: `draft-${Date.now()}`, title: firstLine ? firstLine.slice(0, 48) : 'เอกสารร่างจากMR. Zettascale refacter', content: msg.content, mode: msg.mode, createdAt: Date.now() };
     setDrafts((prev) => [newDraft, ...prev]);
     soundEngine.playInteract();
     showToast('บันทึกคำตอบลงในคลังฉบับร่างเรียบร้อยครับ', 'mina');

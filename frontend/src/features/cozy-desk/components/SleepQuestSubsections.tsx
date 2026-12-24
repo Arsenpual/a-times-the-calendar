@@ -457,7 +457,7 @@ export function SleepDraftEditorColumn({
               ? `ต้องมีข้อมูลสำคัญก่อนบันทึก: ${missingOrInvalidSummary.join(', ')} (ไม่จำเป็นต้องกรอกช่องเสริมครบ)`
               : isManualMode
                 ? 'ระบบจะจัดระเบียบเวลาเข้านอนและเวลาตื่นนอนให้อัตโนมัติก่อนบันทึก · ช่องเสริมที่เว้นว่างจะเป็น null'
-                : 'ช่องที่ว่างจะถูกบันทึกเป็น null ตามมาตรฐาน Huawei Health — กดบันทึกเพื่อสะสมและส่งให้มีน่าสรุปได้ทันที'}
+                : 'ช่องที่ว่างจะถูกบันทึกเป็น null ตามมาตรฐาน Huawei Health — กดบันทึกเพื่อสะสมและส่งให้MR. Zettascale refacterสรุปได้ทันที'}
           </span>
           <button
             type="button"
@@ -524,7 +524,7 @@ export function SleepHistoryArchiveSection({
                 คลังไฟล์ .json ข้อมูลการนอนมาตรฐาน Huawei Health
               </h3>
               <p className="mt-0.5 text-xs text-[#A89C90]">
-                ทุกไฟล์เก็บโครงสร้างมาตรฐานเดียวกันทั้งหมด พร้อมส่งให้มีน่าสรุปภาพรวมทางแชทผู้ช่วย AI
+                ทุกไฟล์เก็บโครงสร้างมาตรฐานเดียวกันทั้งหมด พร้อมส่งให้MR. Zettascale refacterสรุปภาพรวมทางแชทผู้ช่วย AI
               </p>
             </div>
 
@@ -569,7 +569,7 @@ export function SleepHistoryArchiveSection({
                   className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg bg-[#4F46E5] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#4338CA] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <MessageCircle className="h-3.5 w-3.5 shrink-0" />
-                  <span>ให้มีน่ารวบรวมข้อมูลการนอนส่งทางแชท ({logs.length} วัน)</span>
+                  <span>ให้MR. Zettascale refacterรวบรวมข้อมูลการนอนส่งทางแชท ({logs.length} วัน)</span>
                 </button>
               )}
             </div>
@@ -577,7 +577,7 @@ export function SleepHistoryArchiveSection({
 
           {logs.length > 0 && logs.length < 3 && (
             <div className="rounded-lg border border-[#473E59] bg-[#231F31] px-3.5 py-2.5 text-xs text-[#C7D2FE]">
-              ตอนนี้มีข้อมูลสะสม {logs.length} วัน — สามารถกด “ให้มีน่ารวบรวมข้อมูลการนอนส่งทางแชท” เพื่อรวบรวมข้อมูลทั้งหมดส่งเข้าแชทมีน่าได้ทันที (ไม่ใช้ AI quota)
+              ตอนนี้มีข้อมูลสะสม {logs.length} วัน — สามารถกด “ให้MR. Zettascale refacterรวบรวมข้อมูลการนอนส่งทางแชท” เพื่อรวบรวมข้อมูลทั้งหมดส่งเข้าแชทMR. Zettascale refacterได้ทันที (ไม่ใช้ AI quota)
             </div>
           )}
 

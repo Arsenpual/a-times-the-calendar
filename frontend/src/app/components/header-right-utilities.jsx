@@ -131,13 +131,17 @@ export default function HeaderRightUtilities({
   handleLogout,
   onToggleMinaChat = null,
   minaChatOpen = false,
+  activityRoom = null,
 }) {
   if (!firebaseUser && !isGuest) return null;
 
   const userInitial = firebaseUser
     ? (firebaseUser.displayName || firebaseUser.email || "U").trim().charAt(0).toUpperCase()
     : "G";
-  const showMinaCopilot = Boolean(minaChatOpen && !isGuest);
+  const isMinaInRoom = Boolean((activityRoom?.isMinaInvited ?? minaChatOpen) && !isGuest);
+  const isMinaChatOpen = Boolean(activityRoom?.isChatDrawerOpen ?? minaChatOpen);
+  const showMinaCopilot = isMinaInRoom;
+  const roomParticipantCount = activityRoom?.participantCount ?? (showMinaCopilot ? 2 : 1);
 
   return (
     <div className="header-right-utilities">
@@ -155,10 +159,10 @@ export default function HeaderRightUtilities({
           type="button"
           className={`account-menu-trigger${showMinaCopilot ? " is-mina-active" : ""}`}
           onClick={() => setAccountMenuOpen((open) => !open)}
-          aria-label={showMinaCopilot ? "เปิดเมนูบัญชีผู้ใช้ (กำลังทำงานร่วมกับมีน่า)" : "เปิดเมนูบัญชีผู้ใช้"}
+          aria-label={showMinaCopilot ? `เปิดเมนูบัญชีผู้ใช้ (ห้องทำงานร่วมกัน ${roomParticipantCount} คน: คุณ + MR. Zettascale refacter)` : "เปิดเมนูบัญชีผู้ใช้"}
           aria-expanded={accountMenuOpen}
           aria-haspopup="menu"
-          title={showMinaCopilot ? "กำลังทำงานร่วมกับมีน่า (AI ผู้ช่วย)" : undefined}
+          title={showMinaCopilot ? `ห้องทำงานร่วมกัน (${roomParticipantCount} คน: คุณ + MR. Zettascale refacter)` : undefined}
         >
           {showMinaCopilot ? (
             <span className="account-menu-copilot-stack" aria-hidden="true">
@@ -198,15 +202,39 @@ export default function HeaderRightUtilities({
               </div>
             </div>
             <div className="account-menu-actions">
+              {isMinaInRoom && !isMinaChatOpen && activityRoom?.openChatDrawer && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="account-mina-button"
+                  aria-label="เปิดหน้าต่างแชทMR. Zettascale refacter"
+                  title="เปิดหน้าต่างแชทMR. Zettascale refacterขึ้นมาอีกครั้ง (MR. Zettascale refacterยังอยู่ในห้อง)"
+                  onClick={() => {
+                    setAccountMenuOpen(false);
+                    activityRoom.openChatDrawer();
+                  }}
+                >
+                  <svg className="account-mina-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                  </svg>
+                  <span>เปิดหน้าต่างแชทMR. Zettascale refacter</span>
+                </button>
+              )}
               {onToggleMinaChat && (
                 <button
                   type="button"
                   role="menuitem"
-                  className={`account-mina-button${minaChatOpen ? " is-active" : ""}${isGuest ? " is-muted" : ""}`}
+                  className={`account-mina-button${isMinaInRoom ? " is-active" : ""}${isGuest ? " is-muted" : ""}`}
                   disabled={isGuest}
                   aria-disabled={isGuest || undefined}
-                  aria-label={isGuest ? "ผู้ช่วย AI มีน่า (ต้องเข้าสู่ระบบ)" : minaChatOpen ? "ปิดแชทผู้ช่วย AI มีน่า" : "เปิดแชทผู้ช่วย AI มีน่า"}
-                  title={isGuest ? "ผู้ช่วย AI มีน่า ใช้งานได้เฉพาะเมื่อเข้าสู่ระบบ" : "คุยกับมีน่า (AI ผู้ช่วย)"}
+                  aria-label={isGuest ? "เชิญMR. Zettascale refacterเข้าห้องทำงาน (ต้องเข้าสู่ระบบ)" : isMinaInRoom ? "ให้MR. Zettascale refacterออกจากห้องทำงาน" : "เชิญMR. Zettascale refacterเข้าห้องทำงาน"}
+                  title={
+                    isGuest
+                      ? "เชิญMR. Zettascale refacterเข้าห้องทำงานได้เฉพาะเมื่อเข้าสู่ระบบ"
+                      : isMinaInRoom
+                        ? `อยู่ในห้องร่วมกัน (${roomParticipantCount} คน: คุณ + MR. Zettascale refacter) — คลิกเพื่อให้MR. Zettascale refacterออกจากห้องและหยุดทำงานร่วมทันที`
+                        : "เชิญMR. Zettascale refacterเข้ามาทำงานร่วมกันใน Activity Mode"
+                  }
                   onClick={isGuest ? undefined : () => {
                     setAccountMenuOpen(false);
                     onToggleMinaChat();
@@ -228,7 +256,7 @@ export default function HeaderRightUtilities({
                       <path d="M12 3l1.9 4.8L19 9.5l-4.2 3.1 1.4 5.1L12 14.8l-4.2 2.9 1.4-5.1L5 9.5l5.1-1.7L12 3z" />
                     </svg>
                   )}
-                  <span>{minaChatOpen ? "ปิดแชทมีน่า (AI)" : "มีน่า (ผู้ช่วย AI)"}</span>
+                  <span>{isMinaInRoom ? "ให้MR. Zettascale refacterออกจากห้อง" : "เชิญMR. Zettascale refacterเข้าห้องทำงาน"}</span>
                 </button>
               )}
               <button type="button" role="menuitem" className="account-settings-button" onClick={() => { setSettingsOpen(true); setAccountMenuOpen(false); }}>

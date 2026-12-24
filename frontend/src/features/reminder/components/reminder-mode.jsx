@@ -111,6 +111,7 @@ export default function ReminderDashboard({
   const {
     dueReminders,
     dueNotifications,
+    clearDueNotifications,
     intervalNotifications,
     dismissIntervalNotification,
     nowTick,
@@ -318,6 +319,7 @@ export default function ReminderDashboard({
       reminders,
       dueReminders: visibleDueRemindersRef.current,
       dueNotifications,
+      clearDueNotifications,
       markCompleted: bridgeMarkCompleted,
       scheduleNext: bridgeScheduleNext,
       assignRoom: bridgeAssignRoom,
@@ -332,6 +334,7 @@ export default function ReminderDashboard({
     reminders,
     visibleDueKey,
     dueNotifications,
+    clearDueNotifications,
     onCozyReminderBridgeChange,
     bridgeMarkCompleted,
     bridgeScheduleNext,

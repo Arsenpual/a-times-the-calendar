@@ -140,8 +140,8 @@ export const INTERACTABLES: InteractableObject[] = [
   {
     id: 'mina_desk',
     zone: 'office',
-    label: 'มีน่า (ผู้ช่วย AI)',
-    actionLabel: 'คุยงานกับมีน่า',
+    label: 'MR. Zettascale refacter (ผู้ช่วย AI)',
+    actionLabel: 'คุยงานกับMR. Zettascale refacter',
     x: 20.2 * TILE + CORE_OFFSET_X,
     y: 6.15 * TILE,
     w: 2.65 * TILE,

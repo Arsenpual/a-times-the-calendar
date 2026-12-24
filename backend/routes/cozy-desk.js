@@ -51,11 +51,17 @@ const {
   buildDailyVisualOverview,
   renderDailyOverviewSvg,
 } = require("../lib/python-visual-renderer.js");
+const { synthesizeMinaSpeech } = require("../lib/gemini-tts.js");
+const {
+  hasGoogleCloudTtsConfig,
+  synthesizeGoogleCloudSpeech,
+} = require("../lib/google-cloud-tts.js");
+const { synthesizeEdgeSpeech } = require("../lib/edge-tts.js");
 
 const MAX_SLEEP_IMAGE_BASE64_LENGTH = 5_500_000; // ~4 MB decoded image max
 const MID_TIER_SLEEP_MODEL = "gemini-3.6-flash";
 const MINA_DOMAIN_OVERRIDE_PATTERN =
-  /google\s*tasks?|pinboard|กระดานโน้ต|งานค้าง|มอบหมาย|สั่งให้มีน่า|การนอน|นอนหลับ|sleep\s*log|sleep\s*score|huawei\s*health|วันนี้|พรุ่งนี้|เมื่อวาน|สัปดาห์นี้|สัปดาห์หน้า|เดือนนี้|ว่างกี่โมง|เวลาว่าง|เช็กตาราง|ดูตาราง|ดูกิจกรรม|มีกิจกรรม|มีนัด|มีประชุม|(?:มี|ดู|เช็ก)\s*reminder|ของฉัน|ของผม|หน้านี้|หน้าจอนี้|ล็อกไว้|ชนกัน|แน่นไหม/i;
+  /google\s*tasks?|pinboard|กระดานโน้ต|งานค้าง|มอบหมาย|สั่งให้(?:มีน่า|ผู้ช่วย)|zettascale|การนอน|นอนหลับ|sleep\s*log|sleep\s*score|huawei\s*health|วันนี้|พรุ่งนี้|เมื่อวาน|สัปดาห์นี้|สัปดาห์หน้า|เดือนนี้|ว่างกี่โมง|เวลาว่าง|เช็กตาราง|ดูตาราง|ดูกิจกรรม|มีกิจกรรม|มีนัด|มีประชุม|(?:มี|ดู|เช็ก)\s*reminder|ของฉัน|ของผม|หน้านี้|หน้าจอนี้|ล็อกไว้|ชนกัน|แน่นไหม/i;
 
 function matchMinaProductKnowledge(text, matchKnowledgeFn) {
   const cleanText = String(text || "").trim();
@@ -88,11 +94,16 @@ function createCozyDeskRouter({
   cozyGoogleOAuth = require("../lib/cozy-google-oauth.js"),
   createToolExecutor = createMinaToolExecutor,
   renderVisualSvg = renderDailyOverviewSvg,
+  synthesizeSpeech = synthesizeMinaSpeech,
+  synthesizeCloudSpeech = synthesizeGoogleCloudSpeech,
+  synthesizeEdgeFallbackSpeech = synthesizeEdgeSpeech,
   claimGlobalAiUsage,
   matchKnowledge = matchTimesQuestion,
   env = process.env,
   aiRateLimitMax = 25,
   aiRateLimitWindowMs = 15 * 60 * 1000,
+  activityTtsRateLimitMax = 6,
+  activityTtsRateLimitWindowMs = 10 * 60 * 1000,
   mutationRateLimitMax = 60,
   mutationRateLimitWindowMs = 15 * 60 * 1000,
   sleepReadRateLimitMax = 60,
@@ -184,7 +195,7 @@ function createCozyDeskRouter({
     if (isMinaAllowedRequest(req)) return next();
     return res.status(403).json({
       code: "MINA_LOCALHOST_ONLY",
-      error: "ผู้ช่วย AI มีน่าเปิดให้ใช้งานเฉพาะบน localhost และสภาพแวดล้อมทดสอบนี้เท่านั้นครับ",
+      error: "ผู้ช่วย AI MR. Zettascale refacter เปิดให้ใช้งานเฉพาะบน localhost และสภาพแวดล้อมทดสอบนี้เท่านั้นครับ",
     });
   };
 
@@ -263,6 +274,39 @@ function createCozyDeskRouter({
         error: `ส่งคำสั่งถึงผู้ช่วย AI ถี่เกินไป กรุณารออีกประมาณ ${retryAfterSeconds} วินาทีแล้วลองใหม่ครับ`,
         retryAfterSeconds,
         retryAfterAt: new Date(resetAt).toISOString(),
+      });
+    },
+  });
+
+  const isActivityModeTtsRequest = (req) => {
+    const source = String(req.body?.source || "").trim().toLowerCase();
+    if (source === "voice-preview" || source === "chat" || source === "reminder-notification") {
+      return false;
+    }
+    if (source === "activity-notification" || source === "activity") return true;
+    const rawText = String(req.body?.text || "").trim();
+    return /^activity\//i.test(rawText);
+  };
+
+  // Dedicated TTS rate limiter scoped strictly to Activity Mode notifications.
+  const activityTtsLimiter = rateLimit({
+    windowMs: activityTtsRateLimitWindowMs,
+    limit: activityTtsRateLimitMax,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => `activity-tts:${req.userId || req.ip || "anonymous"}`,
+    validate: false,
+    skip: (req) => !isActivityModeTtsRequest(req),
+    handler: (req, res, _next, options) => {
+      const resetAt = req.rateLimit?.resetTime?.getTime?.() || Date.now() + options.windowMs;
+      const retryAfterSeconds = Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));
+      res.set("Retry-After", String(retryAfterSeconds));
+      res.status(options.statusCode).json({
+        code: "ACTIVITY_TTS_RATE_LIMIT_EXCEEDED",
+        error: `แจ้งเตือนเสียงของกิจกรรม Activity Mode ถึงโควต้าชั่วคราวแล้ว กรุณารออีกประมาณ ${retryAfterSeconds} วินาที`,
+        retryAfterSeconds,
+        retryAfterAt: new Date(resetAt).toISOString(),
+        fallbackSuggested: true,
       });
     },
   });
@@ -1318,7 +1362,7 @@ function createCozyDeskRouter({
     if (requested && requested !== "mina") {
       return res.status(400).json({
         code: "ASSISTANT_DELEGATION_DISABLED",
-        error: "รองรับการสั่งงานผ่าน Google Tasks เฉพาะมีน่าเท่านั้นครับ",
+        error: "รองรับการสั่งงานผ่าน Google Tasks เฉพาะ MR. Zettascale refacter เท่านั้นครับ",
       });
     }
     return next();
@@ -1358,7 +1402,8 @@ function createCozyDeskRouter({
     const refineInstruction = typeof body.refineInstruction === "string" ? body.refineInstruction.trim().slice(0, 600) : "";
     const previousSummary = typeof body.previousSummary === "string" ? body.previousSummary.trim().slice(0, 2000) : "";
 
-    const personaHeader = 'คุณคือ "มีน่า (Mina)" ผู้ช่วย AI ประจำห้องทำงานในบ้าน Cozy Desk';
+    const personaHeader =
+      'คุณคือ "MR. Zettascale refacter" ผู้ช่วย AI ประจำห้องทำงานในบ้าน Cozy Desk — เวลาคุยปกติให้ใช้คำว่า "ผม" และ "คุณ" เพื่อเลี่ยงการพูดชื่อเต็มที่ยาว แต่หากถูกถามชื่อให้ตอบ "MR. Zettascale refacter" ตามปกติ';
 
     const sleepContextBlock =
       Array.isArray(body.sleepLogsContext) && body.sleepLogsContext.length > 0
@@ -1374,7 +1419,7 @@ function createCozyDeskRouter({
             "กฎเหล็ก — ห้ามมีข้อมูลที่ไม่เกี่ยวข้องกับการนอนเด็ดขาด:",
             "- ห้ามกล่าวถึงความเครียด (แม้แต่คำว่า 'ค่าความเครียด: ไม่พบข้อมูล' ก็ห้ามใส่), ชื่อแอป (เช่น Huawei Health), ชื่อบัญชี, น้ำตาลในเลือด, อินซูลิน หรือบทวิเคราะห์/คำแนะนำสุขภาพ",
             "- ใช้เทมเพลต Markdown ต่อไปนี้ในการตอบเสมอ:",
-            "สวัสดีค่ะคุณผู้ใช้ มีน่า (Mina) จัดเตรียมสรุปภาพรวมข้อมูลการนอนมาให้แล้วนะคะ ...",
+            "สวัสดีครับคุณ ผมจัดเตรียมสรุปภาพรวมข้อมูลการนอนมาให้แล้วครับ ...",
             "---",
             "### 📊 ภาพรวมสถิติการนอนทั้งหมด",
             "* **จำนวนวันที่บันทึก:** ... วัน",
@@ -1598,6 +1643,118 @@ function createCozyDeskRouter({
       source: "knowledge",
       found: Boolean(reply),
     });
+  });
+
+  // Track cooldowns so failing paid/quota-exhausted providers are skipped cleanly
+  // instead of adding latency and error spam on every request.
+  let cloudTtsCooldownUntil = 0;
+  let geminiTtsCooldownUntil = 0;
+
+  // Hybrid 4-tier TTS endpoint:
+  //   1. Google Cloud TTS (Chirp 3: HD bilingual Thai + US English male + SSML pauses) when configured & Billing active
+  //   2. Microsoft Edge Neural TTS (th-TH-NiwatNeural + en-US-GuyNeural + 312ms pause — free, zero Billing)
+  //   3. Gemini 3.8 Flash-Lite TTS (with 429 cooldown guard)
+  //   4. Frontend Web Speech API fallback (via `fallbackSuggested: true`)
+  // Activity Mode notifications have a dedicated per-user rate limit (`activityTtsLimiter`).
+  router.post("/tts", cozyAiLimiter, activityTtsLimiter, async (req, res) => {
+    const text = req.body?.text;
+    const voice = req.body?.voice;
+    const style = req.body?.style;
+    const voicePreset = typeof req.body?.voicePreset === "string" ? req.body.voicePreset.trim() : "";
+    if (typeof text !== "string" || !text.trim() || text.length > 3500) {
+      return res.status(400).json({
+        error: "กรุณาระบุข้อความสำหรับอ่านออกเสียง (ไม่เกิน 3500 ตัวอักษร)",
+        code: "INVALID_TTS_TEXT",
+        fallbackSuggested: true,
+      });
+    }
+
+    // Tier 1: Google Cloud TTS (Chirp 3: HD, 1M chars/month free tier once Billing is linked)
+    const shouldTryCloudTts =
+      (synthesizeCloudSpeech !== synthesizeGoogleCloudSpeech || hasGoogleCloudTtsConfig(env)) &&
+      Date.now() >= cloudTtsCooldownUntil;
+    if (shouldTryCloudTts) {
+      try {
+        const cloudResult = await synthesizeCloudSpeech({ text, env });
+        return res.json({
+          ok: true,
+          ...cloudResult,
+        });
+      } catch (cloudErr) {
+        const cloudStatus = cloudErr?.status || 503;
+        const cloudCode = cloudErr?.code || "CLOUD_TTS_ERROR";
+        if (cloudStatus === 403 || cloudStatus === 429 || cloudCode === "PERMISSION_DENIED") {
+          // Pause Cloud TTS retries for 15 minutes while Billing/permissions are not yet active.
+          cloudTtsCooldownUntil = Date.now() + 15 * 60 * 1000;
+        }
+        console.error("[cozy-desk] /tts Google Cloud TTS failed, trying fallback:", {
+          status: cloudStatus,
+          code: cloudCode,
+          message: cloudErr?.message || String(cloudErr),
+        });
+      }
+    }
+
+    // Tier 2: Microsoft Edge Neural TTS (Zero-Billing fallback with th-TH-NiwatNeural + en-US-GuyNeural)
+    const allowEdgeTts =
+      synthesizeEdgeFallbackSpeech !== synthesizeEdgeSpeech ||
+      (synthesizeSpeech === synthesizeMinaSpeech && String(env?.EDGE_TTS_ENABLED || "true") !== "false");
+    if (allowEdgeTts && typeof synthesizeEdgeFallbackSpeech === "function") {
+      try {
+        const edgeResult = await synthesizeEdgeFallbackSpeech({ text, voicePreset, env });
+        return res.json({
+          ok: true,
+          ...edgeResult,
+        });
+      } catch (edgeErr) {
+        console.error("[cozy-desk] /tts Edge Neural TTS failed, trying Gemini fallback:", {
+          status: edgeErr?.status || 503,
+          code: edgeErr?.code || "EDGE_TTS_ERROR",
+          message: edgeErr?.message || String(edgeErr),
+        });
+      }
+    }
+
+    // Tier 3: Gemini 3.8 Flash-Lite TTS (skip while in 429 cooldown)
+    if (Date.now() < geminiTtsCooldownUntil) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((geminiTtsCooldownUntil - Date.now()) / 1000));
+      return res.status(429).json({
+        error: "โควต้า Gemini TTS เต็มชั่วคราว ระบบสลับใช้เสียงของเบราว์เซอร์แทนให้อัตโนมัติ",
+        code: "RESOURCE_EXHAUSTED",
+        retryAfterSeconds,
+        fallbackSuggested: true,
+      });
+    }
+
+    try {
+      const result = await synthesizeSpeech({ text, voice, style, env });
+      return res.json({
+        ok: true,
+        provider: "gemini-tts",
+        ...result,
+      });
+    } catch (err) {
+      const classified = classifyGeminiError(err);
+      const status =
+        typeof err?.status === "number" && err.status >= 400 && err.status < 600
+          ? err.status
+          : classified.status || 503;
+      const code = err?.code || classified.code || "TTS_ERROR";
+      if (status === 429 || code === "RESOURCE_EXHAUSTED") {
+        // Cooldown for 15 minutes to avoid spamming 429 on Free Tier daily limit.
+        geminiTtsCooldownUntil = Date.now() + 15 * 60 * 1000;
+      }
+      console.error("[cozy-desk] /tts failed:", {
+        status,
+        code,
+        message: err?.message || String(err),
+      });
+      return res.status(status).json({
+        error: "ไม่สามารถสร้างเสียงจาก TTS ได้ชั่วคราว",
+        code,
+        fallbackSuggested: true,
+      });
+    }
   });
 
   return router;

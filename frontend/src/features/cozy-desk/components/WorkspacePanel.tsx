@@ -8,17 +8,23 @@ import {
   Copy,
   FileText,
   HardDriveUpload,
+  Home,
   Maximize2,
   Minimize2,
   MoreHorizontal,
   RotateCcw,
   Send,
+  Square,
   Trash2,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import '../styles/mina-drawer.css';
 import '../styles/mina-drawer-overlays.css';
 import type {
+  ActivityRoomSmartHomeBridge,
+  ActivityRoomVoiceBridge,
   AssistantMood,
   ChatMessage,
   CozyReminderDueNotification,
@@ -44,6 +50,9 @@ import {
 } from './WorkspaceSubcomponents';
 
 interface WorkspacePanelProps {
+  isActivityRoom?: boolean;
+  activityRoomVoice?: ActivityRoomVoiceBridge | null;
+  activityRoomSmartHome?: ActivityRoomSmartHomeBridge | null;
   messages: ChatMessage[];
   drafts: SavedDraft[];
   workMode: WorkMode;
@@ -105,6 +114,9 @@ const SLASH_COMMANDS = [
 ] as const;
 
 export function WorkspacePanel({
+  isActivityRoom = false,
+  activityRoomVoice = null,
+  activityRoomSmartHome = null,
   messages,
   drafts,
   workMode,
@@ -176,7 +188,7 @@ export function WorkspacePanel({
       const latest = messages[messages.length - 1];
       if (levelRef.current === 1 && latest && latest.role !== 'user' && latest.content.trim()) {
         const preview = latest.content.replace(/[#*`>\n]+/g, ' ').trim().slice(0, 72);
-        setPeek(`มีน่า: ${preview}`);
+        setPeek(`MR. Zettascale refacter: ${preview}`);
         if (peekTimerRef.current) window.clearTimeout(peekTimerRef.current);
         peekTimerRef.current = window.setTimeout(() => setPeek(null), 5000);
       }
@@ -193,7 +205,9 @@ export function WorkspacePanel({
     }
   }, [openTelegramTabNonce]);
 
-  useEffect(() => () => { if (peekTimerRef.current) window.clearTimeout(peekTimerRef.current); }, []);
+  useEffect(() => () => {
+    if (peekTimerRef.current) window.clearTimeout(peekTimerRef.current);
+  }, []);
 
   const stepUp = () => setLevel((l) => (l < 3 ? ((l + 1) as 1 | 2 | 3) : 3));
   const stepDown = () => {
@@ -313,7 +327,7 @@ export function WorkspacePanel({
 
   return (
     <section
-      aria-label="ลิ้นชักผู้ช่วย มีน่า"
+      aria-label="ลิ้นชักผู้ช่วย MR. Zettascale refacter"
       className={`czd__panel czd__panel--${level}`}
       onKeyDown={handlePanelKeyDown}
     >
@@ -335,7 +349,7 @@ export function WorkspacePanel({
         onPointerUp={handleDragEnd}
         role="button"
         tabIndex={0}
-        aria-label="ลากหรือกดเพื่อเปลี่ยนขนาดลิ้นชักมีน่า"
+        aria-label="ลากหรือกดเพื่อเปลี่ยนขนาดลิ้นชักMR. Zettascale refacter"
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (level < 3) stepUp(); else stepDown(); } }}
       >
         <i />
@@ -345,11 +359,11 @@ export function WorkspacePanel({
         <div className="czd__head">
           <div className="czd__avatar">
             {!portraitFailed ? (
-              <img src={ASSETS.minaPortrait} alt="มีน่า ผู้ช่วยทำงาน AI" referrerPolicy="no-referrer" onError={() => setPortraitFailed(true)} className="pixelated h-full w-full object-cover" />
-            ) : 'ม'}
+              <img src={ASSETS.minaPortrait} alt="MR. Zettascale refacter ผู้ช่วยทำงาน AI" referrerPolicy="no-referrer" onError={() => setPortraitFailed(true)} className="pixelated h-full w-full object-cover" />
+            ) : 'Z'}
           </div>
           <div className="czd__name">
-            <div>มีน่า</div>
+            <div>MR. Zettascale refacter</div>
             {screenContext && (
               <button
                 type="button"
@@ -357,7 +371,7 @@ export function WorkspacePanel({
                 onClick={onToggleScreenFocus}
                 title={
                   screenFocusEnabled
-                    ? `มีน่ากำลังโฟกัสข้อมูลบนหน้าจอ: ${screenContext.summaryLabel} (${screenContext.totalActivities} กิจกรรม) — คลิกเพื่อปิดโฟกัส`
+                    ? `MR. Zettascale refacterกำลังโฟกัสข้อมูลบนหน้าจอ: ${screenContext.summaryLabel} (${screenContext.totalActivities} กิจกรรม) — คลิกเพื่อปิดโฟกัส`
                     : `คลิกเพื่อเปิดโฟกัสข้อมูลหน้าจอ: ${screenContext.summaryLabel}`
                 }
               >
@@ -367,6 +381,56 @@ export function WorkspacePanel({
               </button>
             )}
           </div>
+          {isActivityRoom && activityRoomVoice?.supported && (
+            <button
+              type="button"
+              className={`czd__ib${activityRoomVoice.enabled ? ' is-active' : ''}`}
+              onClick={() => {
+                if (activityRoomVoice.isSpeaking) {
+                  activityRoomVoice.onStop();
+                } else {
+                  activityRoomVoice.onToggle();
+                }
+              }}
+              title={
+                activityRoomVoice.isSpeaking
+                  ? 'MR. Zettascale refacterกำลังพูด — คลิกเพื่อหยุดเสียง'
+                  : activityRoomVoice.enabled
+                    ? 'เสียงพูดMR. Zettascale refacter (TTS) เปิดอยู่ — คลิกเพื่อปิดเสียง'
+                    : 'เสียงพูดMR. Zettascale refacter (TTS) ปิดอยู่ — คลิกเพื่อเปิดเสียง'
+              }
+              aria-label={
+                activityRoomVoice.isSpeaking
+                  ? 'หยุดเสียงพูดMR. Zettascale refacter'
+                  : activityRoomVoice.enabled
+                    ? 'ปิดเสียงพูดMR. Zettascale refacter'
+                    : 'เปิดเสียงพูดMR. Zettascale refacter'
+              }
+            >
+              {activityRoomVoice.isSpeaking ? (
+                <Square className="h-3.5 w-3.5" />
+              ) : activityRoomVoice.enabled ? (
+                <Volume2 className="h-4 w-4" />
+              ) : (
+                <VolumeX className="h-4 w-4" />
+              )}
+            </button>
+          )}
+          {isActivityRoom && activityRoomSmartHome && (
+            <button
+              type="button"
+              className={`czd__ib${layer === 'smarthome' || activityRoomSmartHome.enabled ? ' is-active' : ''}`}
+              onClick={() => openLayer('smarthome')}
+              title={
+                activityRoomSmartHome.enabled
+                  ? 'Smart Home Bridge (เปิดอยู่ · โหมดจำลอง) — คลิกเพื่อทดสอบฉากและดู Log'
+                  : 'Smart Home Bridge (ปิดอยู่) — คลิกเพื่อเปิดใช้งานและทดสอบฉาก'
+              }
+              aria-label="Smart Home Bridge"
+            >
+              <Home className="h-4 w-4" />
+            </button>
+          )}
           <button type="button" className={`czd__ib${layer === 'tg' ? ' is-active' : ''}`} onClick={() => openLayer('tg')} title="แชท Telegram 2 ทาง" aria-label={`Telegram ยังไม่ได้อ่าน ${telegramUnreadCount}`}>
             <Send className="h-4 w-4" />
             {telegramUnreadCount > 0 && <span className="czd__badge">{telegramUnreadCount > 99 ? '99+' : telegramUnreadCount}</span>}
@@ -383,13 +447,35 @@ export function WorkspacePanel({
           ) : (
             <button type="button" className="czd__ib" onClick={stepDown} title="ย่อกลับขนาดกลาง" aria-label="ย่อกลับขนาดกลาง"><Minimize2 className="h-3.5 w-3.5" /></button>
           )}
-          <button type="button" className="czd__ib" onClick={() => { setLevel(1); setLayer(null); setMenuOpen(false); }} title="พับเหลือแถบพิมพ์" aria-label="พับเหลือแถบพิมพ์"><ChevronDown className="h-4 w-4" /></button>
-          <button type="button" className="czd__ib" onClick={onCloseWorkspace} title="จบการสนทนา (Esc)" aria-label="จบการสนทนา"><X className="h-4 w-4" /></button>
+          <button
+            type="button"
+            className="czd__ib"
+            onClick={() => { setLevel(1); setLayer(null); setMenuOpen(false); }}
+            title={isActivityRoom ? 'พับเหลือแถบพิมพ์ (MR. Zettascale refacterยังอยู่ในห้อง)' : 'พับเหลือแถบพิมพ์'}
+            aria-label={isActivityRoom ? 'พับเหลือแถบพิมพ์ (MR. Zettascale refacterยังอยู่ในห้อง)' : 'พับเหลือแถบพิมพ์'}
+          >
+            <ChevronDown className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            className="czd__ib"
+            onClick={onCloseWorkspace}
+            title={isActivityRoom ? 'ปิดหน้าต่างแชท (MR. Zettascale refacterยังอยู่ในห้อง)' : 'จบการสนทนา (Esc)'}
+            aria-label={isActivityRoom ? 'ปิดหน้าต่างแชท' : 'จบการสนทนา'}
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
       )}
 
       {level > 1 && menuOpen && (
         <div className="czd__menu" role="menu">
+          {isActivityRoom && activityRoomVoice?.supported && (
+            <button type="button" className="czd__mi" onClick={() => openLayer('voice')}>
+              <Volume2 className="h-3.5 w-3.5 text-[#2F6F6A]" />
+              <span>เลือกเสียงพูด (TTS)</span>
+            </button>
+          )}
           {minaAllowed && <button type="button" className="czd__mi" onClick={() => openLayer('general')}><BookOpen className="h-3.5 w-3.5 text-[#2F6F6A]" /><span>คำสั่งลัด & คำถามทั่วไป</span></button>}
           {onCreateActivity && <button type="button" className="czd__mi" onClick={() => { setMenuOpen(false); onCreateActivity(); }}><BookmarkPlus className="h-3.5 w-3.5 text-[#2F6F6A]" /><span>เปิดฟอร์มสร้างกิจกรรม</span></button>}
           {minaAllowed && <button type="button" className="czd__mi" disabled={isStreaming || !hasConversationMessages} onClick={() => { setMenuOpen(false); onRetryLast(); }}><RotateCcw className="h-3.5 w-3.5" /><span>ลองส่งข้อความล่าสุดใหม่</span></button>}
@@ -408,7 +494,7 @@ export function WorkspacePanel({
             {minaAllowed && !hasConversationMessages && (
               <div className="space-y-3 py-1">
                 <div className="czd__empty">
-                  <div>เริ่มคุยกับมีน่าได้เลยครับ หรือพิมพ์ / เพื่อเลือกคำสั่ง</div>
+                  <div>เริ่มคุยกับMR. Zettascale refacterได้เลยครับ หรือพิมพ์ / เพื่อเลือกคำสั่ง</div>
                 </div>
                 <MinaShortcutsCard
                   compact
@@ -445,7 +531,7 @@ export function WorkspacePanel({
                       {isUser || isSystemMessage ? (
                         <p className="whitespace-pre-wrap">{msg.content}</p>
                       ) : (
-                        <span className="czd__typing">มีน่ากำลังพิมพ์…</span>
+                        <span className="czd__typing">MR. Zettascale refacterกำลังพิมพ์…</span>
                       )}
                     </div>
                   )}
@@ -464,12 +550,34 @@ export function WorkspacePanel({
 
                   {!isUser && !isSystemMessage && msg.content && !isLastStreaming && (
                     <div className="czd__tray">
+                      {isActivityRoom && activityRoomVoice?.supported && (
+                        <button
+                          type="button"
+                          className={activityRoomVoice.isSpeaking && activityRoomVoice.speakingMessageId === msg.id ? 'on' : ''}
+                          onClick={() => {
+                            if (activityRoomVoice.isSpeaking && activityRoomVoice.speakingMessageId === msg.id) {
+                              activityRoomVoice.onStop();
+                            } else {
+                              activityRoomVoice.onSpeak(msg.content, { id: msg.id, force: true });
+                            }
+                          }}
+                          aria-label={activityRoomVoice.isSpeaking && activityRoomVoice.speakingMessageId === msg.id ? 'หยุดอ่านออกเสียง' : 'ให้MR. Zettascale refacterอ่านออกเสียง'}
+                          title={activityRoomVoice.isSpeaking && activityRoomVoice.speakingMessageId === msg.id ? 'หยุดอ่านออกเสียง' : 'ให้MR. Zettascale refacterอ่านออกเสียง'}
+                        >
+                          {activityRoomVoice.isSpeaking && activityRoomVoice.speakingMessageId === msg.id ? (
+                            <Square className="h-3 w-3" />
+                          ) : (
+                            <Volume2 className="h-3.5 w-3.5" />
+                          )}
+                          <span>{activityRoomVoice.isSpeaking && activityRoomVoice.speakingMessageId === msg.id ? 'หยุดฟัง' : 'ฟังเสียง'}</span>
+                        </button>
+                      )}
                       <button type="button" className={isSaved ? 'on' : ''} onClick={() => handleSave(msg)} aria-label="เก็บเป็นดราฟต์" title="เก็บเป็นดราฟต์">
                         {isSaved ? <Check className="h-3.5 w-3.5" /> : <BookmarkPlus className="h-3.5 w-3.5" />}
                         <span>{isSaved ? 'เก็บแล้ว' : 'ดราฟต์'}</span>
                       </button>
                       {onSaveToDrive && (
-                        <button type="button" onClick={() => onSaveToDrive({ content: msg.content, assistantName: 'มีน่า' })} aria-label="ส่งขึ้น Google Drive" title="ส่งขึ้น Google Drive">
+                        <button type="button" onClick={() => onSaveToDrive({ content: msg.content, assistantName: 'MR. Zettascale refacter' })} aria-label="ส่งขึ้น Google Drive" title="ส่งขึ้น Google Drive">
                           <HardDriveUpload className="h-3.5 w-3.5" /><span>Drive</span>
                         </button>
                       )}
@@ -504,6 +612,8 @@ export function WorkspacePanel({
             reminderDueNotifications={reminderDueNotifications}
             telegramUnreadCount={telegramUnreadCount}
             telegramError={telegramError}
+            activityRoomSmartHome={isActivityRoom ? activityRoomSmartHome : null}
+            activityRoomVoice={isActivityRoom ? activityRoomVoice : null}
             onCloseLayer={() => setLayer(null)}
             onRequestConfirm={setConfirm}
             onConfirmClearChat={() => { setLayer(null); onClearChat(); }}
@@ -577,8 +687,8 @@ export function WorkspacePanel({
           className="czd__in"
           value={input}
           disabled={isStreaming || !minaAllowed}
-          placeholder={minaAllowed ? 'พิมพ์คุยกับมีน่า หรือ / เพื่อเลือกคำสั่ง' : 'ผู้ช่วย AI มีน่าใช้ได้เฉพาะ localhost / สภาพแวดล้อมทดสอบ'}
-          aria-label="ข้อความถึงมีน่า"
+          placeholder={minaAllowed ? 'พิมพ์คุยกับMR. Zettascale refacter หรือ / เพื่อเลือกคำสั่ง' : 'ผู้ช่วย AI MR. Zettascale refacterใช้ได้เฉพาะ localhost / สภาพแวดล้อมทดสอบ'}
+          aria-label="ข้อความถึงMR. Zettascale refacter"
           onChange={(e) => { setInput(e.target.value); setPalIdx(0); }}
           onKeyDown={handleInputKeyDown}
         />
@@ -592,7 +702,7 @@ export function WorkspacePanel({
           </>
         )}
         {level > 1 && (
-          <button type="button" className="czd__send" disabled={!minaAllowed || !input.trim() || isStreaming} onClick={() => submitPrompt()} aria-label="ส่งข้อความให้มีน่า">
+          <button type="button" className="czd__send" disabled={!minaAllowed || !input.trim() || isStreaming} onClick={() => submitPrompt()} aria-label="ส่งข้อความให้MR. Zettascale refacter">
             <Send className="h-4 w-4" />
           </button>
         )}

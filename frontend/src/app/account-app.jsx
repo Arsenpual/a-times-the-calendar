@@ -12,7 +12,9 @@ import AnnouncementTicker from "../features/announcements/components/announcemen
 import SettingsDrawer from "../features/settings/components/settings-drawer.jsx";
 import { useActivityWorkspace } from "../features/activity/hooks/use-activity-workspace.js";
 import { useCozyActivityBridge } from "./hooks/use-cozy-activity-bridge.js";
+import { useActivityRoomSession } from "./hooks/use-activity-room-session.js";
 import { buildActivityScreenContext } from "./lib/mina-screen-context.js";
+import { pickNewActivityRoomNotification } from "../shared/lib/mina-voice-tts.js";
 import { useAnnouncementMessage } from "../features/announcements/hooks/use-announcement-message.js";
 import { useActivityTelegramNotifications } from "../features/notifications/hooks/use-activity-telegram-notifications.js";
 import { usePushNotifications } from "../features/notifications/hooks/use-push-notifications.js";
@@ -116,11 +118,16 @@ export default function AccountApp({ auth }) {
   } = auth;
   const { isEnabled: isPushEnabled, unregisterOnLogout: unregisterPushOnLogout } = usePushNotifications({ firebaseUser });
   const { mode, setMode, settingsOpen, setSettingsOpen } = useAppNavigation();
-  const [activityMinaOpen, setActivityMinaOpen] = useState(false);
+  const activityRoom = useActivityRoomSession({
+    firebaseUser,
+    authReady,
+    mode,
+    isGuest: authReady && !firebaseUser
+  });
   const [activityTagSearchOpen, setActivityTagSearchOpen] = useState(false);
   const telegramIntegration = useTelegramConnection(firebaseUser);
   const telegramChat = useTelegramWebChat(firebaseUser, telegramIntegration.telegramConnection.isConnected, {
-    active: mode === "cozy" || (mode === "activity" && activityMinaOpen)
+    active: mode === "cozy" || activityRoom.capabilities.telegramNotifications
   });
   const handleOpenTelegramChatInCozy = useCallback(() => {
     setMode("cozy");
@@ -277,7 +284,8 @@ export default function AccountApp({ auth }) {
   };
 
   const {
-    activityNotifications
+    activityNotifications,
+    clearActivityNotifications
   } = useActivityTelegramNotifications({
     firebaseUser,
     activities: calendarActivities.length > 0 ? calendarActivities : activities,
@@ -285,6 +293,19 @@ export default function AccountApp({ auth }) {
     categories,
     activityCategoryMap
   });
+
+  const handleClearTelegramFeed = useCallback(async () => {
+    clearActivityNotifications();
+    cozyReminderBridge?.clearDueNotifications?.();
+    if (telegramIntegration.telegramConnection.isConnected) {
+      await telegramChat.clearChatMessages();
+    }
+  }, [
+    clearActivityNotifications,
+    cozyReminderBridge,
+    telegramIntegration.telegramConnection.isConnected,
+    telegramChat,
+  ]);
 
   const mergedCozyReminderBridge = useMemo(() => {
     if (!cozyReminderBridge && activityNotifications.length === 0) return cozyReminderBridge;
@@ -308,6 +329,98 @@ export default function AccountApp({ auth }) {
     }, 1200);
     return () => window.clearTimeout(timer);
   }, [lastDueNotificationId, telegramIntegration.telegramConnection.isConnected, telegramRefreshNow]);
+
+  // Activity Room: when a new Activity/Reminder notification arrives while Mina is in the room
+  // (even if the chat window was closed), open the Telegram chat first, wait briefly for audio/UI
+  // to settle, and then have Mina read the notification aloud.
+  const roomNotifJoinedAtRef = React.useRef(0);
+  const roomNotifSeenIdsRef = React.useRef(new Set());
+  const roomNotifSeenTextsRef = React.useRef(new Map());
+  const roomNotifSpeakTimerRef = React.useRef(null);
+  const wasMinaInActivityRoomRef = React.useRef(false);
+
+  useEffect(() => {
+    const inRoom = activityRoom.isMinaInActivityRoom;
+    if (inRoom && !wasMinaInActivityRoomRef.current) {
+      roomNotifJoinedAtRef.current = Date.now();
+      let persistedSeen = [];
+      try {
+        const raw = window.sessionStorage.getItem("times.activity-room.seen-notif-ids");
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) persistedSeen = parsed.map(String);
+      } catch {
+        // Ignore sessionStorage errors.
+      }
+      roomNotifSeenIdsRef.current = new Set([
+        ...persistedSeen,
+        ...(telegramChat.messages || []).map((m) => String(m.id)),
+        ...(mergedCozyReminderBridge?.dueNotifications || []).map((r) => String(r.id)),
+      ]);
+      roomNotifSeenTextsRef.current = new Map();
+    } else if (!inRoom && wasMinaInActivityRoomRef.current) {
+      if (roomNotifSpeakTimerRef.current) {
+        window.clearTimeout(roomNotifSpeakTimerRef.current);
+        roomNotifSpeakTimerRef.current = null;
+      }
+    }
+    wasMinaInActivityRoomRef.current = inRoom;
+  }, [activityRoom.isMinaInActivityRoom, telegramChat.messages, mergedCozyReminderBridge]);
+
+  useEffect(() => {
+    if (!activityRoom.isMinaInActivityRoom) return undefined;
+    const nextNotification = pickNewActivityRoomNotification({
+      telegramMessages: telegramChat.messages,
+      reminderDueNotifications: mergedCozyReminderBridge?.dueNotifications ?? [],
+      seenIds: roomNotifSeenIdsRef.current,
+      seenTextTimestamps: roomNotifSeenTextsRef.current,
+      mountedAtMs: roomNotifJoinedAtRef.current,
+    });
+    if (!nextNotification) return undefined;
+
+    try {
+      const recentIds = Array.from(roomNotifSeenIdsRef.current).slice(-50);
+      window.sessionStorage.setItem("times.activity-room.seen-notif-ids", JSON.stringify(recentIds));
+    } catch {
+      // Ignore sessionStorage errors.
+    }
+
+    // 1. Open chat drawer & switch to Telegram layer first.
+    activityRoom.openChatDrawer();
+    setCozyTelegramOpenNonce((n) => n + 1);
+
+    // 2. Open Telegram chat immediately, then delay TTS (~2200ms) so UI & audio
+    // pipeline finish settling and the opening words are never clipped.
+    if (roomNotifSpeakTimerRef.current) {
+      window.clearTimeout(roomNotifSpeakTimerRef.current);
+    }
+    if (activityRoom.voice.supported && activityRoom.voice.enabled) {
+      const isActivityNotif =
+        /^activity\//i.test(nextNotification.text) || String(nextNotification.id || "").startsWith("act:");
+      const ttsSource = isActivityNotif ? "activity-notification" : "reminder-notification";
+      roomNotifSpeakTimerRef.current = window.setTimeout(() => {
+        roomNotifSpeakTimerRef.current = null;
+        activityRoom.speakRoomText(nextNotification.text, {
+          id: nextNotification.id,
+          source: ttsSource,
+        });
+      }, 2200);
+    }
+    return undefined;
+  }, [
+    activityRoom.isMinaInActivityRoom,
+    activityRoom.openChatDrawer,
+    activityRoom.speakRoomText,
+    activityRoom.voice.supported,
+    activityRoom.voice.enabled,
+    telegramChat.messages,
+    mergedCozyReminderBridge,
+  ]);
+
+  useEffect(() => () => {
+    if (roomNotifSpeakTimerRef.current) {
+      window.clearTimeout(roomNotifSpeakTimerRef.current);
+    }
+  }, []);
 
   const reminderTimelineBridge = useMemo(() => {
     if (!cozyReminderBridge) return null;
@@ -365,7 +478,7 @@ export default function AccountApp({ auth }) {
   const activityScreenContext = useMemo(
     () =>
       buildActivityScreenContext({
-        active: effectiveMode === "activity" && activityMinaOpen,
+        active: activityRoom.capabilities.screenContext,
         viewMode: weekSpineViewMode,
         cursorDate,
         monthAnchorDate,
@@ -380,8 +493,7 @@ export default function AccountApp({ auth }) {
         lockedActivities,
       }),
     [
-      effectiveMode,
-      activityMinaOpen,
+      activityRoom.capabilities.screenContext,
       weekSpineViewMode,
       cursorDate,
       monthAnchorDate,
@@ -741,8 +853,9 @@ export default function AccountApp({ auth }) {
       setAccountMenuOpen={setAccountMenuOpen}
       setSettingsOpen={setSettingsOpen}
       handleLogout={handleLogout}
-      onToggleMinaChat={firebaseUser ? () => setActivityMinaOpen((open) => !open) : () => notifyGuestLimitation("แชทผู้ช่วย AI มีน่า")}
-      minaChatOpen={activityMinaOpen}
+      onToggleMinaChat={firebaseUser ? activityRoom.toggleMinaInvitation : () => notifyGuestLimitation("เชิญMR. Zettascale refacterเข้าห้องทำงาน")}
+      minaChatOpen={activityRoom.isMinaInvited}
+      activityRoom={activityRoom}
     />
   );
 
@@ -949,15 +1062,20 @@ export default function AccountApp({ auth }) {
             telegramError={telegramChat.error}
             openTelegramTabNonce={cozyTelegramOpenNonce}
             onSendTelegramMessage={telegramChat.sendChatMessage}
-            onClearTelegramMessages={telegramChat.clearChatMessages}
+            onClearTelegramMessages={handleClearTelegramFeed}
             onMarkTelegramRead={telegramChat.markTelegramChatRead}
             cozyActivityAssistantBridge={cozyActivityAssistantBridge}
             cozyReminderBridge={mergedCozyReminderBridge}
             onSwitchToActivityMode={() => setMode("activity")}
             onSwitchToReminderMode={() => setMode("reminder")}
-            floatingChatOpen={effectiveMode === "activity" && activityMinaOpen}
-            onCloseFloatingChat={() => setActivityMinaOpen(false)}
+            floatingChatOpen={activityRoom.isActivityChatVisible}
+            onCloseFloatingChat={() => {
+              setCozyTelegramOpenNonce(0);
+              activityRoom.closeChatDrawer();
+            }}
             screenContext={activityScreenContext}
+            activityRoomVoice={activityRoom.voice}
+            activityRoomSmartHome={activityRoom.smartHome}
           />
         )}
 

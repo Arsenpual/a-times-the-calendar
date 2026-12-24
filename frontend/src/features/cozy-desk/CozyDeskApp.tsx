@@ -60,7 +60,13 @@ import {
   type ActivityModeEvent,
 } from './hooks/useGrandfatherClockActivities';
 import { useRoomNotebookReminders } from './hooks/useRoomNotebookReminders';
-import type { CozyActivityAssistantBridge, CozyScreenContext, TelegramMirrorMessage } from './types/game';
+import type {
+  ActivityRoomSmartHomeBridge,
+  ActivityRoomVoiceBridge,
+  CozyActivityAssistantBridge,
+  CozyScreenContext,
+  TelegramMirrorMessage,
+} from './types/game';
 
 export interface CozyDeskAppProps {
   isVisible?: boolean;
@@ -87,6 +93,8 @@ export interface CozyDeskAppProps {
   floatingChatOpen?: boolean;
   onCloseFloatingChat?: () => void;
   screenContext?: CozyScreenContext | null;
+  activityRoomVoice?: ActivityRoomVoiceBridge | null;
+  activityRoomSmartHome?: ActivityRoomSmartHomeBridge | null;
 }
 
 export default function CozyDeskApp({
@@ -114,6 +122,8 @@ export default function CozyDeskApp({
   floatingChatOpen = false,
   onCloseFloatingChat,
   screenContext = null,
+  activityRoomVoice = null,
+  activityRoomSmartHome = null,
 }: CozyDeskAppProps) {
   const [screenFocusEnabled, setScreenFocusEnabled] = useState(true);
   const effectiveScreenContext = screenFocusEnabled ? screenContext : null;
@@ -408,6 +418,7 @@ export default function CozyDeskApp({
     setDrafts,
     cozyActivityAssistantBridge,
     screenContext: effectiveScreenContext,
+    isVisible,
   });
 
   // Sync soundEngine mute state when Cozy Desk mode visibility changes
@@ -426,8 +437,11 @@ export default function CozyDeskApp({
   }, [openTelegramTabNonce]);
 
   const isWorking = gameState === 'WORKING';
-  const renderWorkspacePanel = (closeHandler: () => void) => (
+  const renderWorkspacePanel = (closeHandler: () => void, isActivityRoom = false) => (
     <WorkspacePanel
+      isActivityRoom={isActivityRoom}
+      activityRoomVoice={isActivityRoom ? activityRoomVoice : null}
+      activityRoomSmartHome={isActivityRoom ? activityRoomSmartHome : null}
       messages={messages}
       drafts={drafts}
       workMode={workMode}
@@ -479,7 +493,7 @@ export default function CozyDeskApp({
     !isVisible && floatingChatOpen && floatingPortalTarget
       ? createPortal(
           <div className="mina-activity-portal">
-            {renderWorkspacePanel(() => onCloseFloatingChat?.())}
+            {renderWorkspacePanel(() => onCloseFloatingChat?.(), true)}
           </div>,
           floatingPortalTarget
         )
@@ -634,7 +648,7 @@ export default function CozyDeskApp({
                   !activeNotebookRoom && (
                   <div
                     role="menu"
-                    aria-label="เลือกวิธีเริ่มสนทนากับมีน่า"
+                    aria-label="เลือกวิธีเริ่มสนทนากับMR. Zettascale refacter"
                     style={{
                       left: `${Math.round(Math.max(12, Math.min(76, minaActionMenu.normX * 100 - 12)))}%`,
                       top: `${Math.round(minaActionMenu.normY * 100)}%`,

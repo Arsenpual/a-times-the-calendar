@@ -123,7 +123,7 @@ export function createFallbackCharacterStatuses(): CharacterStatusMap {
     unavailableCode: null,
   });
   return {
-    mina: base('mina', 'มีน่า'),
+    mina: base('mina', 'MR. Zettascale refacter'),
   };
 }
 

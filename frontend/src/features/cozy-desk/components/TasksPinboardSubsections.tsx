@@ -191,7 +191,7 @@ export function TasksPinboardCardsArea({
                               onChange={(e) => setEditNotes(e.target.value)}
                               placeholder={
                                 editAssignToMina
-                                  ? 'คำสั่งหรือรายละเอียดสำหรับมีน่า...'
+                                  ? 'คำสั่งหรือรายละเอียดสำหรับMR. Zettascale refacter...'
                                   : 'รายละเอียดเพิ่มเติม...'
                               }
                               className="w-full resize-none rounded-lg border border-[#D4C6B4] bg-white px-3 py-1.5 text-xs text-[#3D342D] focus:border-[#D97736] focus:outline-none"
@@ -221,7 +221,7 @@ export function TasksPinboardCardsArea({
                                   onChange={(e) => setEditResetMinaRun(e.target.checked)}
                                   className="rounded border-[#C8B9A6] accent-[#4D7C6F]"
                                 />
-                                <span>ตั้งเวลารอบใหม่ (ล้างสรุปเดิมเพื่อให้มีน่าทำซ้ำเมื่อถึงเวลา)</span>
+                                <span>ตั้งเวลารอบใหม่ (ล้างสรุปเดิมเพื่อให้MR. Zettascale refacterทำซ้ำเมื่อถึงเวลา)</span>
                               </label>
                             )}
 
@@ -307,7 +307,7 @@ export function TasksPinboardCardsArea({
                                   }
                                   title={
                                     isWaitingReview
-                                      ? 'ตรวจสรุปจากมีน่าเสร็จแล้ว? กดเพื่อติ๊กงานนี้ว่าเสร็จสิ้น'
+                                      ? 'ตรวจสรุปจากMR. Zettascale refacterเสร็จแล้ว? กดเพื่อติ๊กงานนี้ว่าเสร็จสิ้น'
                                       : isDone
                                         ? 'เปิดงานกลับมาทำ'
                                         : 'ติ๊กงานนี้ว่าเสร็จสิ้น'
@@ -506,7 +506,7 @@ export function TasksPinboardNewTaskOptions({
           onChange={(e) => setNewNotes(e.target.value)}
           placeholder={
             isNewTaskAssignedToMina
-              ? 'คำสั่งหรือรายละเอียดให้มีน่าทำ (เช่น เนื้อหาอีเมลที่ต้องการร่าง)...'
+              ? 'คำสั่งหรือรายละเอียดให้MR. Zettascale refacterทำ (เช่น เนื้อหาอีเมลที่ต้องการร่าง)...'
               : 'รายละเอียดเพิ่มเติม (ไม่บังคับ)'
           }
           className="h-9 min-w-0 flex-1 rounded-lg border border-[#DDD1C2] bg-white px-3 text-xs text-[#29221D] placeholder:text-[#96897D] focus:border-[#D97736] focus:outline-none"
@@ -524,7 +524,7 @@ export function TasksPinboardNewTaskOptions({
             type="time"
             value={newScheduledTime}
             onChange={(e) => setNewScheduledTime(e.target.value)}
-            aria-label="เวลาที่ให้มีน่าเริ่มทำงาน"
+            aria-label="เวลาที่ให้MR. Zettascale refacterเริ่มทำงาน"
             className="h-9 rounded-lg border border-[#9DC3B8] bg-white px-3 text-xs font-medium tabular-nums text-[#1F3F37] focus:border-[#3F6F62] focus:outline-none"
           />
         )}
@@ -542,7 +542,7 @@ export function TasksPinboardNewTaskOptions({
             {newTitleMention.matched && !newAssignToMina ? (
               <>
                 ตรวจพบคีย์ลัด <strong>/mina</strong> (<strong>{newTitleMention.cleanTitle}</strong>) —{' '}
-                <strong>มีน่า</strong> จะทำครั้งเดียว
+                <strong>MR. Zettascale refacter</strong> จะทำครั้งเดียว
                 {newTitleMention.inlineTime
                   ? `ตอนเวลา ${newTitleMention.inlineTime} น.`
                   : newDueDate
@@ -552,7 +552,7 @@ export function TasksPinboardNewTaskOptions({
               </>
             ) : (
               <>
-                ระบบจะใส่คีย์ลัด <strong>/mina</strong> ให้อัตโนมัติ เมื่อถึงวันและเวลาที่ตั้งไว้ <strong>มีน่า</strong> จะลงมือทำงานครั้งเดียว พอเสร็จแล้วจะเดินมาหาและเปิดแชทส่งงานให้คุณตรวจทันทีครับ
+                ระบบจะใส่คีย์ลัด <strong>/mina</strong> ให้อัตโนมัติ เมื่อถึงวันและเวลาที่ตั้งไว้ <strong>MR. Zettascale refacter</strong> จะลงมือทำงานครั้งเดียว พอเสร็จแล้วจะเดินมาหาและเปิดแชทส่งงานให้คุณตรวจทันทีครับ
               </>
             )}
           </span>
@@ -579,11 +579,11 @@ export function MinaSlashSuggestionsPopover({
   return (
     <div
       role="listbox"
-      aria-label="คำสั่งแนะนำสำหรับมีน่า"
+      aria-label="คำสั่งแนะนำสำหรับMR. Zettascale refacter"
       className="absolute left-0 right-0 top-[calc(100%+4px)] z-30 rounded-xl border border-[#C6DFD7] bg-white p-1.5 shadow-lg"
     >
       <div className="flex items-center justify-between px-2.5 py-1 text-[11px] font-medium text-[#3C6457]">
-        <span>เลือกคำสั่งมีน่า (กดแล้วข้ามไปตั้งวันที่และเวลาทันที)</span>
+        <span>เลือกคำสั่งMR. Zettascale refacter (กดแล้วข้ามไปตั้งวันที่และเวลาทันที)</span>
         <span className="text-[10px] text-[#7D7065]">↑↓ · Enter</span>
       </div>
       {suggestions.map((tpl, idx) => {

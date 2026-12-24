@@ -80,7 +80,7 @@ export const INTERACTABLE_INSPECT_METADATA: Record<InteractableId, InteractableI
   pinboard: {
     areaLabel: 'ห้องทำงาน · Google Tasks',
     name: 'กระดานโน้ตห้องทำงาน',
-    detail: 'กระดานปักหมุดเชื่อมต่อ Google Tasks และแสดงรายการงานที่มีน่าช่วยปักไว้ — กด E หรือคลิกเพื่อเปิดจัดการงาน',
+    detail: 'กระดานปักหมุดเชื่อมต่อ Google Tasks และแสดงรายการงานที่MR. Zettascale refacterช่วยปักไว้ — กด E หรือคลิกเพื่อเปิดจัดการงาน',
     priority: 18,
   },
   workdesk: {
@@ -97,7 +97,7 @@ export const INTERACTABLE_INSPECT_METADATA: Record<InteractableId, InteractableI
   },
   mina_desk: {
     areaLabel: 'ห้องทำงาน · ผู้ช่วย AI',
-    name: 'มีน่า (ผู้ช่วย AI)',
+    name: 'MR. Zettascale refacter (ผู้ช่วย AI)',
     detail: 'โต๊ะและผู้ช่วย AI ส่วนตัวที่ช่วยตอบคำถาม ระดมไอเดีย ร่างเอกสาร และเดินไปปักหมุดงานบนกระดาน — กด E หรือคลิกเพื่อคุยงาน',
     priority: 18,
   },
@@ -140,7 +140,7 @@ export const INTERACTABLE_INSPECT_METADATA: Record<InteractableId, InteractableI
   sleep_log: {
     areaLabel: 'ห้องนอนใหญ่ · ภารกิจประจำวัน',
     name: 'โต๊ะข้างเตียง · สมุดบันทึกการนอน (.json)',
-    detail: 'อัปโหลดภาพสถิติการนอนจากเครื่องหรือเลือกจาก Google Drive (เช่น Huawei Health) เพื่อเก็บสะสมเป็นไฟล์ .json รายวัน แล้วส่งให้มีน่าสรุปภาพรวมทั้งหมดทางแชทผู้ช่วย AI',
+    detail: 'อัปโหลดภาพสถิติการนอนจากเครื่องหรือเลือกจาก Google Drive (เช่น Huawei Health) เพื่อเก็บสะสมเป็นไฟล์ .json รายวัน แล้วส่งให้MR. Zettascale refacterสรุปภาพรวมทั้งหมดทางแชทผู้ช่วย AI',
     priority: 22,
   },
   bedroom_bed: {
