@@ -1,0 +1,1304 @@
+/* Authentic Google Tasks full-screen workspace styles (transparent board canvas, solid opaque cards & chrome) */
+
+.gtasks-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+  background-color: transparent;
+  color: #1f1f1f;
+  font-family: "Noto Sans Thai", "IBM Plex Sans Thai", system-ui, -apple-system, sans-serif;
+}
+
+.gtasks-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: transparent;
+  color: #1f1f1f;
+}
+
+/* Header */
+.gtasks-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 64px;
+  flex-shrink: 0;
+  padding: 0 16px;
+  background-color: #f8fafd;
+  border-bottom: 1px solid #e1e3e1;
+}
+
+.gtasks-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.gtasks-header-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: #444746;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gtasks-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.gtasks-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  color: #444746;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.gtasks-icon-btn:hover {
+  background-color: #e8edf4;
+  color: #1f1f1f;
+}
+
+.gtasks-icon-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.gtasks-icon-btn--sm {
+  width: 32px;
+  height: 32px;
+}
+
+.gtasks-icon-btn--xs {
+  width: 28px;
+  height: 28px;
+}
+
+.gtasks-email-chip {
+  display: none;
+  max-width: 220px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  border: 1px solid #e1e3e1;
+  background-color: #ffffff;
+  color: #444746;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (min-width: 768px) {
+  .gtasks-email-chip {
+    display: inline-block;
+  }
+}
+
+.gtasks-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  border: 1px solid #dadce0;
+  background-color: #ffffff;
+  color: #1f1f1f;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.gtasks-pill-btn:hover {
+  background-color: #eef2f6;
+}
+
+.gtasks-pill-btn--primary {
+  border-color: #0b57d0;
+  background-color: #0b57d0;
+  color: #ffffff;
+}
+
+.gtasks-pill-btn--primary:hover {
+  background-color: #0842a0;
+}
+
+.gtasks-pill-btn--primary:disabled {
+  border-color: #c4c7c5;
+  background-color: #c4c7c5;
+  color: #ffffff;
+  cursor: not-allowed;
+}
+
+.gtasks-pill-btn--danger {
+  border-color: #b3261e;
+  background-color: #b3261e;
+  color: #ffffff;
+}
+
+.gtasks-pill-btn--danger:hover {
+  background-color: #8c1d18;
+}
+
+.gtasks-pill-btn--ghost {
+  border-color: transparent;
+  background-color: transparent;
+  color: #444746;
+}
+
+.gtasks-pill-btn--ghost:hover {
+  background-color: #e8eaed;
+}
+
+.gtasks-pill-btn--blue-ghost {
+  border-color: transparent;
+  background-color: transparent;
+  color: #0b57d0;
+}
+
+.gtasks-pill-btn--blue-ghost:hover {
+  background-color: #e8f0fe;
+}
+
+.gtasks-pill-btn--sm {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+/* Error Banner */
+.gtasks-error-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 20px;
+  background-color: #fce8e6;
+  border-bottom: 1px solid #f2b8b5;
+  color: #8c1d18;
+  font-size: 12.5px;
+}
+
+/* Auth Welcome Screen */
+.gtasks-welcome {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  background-color: rgba(248, 250, 253, 0.62);
+  backdrop-filter: blur(12px) saturate(110%);
+  -webkit-backdrop-filter: blur(12px) saturate(110%);
+}
+
+.gtasks-canvas .gtasks-welcome {
+  background-color: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.gtasks-welcome-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 32px;
+  border-radius: 24px;
+  border: 1px solid #e1e3e1;
+  background-color: #ffffff;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.18);
+  text-align: center;
+}
+
+.gtasks-welcome-title {
+  margin: 16px 0 8px;
+  font-size: 20px;
+  font-weight: 500;
+  color: #1f1f1f;
+}
+
+.gtasks-welcome-desc {
+  margin: 0 0 22px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #5f6368;
+}
+
+.gtasks-google-signin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 22px;
+  border-radius: 9999px;
+  border: 1px solid #dadce0;
+  background-color: #ffffff;
+  color: #1f1f1f;
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.gtasks-google-signin:hover {
+  background-color: #f8fafd;
+}
+
+.gtasks-google-signin:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Body Layout */
+.gtasks-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background-color: transparent;
+}
+
+/* Sidebar */
+.gtasks-sidebar {
+  display: flex;
+  flex-direction: column;
+  width: 256px;
+  flex-shrink: 0;
+  padding: 12px;
+  background-color: #f8fafd;
+  border-right: 1px solid #e1e3e1;
+  overflow: hidden;
+}
+
+.gtasks-fab-wrap {
+  padding: 2px 4px 16px;
+}
+
+.gtasks-fab {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  padding: 0 22px 0 18px;
+  border-radius: 16px;
+  border: 1px solid #e1e3e1;
+  background-color: #ffffff;
+  color: #1f1f1f;
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 4px 8px rgba(0, 0, 0, 0.06);
+  cursor: pointer;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.gtasks-fab:hover {
+  background-color: #edf2fa;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14), 0 6px 14px rgba(0, 0, 0, 0.08);
+}
+
+.gtasks-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gtasks-nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 16px;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  color: #444746;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.gtasks-nav-item:hover {
+  background-color: #e8edf4;
+}
+
+.gtasks-nav-item--active {
+  background-color: #d3e3fd;
+  color: #041e49;
+}
+
+.gtasks-nav-item--active:hover {
+  background-color: #c2d7fa;
+}
+
+.gtasks-nav-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.gtasks-count {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #5f6368;
+}
+
+.gtasks-nav-item--active .gtasks-count {
+  color: #041e49;
+}
+
+.gtasks-lists-section {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  margin-top: 20px;
+}
+
+.gtasks-lists-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #444746;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gtasks-lists-toggle:hover {
+  background-color: #e8edf4;
+}
+
+.gtasks-lists-scroll {
+  flex: 1;
+  overflow-y: auto;
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gtasks-list-check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.gtasks-list-check-row:hover {
+  background-color: #e8edf4;
+}
+
+.gtasks-list-check-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.gtasks-list-checkbox {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: #0b57d0;
+  cursor: pointer;
+}
+
+.gtasks-list-check-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: #1f1f1f;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gtasks-create-list-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 12px;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  color: #444746;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.gtasks-create-list-btn:hover {
+  background-color: #e8edf4;
+  color: #1f1f1f;
+}
+
+/* Main Board Canvas */
+.gtasks-canvas {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 18px 20px;
+  background-color: rgba(248, 250, 253, 0.62);
+  backdrop-filter: blur(12px) saturate(110%);
+  -webkit-backdrop-filter: blur(12px) saturate(110%);
+}
+
+.gtasks-columns {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  height: 100%;
+  min-width: 100%;
+  padding-bottom: 6px;
+  background-color: transparent;
+}
+
+.gtasks-centered-wrap {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  background-color: transparent;
+}
+
+/* Task List Column Card */
+.gtasks-card {
+  display: flex;
+  flex-direction: column;
+  width: 360px;
+  flex-shrink: 0;
+  max-height: 100%;
+  border-radius: 16px;
+  border: 1px solid #e1e3e1;
+  background-color: #ffffff;
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.16);
+}
+
+.gtasks-card--wide {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.gtasks-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 16px 14px 8px 18px;
+}
+
+.gtasks-card-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 500;
+  color: #1f1f1f;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gtasks-card-subtitle {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: #5f6368;
+}
+
+/* Inline Add Task Trigger & Composer */
+.gtasks-add-area {
+  flex-shrink: 0;
+  padding: 0 12px 8px;
+}
+
+.gtasks-add-trigger {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: none;
+  background: transparent;
+  color: #0b57d0;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.gtasks-add-trigger:hover {
+  background-color: #edf2fa;
+}
+
+.gtasks-add-trigger-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background-color: #edf2fa;
+  border: 1px solid #c2d7fa;
+  color: #0b57d0;
+}
+
+.gtasks-composer {
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid #b4cdfa;
+  background-color: #f8fafd;
+}
+
+.gtasks-subtask-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background-color: #e8f0fe;
+  color: #0b57d0;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.gtasks-composer-input {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: #1f1f1f;
+  font-size: 14px;
+  font-weight: 500;
+  outline: none;
+}
+
+.gtasks-composer-input::placeholder {
+  color: #747775;
+}
+
+.gtasks-composer-notes {
+  width: 100%;
+  margin-top: 4px;
+  border: none;
+  background: transparent;
+  color: #444746;
+  font-size: 12.5px;
+  line-height: 1.45;
+  resize: none;
+  outline: none;
+}
+
+.gtasks-composer-notes::placeholder {
+  color: #80868b;
+}
+
+.gtasks-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.gtasks-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  border: 1px solid #dadce0;
+  background-color: #ffffff;
+  color: #444746;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.gtasks-chip-btn:hover {
+  background-color: #f1f3f4;
+}
+
+.gtasks-chip-btn--active {
+  border-color: #0b57d0;
+  background-color: #d3e3fd;
+  color: #041e49;
+}
+
+.gtasks-inline-schedule-box {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid #e1e3e1;
+  background-color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gtasks-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.gtasks-field {
+  height: 36px;
+  width: 100%;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid #c4c7c5;
+  background-color: #ffffff;
+  color: #1f1f1f;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.gtasks-field:focus {
+  border-color: #0b57d0;
+}
+
+.gtasks-field--lg {
+  height: 40px;
+  padding: 0 12px;
+  font-size: 13.5px;
+  background-color: #f8fafd;
+}
+
+.gtasks-field--lg:focus {
+  background-color: #ffffff;
+}
+
+/* Task Rows List */
+.gtasks-list-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 8px 12px;
+}
+
+.gtasks-date-group-heading {
+  padding: 8px 12px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #5f6368;
+}
+
+.gtasks-date-group-heading--overdue {
+  color: #b3261e;
+}
+
+.gtasks-date-group-heading--today {
+  color: #0b57d0;
+}
+
+.gtasks-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 12px;
+  background-color: transparent;
+  transition: background-color 140ms ease;
+}
+
+.gtasks-row:hover {
+  background-color: #f1f3f4;
+}
+
+.gtasks-row--subtask {
+  margin-left: 28px;
+}
+
+.gtasks-row--drag-over {
+  border-top: 2px solid #0b57d0;
+}
+
+.gtasks-drag-handle {
+  display: none;
+  margin-top: 2px;
+  flex-shrink: 0;
+  color: #9aa0a6;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+@media (min-width: 640px) {
+  .gtasks-drag-handle {
+    display: inline-flex;
+  }
+}
+
+.gtasks-row:hover .gtasks-drag-handle {
+  opacity: 1;
+}
+
+.gtasks-check-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.gtasks-check-ring {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  border: 1.75px solid #5f6368;
+  color: #0b57d0;
+  background-color: #ffffff;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.gtasks-check-ring svg {
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.gtasks-check-btn:hover .gtasks-check-ring {
+  border-color: #0b57d0;
+  background-color: #e8f0fe;
+}
+
+.gtasks-check-btn:hover .gtasks-check-ring svg {
+  opacity: 1;
+}
+
+.gtasks-row-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.gtasks-row-title {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #1f1f1f;
+  overflow-wrap: break-word;
+}
+
+.gtasks-row-title--done {
+  color: #5f6368;
+  text-decoration: line-through;
+}
+
+.gtasks-row-notes {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #5f6368;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.gtasks-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.gtasks-schedule-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 9999px;
+  border: 1px solid #dadce0;
+  background-color: #ffffff;
+  color: #444746;
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.gtasks-schedule-chip:hover {
+  background-color: #f1f3f4;
+}
+
+.gtasks-schedule-chip--overdue {
+  border-color: #f2b8b5;
+  background-color: #fce8e6;
+  color: #b3261e;
+}
+
+.gtasks-schedule-chip--today {
+  border-color: #c2d7fa;
+  background-color: #edf2fa;
+  color: #0b57d0;
+}
+
+.gtasks-location-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 180px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  border: 1px solid #e1e3e1;
+  background-color: #f8fafd;
+  color: #444746;
+  font-size: 11px;
+}
+
+.gtasks-source-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background-color: #f1f3f4;
+  color: #444746;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.gtasks-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.gtasks-row-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  color: #5f6368;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.gtasks-row:hover .gtasks-row-action-btn,
+.gtasks-row-action-btn:focus,
+.gtasks-row-action-btn--visible {
+  opacity: 1;
+}
+
+.gtasks-row-action-btn:hover {
+  background-color: #e1e3e1;
+  color: #1f1f1f;
+}
+
+.gtasks-row-action-btn--starred {
+  opacity: 1;
+  color: #e37400;
+}
+
+.gtasks-row-action-btn--starred:hover {
+  background-color: #fef7e0;
+  color: #c26401;
+}
+
+.gtasks-row-action-btn--danger:hover {
+  background-color: #fce8e6;
+  color: #b3261e;
+}
+
+/* Inline Edit Box */
+.gtasks-edit-box {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid #0b57d0;
+  background-color: #f8fafd;
+}
+
+.gtasks-edit-box--subtask {
+  margin-left: 28px;
+}
+
+/* Dropdown Menus (100% solid white) */
+.gtasks-menu {
+  position: absolute;
+  right: 0;
+  top: 34px;
+  z-index: 45;
+  width: 224px;
+  padding: 6px 0;
+  border-radius: 12px;
+  border: 1px solid #dadce0;
+  background-color: #ffffff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+
+.gtasks-menu-section {
+  padding: 6px 14px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #5f6368;
+}
+
+.gtasks-menu-divider {
+  height: 1px;
+  margin: 5px 0;
+  background-color: #eceef1;
+}
+
+.gtasks-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 14px;
+  border: none;
+  background: transparent;
+  color: #1f1f1f;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gtasks-menu-item:hover {
+  background-color: #f1f3f4;
+}
+
+.gtasks-menu-item:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.gtasks-menu-item--danger {
+  color: #b3261e;
+}
+
+.gtasks-menu-item--danger:hover {
+  background-color: #fce8e6;
+}
+
+.gtasks-menu-item-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.gtasks-submenu {
+  border-top: 1px solid #eceef1;
+  background-color: #f8fafd;
+  padding: 4px 0;
+}
+
+.gtasks-submenu-item {
+  display: block;
+  width: 100%;
+  padding: 6px 24px;
+  border: none;
+  background: transparent;
+  color: #1f1f1f;
+  font-size: 12px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.gtasks-submenu-item:hover {
+  background-color: #e8f0fe;
+}
+
+/* Completed Accordion */
+.gtasks-completed-section {
+  flex-shrink: 0;
+  border-top: 1px solid #eceef1;
+  padding: 8px;
+  background-color: #ffffff;
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 16px;
+}
+
+.gtasks-completed-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #444746;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.gtasks-completed-toggle:hover {
+  background-color: #f1f3f4;
+}
+
+.gtasks-completed-list {
+  margin-top: 4px;
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+/* Empty State inside Card */
+.gtasks-empty {
+  padding: 36px 20px;
+  text-align: center;
+}
+
+.gtasks-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 12px;
+  border-radius: 9999px;
+  background-color: #edf2fa;
+  color: #0b57d0;
+}
+
+.gtasks-empty-icon--star {
+  background-color: #fef7e0;
+  color: #e37400;
+}
+
+.gtasks-empty-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: #1f1f1f;
+}
+
+.gtasks-empty-desc {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #5f6368;
+}
+
+/* Add New List Ghost Column Button */
+.gtasks-new-list-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 240px;
+  height: 56px;
+  flex-shrink: 0;
+  border-radius: 16px;
+  border: 1.5px dashed #c4c7c5;
+  background-color: #ffffff;
+  color: #444746;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.gtasks-new-list-card:hover {
+  border-color: #0b57d0;
+  background-color: #edf2fa;
+  color: #0b57d0;
+}
+
+/* Sub-Modals (100% solid white dialogs over clean dim scrim) */
+.gtasks-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background-color: rgba(31, 31, 31, 0.48);
+}
+
+.gtasks-dialog {
+  width: 100%;
+  max-width: 420px;
+  overflow: hidden;
+  border-radius: 24px;
+  border: 1px solid #dadce0;
+  background-color: #ffffff;
+  color: #1f1f1f;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.24);
+}
+
+.gtasks-dialog--sm {
+  max-width: 380px;
+}
+
+.gtasks-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #eceef1;
+  background-color: #ffffff;
+}
+
+.gtasks-dialog-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  color: #1f1f1f;
+}
+
+.gtasks-dialog-body {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background-color: #ffffff;
+}
+
+.gtasks-dialog-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 20px;
+  border-top: 1px solid #eceef1;
+  background-color: #f8fafd;
+}
+
+/* Snackbar */
+.gtasks-snackbar {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  z-index: 75;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 18px;
+  border-radius: 12px;
+  background-color: #303134;
+  color: #ffffff;
+  font-size: 13.5px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.gtasks-snackbar-undo {
+  border: none;
+  background: transparent;
+  color: #a8c7fa;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gtasks-snackbar-undo:hover {
+  text-decoration: underline;
+}
+
+/* Explicit color helpers for icons and text inside Google Tasks */
+.gtasks-icon-blue {
+  color: #0b57d0;
+}
+
+.gtasks-icon-muted {
+  color: #5f6368;
+}
+
+.gtasks-icon-danger {
+  background-color: #fce8e6;
+  color: #b3261e;
+}
+
+.gtasks-text-muted {
+  color: #5f6368;
+}
+
+.gtasks-text-label {
+  color: #444746;
+}
+
+.gtasks-text-danger {
+  color: #b3261e;
+}
+
+.gtasks-loading-center {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 14px;
+  color: #5f6368;
+}
+
+.gtasks-edit-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #e1e3e1;
+}
+
+

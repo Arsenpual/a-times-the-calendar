@@ -6,10 +6,12 @@ import {
 } from '../game/houseMap';
 import type {
   AssistantTaskDelivery,
+  GymMusicTrack,
   InteractableId,
   MinaActionMenuAnchor,
   MinaSummonMode,
   RoomZone,
+  TimeOfDayMode,
   TvFeedItem,
 } from '../types/game';
 import { soundEngine } from '../lib/sound';
@@ -37,6 +39,12 @@ export function useCozyWorldInteractions(ctx: any) {
     setIsPinboardOpen,
     isTvOpen,
     setIsTvOpen,
+    isGymSpeakerOpen,
+    setIsGymSpeakerOpen,
+    isPrivateNotesOpen,
+    setIsPrivateNotesOpen,
+    setCustomGymMusic,
+    setActiveGymTrack,
     minaActionMenu,
     setMinaActionMenu,
     gameState,
@@ -48,7 +56,8 @@ export function useCozyWorldInteractions(ctx: any) {
     setZone,
     setAssistantMood,
     setMinaSummonCommand,
-    setTimeOfDay,
+    setTimeOfDayMode,
+    setLiveNow,
     tipIndex,
     setTipIndex,
     setGmailFreshArrival,
@@ -113,6 +122,16 @@ export function useCozyWorldInteractions(ctx: any) {
         soundEngine.playInteract();
         return;
       }
+      if (isGymSpeakerOpen) {
+        setIsGymSpeakerOpen(false);
+        soundEngine.playInteract();
+        return;
+      }
+      if (isPrivateNotesOpen) {
+        setIsPrivateNotesOpen?.(false);
+        soundEngine.playInteract();
+        return;
+      }
       if (minaActionMenu) {
         setMinaActionMenu(null);
         soundEngine.playInteract();
@@ -148,10 +167,13 @@ export function useCozyWorldInteractions(ctx: any) {
     isPinboardOpen,
     isSleepLogOpen,
     isTvOpen,
+    isGymSpeakerOpen,
+    isPrivateNotesOpen,
     isVisible,
     minaActionMenu,
     playerSeat,
     setActiveNotebookRoom,
+    setIsPrivateNotesOpen,
     showHelp,
     showMinaBubble,
   ]);
@@ -289,10 +311,19 @@ export function useCozyWorldInteractions(ctx: any) {
         setPlayerSeat((curr) => {
           const next = curr === 'workdesk' ? null : 'workdesk';
           if (next === 'workdesk') {
-            showToast('นั่งหน้าคอมพิวเตอร์ที่โต๊ะทำงานส่วนตัวแล้วครับ (กด WASD / E / Esc เพื่อลุก)', 'player');
+            showToast(
+              'นั่งหน้าคอมพิวเตอร์ที่โต๊ะทำงานส่วนตัวแล้วครับ (คลิกสมุดบันทึกส่วนตัวฝั่งขวาของโต๊ะ หรือกด WASD / E / Esc เพื่อลุก)',
+              'player'
+            );
           }
           return next;
         });
+        return;
+      }
+
+      if (id === 'private_notes') {
+        soundEngine.playInteract();
+        setIsPrivateNotesOpen?.(true);
         return;
       }
 
@@ -316,19 +347,26 @@ export function useCozyWorldInteractions(ctx: any) {
 
       if (id === 'window') {
         soundEngine.playInteract();
-        setTimeOfDay((prev) => {
-          const next: TimeOfDay =
-            prev === 'morning'
-              ? 'afternoon'
-              : prev === 'afternoon'
-                ? 'evening'
-                : 'morning';
+        setTimeOfDayMode((prev: TimeOfDayMode) => {
+          const next: TimeOfDayMode =
+            prev === 'auto'
+              ? 'morning'
+              : prev === 'morning'
+                ? 'afternoon'
+                : prev === 'afternoon'
+                  ? 'evening'
+                  : 'auto';
+          if (next === 'auto') {
+            setLiveNow?.(new Date());
+          }
           const label =
-            next === 'morning'
-              ? 'เปลี่ยนเป็นแสงยามเช้าสดใสแล้วครับ'
-              : next === 'afternoon'
-                ? 'เปลี่ยนเป็นแสงบ่ายอุ่นๆ แล้วครับ'
-                : 'เปลี่ยนเป็นบรรยากาศยามค่ำพร้อมแสงโคมไฟแล้วครับ';
+            next === 'auto'
+              ? 'กลับไปปรับบรรยากาศตามเวลาจริงอัตโนมัติแล้วครับ'
+              : next === 'morning'
+                ? 'เปลี่ยนเป็นแสงยามเช้าสดใสแล้วครับ'
+                : next === 'afternoon'
+                  ? 'เปลี่ยนเป็นแสงบ่ายอุ่นๆ แล้วครับ'
+                  : 'เปลี่ยนเป็นบรรยากาศยามค่ำพร้อมแสงโคมไฟแล้วครับ';
           showToast(label, 'house');
           return next;
         });
@@ -466,6 +504,12 @@ export function useCozyWorldInteractions(ctx: any) {
         return;
       }
 
+      if (id === 'gym_speaker') {
+        soundEngine.playInteract();
+        setIsGymSpeakerOpen(true);
+        return;
+      }
+
       if (id === 'dining_table') {
         soundEngine.playCoffeeSip();
         showToast(
@@ -474,7 +518,17 @@ export function useCozyWorldInteractions(ctx: any) {
         );
       }
     },
-    [handleInteractClock, handleWaterPorchPlants, setActiveNotebookRoom, showMinaBubble, showToast, tipIndex]
+    [
+      handleInteractClock,
+      handleWaterPorchPlants,
+      setActiveNotebookRoom,
+      setIsPrivateNotesOpen,
+      setLiveNow,
+      setTimeOfDayMode,
+      showMinaBubble,
+      showToast,
+      tipIndex,
+    ]
   );
 
   const handleCarWrapHome = useCallback(
@@ -510,6 +564,36 @@ export function useCozyWorldInteractions(ctx: any) {
   const handleDeleteCustomTvItem = (id: string) => {
     setCustomTvFeed((prev) => prev.filter((item) => item.id !== id));
     setActiveTvItem((curr) => (curr?.id === id ? null : curr));
+  };
+
+  const handleAddCustomGymTrack = ({
+    title,
+    artist,
+    videoId,
+    playlistId,
+  }: {
+    title: string;
+    artist: string;
+    videoId?: string;
+    playlistId?: string;
+  }) => {
+    const newTrack: GymMusicTrack = {
+      id: `gym-custom-${Date.now()}`,
+      title,
+      artist,
+      category: 'เพลงของฉัน',
+      videoId,
+      playlistId,
+      isCustom: true,
+    };
+    setCustomGymMusic((prev: GymMusicTrack[]) => [newTrack, ...prev]);
+    setActiveGymTrack(newTrack);
+    soundEngine.playInteract();
+  };
+
+  const handleDeleteCustomGymTrack = (id: string) => {
+    setCustomGymMusic((prev: GymMusicTrack[]) => prev.filter((item) => item.id !== id));
+    setActiveGymTrack((curr: GymMusicTrack | null) => (curr?.id === id ? null : curr));
   };
 
   const [minaReadyReviewCount, setMinaReadyReviewCount] = useState(0);
@@ -549,6 +633,8 @@ export function useCozyWorldInteractions(ctx: any) {
   const uiBlockersRef = useRef({
     gameState,
     isTvOpen,
+    isGymSpeakerOpen,
+    isPrivateNotesOpen,
     isDriveOpen,
     isMailboxOpen,
     isSleepLogOpen,
@@ -558,6 +644,8 @@ export function useCozyWorldInteractions(ctx: any) {
   uiBlockersRef.current = {
     gameState,
     isTvOpen,
+    isGymSpeakerOpen,
+    isPrivateNotesOpen,
     isDriveOpen,
     isMailboxOpen,
     isSleepLogOpen,
@@ -577,6 +665,8 @@ export function useCozyWorldInteractions(ctx: any) {
     handleCarWrapHome,
     handleAddCustomTvItem,
     handleDeleteCustomTvItem,
+    handleAddCustomGymTrack,
+    handleDeleteCustomGymTrack,
     handleGoogleSignIn,
     handleGoogleSignOut,
     handleRequestDriveWriteAccess,

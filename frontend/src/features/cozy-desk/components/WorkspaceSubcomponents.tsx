@@ -6,18 +6,15 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Clock,
   Copy,
   Download,
   ExternalLink,
   HardDriveUpload,
   Loader2,
   Pin,
-  Sparkles,
   Trash2,
 } from 'lucide-react';
-import type { ChatTaskProposal, SavedDraft, TaskAssistantId } from '../types/game';
-import { detectMinaMentionInTitle } from '../lib/minaTaskScheduler';
+import type { ChatTaskProposal, SavedDraft } from '../types/game';
 
 interface ChatTaskProposalCardProps {
   messageId: string;
@@ -33,9 +30,6 @@ interface ChatTaskProposalCardProps {
       title: string;
       notes?: string;
       dueDate?: string;
-      assignToMina?: boolean;
-      assistantId?: TaskAssistantId;
-      scheduledTime?: string;
     }
   ) => Promise<void>;
   onCancel: (messageId: string) => void;
@@ -54,31 +48,15 @@ export function ChatTaskProposalCard({
   onCancel,
   onOpenPinboard,
 }: ChatTaskProposalCardProps) {
-  const initialMention = detectMinaMentionInTitle(proposal.title);
   const [title, setTitle] = useState(proposal.title);
   const [notes, setNotes] = useState(proposal.notes ?? '');
   const [dueDate, setDueDate] = useState(proposal.dueDate ?? '');
-  const [assignToMina, setAssignToMina] = useState(
-    Boolean(proposal.assignToMina || initialMention.matched)
-  );
-  const [scheduledTime, setScheduledTime] = useState(
-    proposal.scheduledTime ?? initialMention.inlineTime ?? ''
-  );
 
   useEffect(() => {
-    const mention = detectMinaMentionInTitle(proposal.title);
     setTitle(proposal.title);
     setNotes(proposal.notes ?? '');
     setDueDate(proposal.dueDate ?? '');
-    setAssignToMina(Boolean(proposal.assignToMina || mention.matched));
-    setScheduledTime(proposal.scheduledTime ?? mention.inlineTime ?? '');
-  }, [
-    proposal.title,
-    proposal.notes,
-    proposal.dueDate,
-    proposal.assignToMina,
-    proposal.scheduledTime,
-  ]);
+  }, [proposal.title, proposal.notes, proposal.dueDate]);
 
   if (proposal.status === 'cancelled') {
     return (
@@ -191,41 +169,6 @@ export function ChatTaskProposalCard({
             />
           </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-          <button
-            type="button"
-            disabled={isSaving}
-            onClick={() => setAssignToMina((prev) => !prev)}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-60 ${
-              assignToMina
-                ? 'border-[#3F6F62] bg-[#E5F2EE] text-[#285247]'
-                : 'border-[#DCD0C0] bg-white text-[#5C5046] hover:bg-[#F3ECE2]'
-            }`}
-          >
-            <Sparkles className="h-3 w-3 text-[#3F6F62]" />
-            <span>{assignToMina ? 'มอบหมายMR. Zettascale refacterทำอัตโนมัติ' : 'สั่งให้MR. Zettascale refacterทำอัตโนมัติ'}</span>
-          </button>
-
-          {assignToMina && (
-            <div className="inline-flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5 text-[#3F6F62]" />
-              <input
-                type="time"
-                value={scheduledTime}
-                disabled={isSaving}
-                onChange={(e) => setScheduledTime(e.target.value)}
-                aria-label="เวลาที่ให้MR. Zettascale refacterเริ่มทำ"
-                className="rounded-lg border border-[#9DC3B8] bg-white px-2 py-1 text-xs tabular-nums text-[#1F3F37] focus:border-[#3F6F62] focus:outline-none disabled:opacity-60"
-              />
-              {!scheduledTime && (
-                <span className="text-[11px] text-[#3C6457]">
-                  (ไม่ระบุเวลา = ทำทันที)
-                </span>
-              )}
-            </div>
-          )}
-        </div>
       </div>
 
       {proposal.errorMessage && (
@@ -297,9 +240,6 @@ export function ChatTaskProposalCard({
                   title: title.trim(),
                   notes: notes.trim() || undefined,
                   dueDate: dueDate || undefined,
-                  assignToMina,
-                  assistantId: assignToMina ? 'mina' : undefined,
-                  scheduledTime: assignToMina && scheduledTime ? scheduledTime : undefined,
                 })
               }
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#D97736] px-3 py-1.5 text-xs font-semibold text-[#FAF6F0] transition-colors hover:bg-[#C6682A] disabled:cursor-not-allowed disabled:opacity-50"

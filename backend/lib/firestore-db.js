@@ -386,6 +386,10 @@ function cozySleepLogsCol(userId) {
   return cozyDeskModeDoc(userId).collection("sleepLogs");
 }
 
+function cozyAssistantPrivateNotesCol(userId) {
+  return cozyDeskModeDoc(userId).collection("assistantPrivateNotes");
+}
+
 // เอกสารสิทธิ์ Google Calendar เป็น private server-only document: เขียน/อ่าน
 // ผ่าน Firebase Admin SDK เท่านั้น ไม่เคยถูกส่งกลับ frontend และเก็บ refresh
 // token ในรูปเข้ารหัส (ดู calendar-oauth.js).
@@ -775,6 +779,7 @@ module.exports = {
   activityModeDoc,
   cozyDeskModeDoc,
   cozySleepLogsCol,
+  cozyAssistantPrivateNotesCol,
   calendarAuthDoc,
   cozyGoogleAuthDoc,
   calendarOAuthStateDoc,

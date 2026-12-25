@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { User } from 'firebase/auth';
-import { Footprints, MessageSquare } from 'lucide-react';
+import { Maximize2, MessageSquare, Square } from 'lucide-react';
 import { GameCanvas } from './components/GameCanvas';
 import { TitleScreen } from './components/TitleScreen';
 import { TopHud } from './components/TopHud';
@@ -10,6 +10,7 @@ import { CAMERA_DEFAULT_ZOOM } from './game/houseMap';
 import type {
   AssistantDeliveryWalkCommand,
   AssistantMood,
+  AssistantPrivateNote,
   CameraCommand,
   CameraUiState,
   CharacterId,
@@ -20,6 +21,7 @@ import type {
   DailySleepRecord,
   DrivingHudState,
   GameState,
+  GymMusicTrack,
   InteractableObject,
   MinaActionMenuAnchor,
   MinaPinMission,
@@ -29,18 +31,29 @@ import type {
   RoomZone,
   SavedDraft,
   TimeOfDay,
+  TimeOfDayMode,
   TvFeedItem,
   WorkMode,
   WorldToast,
 } from './types/game';
+import { loadLocalAssistantPrivateNotes } from './api/assistantPrivateNotesApi';
 import { loadLocalSleepLogs } from './api/sleepLogsApi';
 import { getCurrentCozyGoogleUser, getYouTubeAccessToken } from './api/youtubeAuth';
 import { soundEngine } from './lib/sound';
+import {
+  getFullscreenElement,
+  getSafeFullscreenPortalTarget,
+  isFullscreenShortcut,
+  toggleDocumentFullscreen,
+} from '../../shared/lib/fullscreen-utils';
+import { formatLocalClockHHmm, resolveRealTimeOfDay } from './lib/realTimeClock';
 import type { GoogleTaskListWithTasks } from './api/tasksApi';
 import {
+  DEFAULT_GYM_MUSIC_TRACKS,
   DEFAULT_TV_FEED,
   loadStorage,
   STORAGE_DRAFTS_KEY,
+  STORAGE_GYM_MUSIC_KEY,
   STORAGE_MESSAGES_KEY,
   STORAGE_TV_FEED_KEY,
 } from './lib/cozyDeskDefaults';
@@ -129,20 +142,36 @@ export default function CozyDeskApp({
   const effectiveScreenContext = screenFocusEnabled ? screenContext : null;
   const [gameState, setGameState] = useState<GameState>('TITLE_MENU');
   const [zone, setZone] = useState<RoomZone>('living');
-  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('afternoon');
+  const [timeOfDayMode, setTimeOfDayMode] = useState<TimeOfDayMode>('auto');
+  const [liveNow, setLiveNow] = useState<Date>(() => new Date());
+  const timeOfDay: TimeOfDay =
+    timeOfDayMode === 'auto' ? resolveRealTimeOfDay(liveNow) : timeOfDayMode;
+  const liveClockLabel = formatLocalClockHHmm(liveNow);
   const [muted, setMuted] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-  const [floatingPortalTarget, setFloatingPortalTarget] = useState<Element | null>(() => {
-    if (typeof document === 'undefined') return null;
-    const doc = document as Document & { webkitFullscreenElement?: Element | null };
-    return doc.fullscreenElement || doc.webkitFullscreenElement || document.body;
-  });
+
+  useEffect(() => {
+    const syncNow = () => setLiveNow(new Date());
+    const intervalId = window.setInterval(syncNow, 15_000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') syncNow();
+    };
+    window.addEventListener('focus', syncNow);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', syncNow);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, []);
+  const [floatingPortalTarget, setFloatingPortalTarget] = useState<Element | null>(() =>
+    getSafeFullscreenPortalTarget()
+  );
 
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
-    const doc = document as Document & { webkitFullscreenElement?: Element | null };
     const syncPortalTarget = () => {
-      setFloatingPortalTarget(doc.fullscreenElement || doc.webkitFullscreenElement || document.body);
+      setFloatingPortalTarget(getSafeFullscreenPortalTarget());
     };
     syncPortalTarget();
     document.addEventListener('fullscreenchange', syncPortalTarget);
@@ -180,15 +209,20 @@ export default function CozyDeskApp({
   const [toast, setToast] = useState<WorldToast | null>(null);
   const [tipIndex, setTipIndex] = useState(0);
 
-  // Living room YouTube TV, Office Google Tasks Pinboard, Drive Table, Roadside Mailbox & Bedroom Sleep Quest modal states
+  // Living room YouTube TV, Gym Google Music Speaker, Office Google Tasks Pinboard, Drive Table, Roadside Mailbox & Bedroom Sleep Quest modal states
   const [isTvOpen, setIsTvOpen] = useState(false);
+  const [isGymSpeakerOpen, setIsGymSpeakerOpen] = useState(false);
   const [isPinboardOpen, setIsPinboardOpen] = useState(false);
   const [isDriveOpen, setIsDriveOpen] = useState(false);
   const [isMailboxOpen, setIsMailboxOpen] = useState(false);
   const [isSleepLogOpen, setIsSleepLogOpen] = useState(false);
+  const [isPrivateNotesOpen, setIsPrivateNotesOpen] = useState(false);
   const [activeNotebookRoom, setActiveNotebookRoom] = useState<RoomNotebookRoomId | null>(null);
   const [sleepLogs, setSleepLogs] = useState<DailySleepRecord[]>(() =>
     loadLocalSleepLogs()
+  );
+  const [assistantPrivateNotes, setAssistantPrivateNotes] = useState<AssistantPrivateNote[]>(() =>
+    loadLocalAssistantPrivateNotes()
   );
   const [serverCharacterStatuses, setServerCharacterStatuses] =
     useState<CharacterStatusMap | null>(null);
@@ -202,6 +236,13 @@ export default function CozyDeskApp({
   );
   const allTvFeed = [...customTvFeed, ...DEFAULT_TV_FEED];
   const [activeTvItem, setActiveTvItem] = useState<TvFeedItem | null>(null);
+
+  const [customGymMusic, setCustomGymMusic] = useState<GymMusicTrack[]>(() =>
+    loadStorage<GymMusicTrack[]>(STORAGE_GYM_MUSIC_KEY, [])
+  );
+  const allGymMusicTracks = [...customGymMusic, ...DEFAULT_GYM_MUSIC_TRACKS];
+  const [activeGymTrack, setActiveGymTrack] = useState<GymMusicTrack | null>(null);
+  const [gymPlaylistSyncNonce, setGymPlaylistSyncNonce] = useState(0);
 
   // Google Auth for personalized YouTube feed, Google Tasks, Google Drive & Gmail (isolated session per Cozy Desk)
   const [googleUser, setGoogleUser] = useState<User | null>(() =>
@@ -259,10 +300,12 @@ export default function CozyDeskApp({
     fetchCharacterStatuses, handleUpdateCharacterActivity, characterStatuses, showToast, showMinaBubble,
     todayIsoDate, plantWateringTriggerId, hasLoggedTodaySleep, todaySleepSummary, hasWateredPlantsToday,
     todayPlantWaterLabel, handleWaterPorchPlants, handleSaveSleepLog, handleSaveSleepLogsBatch, handleDeleteSleepLog,
+    handleSaveAssistantPrivateNote, handleDeleteAssistantPrivateNote,
   } = useCozyQuestsAndStatuses({
-    messages, drafts, customTvFeed, firebaseUser, setGoogleUser, setYoutubeToken, serverCharacterStatuses,
+    messages, drafts, customTvFeed, customGymMusic, firebaseUser, setGoogleUser, setYoutubeToken, serverCharacterStatuses,
     setServerCharacterStatuses, clientCharacterActivities, setClientCharacterActivities, assistantMood,
-    minaMission, toastTimerRef, setToast, bubbleTimerRef, setMinaBubbleText, sleepLogs, setSleepLogs, gameState,
+    minaMission, toastTimerRef, setToast, bubbleTimerRef, setMinaBubbleText, sleepLogs, setSleepLogs,
+    setAssistantPrivateNotes, gameState,
   });
 
   const {
@@ -289,7 +332,8 @@ export default function CozyDeskApp({
     handleStartGame, handleZoneChange,
     handleMinaProximityEvent, handleRequestMinaMenu,
     handleDismissMinaMenu, handleSelectMinaSummonMode, handleMinaSummonArrived, handleInteract, handleCarWrapHome,
-    handleAddCustomTvItem, handleDeleteCustomTvItem, handleGoogleSignIn, handleGoogleSignOut,
+    handleAddCustomTvItem, handleDeleteCustomTvItem, handleAddCustomGymTrack, handleDeleteCustomGymTrack,
+    handleGoogleSignIn, handleGoogleSignOut,
     handleRequestDriveWriteAccess, handleYouTubeTokenExpired, runningMinaTaskIds, setRunningMinaTaskIds,
     tasksBoardRefreshNonce, setTasksBoardRefreshNonce, minaReadyReviewCount, setMinaReadyReviewCount,
     runningMinaTaskIdsRef, isScanningMinaTasksRef, pendingDeliveriesRef, inFlightDeliveryRef, uiBlockersRef,
@@ -297,9 +341,11 @@ export default function CozyDeskApp({
     showHelp, setShowHelp, isVisible,
     isClockScheduleOpen, setIsClockScheduleOpen, activeNotebookRoom, setActiveNotebookRoom, isSleepLogOpen,
     setIsSleepLogOpen, isMailboxOpen, setIsMailboxOpen, isDriveOpen, setIsDriveOpen, isPinboardOpen,
-    setIsPinboardOpen, isTvOpen, setIsTvOpen,
+    setIsPinboardOpen, isTvOpen, setIsTvOpen, isGymSpeakerOpen, setIsGymSpeakerOpen,
+    isPrivateNotesOpen, setIsPrivateNotesOpen, setCustomGymMusic,
+    setActiveGymTrack,
     minaActionMenu, setMinaActionMenu, gameState, setGameState, playerSeat, setPlayerSeat, showMinaBubble, showToast,
-    setZone, setAssistantMood, setMinaSummonCommand, setTimeOfDay, tipIndex, setTipIndex, setGmailFreshArrival,
+    setZone, setAssistantMood, setMinaSummonCommand, setTimeOfDayMode, setLiveNow, tipIndex, setTipIndex, setGmailFreshArrival,
     handleWaterPorchPlants, handleInteractClock, setCustomTvFeed, setActiveTvItem, setIsSigningInGoogle,
     setGoogleAuthError, setGoogleUser, setYoutubeToken, setGmailScopeMissing, setTasksScopeMissing, firebaseUser, setSyncedTaskLists,
     setTasksSyncError, setGmailUnreadTotal, setLocallyReadMailIds, setLocallyReadUnreadIds,
@@ -327,9 +373,11 @@ export default function CozyDeskApp({
     showToast,
     setDeliveryWalkCommand,
     isTvOpen,
+    isGymSpeakerOpen,
     isDriveOpen,
     isMailboxOpen,
     isSleepLogOpen,
+    isPrivateNotesOpen,
     gameState,
     setMinaSummonCommand,
     youtubeToken,
@@ -407,6 +455,7 @@ export default function CozyDeskApp({
     handleUpdateCharacterActivity,
     timeOfDay,
     sleepLogs,
+    assistantPrivateNotes,
     fetchCharacterStatuses,
     todayIsoDate,
     setMinaMission,
@@ -419,6 +468,15 @@ export default function CozyDeskApp({
     cozyActivityAssistantBridge,
     screenContext: effectiveScreenContext,
     isVisible,
+    onAiPlayGymMusic: (track: GymMusicTrack) => {
+      setActiveGymTrack(track);
+    },
+    onAiStopGymMusic: () => {
+      setActiveGymTrack(null);
+    },
+    onAiPlaylistsUpdated: () => {
+      setGymPlaylistSyncNonce((n) => n + 1);
+    },
   });
 
   // Sync soundEngine mute state when Cozy Desk mode visibility changes
@@ -499,6 +557,37 @@ export default function CozyDeskApp({
         )
       : null;
 
+  const [isFullscreen, setIsFullscreen] = useState(() => Boolean(getFullscreenElement()));
+
+  useEffect(() => {
+    const syncFullscreen = () => setIsFullscreen(Boolean(getFullscreenElement()));
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    document.addEventListener('webkitfullscreenchange', syncFullscreen);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreen);
+      document.removeEventListener('webkitfullscreenchange', syncFullscreen);
+    };
+  }, []);
+
+  const handleToggleFullscreen = useCallback(async () => {
+    try {
+      await toggleDocumentFullscreen();
+    } catch {
+      showToast('ไม่สามารถเปิดโหมดเต็มจอได้ในขณะนี้', 'house');
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    if (!isVisible) return undefined;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!isFullscreenShortcut(event)) return;
+      event.preventDefault();
+      void handleToggleFullscreen();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isVisible, handleToggleFullscreen]);
+
   if (gameState === 'TITLE_MENU') {
     return (
       <>
@@ -507,6 +596,8 @@ export default function CozyDeskApp({
             onStart={handleStartGame}
             navigationExpanded={navigationExpanded}
             onToggleNavigation={onToggleNavigation}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={handleToggleFullscreen}
           />
         </div>
         {floatingChatPortal}
@@ -523,6 +614,8 @@ export default function CozyDeskApp({
         zone={zone}
         gameState={gameState}
         timeOfDay={timeOfDay}
+        timeOfDayMode={timeOfDayMode}
+        liveClockLabel={liveClockLabel}
         muted={muted}
         showHelp={showHelp}
         navigationExpanded={navigationExpanded}
@@ -553,13 +646,18 @@ export default function CozyDeskApp({
           soundEngine.playInteract();
           setIsPinboardOpen(true);
         }}
-        onChangeTimeOfDay={(tod) => {
+        onChangeTimeOfDay={(nextMode) => {
           soundEngine.playInteract();
-          setTimeOfDay(tod);
+          setTimeOfDayMode(nextMode);
+          if (nextMode === 'auto') {
+            setLiveNow(new Date());
+          }
         }}
         onToggleMute={handleToggleMute}
         onToggleHelp={() => setShowHelp((s) => !s)}
         onToggleWorkspace={handleToggleWorkspace}
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={handleToggleFullscreen}
       />
 
       {/* Main Split Stage: 2D Pixel House + Slide-in Home Office AI Workspace */}
@@ -588,9 +686,12 @@ export default function CozyDeskApp({
                   isMinaMenuOpen={Boolean(minaActionMenu)}
                   extraPinCount={extraPinCount}
                   isTvOn={isTvOpen}
+                  isGymSpeakerPlaying={Boolean(activeGymTrack)}
                   isDriveOpen={isDriveOpen}
                   isMailboxOpen={isMailboxOpen}
                   isSleepLogOpen={isSleepLogOpen}
+                  isPrivateNotesOpen={isPrivateNotesOpen}
+                  privateNotesCount={assistantPrivateNotes.length}
                   hasLoggedTodaySleep={hasLoggedTodaySleep}
                   todaySleepLabel={todaySleepSummary?.canvasLabel ?? null}
                   hasWateredPlantsToday={hasWateredPlantsToday}
@@ -613,14 +714,17 @@ export default function CozyDeskApp({
                   isModalOpen={
                     !isVisible ||
                     isTvOpen ||
+                    isGymSpeakerOpen ||
                     isPinboardOpen ||
                     isDriveOpen ||
                     isMailboxOpen ||
                     isSleepLogOpen ||
+                    isPrivateNotesOpen ||
                     isClockScheduleOpen ||
                     Boolean(activeNotebookRoom) ||
                     Boolean(saveToDriveRequest)
                   }
+                  isFullscreenMap={isFullscreen}
                   onZoneChange={handleZoneChange}
                   onNearestChange={setNearestInteractable}
                   onInteract={handleInteract}
@@ -637,14 +741,16 @@ export default function CozyDeskApp({
                   onWorkoutRepsChange={setWorkoutReps}
                 />
 
-                {/* Minimal 2-button floating chooser when clicking Mina at her computer desk */}
+                {/* Floating action menu when clicking Mina at her computer desk */}
                 {minaActionMenu &&
                   !isWorking &&
                   !isTvOpen &&
+                  !isGymSpeakerOpen &&
                   !isPinboardOpen &&
                   !isDriveOpen &&
                   !isMailboxOpen &&
                   !isSleepLogOpen &&
+                  !isPrivateNotesOpen &&
                   !activeNotebookRoom && (
                   <div
                     role="menu"
@@ -658,21 +764,57 @@ export default function CozyDeskApp({
                     <button
                       type="button"
                       role="menuitem"
-                      onClick={() => handleSelectMinaSummonMode('walk_then_chat')}
-                      className="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-md border border-[#473B32] bg-[#2E2620] px-3 py-1.5 text-xs font-medium text-[#FAF6F0] transition-colors hover:border-[#D97736] hover:bg-[#3A2E25]"
-                    >
-                      <Footprints className="h-3.5 w-3.5 shrink-0 text-[#E5985B]" />
-                      <span>เดินมาหาแล้วคุย</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      role="menuitem"
                       onClick={() => handleSelectMinaSummonMode('chat_then_walk')}
                       className="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-md border border-[#473B32] bg-[#2E2620] px-3 py-1.5 text-xs font-medium text-[#FAF6F0] transition-colors hover:border-[#6B9080] hover:bg-[#2B332F]"
                     >
                       <MessageSquare className="h-3.5 w-3.5 shrink-0 text-[#8CB8A5]" />
                       <span>เริ่มคุยทันที</span>
+                    </button>
+                  </div>
+                )}
+
+                {/* Compact floating Now Playing dock when Gym Speaker plays in background */}
+                {activeGymTrack && !isGymSpeakerOpen && (
+                  <div
+                    role="region"
+                    aria-label="เพลงที่กำลังเล่นจากตู้ลำโพงห้องออกกำลังกาย"
+                    className="cozy-music-dock"
+                  >
+                    <div className="cozy-music-eq" aria-hidden="true">
+                      <span />
+                      <span />
+                      <span />
+                    </div>
+                    <div className="cozy-music-dock-info">
+                      <div className="cozy-music-dock-label">ลำโพงยิม · YouTube Music</div>
+                      <div className="cozy-music-dock-title">
+                        {activeGymTrack.queueTracks?.[activeGymTrack.queueIndex ?? 0]?.title ||
+                          activeGymTrack.title}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playInteract();
+                        setIsGymSpeakerOpen(true);
+                      }}
+                      className="cozy-music-btn cozy-music-btn--icon"
+                      title="เปิดหน้าต่างควบคุมตู้ลำโพง"
+                      aria-label="เปิดหน้าต่างควบคุมตู้ลำโพง"
+                    >
+                      <Maximize2 className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playInteract();
+                        setActiveGymTrack(null);
+                      }}
+                      className="cozy-music-btn cozy-music-btn--icon"
+                      title="หยุดเล่นเพลง"
+                      aria-label="หยุดเล่นเพลง"
+                    >
+                      <Square className="h-3 w-3 fill-current" />
                     </button>
                   </div>
                 )}
@@ -691,6 +833,7 @@ export default function CozyDeskApp({
               hasWateredPlantsToday={hasWateredPlantsToday}
               todayPlantWaterLabel={todayPlantWaterLabel}
               roomNotebookStatuses={roomNotebookStatuses}
+              privateNotesCount={assistantPrivateNotes.length}
               zone={zone}
               onClearSeat={() => setPlayerSeat(null)}
               onInteract={handleInteract}
@@ -723,6 +866,14 @@ export default function CozyDeskApp({
         handleYouTubeTokenExpired={handleYouTubeTokenExpired}
         handleAddCustomTvItem={handleAddCustomTvItem}
         handleDeleteCustomTvItem={handleDeleteCustomTvItem}
+        isGymSpeakerOpen={isGymSpeakerOpen}
+        setIsGymSpeakerOpen={setIsGymSpeakerOpen}
+        allGymMusicTracks={allGymMusicTracks}
+        activeGymTrack={activeGymTrack}
+        setActiveGymTrack={setActiveGymTrack}
+        gymPlaylistSyncNonce={gymPlaylistSyncNonce}
+        handleAddCustomGymTrack={handleAddCustomGymTrack}
+        handleDeleteCustomGymTrack={handleDeleteCustomGymTrack}
         isPinboardOpen={isPinboardOpen}
         setIsPinboardOpen={setIsPinboardOpen}
         runningMinaTaskIds={runningMinaTaskIds}
@@ -776,6 +927,11 @@ export default function CozyDeskApp({
         notebookNowMs={notebookNowMs}
         onAcknowledgeIntervalAlert={acknowledgeIntervalAlert}
         onSwitchToReminderMode={onSwitchToReminderMode}
+        isPrivateNotesOpen={isPrivateNotesOpen}
+        setIsPrivateNotesOpen={setIsPrivateNotesOpen}
+        assistantPrivateNotes={assistantPrivateNotes}
+        handleSaveAssistantPrivateNote={handleSaveAssistantPrivateNote}
+        handleDeleteAssistantPrivateNote={handleDeleteAssistantPrivateNote}
       />
     </div>
   );

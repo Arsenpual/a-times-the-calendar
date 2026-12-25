@@ -86,8 +86,14 @@ export const INTERACTABLE_INSPECT_METADATA: Record<InteractableId, InteractableI
   workdesk: {
     areaLabel: 'ห้องทำงาน · โต๊ะหลัก',
     name: 'โต๊ะทำงานส่วนตัว',
-    detail: 'โต๊ะคอมพิวเตอร์หลักสำหรับโฟกัสงาน — กด E หรือคลิกเพื่อนั่งหน้าจอและเปิดพื้นที่ทำงานร่วมกับผู้ช่วย AI',
+    detail: 'โต๊ะคอมพิวเตอร์หลักสำหรับโฟกัสงาน — กด E หรือคลิกเพื่อนั่งหน้าจอ หรือคลิกสมุดปกหนังฝั่งขวาเพื่อเปิดบันทึกส่วนตัว',
     priority: 18,
+  },
+  private_notes: {
+    areaLabel: 'ห้องทำงาน · โต๊ะทำงานส่วนตัว',
+    name: 'สมุดบันทึกส่วนตัว (โต๊ะทำงาน)',
+    detail: 'สมุดบันทึกส่วนตัวปกหนังสีน้ำตาลทองวางอยู่บนโต๊ะทำงานของคุณ — กด E หรือคลิกเพื่อจดบันทึกส่วนตัว โน้ตสำคัญ และไอเดียเฉพาะบัญชีคุณ',
+    priority: 24,
   },
   drive_table: {
     areaLabel: 'ห้องทำงาน · Google Drive',
@@ -166,6 +172,12 @@ export const INTERACTABLE_INSPECT_METADATA: Record<InteractableId, InteractableI
     name: 'แร็คสควอทและบาร์เบลโอลิมปิก',
     detail: 'ชุดแร็คยกน้ำหนักพร้อมบาร์เบลและแผ่นน้ำหนักโอลิมปิกฝั่งซ้ายบน — กด E หรือคลิกเพื่อยกน้ำหนักออกกำลังกาย',
     priority: 20,
+  },
+  gym_speaker: {
+    areaLabel: 'ห้องออกกำลังกาย · Google Music',
+    name: 'ตู้ลำโพง Hi-Fi ห้องออกกำลังกาย',
+    detail: 'ตู้ลำโพงตั้งพื้นระบบเสียง Hi-Fi สำหรับเปิดเพลงจาก Google Music / YouTube Music — กด E หรือคลิกเพื่อเลือกเพลง และย่อเล่นเพลงต่อขณะออกกำลังกายได้',
+    priority: 22,
   },
   notebook_bedroom: {
     areaLabel: 'ห้องนอน · Reminder Mode',

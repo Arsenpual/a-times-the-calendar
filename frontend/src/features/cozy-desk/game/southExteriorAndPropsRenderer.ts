@@ -33,6 +33,7 @@ import {
   GYM_FLOOR_COL_START,
   GYM_FLOOR_ROW_END,
   GYM_FLOOR_ROW_START,
+  GYM_SPEAKER_RECT,
   LOT_H,
   LOT_MIN_X,
   LOT_MIN_Y,
@@ -221,7 +222,8 @@ export function drawSouthRoomsFurniture(
   tick: number,
   hasWateredPlantsToday = false,
   plantWateringProgress = 0,
-  isLiftingBarbell = false
+  isLiftingBarbell = false,
+  isGymSpeakerPlaying = false
 ) {
   // =========================================================================
   // ENTRYWAY / FOYER FURNITURE (cols 10..18, rows 24..27)
@@ -690,6 +692,130 @@ export function drawSouthRoomsFurniture(
   pxRect(ctx, swX + 10, spY - 6, 3, 12, '#2D6A4F');
   pxRect(ctx, swX + 14, spY - 9, 3, 15, '#40916C');
   pxRect(ctx, swX + 18, spY - 5, 3, 11, '#2D6A4F');
+
+  // 7i. Floor-Standing Hi-Fi Speaker Cabinet (East Wall: Google Music / YouTube Music)
+  const spkX = GYM_SPEAKER_RECT.x;
+  const spkY = GYM_SPEAKER_RECT.y;
+  const spkW = GYM_SPEAKER_RECT.w; // 33px
+  const spkH = GYM_SPEAKER_RECT.h; // 48px
+  const bassPulse = isGymSpeakerPlaying && Math.floor(tick / 10) % 2 === 0;
+
+  // Ambient red-amber acoustic floor glow when music is playing
+  if (isGymSpeakerPlaying) {
+    const glowAlpha = 0.14 + Math.sin(tick * 0.14) * 0.05;
+    ctx.save();
+    const grad = ctx.createRadialGradient(
+      spkX + 6,
+      spkY + spkH * 0.55,
+      4,
+      spkX + 4,
+      spkY + spkH * 0.55,
+      34
+    );
+    grad.addColorStop(0, `rgba(255, 86, 68, ${(glowAlpha * 1.1).toFixed(3)})`);
+    grad.addColorStop(0.55, `rgba(245, 158, 11, ${(glowAlpha * 0.65).toFixed(3)})`);
+    grad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(spkX - 28, spkY - 6, spkW + 34, spkH + 14);
+    ctx.restore();
+  }
+
+  // Ground shadow & brushed steel isolation feet
+  pxRect(ctx, spkX - 2, spkY + spkH - 2, spkW + 2, 6, 'rgba(12, 14, 18, 0.34)');
+  pxRect(ctx, spkX + 3, spkY + spkH - 2, 6, 3, '#94A3B8');
+  pxRect(ctx, spkX + spkW - 9, spkY + spkH - 2, 6, 3, '#94A3B8');
+
+  // Walnut wood cabinet body + right/top wood veneer bevel
+  pxRect(ctx, spkX, spkY, spkW, spkH - 2, '#3D2415');
+  pxRect(ctx, spkX + 2, spkY + 1, spkW - 4, 8, '#7A4E2F'); // Top walnut deck
+  pxRect(ctx, spkX + 3, spkY + 2, spkW - 6, 2, '#9A6844'); // Top sheen
+  pxRect(ctx, spkX + spkW - 6, spkY + 9, 4, spkH - 13, '#6B4226'); // Right walnut cheek
+
+  // Matte obsidian-charcoal front acoustic baffle
+  pxRect(ctx, spkX + 2, spkY + 9, spkW - 8, spkH - 13, '#171A21');
+  pxRect(ctx, spkX + 3, spkY + 10, spkW - 10, spkH - 15, '#20252F');
+
+  // Top amp deck: Google/YouTube Music power LED + mini 4-bar equalizer + volume dial
+  const ledColor = isGymSpeakerPlaying
+    ? bassPulse
+      ? '#FF4E45'
+      : '#FB7185'
+    : '#991B1B';
+  pxRect(ctx, spkX + 4, spkY + 4, 4, 4, ledColor);
+  if (isGymSpeakerPlaying) {
+    pxRect(ctx, spkX + 5, spkY + 5, 2, 2, '#FFE4E6');
+  }
+  // Mini LED equalizer strip on top deck
+  for (let b = 0; b < 4; b++) {
+    const bx = spkX + 10 + b * 3;
+    if (isGymSpeakerPlaying) {
+      const level = 1 + ((Math.floor(tick / 6) + b * 2) % 3);
+      pxRect(ctx, bx, spkY + 7 - level, 2, level, b === 0 ? '#F97316' : b < 3 ? '#FACC15' : '#4ADE80');
+    } else {
+      pxRect(ctx, bx, spkY + 6, 2, 1, '#3B4252');
+    }
+  }
+  // Chrome rotary volume dial (top right)
+  pxRect(ctx, spkX + spkW - 9, spkY + 3, 5, 5, '#475569');
+  pxRect(ctx, spkX + spkW - 8, spkY + 4, 3, 3, '#CBD5E1');
+
+  // Upper silk-dome tweeter (bronze ring)
+  pxRect(ctx, spkX + 10, spkY + 12, 8, 6, '#3B4250');
+  pxRect(ctx, spkX + 11, spkY + 13, 6, 4, '#B97848');
+  pxRect(ctx, spkX + 12, spkY + 14, 4, 2, '#11151B');
+  pxRect(ctx, spkX + 13, spkY + 14, 2, 1, '#94A3B8');
+
+  // Mid-range woofer (copper-bronze cone ring, thumps subtly on bass beat)
+  const midPad = bassPulse ? 1 : 0;
+  pxRect(ctx, spkX + 7 - midPad, spkY + 20, 14 + midPad * 2, 10, '#11141A');
+  pxRect(ctx, spkX + 8 - midPad, spkY + 21, 12 + midPad * 2, 8, '#C87A45');
+  pxRect(ctx, spkX + 10, spkY + 22, 8, 6, '#1E232C');
+  pxRect(ctx, spkX + 12, spkY + 24, 4, 2, bassPulse ? '#E2E8F0' : '#64748B');
+
+  // Lower main subwoofer (larger copper-bronze surround)
+  const subPad = isGymSpeakerPlaying && !bassPulse ? 1 : 0;
+  pxRect(ctx, spkX + 6 - subPad, spkY + 32, 16 + subPad * 2, 11, '#11141A');
+  pxRect(ctx, spkX + 7 - subPad, spkY + 33, 14 + subPad * 2, 9, '#C87A45');
+  pxRect(ctx, spkX + 9, spkY + 34, 10, 7, '#1B2028');
+  pxRect(ctx, spkX + 12, spkY + 36, 4, 3, subPad ? '#FDE68A' : '#475569');
+
+  // Animated pixel sound-wave arcs & floating music notes when playing!
+  if (isGymSpeakerPlaying) {
+    const wavePhase = (tick * 0.05) % 1;
+    const waveR1 = 8 + wavePhase * 12;
+    const waveAlpha1 = (1 - wavePhase) * 0.72;
+    ctx.save();
+    ctx.strokeStyle = `rgba(253, 224, 71, ${waveAlpha1.toFixed(2)})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(spkX + 1, spkY + 28, waveR1, Math.PI * 0.68, Math.PI * 1.32);
+    ctx.stroke();
+
+    const wavePhase2 = (tick * 0.05 + 0.5) % 1;
+    const waveR2 = 8 + wavePhase2 * 12;
+    const waveAlpha2 = (1 - wavePhase2) * 0.65;
+    ctx.strokeStyle = `rgba(251, 113, 133, ${waveAlpha2.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(spkX + 1, spkY + 28, waveR2, Math.PI * 0.68, Math.PI * 1.32);
+    ctx.stroke();
+
+    // Two gentle floating music notes rising above the speaker cabinet
+    ctx.font = '700 10px "Noto Sans Thai", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let n = 0; n < 2; n++) {
+      const notePhase = (tick * 0.022 + n * 0.5) % 1;
+      const nx = Math.round(spkX + 9 + n * 12 + Math.sin(tick * 0.09 + n * 2.4) * 3.5);
+      const ny = Math.round(spkY - 3 - notePhase * 20);
+      const noteAlpha = Math.sin(notePhase * Math.PI);
+      ctx.fillStyle =
+        n === 0
+          ? `rgba(253, 224, 71, ${(noteAlpha * 0.95).toFixed(2)})`
+          : `rgba(251, 113, 133, ${(noteAlpha * 0.95).toFixed(2)})`;
+      ctx.fillText(n === 0 ? '♪' : '♫', nx, ny);
+    }
+    ctx.restore();
+  }
 }
 
 /**

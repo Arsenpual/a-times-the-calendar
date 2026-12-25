@@ -1,17 +1,21 @@
 import { useState } from 'react';
-import { ArrowRight, Keyboard, Menu, MousePointerClick, MessageSquare } from 'lucide-react';
+import { ArrowRight, Keyboard, Maximize2, Menu, Minimize2, MousePointerClick, MessageSquare } from 'lucide-react';
 import { ASSETS } from '../types/game';
 
 interface TitleScreenProps {
   onStart: () => void;
   navigationExpanded?: boolean;
   onToggleNavigation?: () => void;
+  isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
 }
 
 export function TitleScreen({
   onStart,
   navigationExpanded = false,
   onToggleNavigation,
+  isFullscreen = false,
+  onToggleFullscreen,
 }: TitleScreenProps) {
   const [bannerFailed, setBannerFailed] = useState(false);
   const [portraitFailed, setPortraitFailed] = useState(false);
@@ -28,6 +32,22 @@ export function TitleScreen({
           className="absolute top-4 left-4 z-20 flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-[#473B32] bg-[#211C18]/90 text-[#E5DDD3] shadow-lg backdrop-blur-xs transition-colors hover:border-[#6B5A4D] hover:text-white"
         >
           <Menu className="h-4 w-4" />
+        </button>
+      )}
+      {onToggleFullscreen && (
+        <button
+          type="button"
+          onClick={onToggleFullscreen}
+          aria-pressed={isFullscreen}
+          aria-label={isFullscreen ? 'ออกจากโหมดเต็มจอ (Ctrl+Shift+F)' : 'เปิด Cozy Desk เต็มจอ (Ctrl+Shift+F)'}
+          title={isFullscreen ? 'ออกจากเต็มจอ (Ctrl+Shift+F)' : 'แสดงเต็มจอ (Ctrl+Shift+F)'}
+          className={`absolute top-4 right-4 z-20 flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border shadow-lg backdrop-blur-xs transition-colors ${
+            isFullscreen
+              ? 'border-[#D97736] bg-[#33271F] text-[#FAF6F0]'
+              : 'border-[#473B32] bg-[#211C18]/92 text-[#E5DDD3] hover:border-[#473D35] hover:text-white'
+          }`}
+        >
+          {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
         </button>
       )}
       {/* Full-bleed cozy pixel house diorama background */}

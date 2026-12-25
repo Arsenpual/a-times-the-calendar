@@ -1,6 +1,8 @@
 import type { User } from 'firebase/auth';
+import { AssistantPrivateNotesModal } from './AssistantPrivateNotesModal';
 import { DriveTableModal } from './DriveTableModal';
 import { GrandfatherClockScheduleModal } from './GrandfatherClockScheduleModal';
+import { GymMusicModal } from './GymMusicModal';
 import { MailboxModal } from './MailboxModal';
 import { RoomNotebookModal } from './RoomNotebookModal';
 import { SaveToDriveModal } from './SaveToDriveModal';
@@ -13,9 +15,11 @@ import type {
   ClockNextActivityCountdown,
 } from '../hooks/useGrandfatherClockActivities';
 import type {
+  AssistantPrivateNote,
   CozyReminderBridge,
   DailySleepRecord,
   GoogleTask,
+  GymMusicTrack,
   RoomNotebookRoomId,
   RoomNotebookStatusSummary,
   TvFeedItem,
@@ -37,6 +41,19 @@ export interface CozyModalsLayerProps {
   handleYouTubeTokenExpired: () => void;
   handleAddCustomTvItem: (item: { title: string; channel: string; videoId: string }) => void;
   handleDeleteCustomTvItem: (id: string) => void;
+  isGymSpeakerOpen: boolean;
+  setIsGymSpeakerOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  allGymMusicTracks: GymMusicTrack[];
+  activeGymTrack: GymMusicTrack | null;
+  setActiveGymTrack: React.Dispatch<React.SetStateAction<GymMusicTrack | null>>;
+  gymPlaylistSyncNonce: number;
+  handleAddCustomGymTrack: (track: {
+    title: string;
+    artist: string;
+    videoId?: string;
+    playlistId?: string;
+  }) => void;
+  handleDeleteCustomGymTrack: (id: string) => void;
   isPinboardOpen: boolean;
   setIsPinboardOpen: React.Dispatch<React.SetStateAction<boolean>>;
   runningMinaTaskIds: string[];
@@ -107,6 +124,11 @@ export interface CozyModalsLayerProps {
   notebookNowMs?: number;
   onAcknowledgeIntervalAlert?: (alertKey: string) => void;
   onSwitchToReminderMode?: () => void;
+  isPrivateNotesOpen?: boolean;
+  setIsPrivateNotesOpen?: React.Dispatch<React.SetStateAction<boolean>>;
+  assistantPrivateNotes?: AssistantPrivateNote[];
+  handleSaveAssistantPrivateNote?: (note: AssistantPrivateNote) => Promise<unknown>;
+  handleDeleteAssistantPrivateNote?: (id: string) => Promise<unknown>;
 }
 
 export function CozyModalsLayer({
@@ -124,6 +146,14 @@ export function CozyModalsLayer({
   handleYouTubeTokenExpired,
   handleAddCustomTvItem,
   handleDeleteCustomTvItem,
+  isGymSpeakerOpen,
+  setIsGymSpeakerOpen,
+  allGymMusicTracks,
+  activeGymTrack,
+  setActiveGymTrack,
+  gymPlaylistSyncNonce,
+  handleAddCustomGymTrack,
+  handleDeleteCustomGymTrack,
   isPinboardOpen,
   setIsPinboardOpen,
   runningMinaTaskIds,
@@ -177,6 +207,11 @@ export function CozyModalsLayer({
   notebookNowMs = Date.now(),
   onAcknowledgeIntervalAlert,
   onSwitchToReminderMode,
+  isPrivateNotesOpen = false,
+  setIsPrivateNotesOpen,
+  assistantPrivateNotes = [],
+  handleSaveAssistantPrivateNote,
+  handleDeleteAssistantPrivateNote,
 }: CozyModalsLayerProps) {
   return (
     <>
@@ -207,21 +242,48 @@ export function CozyModalsLayer({
           }}
         />
       )}
+      {(isGymSpeakerOpen || activeGymTrack) && (
+        <GymMusicModal
+          isOpen={isGymSpeakerOpen}
+          tracks={allGymMusicTracks}
+          activeTrack={activeGymTrack}
+          playlistSyncNonce={gymPlaylistSyncNonce}
+          googleUser={googleUser}
+          accessToken={youtubeToken}
+          isSigningIn={isSigningInGoogle}
+          authError={googleAuthError}
+          onGoogleSignIn={() => void handleGoogleSignIn()}
+          onGoogleSignOut={() => void handleGoogleSignOut()}
+          onTokenExpired={handleYouTubeTokenExpired}
+          onSelectTrack={(track) => {
+            setActiveGymTrack(track);
+          }}
+          onStopPlayback={() => {
+            setActiveGymTrack(null);
+          }}
+          onAddCustomTrack={handleAddCustomGymTrack}
+          onDeleteCustomTrack={handleDeleteCustomGymTrack}
+          onMinimize={() => {
+            soundEngine.playInteract();
+            setIsGymSpeakerOpen(false);
+            showToast(
+              `ตู้ลำโพงกำลังเปิดเพลง "${activeGymTrack?.title ?? 'Google Music'}" ต่อในห้องออกกำลังกายครับ`,
+              'house'
+            );
+          }}
+          onClose={() => {
+            soundEngine.playInteract();
+            setIsGymSpeakerOpen(false);
+            setActiveGymTrack(null);
+          }}
+        />
+      )}
       {isPinboardOpen && (
         <TasksPinboardModal
           googleUser={googleUser}
           accessToken={youtubeToken}
           isSigningIn={isSigningInGoogle}
           authError={googleAuthError}
-          runningMinaTaskIds={runningMinaTaskIds}
-          boardRefreshNonce={tasksBoardRefreshNonce}
-          onRunMinaTaskNow={(taskListId, task, opts) =>
-            executeMinaScheduledTask(taskListId, task, {
-              triggerSource: 'manual',
-              refineInstruction: opts?.refineInstruction,
-            })
-          }
-          onOpenAssistantChat={handleOpenAssistantChatFromPinboard}
           onTasksChanged={() => {
             void scanAndRunDueMinaTasks();
           }}
@@ -347,6 +409,14 @@ export function CozyModalsLayer({
           onSelectRoom={(nextRoom) => setActiveNotebookRoom?.(nextRoom)}
           onSwitchToReminderMode={onSwitchToReminderMode}
           onClose={() => setActiveNotebookRoom?.(null)}
+        />
+      )}
+      {isPrivateNotesOpen && handleSaveAssistantPrivateNote && handleDeleteAssistantPrivateNote && (
+        <AssistantPrivateNotesModal
+          notes={assistantPrivateNotes}
+          onSaveNote={handleSaveAssistantPrivateNote}
+          onDeleteNote={handleDeleteAssistantPrivateNote}
+          onClose={() => setIsPrivateNotesOpen?.(false)}
         />
       )}
     </>

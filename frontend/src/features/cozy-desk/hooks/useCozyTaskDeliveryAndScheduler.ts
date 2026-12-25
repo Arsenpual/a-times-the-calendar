@@ -1,29 +1,42 @@
 import { useCallback, useEffect, useRef } from 'react';
-import type {
-  AssistantTaskDelivery,
-  ChatMessage,
-  GoogleTask,
-  TaskAssistantId,
-} from '../types/game';
-import {
-  formatTaskDeliveryChatMessage,
-  formatThaiShortDateTime,
-  markMinaTaskStatusInNotes,
-  markTaskDeliveredInChat,
-  parseMinaTaskMeta,
-} from '../lib/minaTaskScheduler';
-import { formatSleepTimeSummary } from '../api/sleepLogsApi';
+import type { AssistantTaskDelivery, TaskAssistantId } from '../types/game';
 import { soundEngine } from '../lib/sound';
 import { compileSleepLogsCollection } from '../lib/sleepReportCompiler';
-import {
-  fetchAllTaskListsWithTasks,
-  GoogleTasksApiError,
-  updateTask,
-  type GoogleTaskListWithTasks,
-} from '../api/tasksApi';
-import { cozyApiFetch } from '../api/cozyApi';
+import { fetchAllTaskListsWithTasks, GoogleTasksApiError } from '../api/tasksApi';
 import { isMinaLocalhostAllowed, MINA_LOCALHOST_ONLY_MESSAGE } from '../lib/minaAvailability';
 
+function formatThaiShortDateTime(date = new Date()): string {
+  const dateLabel = date.toLocaleDateString('th-TH', {
+    day: 'numeric',
+    month: 'short',
+  });
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  return `${dateLabel} ${hh}:${mm} น.`;
+}
+
+function formatDeliveryChatMessage(delivery: AssistantTaskDelivery): string {
+  if (!delivery.success) {
+    return [
+      `⚠️ **แจ้งข้อผิดพลาดระหว่างรวบรวมข้อมูลการนอน: ${delivery.cleanTitle}**`,
+      `🕒 เวลาที่ตรวจพบ: ${delivery.completedAtLabel}`,
+      '',
+      `**สาเหตุ:** ${delivery.errorMessage || 'ไม่สามารถดำเนินงานได้ในขณะนี้'}`,
+      '',
+      'สามารถกดรวบรวมข้อมูลการนอนใหม่อีกครั้งจากสมุดบันทึกการนอนได้เลยครับ',
+    ].join('\n');
+  }
+
+  return [
+    `🌙 **รวบรวมข้อมูลการนอน: ${delivery.cleanTitle}**`,
+    `✅ เสร็จเมื่อ ${delivery.completedAtLabel}`,
+    '',
+    (delivery.summary ?? '').trim(),
+    '',
+    '---',
+    'สามารถคัดลอก เก็บเป็นดราฟต์ หรือส่งออกลง Google Docs / Sheets ได้เลยครับ',
+  ].join('\n');
+}
 
 export function useCozyTaskDeliveryAndScheduler(ctx: any) {
   const {
@@ -41,27 +54,21 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
     showToast,
     setDeliveryWalkCommand,
     isTvOpen,
+    isGymSpeakerOpen,
     isDriveOpen,
     isMailboxOpen,
     isSleepLogOpen,
+    isPrivateNotesOpen,
     gameState,
     setMinaSummonCommand,
     youtubeToken,
-    runningMinaTaskIdsRef,
-    setRunningMinaTaskIds,
-    syncedTaskLists,
-    todayIsoDate,
-    timeOfDay,
     sleepLogs,
     setSyncedTaskLists,
     setMinaReadyReviewCount,
-    setTasksBoardRefreshNonce,
-    fetchCharacterStatuses,
     handleYouTubeTokenExpired,
     tasksScopeMissing = false,
     setTasksScopeMissing,
     setIsSleepLogOpen,
-    handleUpdateCharacterActivity,
     googleUser,
     isScanningMinaTasksRef,
     setTasksSyncError,
@@ -82,8 +89,8 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
       if (delivery.assistantId !== 'mina') {
         return;
       }
-      const content = formatTaskDeliveryChatMessage(delivery);
-      setMessages((prev) => [
+      const content = formatDeliveryChatMessage(delivery);
+      setMessages((prev: any[]) => [
         ...prev,
         {
           id: `mina-task-${delivery.id}`,
@@ -97,12 +104,12 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
       setAssistantMood(delivery.success ? 'greeting' : 'idle');
       showMinaBubble(
         delivery.success
-          ? `มาถึงแล้วครับ! ส่งงาน "${shortTitle}" ในแชทเรียบร้อยแล้ว`
-          : `ขออภัยครับ มีข้อผิดพลาดในงาน "${shortTitle}" แจ้งในแชทแล้ว`,
+          ? `มาถึงแล้วครับ! ส่ง "${shortTitle}" ในแชทเรียบร้อยแล้ว`
+          : `ขออภัยครับ มีข้อผิดพลาดใน "${shortTitle}" แจ้งในแชทแล้ว`,
         4500
       );
       window.setTimeout(() => {
-        setAssistantMood((curr) => (curr === 'greeting' ? 'idle' : curr));
+        setAssistantMood((curr: string) => (curr === 'greeting' ? 'idle' : curr));
       }, 2000);
     },
     [showMinaBubble, workMode]
@@ -113,7 +120,14 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
       return;
     }
     const ui = uiBlockersRef.current;
-    if (ui.isTvOpen || ui.isDriveOpen || ui.isMailboxOpen || ui.isSleepLogOpen) {
+    if (
+      ui.isTvOpen ||
+      ui.isGymSpeakerOpen ||
+      ui.isDriveOpen ||
+      ui.isMailboxOpen ||
+      ui.isSleepLogOpen ||
+      ui.isPrivateNotesOpen
+    ) {
       return;
     }
 
@@ -135,16 +149,16 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
     const shortTitle =
       next.cleanTitle.length > 28 ? `${next.cleanTitle.slice(0, 28)}…` : next.cleanTitle;
     const bubbleText = next.success
-      ? `ทำงาน "${shortTitle}" เสร็จแล้ว กำลังเดินไปส่งในแชทครับ!`
-      : `งาน "${shortTitle}" พบข้อผิดพลาด กำลังเดินไปแจ้งในแชทครับ`;
+      ? `เตรียม "${shortTitle}" เสร็จแล้ว กำลังเดินไปส่งในแชทครับ!`
+      : `รายการ "${shortTitle}" พบข้อผิดพลาด กำลังเดินไปแจ้งในแชทครับ`;
 
     if (next.assistantId === 'mina') {
       showMinaBubble(bubbleText, 5500);
     }
     showToast(
       next.success
-        ? `${next.assistantName} ทำงาน "${shortTitle}" เสร็จแล้ว — กำลังเดินมาเปิดแชทส่งงาน`
-        : `${next.assistantName} พบข้อผิดพลาดระหว่างทำงาน "${shortTitle}" — กำลังเดินมาแจ้งในแชท`,
+        ? `${next.assistantName} เตรียม "${shortTitle}" เสร็จแล้ว — กำลังเดินมาเปิดแชทส่งงาน`
+        : `${next.assistantName} พบข้อผิดพลาดระหว่างดำเนินการ "${shortTitle}" — กำลังเดินมาแจ้งในแชท`,
       next.assistantId === 'mina' ? 'mina' : 'house'
     );
 
@@ -179,9 +193,11 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
   useEffect(() => {
     if (
       !isTvOpen &&
+      !isGymSpeakerOpen &&
       !isDriveOpen &&
       !isMailboxOpen &&
       !isSleepLogOpen &&
+      !isPrivateNotesOpen &&
       gameState === 'PLAYING'
     ) {
       dispatchNextDelivery();
@@ -190,7 +206,9 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
     dispatchNextDelivery,
     gameState,
     isDriveOpen,
+    isGymSpeakerOpen,
     isMailboxOpen,
+    isPrivateNotesOpen,
     isSleepLogOpen,
     isTvOpen,
   ]);
@@ -209,218 +227,6 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
       setMinaSummonCommand({ id: Date.now(), mode: 'chat_then_walk' });
     },
     [showToast]
-  );
-
-  const countMinaReadyReviewTasks = useCallback((lists: GoogleTaskListWithTasks[]): number => {
-    let total = 0;
-    for (const list of lists) {
-      for (const task of list.tasks) {
-        if (task.status === 'completed') continue;
-        const meta = parseMinaTaskMeta(task);
-        if (meta.assignedToMina && meta.status === 'ready_for_review') {
-          total += 1;
-        }
-      }
-    }
-    return total;
-  }, []);
-
-  const executeMinaScheduledTask = useCallback(
-    async (
-      taskListId: string,
-      task: GoogleTask,
-      options?: { triggerSource?: 'schedule' | 'manual'; refineInstruction?: string }
-    ) => {
-      if (!isMinaLocalhostAllowed()) {
-        if (options?.triggerSource === 'manual') {
-          showToast(MINA_LOCALHOST_ONLY_MESSAGE, 'mina');
-        }
-        return false;
-      }
-      if (!youtubeToken || runningMinaTaskIdsRef.current.has(task.id)) {
-        return;
-      }
-
-      runningMinaTaskIdsRef.current.add(task.id);
-      setRunningMinaTaskIds(Array.from(runningMinaTaskIdsRef.current));
-
-      const shortTitle = task.title.length > 36 ? `${task.title.slice(0, 36)}…` : task.title;
-      const meta = parseMinaTaskMeta(task);
-      if (!meta.assignedToMina) {
-        runningMinaTaskIdsRef.current.delete(task.id);
-        setRunningMinaTaskIds(Array.from(runningMinaTaskIdsRef.current));
-        return false;
-      }
-      const assistantLabel = meta.assistantName;
-      const refineInstruction = options?.refineInstruction?.trim() || '';
-
-      setAssistantMood('thinking');
-      showMinaBubble(
-        refineInstruction
-          ? `รับทราบครับ! ${assistantLabel} กำลังปรับปรุงผลงาน "${shortTitle}" ตามคำสั่งใหม่อยู่ครับ`
-          : options?.triggerSource === 'manual'
-            ? `รับทราบครับ! ${assistantLabel} เริ่มทำงาน "${shortTitle}" แล้ว เสร็จแล้วจะเขียนสรุปลงโน้ต Task ให้นะครับ`
-            : `ถึงเวลานัดแล้วครับ! ${assistantLabel} เริ่มทำงานตาม Task "${shortTitle}" แล้วนะครับ`,
-        5500
-      );
-
-      try {
-        const pendingTasksContext: Array<{
-          listTitle: string;
-          title: string;
-          dueDate?: string;
-        }> = [];
-        for (const list of syncedTaskLists ?? []) {
-          for (const item of list.tasks) {
-            if (item.id === task.id || item.status === 'completed') continue;
-            pendingTasksContext.push({
-              listTitle: list.title,
-              title: item.title,
-              dueDate: item.due ? item.due.slice(0, 10) : undefined,
-            });
-            if (pendingTasksContext.length >= 25) break;
-          }
-          if (pendingTasksContext.length >= 25) break;
-        }
-
-        const res = await cozyApiFetch('/api/assistant/execute-task', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            assistantId: meta.assistantId,
-            title: meta.cleanTaskTitle || task.title,
-            notes: meta.userPromptNotes,
-            dueDate: meta.scheduledDateIso ?? undefined,
-            scheduledTime: meta.scheduledTime ?? undefined,
-            localDate: todayIsoDate,
-            timeOfDay,
-            sleepLogsContext: sleepLogs.slice(0, 14),
-            pendingTasksContext,
-            ...(refineInstruction ? { refineInstruction } : {}),
-            ...(refineInstruction && meta.minaSummary
-              ? { previousSummary: meta.minaSummary }
-              : {}),
-          }),
-        });
-
-        if (!res.ok) {
-          let errMsg = `${assistantLabel} ไม่สามารถรันงานตาม Task ได้ในขณะนี้`;
-          try {
-            const payload = (await res.json()) as { error?: string };
-            if (payload.error) errMsg = payload.error;
-          } catch {
-            // Keep default message
-          }
-          throw new Error(errMsg);
-        }
-
-        const data = (await res.json()) as { summary?: string };
-        const summaryText = (data.summary ?? '').trim();
-        if (!summaryText) {
-          throw new Error(`ไม่ได้รับข้อความสรุปผลงานจาก ${assistantLabel}`);
-        }
-
-        const completedDate = new Date();
-        const updatedNotes = markTaskDeliveredInChat(task, completedDate);
-
-        // Keep Task notes clean with chat-delivery status while keeping status='needsAction' so user reviews in chat & checks off manually
-        const updatedTask = await updateTask(youtubeToken, taskListId, task.id, {
-          notes: updatedNotes,
-        });
-
-        setSyncedTaskLists((prev) => {
-          if (!prev) return prev;
-          const nextLists = prev.map((list) =>
-            list.id !== taskListId
-              ? list
-              : {
-                  ...list,
-                  tasks: list.tasks.map((t) => (t.id === task.id ? updatedTask : t)),
-                }
-          );
-          setMinaReadyReviewCount(countMinaReadyReviewTasks(nextLists));
-          return nextLists;
-        });
-
-        setTasksBoardRefreshNonce((n) => n + 1);
-        void fetchCharacterStatuses();
-
-        enqueueTaskDelivery({
-          id: Date.now(),
-          assistantId: meta.assistantId,
-          assistantName: assistantLabel,
-          taskListId,
-          taskId: task.id,
-          taskTitle: task.title,
-          cleanTitle: meta.cleanTaskTitle || task.title,
-          scheduledTime: meta.scheduledTime,
-          completedAtLabel: formatThaiShortDateTime(completedDate),
-          success: true,
-          summary: summaryText,
-        });
-      } catch (err) {
-        if (err instanceof GoogleTasksApiError && (err.status === 401 || err.status === 403)) {
-          handleYouTubeTokenExpired();
-        }
-        const msg =
-          err instanceof Error
-            ? err.message
-            : `เกิดข้อผิดพลาดระหว่างให้ ${assistantLabel} ทำงานตาม Task`;
-        // Persist failed status in Google Tasks notes so scheduled polling does not infinitely retry every 20s
-        if (!(err instanceof GoogleTasksApiError && (err.status === 401 || err.status === 403))) {
-          try {
-            const failedNotes = markMinaTaskStatusInNotes(task, 'failed', msg);
-            const failedTask = await updateTask(youtubeToken, taskListId, task.id, {
-              notes: failedNotes,
-            });
-            setSyncedTaskLists((prev) =>
-              prev
-                ? prev.map((list) =>
-                    list.id !== taskListId
-                      ? list
-                      : {
-                          ...list,
-                          tasks: list.tasks.map((t) => (t.id === task.id ? failedTask : t)),
-                        }
-                  )
-                : prev
-            );
-            setTasksBoardRefreshNonce((n) => n + 1);
-          } catch {
-            // Ignore secondary update failure
-          }
-        }
-        enqueueTaskDelivery({
-          id: Date.now(),
-          assistantId: meta.assistantId,
-          assistantName: assistantLabel,
-          taskListId,
-          taskId: task.id,
-          taskTitle: task.title,
-          cleanTitle: meta.cleanTaskTitle || task.title,
-          scheduledTime: meta.scheduledTime,
-          completedAtLabel: formatThaiShortDateTime(new Date()),
-          success: false,
-          errorMessage: msg,
-        });
-      } finally {
-        runningMinaTaskIdsRef.current.delete(task.id);
-        setRunningMinaTaskIds(Array.from(runningMinaTaskIdsRef.current));
-        setAssistantMood('idle');
-      }
-    },
-    [
-      countMinaReadyReviewTasks,
-      enqueueTaskDelivery,
-      fetchCharacterStatuses,
-      handleYouTubeTokenExpired,
-      showMinaBubble,
-      sleepLogs,
-      syncedTaskLists,
-      timeOfDay,
-      todayIsoDate,
-      youtubeToken,
-    ]
   );
 
   const runningSleepAnalysisRef = useRef(false);
@@ -482,16 +288,11 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
     } finally {
       runningSleepAnalysisRef.current = false;
     }
-  }, [
-    enqueueTaskDelivery,
-    showMinaBubble,
-    showToast,
-    sleepLogs,
-  ]);
+  }, [enqueueTaskDelivery, showMinaBubble, showToast, sleepLogs]);
 
+  // Sync Google Tasks lists only (no automatic AI task delegation or execution)
   const scanAndRunDueMinaTasks = useCallback(async () => {
     if (
-      !isMinaLocalhostAllowed() ||
       !googleUser ||
       !youtubeToken ||
       tasksScopeMissing ||
@@ -506,30 +307,7 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
       setTasksScopeMissing?.(false);
       setSyncedTaskLists(lists);
       setTasksSyncError(null);
-      setMinaReadyReviewCount(countMinaReadyReviewTasks(lists));
-
-      const dueItems: Array<{ listId: string; task: GoogleTask; scheduledAtMs: number }> = [];
-      const nowMs = Date.now();
-      for (const list of lists) {
-        for (const task of list.tasks) {
-          if (task.status === 'completed') continue;
-          if (runningMinaTaskIdsRef.current.has(task.id)) continue;
-          const meta = parseMinaTaskMeta(task, nowMs);
-          if (meta.isDueNow) {
-            dueItems.push({
-              listId: list.id,
-              task,
-              scheduledAtMs: meta.scheduledAtMs ?? nowMs,
-            });
-          }
-        }
-      }
-
-      dueItems.sort((a, b) => a.scheduledAtMs - b.scheduledAtMs);
-
-      for (const item of dueItems.slice(0, 2)) {
-        await executeMinaScheduledTask(item.listId, item.task, { triggerSource: 'schedule' });
-      }
+      setMinaReadyReviewCount(0);
     } catch (err) {
       if (err instanceof GoogleTasksApiError) {
         if (err.status === 401) {
@@ -543,11 +321,11 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
       isScanningMinaTasksRef.current = false;
     }
   }, [
-    countMinaReadyReviewTasks,
-    executeMinaScheduledTask,
     gameState,
     googleUser,
     handleYouTubeTokenExpired,
+    setMinaReadyReviewCount,
+    setSyncedTaskLists,
     setTasksScopeMissing,
     setTasksSyncError,
     tasksScopeMissing,
@@ -556,9 +334,7 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
 
   useEffect(() => {
     if (!googleUser || !youtubeToken || tasksScopeMissing || gameState === 'TITLE_MENU') {
-      if (!googleUser || !youtubeToken || gameState === 'TITLE_MENU') {
-        setMinaReadyReviewCount(0);
-      }
+      setMinaReadyReviewCount(0);
       return;
     }
 
@@ -568,7 +344,7 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
         return;
       }
       void scanAndRunDueMinaTasks();
-    }, 20_000);
+    }, 30_000);
 
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
@@ -581,7 +357,9 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [gameState, googleUser, scanAndRunDueMinaTasks, youtubeToken]);
+  }, [gameState, googleUser, scanAndRunDueMinaTasks, setMinaReadyReviewCount, tasksScopeMissing, youtubeToken]);
+
+  const executeMinaScheduledTask = useCallback(async () => false, []);
 
   return {
     deliverTaskToAssistantChat,
@@ -589,7 +367,6 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
     enqueueTaskDelivery,
     handleAssistantDeliveryArrived,
     handleOpenAssistantChatFromPinboard,
-    countMinaReadyReviewTasks,
     executeMinaScheduledTask,
     handleAskMinaAnalyzeSleep,
     scanAndRunDueMinaTasks,

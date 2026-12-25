@@ -30,9 +30,12 @@ import type {
 import { ASSETS } from '../types/game';
 import { soundEngine } from '../lib/sound';
 
-const CAMERA_PRESETS: Array<{ id: CameraPresetId; label: string; icon?: typeof Crosshair }> = [
+const CAMERA_VIEW_PRESETS: Array<{ id: CameraPresetId; label: string; icon: typeof Crosshair }> = [
   { id: 'follow', label: 'ตามตัว', icon: Crosshair },
   { id: 'overview', label: 'ทั้งบ้าน', icon: Maximize2 },
+];
+
+const CAMERA_ROOM_PRESETS: Array<{ id: CameraPresetId; label: string }> = [
   { id: 'bedroom', label: 'ห้องนอน' },
   { id: 'living', label: 'พักผ่อน' },
   { id: 'office', label: 'ทำงาน' },
@@ -52,98 +55,105 @@ export function CozyCameraToolbar({
   roomNotebookStatuses?: Partial<Record<RoomNotebookRoomId, RoomNotebookStatusSummary>>;
   onCommand: (cmd: CameraCommand) => void;
 }) {
+  const renderPresetButton = (item: {
+    id: CameraPresetId;
+    label: string;
+    icon?: typeof Crosshair;
+  }) => {
+    const Icon = item.icon;
+    const active = cameraUi.activePreset === item.id;
+    const roomDueCount =
+      roomNotebookStatuses && item.id in roomNotebookStatuses
+        ? roomNotebookStatuses[item.id as RoomNotebookRoomId]?.dueCount ?? 0
+        : 0;
+    return (
+      <button
+        key={item.id}
+        type="button"
+        aria-pressed={active}
+        onClick={(e) => {
+          e.currentTarget.blur();
+          soundEngine.playInteract();
+          onCommand({ id: Date.now(), type: 'preset', preset: item.id });
+        }}
+        className={`cozy-cam-btn ${
+          active
+            ? 'cozy-cam-btn--active'
+            : roomDueCount > 0
+              ? 'cozy-cam-btn--due'
+              : ''
+        }`}
+      >
+        {Icon && <Icon className="h-3.5 w-3.5 shrink-0" />}
+        <span>{item.label}</span>
+        {roomDueCount > 0 && (
+          <span
+            title={`มี ${roomDueCount} แจ้งเตือนถึงเวลาในห้อง${item.label}`}
+            className={`cozy-cam-due-badge ${active ? 'cozy-cam-due-badge--active' : ''}`}
+          >
+            {roomDueCount}
+          </span>
+        )}
+      </button>
+    );
+  };
+
   return (
-    <div className="mb-2.5 flex w-full flex-wrap items-center justify-between gap-2 px-1">
+    <div className="cozy-cam-bar">
       <div
         role="group"
         aria-label="เลือกจุดโฟกัสกล้อง"
-        className="flex flex-wrap items-center gap-1 rounded-lg border border-[#2F2823] bg-[#211C18] p-1"
+        className="cozy-cam-tray min-w-0 max-w-full"
       >
-        {CAMERA_PRESETS.map((item) => {
-          const Icon = item.icon;
-          const active = cameraUi.activePreset === item.id;
-          const roomDueCount =
-            roomNotebookStatuses && item.id in roomNotebookStatuses
-              ? roomNotebookStatuses[item.id as RoomNotebookRoomId]?.dueCount ?? 0
-              : 0;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={(e) => {
-                e.currentTarget.blur();
-                soundEngine.playInteract();
-                onCommand({ id: Date.now(), type: 'preset', preset: item.id });
-              }}
-              className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
-                active
-                  ? 'bg-[#D97736] text-[#FAF6F0]'
-                  : roomDueCount > 0
-                    ? 'bg-[#362619] text-[#FDE68A] ring-1 ring-[#F59E0B]/55 hover:bg-[#442F1E]'
-                    : 'text-[#B8ABA0] hover:bg-[#2C251F] hover:text-[#FAF6F0]'
-              }`}
-            >
-              {Icon && <Icon className="h-3.5 w-3.5" />}
-              <span>{item.label}</span>
-              {roomDueCount > 0 && (
-                <span
-                  title={`มี ${roomDueCount} แจ้งเตือนถึงเวลาในห้อง${item.label}`}
-                  className={`inline-flex h-4 min-w-4 animate-pulse items-center justify-center rounded-full px-1 text-[10px] font-bold leading-none ${
-                    active ? 'bg-[#FEF3C7] text-[#9A3412]' : 'bg-[#F59E0B] text-[#1C1917]'
-                  }`}
-                >
-                  {roomDueCount}
-                </span>
-              )}
-            </button>
-          );
-        })}
+        <div className="cozy-cam-scroll">
+          {CAMERA_VIEW_PRESETS.map(renderPresetButton)}
+          <span aria-hidden="true" className="cozy-hud-divider" />
+          {CAMERA_ROOM_PRESETS.map(renderPresetButton)}
+        </div>
       </div>
 
-      <div className="flex items-center gap-1.5">
-        <div
-          role="group"
-          aria-label="ปรับระดับการซูมแผนที่"
-          className="flex items-center gap-1 rounded-lg border border-[#2F2823] bg-[#211C18] p-1"
+      <div
+        role="group"
+        aria-label="ปรับระดับการซูมแผนที่"
+        className="cozy-cam-tray shrink-0"
+      >
+        <button
+          type="button"
+          onClick={(e) => {
+            e.currentTarget.blur();
+            onCommand({ id: Date.now(), type: 'zoom_step', delta: -0.18 });
+          }}
+          disabled={cameraUi.zoomPercent <= Math.round(CAMERA_MIN_ZOOM * 100)}
+          aria-label="ซูมออก"
+          title="ซูมออก (-)"
+          className="cozy-cam-zoom-btn"
         >
-          <button
-            type="button"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onCommand({ id: Date.now(), type: 'zoom_step', delta: -0.18 });
-            }}
-            disabled={cameraUi.zoomPercent <= Math.round(CAMERA_MIN_ZOOM * 100)}
-            aria-label="ซูมออก"
-            title="ซูมออก (-)"
-            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[#D8CEC2] transition-colors hover:bg-[#2F2823] hover:text-[#FAF6F0] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Minus className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onCommand({ id: Date.now(), type: 'reset_zoom' });
-            }}
-            title="รีเซ็ตซูม 100%"
-            className="min-w-[46px] cursor-pointer rounded-md px-1.5 py-0.5 text-center text-xs font-medium tabular-nums text-[#E5DCD0] transition-colors hover:bg-[#2F2823]"
-          >
-            {cameraUi.zoomPercent}%
-          </button>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onCommand({ id: Date.now(), type: 'zoom_step', delta: 0.18 });
-            }}
-            disabled={cameraUi.zoomPercent >= Math.round(CAMERA_MAX_ZOOM * 100)}
-            aria-label="ซูมเข้า"
-            title="ซูมเข้า (+)"
-            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[#D8CEC2] transition-colors hover:bg-[#2F2823] hover:text-[#FAF6F0] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Plus className="h-3.5 w-3.5" />
-          </button>
-        </div>
+          <Minus className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.currentTarget.blur();
+            onCommand({ id: Date.now(), type: 'reset_zoom' });
+          }}
+          title="รีเซ็ตซูม 100%"
+          className="cozy-cam-zoom-label"
+        >
+          {cameraUi.zoomPercent}%
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.currentTarget.blur();
+            onCommand({ id: Date.now(), type: 'zoom_step', delta: 0.18 });
+          }}
+          disabled={cameraUi.zoomPercent >= Math.round(CAMERA_MAX_ZOOM * 100)}
+          aria-label="ซูมเข้า"
+          title="ซูมเข้า (+)"
+          className="cozy-cam-zoom-btn"
+        >
+          <Plus className="h-3.5 w-3.5" />
+        </button>
       </div>
     </div>
   );
@@ -161,6 +171,7 @@ export function CozyBottomActionBar({
   hasWateredPlantsToday,
   todayPlantWaterLabel,
   roomNotebookStatuses,
+  privateNotesCount = 0,
   zone,
   onClearSeat,
   onInteract,
@@ -176,6 +187,7 @@ export function CozyBottomActionBar({
   hasWateredPlantsToday: boolean;
   todayPlantWaterLabel: string | null;
   roomNotebookStatuses?: Partial<Record<RoomNotebookRoomId, RoomNotebookStatusSummary>>;
+  privateNotesCount?: number;
   zone: RoomZone;
   onClearSeat: () => void;
   onInteract: (id: InteractableId) => void;
@@ -207,31 +219,47 @@ export function CozyBottomActionBar({
           </div>
         </div>
       ) : !isWorking && playerSeat ? (
-        <button
-          type="button"
-          onClick={() => {
-            if (playerSeat === 'gym_barbell') {
-              soundEngine.playBarbellRack();
-            } else {
-              soundEngine.playInteract();
-            }
-            onClearSeat();
-          }}
-          className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#D97736] px-3.5 py-2 text-xs font-semibold text-[#FAF6F0] transition-colors hover:bg-[#C6682A]"
-        >
-          <span className="font-pixel rounded bg-[#231D19]/40 px-1.5 py-0.5 text-[10px]">E</span>
-          <span>
-            {playerSeat === 'workdesk'
-              ? 'กำลังนั่งหน้าคอมพิวเตอร์ — ลุกจากโต๊ะ'
-              : playerSeat === 'sofa'
-                ? 'กำลังนั่งพักบนโซฟา — ลุกจากโซฟา'
-                : playerSeat === 'bedroom_bed'
-                  ? 'กำลังนอนพักผ่อนบนเตียง (ปิดไฟห้องนอน) — ลุกจากเตียง'
-                  : playerSeat === 'gym_barbell'
-                    ? `กำลังยกน้ำหนักบาร์เบล${workoutReps > 0 ? ` (${workoutReps} ครั้ง)` : ''} — วางบาร์เบลลง`
-                    : 'กำลังนั่งที่โต๊ะอาหารคริสต์มาส — ลุกจากเก้าอี้'}
-          </span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (playerSeat === 'gym_barbell') {
+                soundEngine.playBarbellRack();
+              } else {
+                soundEngine.playInteract();
+              }
+              onClearSeat();
+            }}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#D97736] px-3.5 py-2 text-xs font-semibold text-[#FAF6F0] transition-colors hover:bg-[#C6682A]"
+          >
+            <span className="font-pixel rounded bg-[#231D19]/40 px-1.5 py-0.5 text-[10px]">E</span>
+            <span>
+              {playerSeat === 'workdesk'
+                ? 'กำลังนั่งหน้าคอมพิวเตอร์ — ลุกจากโต๊ะ'
+                : playerSeat === 'sofa'
+                  ? 'กำลังนั่งพักบนโซฟา — ลุกจากโซฟา'
+                  : playerSeat === 'bedroom_bed'
+                    ? 'กำลังนอนพักผ่อนบนเตียง (ปิดไฟห้องนอน) — ลุกจากเตียง'
+                    : playerSeat === 'gym_barbell'
+                      ? `กำลังยกน้ำหนักบาร์เบล${workoutReps > 0 ? ` (${workoutReps} ครั้ง)` : ''} — วางบาร์เบลลง`
+                      : 'กำลังนั่งที่โต๊ะอาหารคริสต์มาส — ลุกจากเก้าอี้'}
+            </span>
+          </button>
+          {playerSeat === 'workdesk' && (
+            <button
+              type="button"
+              onClick={() => onInteract('private_notes')}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#6E563F] bg-[#2D241E] px-3 py-2 text-xs font-semibold text-[#F6DEC4] transition-colors hover:border-[#A47E58] hover:bg-[#382C23]"
+            >
+              <span>เปิดสมุดบันทึกส่วนตัว</span>
+              {privateNotesCount > 0 && (
+                <span className="rounded bg-[#463628] px-1.5 py-0.5 text-[10px] text-[#F6D5B0]">
+                  {privateNotesCount}
+                </span>
+              )}
+            </button>
+          )}
+        </div>
       ) : !isWorking && nearestInteractable ? (
         <button
           type="button"
@@ -250,7 +278,11 @@ export function CozyBottomActionBar({
                   ? hasWateredPlantsToday
                     ? `${nearestInteractable.label} — รดน้ำแล้ววันนี้ (${todayPlantWaterLabel ?? 'สำเร็จ'}) · รดน้ำเพิ่มอีกครั้ง`
                     : `${nearestInteractable.label} — รดน้ำต้นไม้ทั้ง 5 ต้น (ภารกิจประจำวัน)`
-                  : isRoomNotebookInteractableId(nearestInteractable.id)
+                  : nearestInteractable.id === 'private_notes'
+                    ? privateNotesCount > 0
+                      ? `${nearestInteractable.label} — เปิดสมุดบันทึกส่วนตัว (${privateNotesCount} รายการ)`
+                      : `${nearestInteractable.label} — เปิดสมุดบันทึกส่วนตัวบนโต๊ะทำงาน`
+                    : isRoomNotebookInteractableId(nearestInteractable.id)
                     ? (() => {
                         const roomId = ROOM_NOTEBOOK_INTERACTABLE_TO_ROOM[nearestInteractable.id];
                         const status = roomNotebookStatuses?.[roomId];
@@ -274,9 +306,9 @@ export function CozyBottomActionBar({
               : zone === 'living'
                 ? 'นั่งพักบนโซฟา ดูทีวี YouTube เดินไปฝั่งซ้ายเข้าห้องนอนใหญ่ หรือเดินลงด้านล่างเข้าห้องครัว'
                 : zone === 'office'
-                  ? 'ห้องทำงาน — เดินเข้าใกล้ MR. Zettascale refacter เพื่อคุยงาน เปิดกระดานโน้ต หรือเดินลงด้านล่างเข้าห้องออกกำลังกาย'
+                  ? 'ห้องทำงาน — เดินเข้าใกล้ MR. Zettascale refacter เพื่อคุยงาน เปิดสมุดบันทึกส่วนตัวบนโต๊ะทำงาน เปิดกระดานโน้ต หรือเดินลงด้านล่างเข้าห้องออกกำลังกาย'
                   : zone === 'gym'
-                    ? 'ห้องออกกำลังกาย — กด E หรือคลิกที่แร็คบาร์เบลฝั่งซ้ายบนเพื่อยกน้ำหนัก หรือเดินสำรวจอุปกรณ์ออกกำลังกายรอบห้อง'
+                    ? 'ห้องออกกำลังกาย — กด E หรือคลิกที่แร็คบาร์เบลเพื่อยกน้ำหนัก หรือคลิกตู้ลำโพงฝั่งขวาเพื่อเปิดเพลง Google Music / YouTube Music'
                     : zone === 'kitchen'
                       ? 'ห้องครัวครอบครัว — นั่งเก้าอี้โต๊ะอาหารทั้ง 4 ตัว เดินไปฝั่งซ้ายเข้าห้องน้ำ หรือเดินลงด้านล่างไปโถงทางเข้า'
                       : zone === 'entryway'
@@ -355,7 +387,7 @@ export function CozyWorldToastAndHelp({
               <strong className="text-[#FAF6F0]">คลิกบนพื้นหรือเฟอร์นิเจอร์:</strong> เดินไปยังจุดนั้นอัตโนมัติ (ข้ามประตูให้เอง)
             </li>
             <li>
-              <strong className="text-[#FAF6F0]">ปุ่ม E หรือคลิกสิ่งของ:</strong> โต้ตอบกาแฟ โซฟา ทีวี (YouTube) กระดานโน้ต (Google Tasks) โต๊ะเอกสารกลางห้อง (Google Drive) ตู้ไปรษณีย์ริมถนน (Gmail) โต๊ะข้างเตียงห้องนอน (ภารกิจการนอน .json + AI) หน้าต่าง หรือชั้นหนังสือ
+              <strong className="text-[#FAF6F0]">ปุ่ม E หรือคลิกสิ่งของ:</strong> โต้ตอบกาแฟ โซฟา ทีวี (YouTube) ตู้ลำโพงห้องออกกำลังกาย (Google Music / YouTube Music) กระดานโน้ต (Google Tasks) โต๊ะเอกสารกลางห้อง (Google Drive) ตู้ไปรษณีย์ริมถนน (Gmail) โต๊ะข้างเตียงห้องนอน (ภารกิจการนอน .json + AI) หน้าต่าง หรือชั้นหนังสือ
             </li>
             <li>
               <strong className="text-[#FAF6F0]">
@@ -373,7 +405,10 @@ export function CozyWorldToastAndHelp({
               <strong className="text-[#FAF6F0]">สำรวจสิ่งของ (ห้องน้ำ / โรงจอดรถ):</strong> วางเมาส์ทาบค้างไว้บนวัตถุประมาณ 2 วินาที เพื่อแสดงชื่อและรายละเอียดของสิ่งนั้น
             </li>
             <li>
-              <strong className="text-[#FAF6F0]">ปุ่ม Esc:</strong> จบการสนทนากลับไปเดินเล่นในบ้าน
+              <strong className="text-[#FAF6F0]">ปุ่ม Ctrl + Shift + F:</strong> สลับโหมดเต็มจอ (Fullscreen) หรือกดปุ่มเต็มจอบนแถบด้านบน
+            </li>
+            <li>
+              <strong className="text-[#FAF6F0]">ปุ่ม Esc:</strong> จบการสนทนากลับไปเดินเล่นในบ้าน (หรือออกจากโหมดเต็มจอ)
             </li>
           </ul>
         </div>

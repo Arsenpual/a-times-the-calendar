@@ -225,6 +225,18 @@ export const GYM_SQUAT_RACK_STAND_POS = {
   y: Math.round(16.55 * TILE),
 };
 
+// Home Gym East-Wall Floor-Standing Hi-Fi Speaker Cabinet (Google Music / YouTube Music)
+export const GYM_SPEAKER_RECT: Rect = {
+  x: Math.round(30.78 * TILE),
+  y: Math.round(16.25 * TILE),
+  w: Math.round(1.02 * TILE),
+  h: Math.round(1.5 * TILE),
+};
+export const GYM_SPEAKER_STAND_POS = {
+  x: Math.round(30.08 * TILE),
+  y: Math.round(17.0 * TILE),
+};
+
 export const ROOM_NOTEBOOK_RECTS: Record<RoomNotebookRoomId, Rect> = createRoomNotebookRects(
   TILE,
   CORE_OFFSET_X
@@ -243,6 +255,18 @@ export const WORK_SEAT_POS = {
 export const WORK_STAND_POS = {
   x: (17.56 + CORE_OFFSET_COLS) * TILE,
   y: 5.72 * TILE,
+};
+
+// User's personal private notebook resting on the right side of their Home Office work desk
+export const WORKDESK_PRIVATE_NOTEBOOK_RECT: Rect = {
+  x: Math.round(15.65 * TILE) + CORE_OFFSET_X + 94,
+  y: Math.round(2.95 * TILE) + 15,
+  w: 22,
+  h: 16,
+};
+export const WORKDESK_PRIVATE_NOTEBOOK_STAND_POS = {
+  x: Math.round((19.0 + CORE_OFFSET_COLS) * TILE),
+  y: Math.round(5.15 * TILE),
 };
 
 // Living Room cozy sofa seat & stand-up coordinates
@@ -665,6 +689,7 @@ export const COLLIDERS: Rect[] = [
   { x: 20.25 * TILE, y: 17.75 * TILE, w: 2.4 * TILE, h: 1.6 * TILE }, // Motorized Running Treadmill (SW)
   { x: 23.5 * TILE, y: 17.8 * TILE, w: 1.35 * TILE, h: 1.5 * TILE }, // Upright Exercise Spin Bike (South-center)
   { x: 25.55 * TILE, y: 18.25 * TILE, w: 2.1 * TILE, h: 1.1 * TILE }, // Ash-Wood Water Rowing Machine
+  { ...GYM_SPEAKER_RECT }, // Floor-Standing Hi-Fi Speaker Cabinet (East Wall — Google Music / YouTube Music)
   { x: 30.85 * TILE, y: 18.45 * TILE, w: 0.95 * TILE, h: 1.2 * TILE }, // Stability Swiss Ball & Potted Snake Plant (SE)
 
   // =========================================================================

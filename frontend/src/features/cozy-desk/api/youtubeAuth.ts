@@ -17,7 +17,7 @@ import {
 import { cozyApiFetch } from './cozyApi';
 
 export const SCOPES = [
-  'https://www.googleapis.com/auth/youtube.readonly',
+  'https://www.googleapis.com/auth/youtube',
   'https://www.googleapis.com/auth/tasks',
   'https://www.googleapis.com/auth/drive',
   'https://www.googleapis.com/auth/gmail.readonly',
@@ -153,9 +153,9 @@ function createCozyGoogleProvider(): GoogleAuthProvider {
   for (const scope of SCOPES) {
     googleProvider.addScope(scope);
   }
-  // Always open Google's account chooser so users can freely switch accounts after signing out.
+  // Always open Google's account chooser & consent screen so newly added/missing scopes (like Tasks) are granted cleanly.
   googleProvider.setCustomParameters({
-    prompt: 'select_account',
+    prompt: 'select_account consent',
   });
   return googleProvider;
 }

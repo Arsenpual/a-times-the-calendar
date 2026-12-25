@@ -1,62 +1,63 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
-  AlertTriangle,
-  Calendar,
-  Check,
-  CheckCircle2,
-  Circle,
-  ClipboardList,
-  Clock,
-  Edit3,
   Loader2,
   LogOut,
-  MessageCircle,
-  Play,
+  Menu,
   Plus,
   RefreshCw,
-  RotateCcw,
-  Sparkles,
-  Trash2,
   X,
 } from 'lucide-react';
+import '../styles/google-tasks.css';
+import type { GoogleTask, GoogleTaskList } from '../types/game';
 import {
-  ASSETS,
-  type GoogleTask,
-  type GoogleTaskList,
-  type TaskAssistantId,
-} from '../types/game';
-import {
-  buildMinaTaskNotes,
-  detectMinaMentionInTitle,
-  ensureMinaCommandPrefix,
-  getDefaultScheduleTime,
-  parseMinaTaskMeta,
-  stripMinaCommandPrefix,
-} from '../lib/minaTaskScheduler';
-import { getLocalIsoDate } from '../api/sleepLogsApi';
-import {
+  clearCompletedTasks,
   createTask,
+  createTaskList,
   deleteTask,
-  fetchTaskLists,
+  deleteTaskList,
+  fetchAllTaskListsWithTasks,
   fetchTasks,
   GoogleTasksApiError,
+  moveTask,
   updateTask,
+  updateTaskList,
+  type GoogleTaskListWithTasks,
 } from '../api/tasksApi';
+import {
+  loadTaskMetaMap,
+  loadTasksUiPrefs,
+  saveTaskMetaMap,
+  saveTasksUiPrefs,
+  sortTasksByMode,
+  type GoogleTaskLocalMeta,
+  type GoogleTasksUiPrefs,
+  type TaskMetaMap,
+  type TaskSortMode,
+  type TasksSidebarView,
+} from '../lib/googleTasksLocalMeta';
+import {
+  QuickCreateTaskModal,
+  TasksScheduleModal,
+  type ScheduleFormValue,
+} from './TasksScheduleModal';
+import {
+  GoogleSignInButton,
+  GoogleTaskListCard,
+  GoogleTasksMark,
+  GoogleTasksSidebar,
+  GoogleTasksStarredCard,
+  TaskListNameDialog,
+  TasksPinboardConfirmDialog,
+  type InlineAddTaskPayload,
+  type PendingConfirmation,
+} from './TasksPinboardSubsections';
 
 interface TasksPinboardModalProps {
   googleUser: User | null;
   accessToken: string | null;
   isSigningIn: boolean;
   authError: string | null;
-  runningMinaTaskIds?: string[];
-  boardRefreshNonce?: number;
-  onRunMinaTaskNow?: (
-    taskListId: string,
-    task: GoogleTask,
-    options?: { refineInstruction?: string }
-  ) => Promise<void>;
-  onOpenAssistantChat?: (assistantId: TaskAssistantId) => void;
   onTasksChanged?: () => void;
   onGoogleSignIn: () => void;
   onGoogleSignOut: () => void;
@@ -66,27 +67,17 @@ interface TasksPinboardModalProps {
   onClose: () => void;
 }
 
-import {
-  formatDueDate,
-  GoogleSignInButton,
-  MINA_TASK_TEMPLATES,
-  MinaSlashSuggestionsPopover,
-  type PendingConfirmation,
-  type TaskFilter,
-  TasksPinboardCardsArea,
-  TasksPinboardConfirmDialog,
-  TasksPinboardNewTaskOptions,
-} from './TasksPinboardSubsections';
+interface SnackbarState {
+  message: string;
+  undoLabel?: string;
+  onUndo?: () => Promise<void>;
+}
 
 export function TasksPinboardModal({
   googleUser,
   accessToken,
   isSigningIn,
   authError,
-  runningMinaTaskIds = [],
-  boardRefreshNonce = 0,
-  onRunMinaTaskNow,
-  onOpenAssistantChat,
   onTasksChanged,
   onGoogleSignIn,
   onGoogleSignOut,
@@ -96,94 +87,150 @@ export function TasksPinboardModal({
   onClose,
 }: TasksPinboardModalProps) {
   const isAuthenticated = Boolean(googleUser && accessToken);
+  const userKey = googleUser?.uid || googleUser?.email || 'default';
 
-  const [taskLists, setTaskLists] = useState<GoogleTaskList[]>([]);
-  const [selectedListId, setSelectedListId] = useState<string>('');
-  const [tasks, setTasks] = useState<GoogleTask[]>([]);
-  const [filter, setFilter] = useState<TaskFilter>('pending');
-
-  const [isLoadingLists, setIsLoadingLists] = useState(false);
-  const [isLoadingTasks, setIsLoadingTasks] = useState(false);
+  const [listsWithTasks, setListsWithTasks] = useState<GoogleTaskListWithTasks[]>([]);
+  const [isLoadingAll, setIsLoadingAll] = useState(false);
   const [isMutating, setIsMutating] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
 
-  // New task form state
-  const [newTitle, setNewTitle] = useState('');
-  const [newNotes, setNewNotes] = useState('');
-  const [newDueDate, setNewDueDate] = useState('');
-  const [newAssignToMina, setNewAssignToMina] = useState(false);
-  const [newScheduledTime, setNewScheduledTime] = useState(() => getDefaultScheduleTime(2));
-  const [showNewOptions, setShowNewOptions] = useState(false);
-  const [showMinaSuggestions, setShowMinaSuggestions] = useState(false);
-  const [suggestionIdx, setSuggestionIdx] = useState(0);
-  const dueDateInputRef = useRef<HTMLInputElement | null>(null);
+  const [metaMap, setMetaMap] = useState<TaskMetaMap>(() => loadTaskMetaMap(userKey));
+  const [uiPrefs, setUiPrefs] = useState<GoogleTasksUiPrefs>(() => loadTasksUiPrefs(userKey));
 
-  // Inline edit state
-  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
-  const [editTitle, setEditTitle] = useState('');
-  const [editNotes, setEditNotes] = useState('');
-  const [editDueDate, setEditDueDate] = useState('');
-  const [editAssignToMina, setEditAssignToMina] = useState(false);
-  const [editScheduledTime, setEditScheduledTime] = useState('09:00');
-  const [editResetMinaRun, setEditResetMinaRun] = useState(false);
-
-  // Mandatory explicit user confirmation dialog for all Google Tasks mutations
+  // Dialog states
+  const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+  const [quickCreateStarred, setQuickCreateStarred] = useState(false);
+  const [listDialog, setListDialog] = useState<
+    | { mode: 'create' }
+    | { mode: 'rename'; list: GoogleTaskList }
+    | null
+  >(null);
+  const [scheduleTarget, setScheduleTarget] = useState<{
+    listId: string;
+    task: GoogleTask;
+  } | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirmation | null>(null);
+
+  // Snackbar
+  const [snackbar, setSnackbar] = useState<SnackbarState | null>(null);
+  const snackbarTimerRef = useRef<number | null>(null);
+
+  const showSnackbar = useCallback((next: SnackbarState) => {
+    if (snackbarTimerRef.current) {
+      window.clearTimeout(snackbarTimerRef.current);
+    }
+    setSnackbar(next);
+    snackbarTimerRef.current = window.setTimeout(() => {
+      setSnackbar(null);
+      snackbarTimerRef.current = null;
+    }, 4200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (snackbarTimerRef.current) {
+        window.clearTimeout(snackbarTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Reload per-user local metadata & UI preferences when Google account changes
+  useEffect(() => {
+    setMetaMap(loadTaskMetaMap(userKey));
+    setUiPrefs(loadTasksUiPrefs(userKey));
+  }, [userKey]);
+
+  const updateMetaMap = useCallback(
+    (updater: (prev: TaskMetaMap) => TaskMetaMap) => {
+      setMetaMap((prev) => {
+        const next = updater(prev);
+        saveTaskMetaMap(userKey, next);
+        return next;
+      });
+    },
+    [userKey]
+  );
+
+  const updateUiPrefs = useCallback(
+    (updater: (prev: GoogleTasksUiPrefs) => GoogleTasksUiPrefs) => {
+      setUiPrefs((prev) => {
+        const next = updater(prev);
+        saveTasksUiPrefs(userKey, next);
+        return next;
+      });
+    },
+    [userKey]
+  );
 
   const handleApiError = useCallback(
     (err: unknown) => {
       if (err instanceof GoogleTasksApiError) {
         if (err.status === 401) {
           onTokenExpired();
-        } else if (err.status === 403) {
+        } else if (err.status === 403 && err.isScopeError) {
           onTasksScopeError?.();
         }
         setApiError(err.message);
-      } else {
-        setApiError('ไม่สามารถเชื่อมต่อกับ Google Tasks ได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง');
+        return;
       }
+      console.error('[GoogleTasks] Unexpected error:', err);
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setApiError('ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาตรวจสอบเครือข่ายแล้วกดลองใหม่');
+        return;
+      }
+      if (err instanceof TypeError) {
+        setApiError(
+          'เบราว์เซอร์ไม่สามารถเชื่อมต่อกับ tasks.googleapis.com ได้ (อาจถูกบล็อกโดยเครือข่าย/ส่วนขยาย หรือการเชื่อมต่อหลุด) กรุณากดลองใหม่'
+        );
+        return;
+      }
+      const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
+      setApiError(`ไม่สามารถเชื่อมต่อกับ Google Tasks ได้ในขณะนี้${detail} กรุณาลองใหม่อีกครั้ง`);
     },
     [onTasksScopeError, onTokenExpired]
   );
 
-  const loadListsAndTasks = useCallback(async () => {
+  const loadAllData = useCallback(async () => {
     if (!accessToken) return;
-    setIsLoadingLists(true);
+    setIsLoadingAll(true);
     setApiError(null);
     try {
-      const lists = await fetchTaskLists(accessToken);
-      setTaskLists(lists);
-      const targetId =
-        lists.find((l) => l.id === selectedListId)?.id ?? lists[0]?.id ?? '';
-      setSelectedListId(targetId);
+      const loaded = await fetchAllTaskListsWithTasks(accessToken);
+      setListsWithTasks(loaded);
 
-      if (targetId) {
-        setIsLoadingTasks(true);
-        const listTasks = await fetchTasks(accessToken, targetId);
-        setTasks(listTasks);
-      } else {
-        setTasks([]);
-      }
+      // Ensure at least one valid list is checked for the board
+      setUiPrefs((prev) => {
+        const validIds = new Set(loaded.map((l) => l.id));
+        const kept = prev.visibleListIds.filter((id) => validIds.has(id));
+        const nextVisible =
+          kept.length > 0 ? kept : loaded.map((l) => l.id);
+        if (
+          nextVisible.length === prev.visibleListIds.length &&
+          nextVisible.every((id, idx) => id === prev.visibleListIds[idx])
+        ) {
+          return prev;
+        }
+        const next = { ...prev, visibleListIds: nextVisible };
+        saveTasksUiPrefs(userKey, next);
+        return next;
+      });
     } catch (err) {
       handleApiError(err);
     } finally {
-      setIsLoadingLists(false);
-      setIsLoadingTasks(false);
+      setIsLoadingAll(false);
     }
-  }, [accessToken, handleApiError, selectedListId]);
+  }, [accessToken, handleApiError, userKey]);
 
-  const loadTasksForList = useCallback(
+  const refreshSingleList = useCallback(
     async (listId: string) => {
-      if (!accessToken || !listId) return;
-      setIsLoadingTasks(true);
-      setApiError(null);
+      if (!accessToken) return;
       try {
-        const listTasks = await fetchTasks(accessToken, listId);
-        setTasks(listTasks);
+        const updatedTasks = await fetchTasks(accessToken, listId);
+        setListsWithTasks((prev) =>
+          prev.map((l) => (l.id === listId ? { ...l, tasks: updatedTasks } : l))
+        );
       } catch (err) {
         handleApiError(err);
-      } finally {
-        setIsLoadingTasks(false);
       }
     },
     [accessToken, handleApiError]
@@ -191,40 +238,145 @@ export function TasksPinboardModal({
 
   useEffect(() => {
     if (isAuthenticated) {
-      void loadListsAndTasks();
+      void loadAllData();
     } else {
-      setTaskLists([]);
-      setSelectedListId('');
-      setTasks([]);
-      setEditingTaskId(null);
-      setPendingConfirm(null);
+      setListsWithTasks([]);
       setApiError(null);
+      setPendingConfirm(null);
+      setScheduleTarget(null);
+      setQuickCreateOpen(false);
+      setListDialog(null);
     }
   }, [isAuthenticated, googleUser?.uid, accessToken]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Auto-refresh active task list whenever Mina finishes writing a scheduled summary in the background
+  // Close modal on Escape when no sub-dialog is open
   useEffect(() => {
-    if (boardRefreshNonce > 0 && isAuthenticated && selectedListId) {
-      void loadTasksForList(selectedListId);
-    }
-  }, [boardRefreshNonce]); // eslint-disable-line react-hooks/exhaustive-deps
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (pendingConfirm) {
+        setPendingConfirm(null);
+      } else if (scheduleTarget) {
+        setScheduleTarget(null);
+      } else if (quickCreateOpen) {
+        setQuickCreateOpen(false);
+      } else if (listDialog) {
+        setListDialog(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [listDialog, pendingConfirm, quickCreateOpen, scheduleTarget]);
 
-  const handleSelectList = (listId: string) => {
-    setSelectedListId(listId);
-    setEditingTaskId(null);
-    void loadTasksForList(listId);
+  // Derived counts & visible columns
+  const { totalPendingCount, starredPendingCount, visibleLists } = useMemo(() => {
+    let pending = 0;
+    let starred = 0;
+    for (const list of listsWithTasks) {
+      for (const t of list.tasks) {
+        if (t.status !== 'completed') {
+          pending += 1;
+          if (metaMap[t.id]?.starred) {
+            starred += 1;
+          }
+        }
+      }
+    }
+    const visibleSet = new Set(uiPrefs.visibleListIds);
+    const visible = listsWithTasks.filter((l) => visibleSet.has(l.id));
+    return {
+      totalPendingCount: pending,
+      starredPendingCount: starred,
+      visibleLists: visible,
+    };
+  }, [listsWithTasks, metaMap, uiPrefs.visibleListIds]);
+
+  const handleSelectView = (view: TasksSidebarView) => {
+    updateUiPrefs((prev) => ({ ...prev, activeView: view }));
   };
 
-  const toggleNewAssignToMina = () => {
-    setNewAssignToMina((prev) => {
-      const next = !prev;
-      if (next) {
-        setShowNewOptions(true);
-        setNewDueDate((curr) => curr || getLocalIsoDate());
-        setNewScheduledTime((curr) => curr || getDefaultScheduleTime(2));
+  const handleToggleListVisible = (listId: string) => {
+    updateUiPrefs((prev) => {
+      const exists = prev.visibleListIds.includes(listId);
+      const nextVisible = exists
+        ? prev.visibleListIds.filter((id) => id !== listId)
+        : [...prev.visibleListIds, listId];
+      return { ...prev, activeView: 'all', visibleListIds: nextVisible };
+    });
+  };
+
+  const handleChangeSortMode = (listId: string, mode: TaskSortMode) => {
+    updateUiPrefs((prev) => ({
+      ...prev,
+      sortByListId: { ...prev.sortByListId, [listId]: mode },
+    }));
+  };
+
+  // List CRUD
+  const handleSubmitListName = async (title: string) => {
+    if (!accessToken || !listDialog) return;
+    setIsMutating(true);
+    setApiError(null);
+    try {
+      if (listDialog.mode === 'create') {
+        const created = await createTaskList(accessToken, title);
+        setListsWithTasks((prev) => [...prev, { ...created, tasks: [] }]);
+        updateUiPrefs((prev) => ({
+          ...prev,
+          activeView: 'all',
+          visibleListIds: prev.visibleListIds.includes(created.id)
+            ? prev.visibleListIds
+            : [...prev.visibleListIds, created.id],
+        }));
+        showSnackbar({ message: `สร้างรายการ "${created.title}" แล้ว` });
       } else {
+        const updated = await updateTaskList(accessToken, listDialog.list.id, title);
+        setListsWithTasks((prev) =>
+          prev.map((l) => (l.id === updated.id ? { ...l, title: updated.title } : l))
+        );
+        showSnackbar({ message: `เปลี่ยนชื่อรายการเป็น "${updated.title}" แล้ว` });
       }
-      return next;
+      setListDialog(null);
+      onTasksChanged?.();
+    } catch (err) {
+      handleApiError(err);
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const handleRequestClearCompleted = (list: GoogleTaskList) => {
+    if (!accessToken) return;
+    setPendingConfirm({
+      title: 'ลบงานที่เสร็จแล้วทั้งหมด?',
+      description: `งานที่ทำเสร็จแล้วทั้งหมดในรายการ "${list.title}" จะถูกซ่อนและล้างออกจาก Google Tasks`,
+      confirmLabel: 'ลบทั้งหมด',
+      tone: 'danger',
+      execute: async () => {
+        await clearCompletedTasks(accessToken, list.id);
+        await refreshSingleList(list.id);
+        showSnackbar({ message: `ล้างงานที่เสร็จแล้วใน "${list.title}" แล้ว` });
+        onTasksChanged?.();
+      },
+    });
+  };
+
+  const handleRequestDeleteList = (list: GoogleTaskList) => {
+    if (!accessToken || listsWithTasks.length <= 1) return;
+    setPendingConfirm({
+      title: `ลบรายการ "${list.title}"?`,
+      description: 'งานทั้งหมดภายในชุดรายการนี้จะถูกลบออกจาก Google Tasks อย่างถาวร',
+      confirmLabel: 'ลบรายการ',
+      tone: 'danger',
+      execute: async () => {
+        await deleteTaskList(accessToken, list.id);
+        setListsWithTasks((prev) => prev.filter((l) => l.id !== list.id));
+        updateUiPrefs((prev) => {
+          const nextVisible = prev.visibleListIds.filter((id) => id !== list.id);
+          return { ...prev, visibleListIds: nextVisible };
+        });
+        showSnackbar({ message: `ลบรายการ "${list.title}" แล้ว` });
+        onTasksChanged?.();
+      },
     });
   };
 
@@ -243,186 +395,36 @@ export function TasksPinboardModal({
     }
   };
 
-  const newTitleMention = useMemo(() => detectMinaMentionInTitle(newTitle), [newTitle]);
-  const isNewTaskAssignedToMina = newAssignToMina || newTitleMention.matched;
-
-  const filteredMinaSuggestions = useMemo(() => {
-    const trimmed = newTitle.trim();
-    if (!/^\/mina(?:\s|$)/i.test(trimmed)) return [];
-    const query = trimmed.slice(5).trim().toLowerCase();
-    if (!query) return MINA_TASK_TEMPLATES;
-    return MINA_TASK_TEMPLATES.filter(
-      (tpl) =>
-        tpl.label.toLowerCase().includes(query) ||
-        tpl.title.toLowerCase().includes(query) ||
-        tpl.notes.toLowerCase().includes(query)
-    );
-  }, [newTitle]);
-
-  const selectMinaSuggestion = (tpl: (typeof MINA_TASK_TEMPLATES)[number]) => {
-    setNewTitle(tpl.title);
-    setNewNotes(tpl.notes);
-    setNewAssignToMina(true);
-    setShowNewOptions(true);
-    setNewDueDate((prev) => prev || getLocalIsoDate());
-    setShowMinaSuggestions(false);
-    setSuggestionIdx(0);
-    window.requestAnimationFrame(() => {
-      dueDateInputRef.current?.focus();
-    });
-  };
-
-  const requestCreateTask = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = newTitle.trim();
-    if (!trimmed || !accessToken || !selectedListId) return;
-
-    const currentListTitle =
-      taskLists.find((l) => l.id === selectedListId)?.title ?? 'Google Tasks';
-    const assignedToMina = newAssignToMina || newTitleMention.matched;
-    const finalTitle = assignedToMina ? ensureMinaCommandPrefix(trimmed) : trimmed;
-    const effectiveTime = newAssignToMina
-      ? newScheduledTime || getDefaultScheduleTime(2)
-      : newTitleMention.inlineTime;
-    const effectiveDueDate = newDueDate
-      ? newDueDate
-      : newAssignToMina || Boolean(effectiveTime)
-        ? getLocalIsoDate()
-        : '';
-
-    const needsStructuredHeader = newAssignToMina || Boolean(effectiveTime);
-
-    const formattedNotes = needsStructuredHeader
-      ? buildMinaTaskNotes({
-          assignedToMina: true,
-          scheduledTime: effectiveTime,
-          status: 'pending',
-          userPromptNotes: newNotes,
-        })
-      : newNotes.trim();
-
-    const scheduleHint = assignedToMina
-      ? effectiveDueDate || effectiveTime
-        ? ` โดยมอบหมายให้MR. Zettascale refacterทำอัตโนมัติ (งานครั้งเดียว)${effectiveDueDate ? ` วันที่ ${formatDueDate(effectiveDueDate) ?? effectiveDueDate}` : ''}${effectiveTime ? ` เวลา ${effectiveTime} น.` : ''} เมื่อเสร็จแล้วจะเดินมาเปิดแชทส่งงานให้ทันที`
-        : ' โดยมอบหมายให้MR. Zettascale refacterเริ่มทำทันที (งานครั้งเดียว) เมื่อเสร็จแล้วจะเดินมาเปิดแชทส่งงานให้ทันที'
-      : '';
-
-    setPendingConfirm({
-      title: assignedToMina
-        ? 'ยืนยันการสั่งงานMR. Zettascale refacterลง Google Tasks'
-        : 'ยืนยันการเพิ่มงานลง Google Tasks',
-      description: `ต้องการสร้างงาน "${finalTitle}" ในรายการ "${currentListTitle}"${scheduleHint} หรือไม่?`,
-      confirmLabel: assignedToMina ? 'สั่งงานMR. Zettascale refacter' : 'เพิ่มงาน',
-      tone: 'primary',
-      execute: async () => {
-        const created = await createTask(accessToken, selectedListId, {
-          title: finalTitle,
-          notes: formattedNotes,
-          dueDate: effectiveDueDate || undefined,
-        });
-        setTasks((prev) => [created, ...prev]);
-        setNewTitle('');
-        setNewNotes('');
-        setNewDueDate('');
-        setNewAssignToMina(false);
-        setNewScheduledTime(getDefaultScheduleTime(2));
-        setShowNewOptions(false);
-        onTasksChanged?.();
-      },
-    });
-  };
-
-  const requestToggleStatus = (task: GoogleTask) => {
-    if (!accessToken || !selectedListId) return;
-    const nextStatus = task.status === 'completed' ? 'needsAction' : 'completed';
-
-    setPendingConfirm({
-      title:
-        nextStatus === 'completed'
-          ? 'ยืนยันการทำเครื่องหมายว่าเสร็จแล้ว'
-          : 'ยืนยันการย้ายกลับเป็นงานที่ต้องทำ',
-      description:
-        nextStatus === 'completed'
-          ? `ต้องการอัปเดตสถานะงาน "${task.title}" เป็นเสร็จสิ้นใน Google Tasks หรือไม่?`
-          : `ต้องการเปิดงาน "${task.title}" กลับมาเป็นยังไม่เสร็จใน Google Tasks หรือไม่?`,
-      confirmLabel: nextStatus === 'completed' ? 'ติ๊กเสร็จสิ้น' : 'เปิดงานอีกครั้ง',
-      tone: 'primary',
-      execute: async () => {
-        const updated = await updateTask(accessToken, selectedListId, task.id, {
-          status: nextStatus,
-        });
-        setTasks((prev) => prev.map((t) => (t.id === task.id ? updated : t)));
-        onTasksChanged?.();
-      },
-    });
-  };
-
-  const startEditing = (task: GoogleTask) => {
-    const meta = parseMinaTaskMeta(task);
-    setEditingTaskId(task.id);
-    setEditTitle(task.title);
-    setEditNotes(meta.userPromptNotes);
-    setEditDueDate(task.due ? task.due.slice(0, 10) : '');
-    setEditAssignToMina(meta.assignedToMina);
-    setEditScheduledTime(meta.scheduledTime ?? getDefaultScheduleTime(2));
-    setEditResetMinaRun(false);
-  };
-
-  const requestSaveEdit = (task: GoogleTask) => {
-    const trimmed = editTitle.trim();
-    if (!trimmed || !accessToken || !selectedListId) return;
-
-    const existingMeta = parseMinaTaskMeta(task);
-    const editMention = detectMinaMentionInTitle(trimmed);
-    const shouldAssignToMina = editAssignToMina || editMention.matched;
-    const finalTitle = shouldAssignToMina
-      ? ensureMinaCommandPrefix(trimmed)
-      : stripMinaCommandPrefix(trimmed);
-    const effectiveDueDate = shouldAssignToMina
-      ? editDueDate || getLocalIsoDate()
-      : editDueDate;
-    const effectiveTime = shouldAssignToMina ? editScheduledTime || '09:00' : null;
-    const keepSummary =
-      shouldAssignToMina && !editResetMinaRun && existingMeta.status === 'ready_for_review';
-
-    const nextNotes = buildMinaTaskNotes({
-      assignedToMina: shouldAssignToMina,
-      scheduledTime: effectiveTime,
-      status: keepSummary ? 'ready_for_review' : 'pending',
-      completedAtLabel: keepSummary ? existingMeta.completedAtLabel : null,
-      userPromptNotes: editNotes,
-      minaSummary: keepSummary ? existingMeta.minaSummary : null,
-      minaSummaryHeader: keepSummary ? existingMeta.minaSummaryHeader : null,
-    });
-
-    setPendingConfirm({
-      title: 'ยืนยันการบันทึกการแก้ไขงาน',
-      description: `ต้องการอัปเดตรายละเอียดงาน "${finalTitle}" ในบัญชี Google Tasks หรือไม่?`,
-      confirmLabel: 'บันทึกการแก้ไข',
-      tone: 'primary',
-      execute: async () => {
-        const updated = await updateTask(accessToken, selectedListId, task.id, {
-          title: finalTitle,
-          notes: nextNotes,
-          dueDate: effectiveDueDate || null,
-        });
-        setTasks((prev) => prev.map((t) => (t.id === task.id ? updated : t)));
-        setEditingTaskId(null);
-        onTasksChanged?.();
-      },
-    });
-  };
-
-  const requestDeleteTask = async (task: GoogleTask) => {
-    if (!accessToken || !selectedListId || isMutating) return;
+  // Task CRUD
+  const handleAddTask = async (listId: string, payload: InlineAddTaskPayload) => {
+    if (!accessToken) return;
     setIsMutating(true);
     setApiError(null);
     try {
-      await deleteTask(accessToken, selectedListId, task.id);
-      setTasks((prev) => prev.filter((t) => t.id !== task.id));
-      if (editingTaskId === task.id) {
-        setEditingTaskId(null);
+      const created = await createTask(accessToken, listId, {
+        title: payload.title,
+        notes: payload.notes || undefined,
+        dueDate: payload.dueDate || undefined,
+        parent: payload.parentId,
+      });
+
+      const localMeta: GoogleTaskLocalMeta = {};
+      if (payload.starred) {
+        localMeta.starred = true;
+        localMeta.starredAt = Date.now();
       }
+      if (payload.dueTime) localMeta.dueTime = payload.dueTime;
+      if (payload.repeatRule && payload.repeatRule !== 'none') {
+        localMeta.repeatRule = payload.repeatRule;
+      }
+      if (payload.location) localMeta.location = payload.location;
+
+      if (Object.keys(localMeta).length > 0) {
+        updateMetaMap((prev) => ({ ...prev, [created.id]: localMeta }));
+      }
+
+      await refreshSingleList(listId);
+      showSnackbar({ message: 'เพิ่มงานใหม่แล้ว' });
       onTasksChanged?.();
     } catch (err) {
       handleApiError(err);
@@ -431,86 +433,395 @@ export function TasksPinboardModal({
     }
   };
 
-  const counts = useMemo(() => {
-    let pending = 0;
-    let completed = 0;
-    let minaScheduled = 0;
-    let minaReview = 0;
-    for (const t of tasks) {
-      if (t.status === 'completed') {
-        completed += 1;
-      } else {
-        pending += 1;
-        const meta = parseMinaTaskMeta(t);
-        if (meta.assignedToMina) {
-          if (meta.status === 'ready_for_review') minaReview += 1;
-          else minaScheduled += 1;
-        }
-      }
-    }
-    return { pending, completed, all: tasks.length, minaScheduled, minaReview };
-  }, [tasks]);
+  const handleQuickCreateSubmit = async (payload: {
+    listId: string;
+    title: string;
+    notes: string;
+    dueDate: string;
+    dueTime: string;
+    repeatRule: InlineAddTaskPayload['repeatRule'];
+    location: string;
+    starred: boolean;
+  }) => {
+    await handleAddTask(payload.listId, {
+      title: payload.title,
+      notes: payload.notes,
+      dueDate: payload.dueDate,
+      dueTime: payload.dueTime,
+      repeatRule: payload.repeatRule,
+      location: payload.location,
+      starred: payload.starred,
+    });
+    // Ensure target list is visible if in All view
+    updateUiPrefs((prev) => ({
+      ...prev,
+      visibleListIds: prev.visibleListIds.includes(payload.listId)
+        ? prev.visibleListIds
+        : [...prev.visibleListIds, payload.listId],
+    }));
+    setQuickCreateOpen(false);
+  };
 
-  const filteredTasks = useMemo(() => {
-    if (filter === 'pending') return tasks.filter((t) => t.status !== 'completed');
-    if (filter === 'completed') return tasks.filter((t) => t.status === 'completed');
-    return tasks;
-  }, [filter, tasks]);
+  const handleToggleComplete = useCallback(
+    async (listId: string, task: GoogleTask) => {
+      if (!accessToken) return;
+      const nextStatus = task.status === 'completed' ? 'needsAction' : 'completed';
+
+      // Optimistic update
+      setListsWithTasks((prev) =>
+        prev.map((l) =>
+          l.id === listId
+            ? {
+                ...l,
+                tasks: l.tasks.map((t) =>
+                  t.id === task.id
+                    ? {
+                        ...t,
+                        status: nextStatus,
+                        completed:
+                          nextStatus === 'completed' ? new Date().toISOString() : undefined,
+                      }
+                    : t
+                ),
+              }
+            : l
+        )
+      );
+
+      setApiError(null);
+      try {
+        const updated = await updateTask(accessToken, listId, task.id, {
+          status: nextStatus,
+        });
+        setListsWithTasks((prev) =>
+          prev.map((l) =>
+            l.id === listId
+              ? { ...l, tasks: l.tasks.map((t) => (t.id === task.id ? updated : t)) }
+              : l
+          )
+        );
+        onTasksChanged?.();
+
+        if (nextStatus === 'completed') {
+          showSnackbar({
+            message: 'ทำเครื่องหมายงานว่าเสร็จแล้ว',
+            undoLabel: 'เลิกทำ',
+            onUndo: async () => {
+              const reverted = await updateTask(accessToken, listId, task.id, {
+                status: 'needsAction',
+              });
+              setListsWithTasks((prev) =>
+                prev.map((l) =>
+                  l.id === listId
+                    ? { ...l, tasks: l.tasks.map((t) => (t.id === task.id ? reverted : t)) }
+                    : l
+                )
+              );
+              onTasksChanged?.();
+            },
+          });
+        } else {
+          showSnackbar({ message: 'ย้ายกลับเป็นงานที่ต้องทำแล้ว' });
+        }
+      } catch (err) {
+        // Revert by refreshing list
+        void refreshSingleList(listId);
+        handleApiError(err);
+      }
+    },
+    [accessToken, handleApiError, onTasksChanged, refreshSingleList, showSnackbar]
+  );
+
+  const handleToggleStar = useCallback(
+    (taskId: string) => {
+      updateMetaMap((prev) => {
+        const current = prev[taskId] || {};
+        const nextStarred = !current.starred;
+        return {
+          ...prev,
+          [taskId]: {
+            ...current,
+            starred: nextStarred,
+            starredAt: nextStarred ? Date.now() : undefined,
+          },
+        };
+      });
+    },
+    [updateMetaMap]
+  );
+
+  const handleSaveTaskEdit = async (
+    listId: string,
+    task: GoogleTask,
+    patch: { title: string; notes: string }
+  ) => {
+    if (!accessToken) return;
+    setIsMutating(true);
+    setApiError(null);
+    try {
+      const updated = await updateTask(accessToken, listId, task.id, {
+        title: patch.title,
+        notes: patch.notes,
+      });
+      setListsWithTasks((prev) =>
+        prev.map((l) =>
+          l.id === listId
+            ? { ...l, tasks: l.tasks.map((t) => (t.id === task.id ? updated : t)) }
+            : l
+        )
+      );
+      onTasksChanged?.();
+    } catch (err) {
+      handleApiError(err);
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const handleSaveSchedule = async (value: ScheduleFormValue) => {
+    if (!accessToken || !scheduleTarget) return;
+    const { listId, task } = scheduleTarget;
+    setScheduleTarget(null);
+    setIsMutating(true);
+    setApiError(null);
+    try {
+      const updated = await updateTask(accessToken, listId, task.id, {
+        dueDate: value.dueDate || null,
+      });
+
+      updateMetaMap((prev) => {
+        const current = prev[task.id] || {};
+        const next: GoogleTaskLocalMeta = {
+          ...current,
+          dueTime: value.dueTime || undefined,
+          repeatRule:
+            value.dueDate && value.repeatRule !== 'none' ? value.repeatRule : undefined,
+          location: value.location || undefined,
+        };
+        return { ...prev, [task.id]: next };
+      });
+
+      setListsWithTasks((prev) =>
+        prev.map((l) =>
+          l.id === listId
+            ? { ...l, tasks: l.tasks.map((t) => (t.id === task.id ? updated : t)) }
+            : l
+        )
+      );
+      showSnackbar({
+        message: value.dueDate || value.dueTime ? 'อัปเดตวันและเวลานัดหมายแล้ว' : 'ล้างวันนัดหมายแล้ว',
+      });
+      onTasksChanged?.();
+    } catch (err) {
+      handleApiError(err);
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const applyManualReorder = useCallback(
+    async (listId: string, orderedTopIds: string[], movedTaskId: string) => {
+      if (!accessToken) return;
+      const newIndex = orderedTopIds.indexOf(movedTaskId);
+      if (newIndex < 0) return;
+      const previousId = newIndex > 0 ? orderedTopIds[newIndex - 1] : undefined;
+
+      setIsMutating(true);
+      setApiError(null);
+      try {
+        await moveTask(accessToken, listId, movedTaskId, {
+          previous: previousId ?? null,
+        });
+        await refreshSingleList(listId);
+        onTasksChanged?.();
+      } catch (err) {
+        handleApiError(err);
+      } finally {
+        setIsMutating(false);
+      }
+    },
+    [accessToken, handleApiError, onTasksChanged, refreshSingleList]
+  );
+
+  const handleReorderTask = useCallback(
+    (listId: string, taskId: string, direction: 'up' | 'down' | 'top') => {
+      const list = listsWithTasks.find((l) => l.id === listId);
+      if (!list) return;
+      const topPending = sortTasksByMode(
+        list.tasks.filter((t) => t.status !== 'completed' && !t.parent),
+        'my_order',
+        metaMap
+      );
+      const ids = topPending.map((t) => t.id);
+      const idx = ids.indexOf(taskId);
+      if (idx < 0) return;
+
+      const nextIds = [...ids];
+      nextIds.splice(idx, 1);
+      if (direction === 'top') {
+        nextIds.unshift(taskId);
+      } else if (direction === 'up') {
+        nextIds.splice(Math.max(0, idx - 1), 0, taskId);
+      } else {
+        nextIds.splice(Math.min(nextIds.length, idx + 1), 0, taskId);
+      }
+
+      void applyManualReorder(listId, nextIds, taskId);
+    },
+    [applyManualReorder, listsWithTasks, metaMap]
+  );
+
+  const handleDragReorder = useCallback(
+    (listId: string, draggedTaskId: string, targetTaskId: string) => {
+      const list = listsWithTasks.find((l) => l.id === listId);
+      if (!list || draggedTaskId === targetTaskId) return;
+      const topPending = sortTasksByMode(
+        list.tasks.filter((t) => t.status !== 'completed' && !t.parent),
+        'my_order',
+        metaMap
+      );
+      const ids = topPending.map((t) => t.id);
+      const fromIdx = ids.indexOf(draggedTaskId);
+      const toIdx = ids.indexOf(targetTaskId);
+      if (fromIdx < 0 || toIdx < 0) return;
+
+      const nextIds = [...ids];
+      nextIds.splice(fromIdx, 1);
+      const adjustedTarget = nextIds.indexOf(targetTaskId);
+      nextIds.splice(adjustedTarget < 0 ? 0 : adjustedTarget, 0, draggedTaskId);
+
+      void applyManualReorder(listId, nextIds, draggedTaskId);
+    },
+    [applyManualReorder, listsWithTasks, metaMap]
+  );
+
+  const handleMoveToList = async (
+    sourceListId: string,
+    targetListId: string,
+    task: GoogleTask
+  ) => {
+    if (!accessToken || sourceListId === targetListId) return;
+    setIsMutating(true);
+    setApiError(null);
+    try {
+      const created = await createTask(accessToken, targetListId, {
+        title: task.title,
+        notes: task.notes,
+        dueDate: task.due ? task.due.slice(0, 10) : undefined,
+      });
+
+      const oldMeta = metaMap[task.id];
+      if (oldMeta) {
+        updateMetaMap((prev) => {
+          const next = { ...prev, [created.id]: { ...oldMeta } };
+          delete next[task.id];
+          return next;
+        });
+      }
+
+      await deleteTask(accessToken, sourceListId, task.id);
+      await Promise.all([refreshSingleList(sourceListId), refreshSingleList(targetListId)]);
+
+      const targetName =
+        listsWithTasks.find((l) => l.id === targetListId)?.title ?? 'รายการใหม่';
+      showSnackbar({ message: `ย้ายงานไปยัง "${targetName}" แล้ว` });
+      onTasksChanged?.();
+    } catch (err) {
+      handleApiError(err);
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const handleDeleteTask = async (listId: string, task: GoogleTask) => {
+    if (!accessToken || isMutating) return;
+    setIsMutating(true);
+    setApiError(null);
+    try {
+      await deleteTask(accessToken, listId, task.id);
+      setListsWithTasks((prev) =>
+        prev.map((l) =>
+          l.id === listId
+            ? { ...l, tasks: l.tasks.filter((t) => t.id !== task.id && t.parent !== task.id) }
+            : l
+        )
+      );
+      updateMetaMap((prev) => {
+        if (!prev[task.id]) return prev;
+        const next = { ...prev };
+        delete next[task.id];
+        return next;
+      });
+      showSnackbar({ message: 'ลบงานแล้ว' });
+      onTasksChanged?.();
+    } catch (err) {
+      handleApiError(err);
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const defaultCreateListId =
+    visibleLists[0]?.id || listsWithTasks[0]?.id || '';
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="กระดานโน้ตห้องทำงาน Google Tasks"
+      aria-label="Google Tasks"
       onClick={onClose}
-      className="fixed inset-0 z-40 flex items-center justify-center bg-[#0C0A09]/80 p-3 backdrop-blur-xs sm:p-6"
+      className="gtasks-overlay"
     >
-      {/* Corkboard Wood-Framed Modal */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative flex h-[86vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-4 border-[#69462D] bg-[#FAF6F0] text-[#29221D] shadow-2xl"
+        className="gtasks-shell"
       >
-        {/* Top Corkboard Header */}
-        <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#D8C5AE] bg-[#EFE5D7] px-5 py-3.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#4D7C6F] text-[#FAF6F0]">
-              <ClipboardList className="h-4 w-4" />
-            </span>
-            <div className="min-w-0">
-              <h2 className="font-display truncate text-base font-bold text-[#29221D]">
-                กระดานงานห้องทำงาน · Google Tasks
-              </h2>
-              <p className="truncate text-xs text-[#6E6258]">
-                {isAuthenticated && googleUser?.email
-                  ? `เชื่อมต่อกับ ${googleUser.email}`
-                  : 'ซิงก์รายการงานจริงกับบัญชี Google Tasks ของคุณ'}
-              </p>
+        {/* Top Authentic Google Tasks Header */}
+        <header className="gtasks-header">
+          <div className="gtasks-header-left">
+            {isAuthenticated && (
+              <button
+                type="button"
+                onClick={() =>
+                  updateUiPrefs((prev) => ({ ...prev, sidebarOpen: !prev.sidebarOpen }))
+                }
+                aria-label="สลับแถบเมนูด้านข้าง"
+                className="gtasks-icon-btn"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+            )}
+
+            <GoogleTasksMark className="h-8 w-8 shrink-0" />
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 className="gtasks-header-title">Tasks</h2>
+              {isLoadingAll && (
+                <Loader2 className="h-4 w-4 animate-spin gtasks-icon-blue" />
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="gtasks-header-right">
             {isAuthenticated && googleUser && (
               <>
+                {googleUser.email && (
+                  <span className="gtasks-email-chip">{googleUser.email}</span>
+                )}
                 <button
                   type="button"
-                  onClick={() => void loadListsAndTasks()}
-                  disabled={isLoadingLists || isLoadingTasks}
-                  title="รีเฟรชรายการงาน"
-                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-[#D4C5B3] bg-[#FAF6F0] text-[#52473E] transition-colors hover:bg-[#E7DCCE] disabled:opacity-50"
+                  onClick={() => void loadAllData()}
+                  disabled={isLoadingAll}
+                  title="รีเฟรชรายการทั้งหมด"
+                  aria-label="รีเฟรชรายการทั้งหมด"
+                  className="gtasks-icon-btn gtasks-icon-btn--sm"
                 >
-                  <RefreshCw
-                    className={`h-4 w-4 ${isLoadingLists || isLoadingTasks ? 'animate-spin' : ''}`}
-                  />
+                  <RefreshCw className={`h-4 w-4 ${isLoadingAll ? 'animate-spin' : ''}`} />
                 </button>
                 <button
                   type="button"
                   onClick={onGoogleSignOut}
-                  title={
-                    googleUser.email
-                      ? `ออกจากระบบ (${googleUser.email}) เพื่อสลับบัญชี`
-                      : 'ออกจากระบบบัญชี Google'
-                  }
-                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#D4C5B3] bg-[#FAF6F0] px-2.5 text-xs font-medium text-[#52473E] transition-colors hover:bg-[#E7DCCE]"
+                  title="ออกจากระบบเพื่อเปลี่ยนบัญชี Google"
+                  className="gtasks-pill-btn"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">ออกจากระบบ</span>
@@ -521,272 +832,239 @@ export function TasksPinboardModal({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#D4C5B3] bg-[#FAF6F0] px-3 text-xs font-semibold text-[#3D342D] transition-colors hover:bg-[#E7DCCE]"
+              className="gtasks-pill-btn"
             >
-              <X className="h-3.5 w-3.5" />
-              <span>ปิดกระดาน</span>
+              <X className="h-4 w-4" />
+              <span>ปิด</span>
             </button>
           </div>
         </header>
 
-        {/* Auth or API Error Strip */}
+        {/* Auth or API Error Banner */}
         {(authError || apiError) && (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DFB4A8] bg-[#FDF2EF] px-5 py-2.5 text-xs text-[#8C2F1B]"
-          >
+          <div role="alert" className="gtasks-error-bar">
             <span>{authError || apiError}</span>
             <button
               type="button"
               onClick={
                 isAuthenticated && !tasksScopeMissing
-                  ? () => void loadListsAndTasks()
+                  ? () => void loadAllData()
                   : onGoogleSignIn
               }
-              className="cursor-pointer rounded-md bg-[#8C2F1B] px-3 py-1 font-semibold text-white hover:bg-[#732515]"
+              className="gtasks-pill-btn gtasks-pill-btn--danger gtasks-pill-btn--sm"
             >
-              {isAuthenticated && !tasksScopeMissing ? 'ลองโหลดใหม่' : 'Sign in with Google'}
+              {isAuthenticated && !tasksScopeMissing ? 'ลองใหม่' : 'Sign in with Google'}
             </button>
           </div>
         )}
 
-        {/* Unauthenticated Sign-In Screen */}
+        {/* Unauthenticated Welcome Screen */}
         {!isAuthenticated ? (
-          <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-            <div className="max-w-md space-y-5 rounded-2xl border border-[#DFD2C0] bg-white p-8 shadow-xs">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#EDF4F1] text-[#4D7C6F]">
-                <ClipboardList className="h-6 w-6" />
+          <div className="gtasks-welcome">
+            <div className="gtasks-welcome-card">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center">
+                <GoogleTasksMark className="h-14 w-14" />
               </div>
-              <div className="space-y-2">
-                <h3 className="font-display text-lg font-bold text-[#29221D]">
-                  เชื่อมต่อกระดานโน้ตกับ Google Tasks
-                </h3>
-                <p className="text-sm leading-relaxed text-[#6E6258]">
-                  เข้าสู่ระบบด้วยบัญชี Google เพื่อดึงรายการงานจาก Google Tasks มาปักบนกระดานห้องทำงาน เพิ่มงานใหม่ ติ๊กเสร็จ และแก้ไขซิงก์กับมือถือของคุณได้ทันที
-                </p>
-              </div>
-              <div className="pt-1">
-                <GoogleSignInButton onClick={onGoogleSignIn} disabled={isSigningIn} />
-              </div>
+              <h3 className="gtasks-welcome-title">เชื่อมต่อ Google Tasks</h3>
+              <p className="gtasks-welcome-desc">
+                จัดการงานหลายชุดรายการ ตั้งวันเวลานัดหมาย จัดเรียงลำดับ และติดดาวงานสำคัญ ซิงก์กับบัญชี Google Tasks ของคุณโดยตรง
+              </p>
+              <GoogleSignInButton onClick={onGoogleSignIn} disabled={isSigningIn} />
             </div>
           </div>
         ) : (
-          /* Authenticated Google Tasks Board */
-          <div className="flex min-h-0 flex-1 flex-col">
-            {/* Task List Selector & Status Filter Toolbar */}
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#E2D9CC] bg-[#F6EFE5] px-5 py-3">
-              {/* TaskList switcher */}
-              <div className="cozy-scroll flex max-w-full items-center gap-1.5 overflow-x-auto">
-                {taskLists.map((list) => {
-                  const active = list.id === selectedListId;
-                  return (
-                    <button
-                      key={list.id}
-                      type="button"
-                      onClick={() => handleSelectList(list.id)}
-                      className={`cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                        active
-                          ? 'bg-[#29221D] text-[#FAF6F0]'
-                          : 'bg-[#E9DFD2] text-[#5C5046] hover:bg-[#DFD2C1] hover:text-[#29221D]'
-                      }`}
-                    >
-                      {list.title}
-                    </button>
-                  );
-                })}
-              </div>
+          /* Authentic Google Tasks Workspace Shell */
+          <div className="gtasks-body">
+            <GoogleTasksSidebar
+              isOpen={uiPrefs.sidebarOpen}
+              lists={listsWithTasks}
+              visibleListIds={uiPrefs.visibleListIds}
+              activeView={uiPrefs.activeView}
+              starredCount={starredPendingCount}
+              totalPendingCount={totalPendingCount}
+              onSelectView={handleSelectView}
+              onToggleListVisible={handleToggleListVisible}
+              onOpenCreateTask={() => {
+                setQuickCreateStarred(uiPrefs.activeView === 'starred');
+                setQuickCreateOpen(true);
+              }}
+              onOpenCreateList={() => setListDialog({ mode: 'create' })}
+            />
 
-              {/* Status segmented filter */}
-              <div className="flex items-center gap-1 rounded-lg bg-[#EAE0D3] p-1">
-                {(
-                  [
-                    { id: 'pending', label: `ต้องทำ (${counts.pending})` },
-                    { id: 'completed', label: `เสร็จแล้ว (${counts.completed})` },
-                    { id: 'all', label: `ทั้งหมด (${counts.all})` },
-                  ] as const
-                ).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setFilter(item.id)}
-                    className={`cursor-pointer whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors ${
-                      filter === item.id
-                        ? 'bg-[#FAF6F0] text-[#29221D] shadow-xs'
-                        : 'text-[#6E6258] hover:text-[#29221D]'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Add New Task Composer (requires /mina shortcut or explicit Mina toggle; one-time only) */}
-            <form
-              onSubmit={requestCreateTask}
-              className="shrink-0 border-b border-[#E2D9CC] bg-[#FAF6F0] px-5 py-3.5"
-            >
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <div className="relative min-w-0 flex-1">
-                  <input
-                    type="text"
-                    value={newTitle}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      setNewTitle(next);
-                      setShowMinaSuggestions(/^\/mina(?:\s|$)/i.test(next.trim()));
-                      setSuggestionIdx(0);
-                    }}
-                    onFocus={() => {
-                      setShowNewOptions(true);
-                      if (/^\/mina(?:\s|$)/i.test(newTitle.trim())) {
-                        setShowMinaSuggestions(true);
-                      }
-                    }}
-                    onKeyDown={(e) => {
-                      if (!showMinaSuggestions || filteredMinaSuggestions.length === 0) return;
-                      if (e.key === 'ArrowDown') {
-                        e.preventDefault();
-                        setSuggestionIdx((i) => (i + 1) % filteredMinaSuggestions.length);
-                      } else if (e.key === 'ArrowUp') {
-                        e.preventDefault();
-                        setSuggestionIdx(
-                          (i) => (i - 1 + filteredMinaSuggestions.length) % filteredMinaSuggestions.length
-                        );
-                      } else if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                        e.preventDefault();
-                        selectMinaSuggestion(
-                          filteredMinaSuggestions[
-                            Math.min(suggestionIdx, filteredMinaSuggestions.length - 1)
-                          ]
-                        );
-                      } else if (e.key === 'Escape') {
-                        e.preventDefault();
-                        setShowMinaSuggestions(false);
-                      }
-                    }}
-                    placeholder={
-                      isNewTaskAssignedToMina
-                        ? 'พิมพ์ /mina เพื่อเลือกคำสั่งแนะนำ หรือระบุคำสั่งเอง...'
-                        : 'ปักโน้ตงานใหม่ หรือพิมพ์ /mina เพื่อสั่งงานMR. Zettascale refacter...'
-                    }
-                    disabled={isMutating || !selectedListId}
-                    className="h-10 w-full rounded-lg border border-[#D4C6B4] bg-white px-3.5 text-sm text-[#29221D] placeholder:text-[#96897D] focus:border-[#D97736] focus:outline-none disabled:opacity-60"
-                  />
-
-                  {showMinaSuggestions && (
-                    <MinaSlashSuggestionsPopover
-                      suggestions={filteredMinaSuggestions}
-                      activeIdx={suggestionIdx}
-                      onHoverIdx={setSuggestionIdx}
-                      onSelect={selectMinaSuggestion}
-                    />
-                  )}
+            {/* Main Board Canvas */}
+            <main className="cozy-scroll gtasks-canvas">
+              {isLoadingAll && listsWithTasks.length === 0 ? (
+                <div className="gtasks-loading-center">
+                  <Loader2 className="h-5 w-5 animate-spin gtasks-icon-blue" />
+                  <span>กำลังโหลดรายการจาก Google Tasks...</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={toggleNewAssignToMina}
-                  disabled={isMutating || !selectedListId}
-                  className={`inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-xs font-semibold transition-colors disabled:opacity-60 ${
-                    isNewTaskAssignedToMina
-                      ? 'border-[#3F6F62] bg-[#E5F2EE] text-[#285247]'
-                      : 'border-[#D4C6B4] bg-white text-[#5C5046] hover:bg-[#F3ECE2]'
-                  }`}
-                >
-                  <Sparkles className="h-3.5 w-3.5 text-[#3F6F62]" />
-                  <span>
-                    {newAssignToMina
-                      ? 'ตั้งเวลาMR. Zettascale refacterแล้ว'
-                      : newTitleMention.matched
-                        ? 'พบ /mina · ตั้งเวลาเพิ่ม'
-                        : 'สั่งงานMR. Zettascale refacter (/mina)'}
-                  </span>
-                </button>
-                <button
-                  type="submit"
-                  disabled={!newTitle.trim() || isMutating || !selectedListId}
-                  className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#D97736] px-4 text-xs font-semibold text-[#FAF6F0] transition-colors hover:bg-[#C6682A] disabled:cursor-not-allowed disabled:bg-[#CFC4B6]"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>
-                    {newAssignToMina
-                      ? 'ตั้งเวลาสั่งMR. Zettascale refacter'
-                      : newTitleMention.matched
-                        ? 'สั่งงานMR. Zettascale refacter'
-                        : 'เพิ่มงาน'}
-                  </span>
-                </button>
-              </div>
+              ) : uiPrefs.activeView === 'starred' ? (
+                <div className="gtasks-centered-wrap">
+                  <GoogleTasksStarredCard
+                    lists={listsWithTasks}
+                    metaMap={metaMap}
+                    sortMode={uiPrefs.starredSort}
+                    isMutating={isMutating}
+                    onChangeSort={(mode) =>
+                      updateUiPrefs((prev) => ({ ...prev, starredSort: mode }))
+                    }
+                    onOpenCreateStarred={() => {
+                      setQuickCreateStarred(true);
+                      setQuickCreateOpen(true);
+                    }}
+                    onToggleComplete={(listId, task) => void handleToggleComplete(listId, task)}
+                    onToggleStar={handleToggleStar}
+                    onSaveEdit={handleSaveTaskEdit}
+                    onOpenSchedulePicker={(listId, task) =>
+                      setScheduleTarget({ listId, task })
+                    }
+                    onMoveToList={(src, dst, task) => void handleMoveToList(src, dst, task)}
+                    onDeleteTask={(listId, task) => void handleDeleteTask(listId, task)}
+                  />
+                </div>
+              ) : visibleLists.length === 0 ? (
+                <div className="gtasks-welcome">
+                  <div className="gtasks-welcome-card">
+                    <p className="gtasks-welcome-title">ยังไม่ได้เลือกรายการที่จะแสดง</p>
+                    <p className="gtasks-welcome-desc">
+                      ติ๊กเลือกชุดรายการจากแถบด้านซ้ายเพื่อแสดงบนกระดาน หรือสร้างชุดรายการใหม่ได้ทันที
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      {listsWithTasks.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateUiPrefs((prev) => ({
+                              ...prev,
+                              visibleListIds: listsWithTasks.map((l) => l.id),
+                            }))
+                          }
+                          className="gtasks-pill-btn gtasks-pill-btn--blue-ghost"
+                        >
+                          แสดงรายการทั้งหมด
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setListDialog({ mode: 'create' })}
+                        className="gtasks-pill-btn gtasks-pill-btn--primary"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>สร้างรายการใหม่</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="gtasks-columns">
+                  {visibleLists.map((list) => (
+                    <GoogleTaskListCard
+                      key={list.id}
+                      list={list}
+                      allLists={listsWithTasks}
+                      isSingleColumn={visibleLists.length === 1}
+                      sortMode={uiPrefs.sortByListId[list.id] ?? 'my_order'}
+                      metaMap={metaMap}
+                      isMutating={isMutating}
+                      canDeleteList={listsWithTasks.length > 1}
+                      onChangeSortMode={handleChangeSortMode}
+                      onRenameList={(target) => setListDialog({ mode: 'rename', list: target })}
+                      onClearCompleted={handleRequestClearCompleted}
+                      onDeleteList={handleRequestDeleteList}
+                      onInlineAddTask={handleAddTask}
+                      onToggleComplete={(listId, task) => void handleToggleComplete(listId, task)}
+                      onToggleStar={handleToggleStar}
+                      onSaveEdit={handleSaveTaskEdit}
+                      onOpenSchedulePicker={(listId, task) =>
+                        setScheduleTarget({ listId, task })
+                      }
+                      onReorderTask={handleReorderTask}
+                      onDragReorder={handleDragReorder}
+                      onMoveToList={(src, dst, task) => void handleMoveToList(src, dst, task)}
+                      onDeleteTask={(listId, task) => void handleDeleteTask(listId, task)}
+                    />
+                  ))}
 
-              <TasksPinboardNewTaskOptions
-                showNewOptions={showNewOptions}
-                isNewTaskAssignedToMina={isNewTaskAssignedToMina}
-                newNotes={newNotes}
-                setNewNotes={setNewNotes}
-                newDueDate={newDueDate}
-                setNewDueDate={setNewDueDate}
-                setNewAssignToMina={setNewAssignToMina}
-                newAssignToMina={newAssignToMina}
-                newScheduledTime={newScheduledTime}
-                setNewScheduledTime={setNewScheduledTime}
-                newTitleMention={newTitleMention}
-                dueDateInputRef={dueDateInputRef}
-              />
-
-              {(counts.minaScheduled > 0 || counts.minaReview > 0) && (
-                <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px]">
-                  {counts.minaReview > 0 && (
-                    <span className="inline-flex items-center gap-1.5 rounded-md border border-[#9DC3B8] bg-[#E5F2EE] px-2.5 py-1 font-semibold text-[#234C42]">
-                      <Sparkles className="h-3 w-3 text-[#2E7D6B]" />
-                      <span>MR. Zettascale refacterส่งงานรอตรวจ {counts.minaReview} รายการ</span>
-                    </span>
-                  )}
-                  {counts.minaScheduled > 0 && (
-                    <span className="inline-flex items-center gap-1.5 rounded-md border border-[#E2D2B8] bg-[#FBF4E7] px-2.5 py-1 font-medium text-[#7B5224]">
-                      <Clock className="h-3 w-3 text-[#C87A2B]" />
-                      <span>ตั้งเวลาให้MR. Zettascale refacterไว้ {counts.minaScheduled} รายการ</span>
-                    </span>
+                  {visibleLists.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setListDialog({ mode: 'create' })}
+                      className="gtasks-new-list-card"
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span>สร้างรายการใหม่</span>
+                    </button>
                   )}
                 </div>
               )}
-            </form>
-
-            <TasksPinboardCardsArea
-              isLoadingLists={isLoadingLists}
-              isLoadingTasks={isLoadingTasks}
-              filteredTasks={filteredTasks}
-              filter={filter}
-              editingTaskId={editingTaskId}
-              setEditingTaskId={setEditingTaskId}
-              runningMinaTaskIds={runningMinaTaskIds}
-              editTitle={editTitle}
-              setEditTitle={setEditTitle}
-              editNotes={editNotes}
-              setEditNotes={setEditNotes}
-              editAssignToMina={editAssignToMina}
-              editDueDate={editDueDate}
-              setEditDueDate={setEditDueDate}
-              editScheduledTime={editScheduledTime}
-              setEditScheduledTime={setEditScheduledTime}
-              editResetMinaRun={editResetMinaRun}
-              setEditResetMinaRun={setEditResetMinaRun}
-              requestSaveEdit={requestSaveEdit}
-              isMutating={isMutating}
-              requestToggleStatus={requestToggleStatus}
-              onOpenAssistantChat={onOpenAssistantChat}
-              onRunMinaTaskNow={onRunMinaTaskNow}
-              selectedListId={selectedListId}
-              startEditing={startEditing}
-              requestDeleteTask={requestDeleteTask}
-            />
+            </main>
           </div>
         )}
 
+        {/* Quick Create Task Dialog */}
+        {quickCreateOpen && listsWithTasks.length > 0 && (
+          <QuickCreateTaskModal
+            taskLists={listsWithTasks}
+            defaultListId={defaultCreateListId}
+            defaultStarred={quickCreateStarred}
+            isSaving={isMutating}
+            onCreate={handleQuickCreateSubmit}
+            onClose={() => setQuickCreateOpen(false)}
+          />
+        )}
+
+        {/* Date / Time / Appointment Schedule Modal */}
+        {scheduleTarget && (
+          <TasksScheduleModal
+            title={scheduleTarget.task.title}
+            initialValue={{
+              dueDate: scheduleTarget.task.due ? scheduleTarget.task.due.slice(0, 10) : '',
+              dueTime: metaMap[scheduleTarget.task.id]?.dueTime ?? '',
+              repeatRule: metaMap[scheduleTarget.task.id]?.repeatRule ?? 'none',
+              location: metaMap[scheduleTarget.task.id]?.location ?? '',
+            }}
+            onSave={(val) => void handleSaveSchedule(val)}
+            onClose={() => setScheduleTarget(null)}
+          />
+        )}
+
+        {/* Create / Rename Task List Dialog */}
+        {listDialog && (
+          <TaskListNameDialog
+            mode={listDialog.mode}
+            initialTitle={listDialog.mode === 'rename' ? listDialog.list.title : ''}
+            isSaving={isMutating}
+            onSubmit={handleSubmitListName}
+            onClose={() => setListDialog(null)}
+          />
+        )}
+
+        {/* Destructive Action Confirmation Dialog */}
         <TasksPinboardConfirmDialog
           pendingConfirm={pendingConfirm}
           setPendingConfirm={setPendingConfirm}
           runConfirmedMutation={runConfirmedMutation}
         />
+
+        {/* Google-style Bottom Snackbar with Undo */}
+        {snackbar && (
+          <div role="status" className="gtasks-snackbar">
+            <span>{snackbar.message}</span>
+            {snackbar.undoLabel && snackbar.onUndo && (
+              <button
+                type="button"
+                onClick={() => {
+                  const fn = snackbar.onUndo;
+                  setSnackbar(null);
+                  if (fn) void fn();
+                }}
+                className="gtasks-snackbar-undo"
+              >
+                {snackbar.undoLabel}
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -98,11 +98,14 @@ interface GameCanvasProps {
   isMinaMenuOpen: boolean;
   extraPinCount: number;
   isTvOn: boolean;
+  isGymSpeakerPlaying?: boolean;
   isDriveOpen: boolean;
   isMailboxOpen?: boolean;
   mailboxUnreadCount?: number;
   mailboxFreshArrival?: boolean;
   isSleepLogOpen?: boolean;
+  isPrivateNotesOpen?: boolean;
+  privateNotesCount?: number;
   hasLoggedTodaySleep?: boolean;
   todaySleepLabel?: string | null;
   hasWateredPlantsToday?: boolean;
@@ -170,11 +173,14 @@ export function GameCanvas({
   isMinaMenuOpen,
   extraPinCount,
   isTvOn,
+  isGymSpeakerPlaying = false,
   isDriveOpen,
   isMailboxOpen = false,
   mailboxUnreadCount = 0,
   mailboxFreshArrival = false,
   isSleepLogOpen = false,
+  isPrivateNotesOpen = false,
+  privateNotesCount = 0,
   hasLoggedTodaySleep = false,
   todaySleepLabel = null,
   hasWateredPlantsToday = false,
@@ -358,11 +364,14 @@ export function GameCanvas({
     isMinaMenuOpen,
     extraPinCount,
     isTvOn,
+    isGymSpeakerPlaying,
     isDriveOpen,
     isMailboxOpen,
     mailboxUnreadCount,
     mailboxFreshArrival,
     isSleepLogOpen,
+    isPrivateNotesOpen,
+    privateNotesCount,
     hasLoggedTodaySleep,
     todaySleepLabel,
     hasWateredPlantsToday,
@@ -397,11 +406,14 @@ export function GameCanvas({
     isMinaMenuOpen,
     extraPinCount,
     isTvOn,
+    isGymSpeakerPlaying,
     isDriveOpen,
     isMailboxOpen,
     mailboxUnreadCount,
     mailboxFreshArrival,
     isSleepLogOpen,
+    isPrivateNotesOpen,
+    privateNotesCount,
     hasLoggedTodaySleep,
     todaySleepLabel,
     hasWateredPlantsToday,

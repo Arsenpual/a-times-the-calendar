@@ -79,6 +79,8 @@ interface RawDriveFile {
   iconLink?: string;
   thumbnailLink?: string;
   starred?: boolean;
+  ownedByMe?: boolean;
+  trashed?: boolean;
   owners?: Array<{ displayName?: string }>;
   parents?: string[];
 }
@@ -95,6 +97,8 @@ function mapRawFile(raw: RawDriveFile): GoogleDriveFile | null {
     iconLink: sanitizeHttpsUrl(raw.iconLink),
     thumbnailLink: sanitizeHttpsUrl(raw.thumbnailLink),
     starred: Boolean(raw.starred),
+    ownedByMe: Boolean(raw.ownedByMe),
+    trashed: Boolean(raw.trashed),
     ownerName: raw.owners?.[0]?.displayName,
     parents: raw.parents,
   };
@@ -445,4 +449,246 @@ export async function uploadConvertedDriveDocument(
     throw new GoogleDriveApiError(500, 'Google Drive ตอบกลับข้อมูลไฟล์ไม่สมบูรณ์');
   }
   return mapped;
+}
+
+export type DriveSidebarSection =
+  | 'home'
+  | 'my_drive'
+  | 'shared'
+  | 'recent'
+  | 'starred'
+  | 'trash';
+
+export type DriveSortField = 'name' | 'modifiedTime';
+export type DriveSortDirection = 'asc' | 'desc';
+
+export interface DriveStorageQuota {
+  usage: number;
+  limit: number | null;
+  usageInDrive: number;
+  usageInDriveTrash: number;
+}
+
+const DRIVE_FILE_FIELDS =
+  'files(id,name,mimeType,modifiedTime,size,webViewLink,iconLink,thumbnailLink,starred,ownedByMe,trashed,owners(displayName),parents)';
+
+const DRIVE_SINGLE_FILE_FIELDS =
+  'id,name,mimeType,modifiedTime,size,webViewLink,iconLink,thumbnailLink,starred,ownedByMe,trashed,owners(displayName),parents';
+
+export async function fetchDriveSectionFiles(
+  accessToken: string,
+  options: {
+    section: DriveSidebarSection;
+    folderId?: string | null;
+    searchQuery?: string;
+    sortField?: DriveSortField;
+    sortDirection?: DriveSortDirection;
+  }
+): Promise<GoogleDriveFile[]> {
+  const {
+    section,
+    folderId = null,
+    searchQuery = '',
+    sortField = 'modifiedTime',
+    sortDirection = 'desc',
+  } = options;
+
+  const trimmedSearch = searchQuery.trim();
+  const clauses: string[] = [];
+
+  if (section === 'trash') {
+    clauses.push('trashed = true');
+  } else {
+    clauses.push('trashed = false');
+  }
+
+  if (trimmedSearch) {
+    clauses.push(`name contains '${escapeDriveQuery(trimmedSearch)}'`);
+  } else if (section === 'my_drive') {
+    clauses.push(`'${escapeDriveQuery(folderId || 'root')}' in parents`);
+  } else if (section === 'shared') {
+    clauses.push('sharedWithMe = true');
+  } else if (section === 'starred') {
+    clauses.push('starred = true');
+  } else if (section === 'recent') {
+    clauses.push(`mimeType != '${DRIVE_FOLDER_MIME}'`);
+  }
+
+  let orderBy = 'folder,modifiedTime desc';
+  if (sortField === 'name') {
+    orderBy = sortDirection === 'asc' ? 'folder,name' : 'folder,name desc';
+  } else if (section === 'recent' && !trimmedSearch) {
+    orderBy = sortDirection === 'asc' ? 'viewedByMeTime,modifiedTime' : 'viewedByMeTime desc,modifiedTime desc';
+  } else {
+    orderBy = sortDirection === 'asc' ? 'folder,modifiedTime' : 'folder,modifiedTime desc';
+  }
+
+  const params = new URLSearchParams({
+    q: clauses.join(' and '),
+    fields: DRIVE_FILE_FIELDS,
+    orderBy,
+    pageSize: '80',
+    includeItemsFromAllDrives: 'true',
+    supportsAllDrives: 'true',
+  });
+
+  const data = await driveFetch<{ files?: RawDriveFile[] }>(
+    `${DRIVE_API_BASE}/files?${params.toString()}`,
+    accessToken
+  );
+
+  return (data.files ?? [])
+    .map(mapRawFile)
+    .filter((item): item is GoogleDriveFile => item !== null);
+}
+
+export async function fetchDriveStorageQuota(
+  accessToken: string
+): Promise<DriveStorageQuota | null> {
+  try {
+    const data = await driveFetch<{
+      storageQuota?: {
+        usage?: string;
+        limit?: string;
+        usageInDrive?: string;
+        usageInDriveTrash?: string;
+      };
+    }>(`${DRIVE_API_BASE}/about?fields=storageQuota`, accessToken);
+
+    const q = data.storageQuota;
+    if (!q) return null;
+    const usage = Number(q.usage ?? 0);
+    const limitRaw = q.limit !== undefined ? Number(q.limit) : null;
+    return {
+      usage: Number.isFinite(usage) ? usage : 0,
+      limit: limitRaw !== null && Number.isFinite(limitRaw) && limitRaw > 0 ? limitRaw : null,
+      usageInDrive: Number(q.usageInDrive ?? 0) || 0,
+      usageInDriveTrash: Number(q.usageInDriveTrash ?? 0) || 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function createDriveFolder(
+  accessToken: string,
+  name: string,
+  parentFolderId?: string | null
+): Promise<GoogleDriveFile> {
+  const trimmed = name.trim();
+  if (!trimmed) {
+    throw new GoogleDriveApiError(400, 'กรุณาระบุชื่อโฟลเดอร์');
+  }
+  const body: { name: string; mimeType: string; parents?: string[] } = {
+    name: trimmed,
+    mimeType: DRIVE_FOLDER_MIME,
+    parents: [parentFolderId || 'root'],
+  };
+  const created = await driveFetch<RawDriveFile>(
+    `${DRIVE_API_BASE}/files?fields=${encodeURIComponent(DRIVE_SINGLE_FILE_FIELDS)}&supportsAllDrives=true`,
+    accessToken,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }
+  );
+  const mapped = mapRawFile(created);
+  if (!mapped) {
+    throw new GoogleDriveApiError(500, 'ไม่สามารถสร้างโฟลเดอร์ได้');
+  }
+  return mapped;
+}
+
+export async function uploadRawFileToDrive(
+  accessToken: string,
+  file: File,
+  parentFolderId?: string | null
+): Promise<GoogleDriveFile> {
+  const metadata: { name: string; parents?: string[] } = {
+    name: file.name,
+  };
+  if (parentFolderId) {
+    metadata.parents = [parentFolderId];
+  }
+
+  const form = new FormData();
+  form.append(
+    'metadata',
+    new Blob([JSON.stringify(metadata)], { type: 'application/json; charset=UTF-8' })
+  );
+  form.append('file', file);
+
+  const res = await fetch(
+    `${DRIVE_UPLOAD_BASE}/files?uploadType=multipart&fields=${encodeURIComponent(DRIVE_SINGLE_FILE_FIELDS)}&supportsAllDrives=true`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        Accept: 'application/json',
+      },
+      body: form,
+    }
+  );
+
+  if (!res.ok) {
+    if (res.status === 401) {
+      throw new GoogleDriveApiError(
+        401,
+        'เซสชัน Google หมดอายุ กรุณากด Sign in with Google ใหม่อีกครั้ง'
+      );
+    }
+    if (res.status === 403) {
+      throw new GoogleDriveApiError(
+        403,
+        'ไม่มีสิทธิ์อัปโหลดไฟล์ไปยังโฟลเดอร์นี้ใน Google Drive'
+      );
+    }
+    throw new GoogleDriveApiError(res.status, `ไม่สามารถอัปโหลดไฟล์ได้ (${res.status})`);
+  }
+
+  const raw = (await res.json()) as RawDriveFile;
+  const mapped = mapRawFile(raw);
+  if (!mapped) {
+    throw new GoogleDriveApiError(500, 'Google Drive ตอบกลับข้อมูลไฟล์ไม่สมบูรณ์');
+  }
+  return mapped;
+}
+
+export async function updateDriveFileMetadata(
+  accessToken: string,
+  fileId: string,
+  patch: {
+    name?: string;
+    starred?: boolean;
+    trashed?: boolean;
+  }
+): Promise<GoogleDriveFile> {
+  const updated = await driveFetch<RawDriveFile>(
+    `${DRIVE_API_BASE}/files/${encodeURIComponent(fileId)}?fields=${encodeURIComponent(DRIVE_SINGLE_FILE_FIELDS)}&supportsAllDrives=true`,
+    accessToken,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    }
+  );
+  const mapped = mapRawFile(updated);
+  if (!mapped) {
+    throw new GoogleDriveApiError(500, 'ไม่สามารถอัปเดตข้อมูลไฟล์ได้');
+  }
+  return mapped;
+}
+
+export async function deleteDriveFilePermanently(
+  accessToken: string,
+  fileId: string
+): Promise<void> {
+  await driveFetch<void>(
+    `${DRIVE_API_BASE}/files/${encodeURIComponent(fileId)}?supportsAllDrives=true`,
+    accessToken,
+    {
+      method: 'DELETE',
+    }
+  );
 }

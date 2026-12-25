@@ -1,7 +1,6 @@
 import { useCallback, useEffect } from 'react';
-import type { ChatMessage, SavedDraft, WorkMode } from '../types/game';
+import type { ChatMessage, GymMusicTrack, SavedDraft, WorkMode } from '../types/game';
 import { fetchGmailUnreadStatus, GmailApiError } from '../api/gmailApi';
-import { buildMinaTaskNotes } from '../lib/minaTaskScheduler';
 import { soundEngine } from '../lib/sound';
 import { createTask, fetchAllTaskListsWithTasks, GoogleTasksApiError } from '../api/tasksApi';
 import { cozyApiFetch } from '../api/cozyApi';
@@ -9,6 +8,7 @@ import { applyMinaKnowledgeMeta, executeMinaGeneralQuestion } from '../api/produ
 import { executeMinaDailySummary, executeMinaVisualOverview } from '../lib/minaDailySummary';
 import { summarizeMinaTask } from '../lib/cozyDeskDefaults';
 import { isMinaLocalhostAllowed, MINA_LOCALHOST_ONLY_MESSAGE } from '../lib/minaAvailability';
+import { buildClientClockSnapshot } from '../lib/realTimeClock';
 
 export function useCozyAssistantStreaming(ctx: any) {
   const {
@@ -47,6 +47,7 @@ export function useCozyAssistantStreaming(ctx: any) {
     handleUpdateCharacterActivity,
     timeOfDay,
     sleepLogs,
+    assistantPrivateNotes = [],
     fetchCharacterStatuses,
     todayIsoDate,
     setMinaMission,
@@ -55,7 +56,13 @@ export function useCozyAssistantStreaming(ctx: any) {
     messages,
     workMode,
     isStreaming,
-    setDrafts, cozyActivityAssistantBridge, screenContext = null, isVisible = true,
+    setDrafts,
+    cozyActivityAssistantBridge,
+    screenContext = null,
+    isVisible = true,
+    onAiPlayGymMusic,
+    onAiStopGymMusic,
+    onAiPlaylistsUpdated,
   } = ctx;
 
   const syncGmailUnreadStatus = useCallback(
@@ -279,8 +286,8 @@ export function useCozyAssistantStreaming(ctx: any) {
       let accumulated = '';
       let receivedProposal = false;
 
-      const now = new Date();
-      const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const clockSnapshot = buildClientClockSnapshot(new Date());
+      const localDate = clockSnapshot.localDate;
 
       type TasksContextPayload =
         | { status: 'not_signed_in' | 'auth_expired' | 'unavailable'; errorDetail?: string }
@@ -364,6 +371,7 @@ export function useCozyAssistantStreaming(ctx: any) {
 
         const headers: Record<string, string> = {
           'Content-Type': 'application/json',
+          ...(youtubeToken ? { 'X-Google-Access-Token': youtubeToken } : {}),
         };
 
         const res = await cozyApiFetch('/api/assistant/chat', {
@@ -376,9 +384,27 @@ export function useCozyAssistantStreaming(ctx: any) {
             })),
             mode,
             timeOfDay,
+            realTimeOfDay: clockSnapshot.realTimeOfDay,
             localDate,
+            localTime: clockSnapshot.localTime,
+            localTimeSeconds: clockSnapshot.localTimeSeconds,
+            timeZone: clockSnapshot.timeZone,
+            utcOffsetMinutes: clockSnapshot.utcOffsetMinutes,
+            clientNowIso: clockSnapshot.clientNowIso,
             tasksContext,
             sleepLogsContext: sleepLogs.slice(0, 14),
+            privateNotesContext: Array.isArray(assistantPrivateNotes)
+              ? assistantPrivateNotes
+                  .filter((note: any) => note && note.includeInAiContext === true)
+                  .slice(0, 20)
+                  .map((note: any) => ({
+                    title: note.title,
+                    content: note.content,
+                    category: note.category,
+                    pinned: note.pinned,
+                    includeInAiContext: true,
+                  }))
+              : [],
             ...(screenContext ? { screenContext } : {}),
           }),
           signal: controller.signal,
@@ -418,12 +444,32 @@ export function useCozyAssistantStreaming(ctx: any) {
             if (!dataLine) continue;
 
             const parsed = JSON.parse(dataLine.slice(6)) as {
-              type: 'chunk' | 'done' | 'error' | 'task_proposal' | 'usage' | 'meta';
+              type:
+                | 'chunk'
+                | 'done'
+                | 'error'
+                | 'task_proposal'
+                | 'usage'
+                | 'meta'
+                | 'tool_status'
+                | 'visual_overview'
+                | 'music_action';
               text?: string;
               error?: string;
+              label?: string;
               source?: 'ai' | 'knowledge';
               matchedQuestion?: string;
+              date?: string;
+              title?: string;
+              svg?: string;
               task?: { title: string; notes?: string; dueDate?: string; assignToMina?: boolean; assistantId?: TaskAssistantId; scheduledTime?: string };
+              action?: {
+                type: 'play' | 'stop' | 'playlist_updated';
+                track?: GymMusicTrack;
+                playlistId?: string;
+                playlistTitle?: string;
+                playlistUpdated?: boolean;
+              };
             };
 
             if (parsed.type === 'error') throw new Error(parsed.error || 'เกิดข้อผิดพลาดระหว่างรับคำตอบจาก Gemini API');
@@ -436,6 +482,28 @@ export function useCozyAssistantStreaming(ctx: any) {
                 errorReason: null,
                 errorCode: null,
               });
+              continue;
+            }
+            if (parsed.type === 'music_action' && parsed.action) {
+              const musicAction = parsed.action;
+              if (musicAction.type === 'play' && musicAction.track) {
+                onAiPlayGymMusic?.(musicAction.track);
+                if (musicAction.playlistUpdated) {
+                  onAiPlaylistsUpdated?.(musicAction.track.title);
+                }
+                const currentTitle =
+                  musicAction.track.queueTracks?.[musicAction.track.queueIndex ?? 0]?.title ||
+                  musicAction.track.title;
+                showToast(`ผู้ช่วย AI เปิดเพลง "${currentTitle}" บนตู้ลำโพงยิมแล้วครับ`, 'mina');
+              } else if (musicAction.type === 'stop') {
+                onAiStopGymMusic?.();
+                showToast('ผู้ช่วย AI หยุดเล่นเพลงบนตู้ลำโพงยิมแล้วครับ', 'mina');
+              } else if (musicAction.type === 'playlist_updated') {
+                onAiPlaylistsUpdated?.(musicAction.playlistTitle);
+                if (musicAction.playlistTitle) {
+                  showToast(`อัปเดตเพลย์ลิสต์ "${musicAction.playlistTitle}" บน YouTube Music แล้วครับ`, 'mina');
+                }
+              }
               continue;
             }
             if (parsed.type === 'meta' && parsed.source === 'knowledge') {
@@ -548,11 +616,18 @@ export function useCozyAssistantStreaming(ctx: any) {
       fetchCharacterStatuses,
       handleUpdateCharacterActivity,
       handleYouTubeTokenExpired,
+      onAiPlayGymMusic,
+      onAiPlaylistsUpdated,
+      onAiStopGymMusic,
       showMinaBubble,
+      showToast,
+      assistantPrivateNotes,
       sleepLogs,
       syncedTaskLists,
       timeOfDay,
-      youtubeToken, screenContext,
+      todayIsoDate,
+      youtubeToken,
+      screenContext,
     ]
   );
 
@@ -614,24 +689,13 @@ export function useCozyAssistantStreaming(ctx: any) {
       );
 
       try {
-        const effectiveDueDate =
-          payload.dueDate || (payload.assignToMina && payload.scheduledTime ? todayIsoDate : undefined);
-        const formattedNotes = payload.assignToMina
-          ? buildMinaTaskNotes({
-              assignedToMina: true,
-              assistantId: payload.assistantId ?? 'mina',
-              scheduledTime: payload.scheduledTime,
-              status: 'pending',
-              userPromptNotes: payload.notes,
-            })
-          : payload.notes;
-
+        const effectiveDueDate = payload.dueDate || undefined;
         const created = await createTask(youtubeToken, '@default', {
           title: payload.title,
-          notes: formattedNotes,
+          notes: payload.notes,
           dueDate: effectiveDueDate,
         });
-        setMessages((prev) =>
+        setMessages((prev: ChatMessage[]) =>
           prev.map((m) =>
             m.id === messageId && m.taskProposal
               ? {
@@ -641,9 +705,6 @@ export function useCozyAssistantStreaming(ctx: any) {
                     title: created.title,
                     notes: payload.notes,
                     dueDate: effectiveDueDate,
-                    assignToMina: payload.assignToMina,
-                    assistantId: payload.assistantId,
-                    scheduledTime: payload.scheduledTime,
                     status: 'added',
                     createdTaskId: created.id,
                     errorMessage: undefined,
@@ -658,9 +719,7 @@ export function useCozyAssistantStreaming(ctx: any) {
         setMinaMission({ id: Date.now(), taskTitle: created.title });
         void scanAndRunDueMinaTasks();
         showToast(
-          payload.assignToMina
-            ? `มอบหมายงาน “${created.title}” ให้MR. Zettascale refacterลง Google Tasks แล้ว`
-            : `เพิ่มงาน “${created.title}” ลง Google Tasks แล้ว — MR. Zettascale refacterกำลังเดินไปปักหมุดที่กระดานโน้ต`,
+          `เพิ่มงาน “${created.title}” ลง Google Tasks แล้ว — MR. Zettascale refacterกำลังเดินไปปักหมุดที่กระดานโน้ต`,
           'mina'
         );
       } catch (err) {

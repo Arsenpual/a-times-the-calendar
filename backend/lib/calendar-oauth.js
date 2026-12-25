@@ -21,7 +21,7 @@ const CALENDAR_SCOPE = [
   "https://www.googleapis.com/auth/drive",
   "https://www.googleapis.com/auth/tasks",
   "https://www.googleapis.com/auth/gmail.readonly",
-  "https://www.googleapis.com/auth/youtube.readonly",
+  "https://www.googleapis.com/auth/youtube",
 ].join(" ");
 const STATE_TTL_MS = 10 * 60 * 1000;
 const ACCESS_TOKEN_SAFETY_MARGIN_MS = 60 * 1000;

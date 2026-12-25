@@ -31,6 +31,11 @@ import { PopupLayerItem } from "../shared/ui/popup-layer.jsx";
 import { setFirestoreQuotaStatus, useFirestoreQuotaStatus } from "../shared/api/firestore-quota-status.js";
 import { isReminderModeSuggestedError } from "../shared/lib/timeline-layout.js";
 import { normalizeActivityId } from "../shared/lib/id-utils.js";
+import {
+  getFullscreenElement,
+  isFullscreenShortcut,
+  toggleDocumentFullscreen
+} from "../shared/lib/fullscreen-utils.js";
 import { fetchPublicSharedActivity } from "../features/activity/api/shares.js";
 import {
   expandSharedActivityEvents,
@@ -440,20 +445,23 @@ export default function AccountApp({ auth }) {
   const [reminderHeaderActionsEl, setReminderHeaderActionsEl] = useState(null);
   const [reminderTagSearchTerms, setReminderTagSearchTerms] = useState([]);
   const [reminderTagSearchDraft, setReminderTagSearchDraft] = useState("");
-  const [reminderFullscreen, setReminderFullscreen] = useState(() => Boolean(typeof document !== "undefined" && document.fullscreenElement));
+  const [reminderFullscreen, setReminderFullscreen] = useState(() => Boolean(getFullscreenElement()));
   useEffect(() => {
-    const syncFullscreen = () => setReminderFullscreen(Boolean(document.fullscreenElement));
+    const syncFullscreen = () => setReminderFullscreen(Boolean(getFullscreenElement()));
     document.addEventListener("fullscreenchange", syncFullscreen);
-    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+    document.addEventListener("webkitfullscreenchange", syncFullscreen);
+    return () => {
+      document.removeEventListener("fullscreenchange", syncFullscreen);
+      document.removeEventListener("webkitfullscreenchange", syncFullscreen);
+    };
   }, []);
-  const toggleReminderFullscreen = async () => {
+  const toggleReminderFullscreen = useCallback(async () => {
     try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await document.documentElement.requestFullscreen();
+      await toggleDocumentFullscreen();
     } catch {
       // Ignore fullscreen rejection from non-user-gesture environments.
     }
-  };
+  }, []);
 
   // Guest Local Mode + Shared Activity preview inside the existing AccountApp shell
   const guestLocal = useGuestLocalActivities();
@@ -475,6 +483,16 @@ export default function AccountApp({ auth }) {
   const sharedSaveToastTimerRef = React.useRef(null);
   const isGuestShareMode = !firebaseUser && (guestModeEnabled || Boolean(sharedActivityId));
   const effectiveMode = isGuestShareMode ? "activity" : mode;
+  useEffect(() => {
+    if (!firebaseUser || effectiveMode !== "reminder") return undefined;
+    const handleKeyDown = (event) => {
+      if (!isFullscreenShortcut(event)) return;
+      event.preventDefault();
+      void toggleReminderFullscreen();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [firebaseUser, effectiveMode, toggleReminderFullscreen]);
   const activityScreenContext = useMemo(
     () =>
       buildActivityScreenContext({
@@ -898,8 +916,8 @@ export default function AccountApp({ auth }) {
                       type="button"
                       onClick={toggleReminderFullscreen}
                       aria-pressed={reminderFullscreen}
-                      aria-label={reminderFullscreen ? "ออกจากเต็มจอ" : "แสดง Reminder เต็มจอ"}
-                      title={reminderFullscreen ? "ออกจากเต็มจอ" : "แสดง Reminder เต็มจอ"}
+                      aria-label={reminderFullscreen ? "ออกจากเต็มจอ (Ctrl+Shift+F)" : "แสดง Reminder เต็มจอ (Ctrl+Shift+F)"}
+                      title={reminderFullscreen ? "ออกจากเต็มจอ (Ctrl+Shift+F)" : "แสดง Reminder เต็มจอ (Ctrl+Shift+F)"}
                     >
                       {reminderFullscreen ? "×" : "⛶"}
                     </button>

@@ -9,6 +9,7 @@ import {
   GARAGE_BAY_OPENING_ROW,
   GARAGE_FLOOR_COL_START,
   GARAGE_FLOOR_ROW_START,
+  GYM_SPEAKER_RECT,
   GYM_SQUAT_RACK_RECT,
   KITCHEN_DINING_RECT,
   LOT_MAX_X,
@@ -34,6 +35,7 @@ import {
   SLEEP_STATION_RECT,
   TILE,
   WEST_DIVIDER_COL,
+  WORKDESK_PRIVATE_NOTEBOOK_RECT,
   WORLD_W,
 } from './houseLayout';
 
@@ -125,6 +127,17 @@ export const INTERACTABLES: InteractableObject[] = [
     w: 4.1 * TILE,
     h: 2.35 * TILE,
     interactRadius: 74,
+  },
+  {
+    id: 'private_notes',
+    zone: 'office',
+    label: 'สมุดบันทึกส่วนตัว',
+    actionLabel: 'เปิดสมุดบันทึกส่วนตัว',
+    x: WORKDESK_PRIVATE_NOTEBOOK_RECT.x,
+    y: WORKDESK_PRIVATE_NOTEBOOK_RECT.y,
+    w: WORKDESK_PRIVATE_NOTEBOOK_RECT.w,
+    h: WORKDESK_PRIVATE_NOTEBOOK_RECT.h,
+    interactRadius: 68,
   },
   {
     id: 'drive_table',
@@ -257,6 +270,17 @@ export const INTERACTABLES: InteractableObject[] = [
     w: GYM_SQUAT_RACK_RECT.w + 8,
     h: GYM_SQUAT_RACK_RECT.h,
     interactRadius: 88,
+  },
+  {
+    id: 'gym_speaker',
+    zone: 'gym',
+    label: 'ตู้ลำโพงห้องออกกำลังกาย',
+    actionLabel: 'เปิดเพลง Google Music / YouTube Music',
+    x: GYM_SPEAKER_RECT.x - 4,
+    y: GYM_SPEAKER_RECT.y - 4,
+    w: GYM_SPEAKER_RECT.w + 8,
+    h: GYM_SPEAKER_RECT.h + 8,
+    interactRadius: 84,
   },
   ...ROOM_NOTEBOOK_IDS.map((roomId) => {
     const meta = ROOM_NOTEBOOK_META[roomId];

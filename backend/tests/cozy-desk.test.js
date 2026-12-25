@@ -7,6 +7,7 @@ function createTestServer({
   generateContent,
   generateContentStream,
   sleepLogsStore = new Map(),
+  privateNotesStore = new Map(),
   env = { GEMINI_API_KEY: "test-key" },
   aiRateLimitMax = 25,
   mutationRateLimitMax = 60,
@@ -18,9 +19,9 @@ function createTestServer({
     next();
   });
 
-  const sleepLogsCol = (userId) => {
-    if (!sleepLogsStore.has(userId)) sleepLogsStore.set(userId, new Map());
-    const userMap = sleepLogsStore.get(userId);
+  const makeMapCol = (store) => (userId) => {
+    if (!store.has(userId)) store.set(userId, new Map());
+    const userMap = store.get(userId);
     return {
       async get() {
         return {
@@ -43,12 +44,16 @@ function createTestServer({
     };
   };
 
+  const sleepLogsCol = makeMapCol(sleepLogsStore);
+  const assistantPrivateNotesCol = makeMapCol(privateNotesStore);
+
   app.use(
     "/api/cozy-desk",
     createCozyDeskRouter({
       generateContent,
       generateContentStream,
       sleepLogsCol,
+      assistantPrivateNotesCol,
       env,
       aiRateLimitMax,
       mutationRateLimitMax,
@@ -1712,6 +1717,138 @@ test("cozy-desk: Mina AI allows AI Studio preview runtime (ais-dev/ais-pre) and 
     await prodSrv.close();
   }
 });
+
+test("Cozy Desk user private notes CRUD isolates per userId, defaults to private, and injects opt-in notes into AI prompt", async () => {
+  let capturedSystemText = "";
+  const srv = await createTestServer({
+    generateContent: async (payload) => {
+      capturedSystemText = payload?.systemInstruction?.parts?.[0]?.text || "";
+      return {
+        candidates: [
+          {
+            content: {
+              role: "model",
+              parts: [{ text: "รับทราบครับ คุณนิว!" }],
+            },
+          },
+        ],
+        usageMetadata: { totalTokenCount: 24 },
+      };
+    },
+  });
+
+  try {
+    // Save a default private note (includeInAiContext omitted -> defaults to false)
+    const privateRes = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/private-notes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user": "alice" },
+      body: JSON.stringify({
+        note: {
+          id: "pnote_alice_default",
+          title: "บันทึกส่วนตัวล้วนๆ",
+          content: "เก็บไว้ดูเองบนโต๊ะทำงาน",
+          category: "general",
+        },
+      }),
+    });
+    assert.equal(privateRes.status, 200);
+    const privateSaved = await privateRes.json();
+    assert.equal(privateSaved.note.includeInAiContext, false);
+
+    // Save a pinned opt-in note for alice
+    const saveRes = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/private-notes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user": "alice" },
+      body: JSON.stringify({
+        note: {
+          id: "pnote_alice_1",
+          title: "ชื่อเรียกที่ชอบ",
+          content: "เรียกฉันว่าคุณนิว และตอบแบบกระชับ",
+          category: "profile",
+          pinned: true,
+          includeInAiContext: true,
+        },
+      }),
+    });
+    assert.equal(saveRes.status, 200);
+    const saved = await saveRes.json();
+    assert.equal(saved.ok, true);
+    assert.equal(saved.notes.length, 2);
+    assert.equal(saved.notes[0].title, "ชื่อเรียกที่ชอบ");
+    assert.equal(saved.notes[0].pinned, true);
+    assert.equal(saved.notes[0].includeInAiContext, true);
+
+    // Bob cannot see Alice's private notes
+    const bobRes = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/private-notes`, {
+      headers: { "x-test-user": "bob" },
+    });
+    assert.equal(bobRes.status, 200);
+    const bobData = await bobRes.json();
+    assert.equal(bobData.notes.length, 0);
+
+    // Reject empty note
+    const emptyRes = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/private-notes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user": "alice" },
+      body: JSON.stringify({ note: { title: "   ", content: "" } }),
+    });
+    assert.equal(emptyRes.status, 400);
+
+    // Chat includes strictly opt-in privateNotesContext and skips private/default notes
+    const chatRes = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user": "alice" },
+      body: JSON.stringify({
+        messages: [{ role: "user", content: "สวัสดีช่วยสรุปแผนงานหน่อย" }],
+        mode: "qa",
+        privateNotesContext: [
+          {
+            title: "ชื่อเรียกที่ชอบ",
+            content: "เรียกฉันว่าคุณนิว และตอบแบบกระชับ",
+            category: "profile",
+            pinned: true,
+            includeInAiContext: true,
+          },
+          {
+            title: "โน้ตลับสุดยอด",
+            content: "ห้ามส่งให้ AI เห็นเด็ดขาด",
+            category: "general",
+            pinned: false,
+            includeInAiContext: false,
+          },
+          {
+            title: "โน้ตไม่ได้ระบุสิทธิ์",
+            content: "ไม่ได้เปิดแชร์ให้ AI",
+            category: "general",
+          },
+        ],
+      }),
+    });
+    assert.equal(chatRes.status, 200);
+    await chatRes.text();
+    assert.match(capturedSystemText, /บันทึกส่วนตัวของผู้ใช้/);
+    assert.match(capturedSystemText, /เรียกฉันว่าคุณนิว/);
+    assert.doesNotMatch(capturedSystemText, /ห้ามส่งให้ AI เห็นเด็ดขาด/);
+    assert.doesNotMatch(capturedSystemText, /ไม่ได้เปิดแชร์ให้ AI/);
+
+    // Delete notes for alice
+    const delRes1 = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/private-notes/pnote_alice_1`, {
+      method: "DELETE",
+      headers: { "x-test-user": "alice" },
+    });
+    assert.equal(delRes1.status, 200);
+    const delRes2 = await fetch(`${srv.baseUrl}/api/cozy-desk/assistant/private-notes/pnote_alice_default`, {
+      method: "DELETE",
+      headers: { "x-test-user": "alice" },
+    });
+    assert.equal(delRes2.status, 200);
+    const delData = await delRes2.json();
+    assert.equal(delData.notes.length, 0);
+  } finally {
+    await srv.close();
+  }
+});
+
 
 
 

@@ -112,11 +112,14 @@ export interface RenderContextState {
   tick: number;
   isWorking: boolean;
   isTvOn: boolean;
+  isGymSpeakerPlaying?: boolean;
   isDriveOpen: boolean;
   isMailboxOpen?: boolean;
   mailboxUnreadCount?: number;
   mailboxFreshArrival?: boolean;
   isSleepLogOpen?: boolean;
+  isPrivateNotesOpen?: boolean;
+  privateNotesCount?: number;
   hasLoggedTodaySleep?: boolean;
   todaySleepLabel?: string | null;
   hasWateredPlantsToday?: boolean;
@@ -140,7 +143,7 @@ function drawInteractableHighlight(
   suppressFloatingLabel = false
 ) {
   const pulse = 0.55 + Math.sin(tick * 0.12) * 0.25;
-  const isNotebook = isRoomNotebookInteractableId(item.id);
+  const isNotebook = isRoomNotebookInteractableId(item.id) || item.id === 'private_notes';
   const pad = isNotebook ? 0 : 2;
   ctx.save();
   ctx.strokeStyle = `rgba(245, 184, 65, ${pulse.toFixed(2)})`;
@@ -351,7 +354,8 @@ export function renderHouseScene(
     state.tick,
     Boolean(state.hasWateredPlantsToday),
     state.plantWateringProgress ?? 0,
-    isLiftingBarbell
+    isLiftingBarbell,
+    Boolean(state.isGymSpeakerPlaying)
   );
 
   const minaBehindDesk = state.mina.x > DIVIDER_COL * TILE && state.mina.y < 3.4 * TILE;
@@ -366,7 +370,8 @@ export function renderHouseScene(
     state.assistantMood,
     state.mina.phase,
     state.tick,
-    state.player.isSitting && state.player.seat === 'workdesk'
+    state.player.isSitting && state.player.seat === 'workdesk',
+    Boolean(state.isPrivateNotesOpen)
   );
   ctx.restore();
 
@@ -507,7 +512,20 @@ export function renderHouseScene(
                   ? 'รดน้ำแล้ววันนี้ · รดน้ำเพิ่มอีกครั้ง'
                   : 'รดน้ำต้นไม้ทั้ง 5 ต้น (ภารกิจประจำวัน)',
               }
-            : isRoomNotebookInteractableId(state.nearestInteractable.id)
+            : state.nearestInteractable.id === 'gym_speaker' && state.isGymSpeakerPlaying
+              ? {
+                  ...state.nearestInteractable,
+                  actionLabel: 'กำลังเล่นเพลง · เปิดควบคุมลำโพง Google Music',
+                }
+              : state.nearestInteractable.id === 'private_notes'
+                ? {
+                    ...state.nearestInteractable,
+                    actionLabel:
+                      (state.privateNotesCount ?? 0) > 0
+                        ? `เปิดสมุดบันทึกส่วนตัว (${state.privateNotesCount} รายการ)`
+                        : state.nearestInteractable.actionLabel,
+                  }
+                : isRoomNotebookInteractableId(state.nearestInteractable.id)
               ? (() => {
                   const roomId = ROOM_NOTEBOOK_INTERACTABLE_TO_ROOM[state.nearestInteractable.id];
                   const nbStatus = state.roomNotebookStatuses?.[roomId];

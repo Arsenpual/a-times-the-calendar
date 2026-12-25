@@ -1,45 +1,42 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpToLine,
   Calendar,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Circle,
   Clock,
-  Edit3,
-  Loader2,
-  MessageCircle,
-  Play,
-  RotateCcw,
-  Sparkles,
+  CornerDownRight,
+  FolderInput,
+  GripVertical,
+  ListChecks,
+  MapPin,
+  MoreVertical,
+  Pencil,
+  Plus,
+  Repeat,
+  Star,
   Trash2,
 } from 'lucide-react';
-import { ASSETS, type GoogleTask } from '../types/game';
-import { parseMinaTaskMeta } from '../lib/minaTaskScheduler';
-import { isMinaLocalhostAllowed, MINA_LOCALHOST_ONLY_MESSAGE } from '../lib/minaAvailability';
-
-export const MINA_TASK_TEMPLATES: Array<{
-  label: string;
-  title: string;
-  notes: string;
-}> = [
-  {
-    label: 'สรุปอีเมลวันนี้',
-    title: '/mina สรุปอีเมลสำคัญวันนี้',
-    notes: 'คัดเฉพาะอีเมลที่ยังไม่อ่านหรือเรื่องด่วนที่ต้องตอบ พร้อมสรุปประเด็นสั้นๆ',
-  },
-  {
-    label: 'ร่างอีเมล',
-    title: '/mina ร่างอีเมล',
-    notes: 'เรื่อง: [ระบุหัวข้อ] ถึง: [ระบุผู้รับ] โทนสุภาพ กระชับ พร้อมส่ง',
-  },
-  {
-    label: 'จัดลำดับงานค้าง',
-    title: '/mina จัดลำดับความสำคัญงานค้างวันนี้',
-    notes: 'ช่วยเรียงลำดับงานค้างทั้งหมดตามความเร่งด่วนและแนะนำ 3 งานแรกที่ควรทำก่อน',
-  },
-];
-
-export type TaskFilter = 'pending' | 'completed' | 'all';
+import type { GoogleTask, GoogleTaskList } from '../types/game';
+import type { GoogleTaskListWithTasks } from '../api/tasksApi';
+import {
+  formatTaskSchedule,
+  getLocalDateIso,
+  groupTasksByDate,
+  sortTasksByMode,
+  type GoogleTaskLocalMeta,
+  type TaskMetaMap,
+  type TaskRepeatRule,
+  type TaskSortMode,
+  type TasksSidebarView,
+} from '../lib/googleTasksLocalMeta';
+import type { ScheduleFormValue } from './TasksScheduleModal';
 
 export interface PendingConfirmation {
   title: string;
@@ -49,16 +46,31 @@ export interface PendingConfirmation {
   execute: () => Promise<void>;
 }
 
-export function formatDueDate(iso?: string): string | null {
-  if (!iso) return null;
-  const datePart = iso.slice(0, 10);
-  const parsed = new Date(`${datePart}T00:00:00`);
-  if (Number.isNaN(parsed.getTime())) return null;
-  return parsed.toLocaleDateString('th-TH', {
-    day: 'numeric',
-    month: 'short',
-    year: '2-digit',
-  });
+export function GoogleTasksMark({ className = 'h-7 w-7' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 48 48"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-hidden="true"
+    >
+      <circle cx="24" cy="24" r="21" fill="#E8F0FE" />
+      <path
+        d="M24 5C13.5 5 5 13.5 5 24C5 34.5 13.5 43 24 43C34.5 43 43 34.5 43 24"
+        stroke="#4285F4"
+        strokeWidth="4.2"
+        strokeLinecap="round"
+      />
+      <path
+        d="M15.5 23.5L22 30L39.5 12.5"
+        stroke="#0B57D0"
+        strokeWidth="4.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
 export function GoogleSignInButton({
@@ -73,7 +85,7 @@ export function GoogleSignInButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex h-10 cursor-pointer items-center justify-center gap-2.5 whitespace-nowrap rounded-lg border border-[#DADCE0] bg-white px-4 text-sm font-medium text-[#1F1F1F] shadow-xs transition-colors duration-150 hover:bg-[#F5F7FA] disabled:cursor-not-allowed disabled:opacity-60"
+      className="gtasks-google-signin"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -103,511 +115,1473 @@ export function GoogleSignInButton({
   );
 }
 
+export function GoogleTasksSidebar({
+  isOpen,
+  lists,
+  visibleListIds,
+  activeView,
+  starredCount,
+  totalPendingCount,
+  onSelectView,
+  onToggleListVisible,
+  onOpenCreateTask,
+  onOpenCreateList,
+}: {
+  isOpen: boolean;
+  lists: GoogleTaskListWithTasks[];
+  visibleListIds: string[];
+  activeView: TasksSidebarView;
+  starredCount: number;
+  totalPendingCount: number;
+  onSelectView: (view: TasksSidebarView) => void;
+  onToggleListVisible: (listId: string) => void;
+  onOpenCreateTask: () => void;
+  onOpenCreateList: () => void;
+}) {
+  const [listsExpanded, setListsExpanded] = useState(true);
 
-export function TasksPinboardCardsArea({
-  isLoadingLists,
-  isLoadingTasks,
-  filteredTasks,
-  filter,
-  editingTaskId,
-  setEditingTaskId,
-  runningMinaTaskIds,
-  editTitle,
-  setEditTitle,
-  editNotes,
-  setEditNotes,
-  editAssignToMina,
-  editDueDate,
-  setEditDueDate,
-  editScheduledTime,
-  setEditScheduledTime,
-  editResetMinaRun,
-  setEditResetMinaRun,
-  requestSaveEdit,
-  isMutating,
-  requestToggleStatus,
-  onOpenAssistantChat,
-  onRunMinaTaskNow,
-  selectedListId,
-  startEditing,
-  requestDeleteTask,
-}: any) {
+  if (!isOpen) return null;
+
   return (
-            <div className="cozy-scroll flex-1 overflow-y-auto bg-[#F3E9DC] p-5">
-              {isLoadingLists || isLoadingTasks ? (
-                <div className="flex items-center justify-center gap-2 py-12 text-sm text-[#6E6258]">
-                  <Loader2 className="h-5 w-5 animate-spin text-[#D97736]" />
-                  <span>กำลังซิงก์รายการงานจาก Google Tasks...</span>
-                </div>
-              ) : filteredTasks.length === 0 ? (
-                <div className="mx-auto max-w-md rounded-xl border border-[#DFD2C0] bg-[#FAF6F0] p-8 text-center">
-                  <p className="text-sm font-semibold text-[#29221D]">
-                    {filter === 'completed'
-                      ? 'ยังไม่มีงานที่ทำเสร็จในรายการนี้'
-                      : 'ยังไม่มีรายการงานค้างอยู่'}
-                  </p>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#6E6258]">
-                    พิมพ์ชื่องานด้านบนเพื่อปักโน้ตงานใหม่ หรือกดปุ่ม &ldquo;สั่งงาน AI&rdquo; เพื่อตั้งเวลาให้ผู้ช่วย AI ทำงานแทนได้เลยครับ
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-                  {filteredTasks.map((task) => {
-                    const isDone = task.status === 'completed';
-                    const isEditing = editingTaskId === task.id;
-                    const dueLabel = formatDueDate(task.due);
-                    const meta = parseMinaTaskMeta(task);
-                    const isMinaRunning =
-                      runningMinaTaskIds.includes(task.id) ||
-                      (!isDone && meta.status === 'in_progress');
-                    const isFailed = !isDone && meta.status === 'failed';
-                    const isWaitingReview =
-                      !isDone && meta.assignedToMina && meta.status === 'ready_for_review';
+    <aside className="gtasks-sidebar">
+      <div className="gtasks-fab-wrap">
+        <button
+          type="button"
+          onClick={onOpenCreateTask}
+          className="gtasks-fab"
+        >
+          <Plus className="h-5 w-5 gtasks-icon-blue" />
+          <span>สร้าง</span>
+        </button>
+      </div>
 
-                    return (
-                      <article
-                        key={task.id}
-                        className={`flex flex-col justify-between rounded-xl border p-4 shadow-xs transition-colors ${
-                          isDone
-                            ? 'border-[#DCD2C5] bg-[#F5EFE7]/90'
-                            : isFailed
-                              ? 'border-[#DFB4A8] bg-[#FFF8F6]'
-                              : isWaitingReview
-                                ? 'border-[#7EB3A4] bg-[#F8FDFB]'
-                                : 'border-[#E5D3B3] bg-[#FFFDF7]'
-                        }`}
-                      >
-                        {isEditing ? (
-                          <div className="space-y-2.5">
-                            <input
-                              type="text"
-                              value={editTitle}
-                              onChange={(e) => setEditTitle(e.target.value)}
-                              className="w-full rounded-lg border border-[#D4C6B4] bg-white px-3 py-1.5 text-sm font-medium text-[#29221D] focus:border-[#D97736] focus:outline-none"
-                            />
-                            <textarea
-                              rows={2}
-                              value={editNotes}
-                              onChange={(e) => setEditNotes(e.target.value)}
-                              placeholder={
-                                editAssignToMina
-                                  ? 'คำสั่งหรือรายละเอียดสำหรับMR. Zettascale refacter...'
-                                  : 'รายละเอียดเพิ่มเติม...'
-                              }
-                              className="w-full resize-none rounded-lg border border-[#D4C6B4] bg-white px-3 py-1.5 text-xs text-[#3D342D] focus:border-[#D97736] focus:outline-none"
-                            />
-                            <div className="flex flex-wrap items-center gap-2">
-                              <input
-                                type="date"
-                                value={editDueDate}
-                                onChange={(e) => setEditDueDate(e.target.value)}
-                                className="rounded-lg border border-[#D4C6B4] bg-white px-2.5 py-1 text-xs tabular-nums text-[#29221D]"
-                              />
-                              {editAssignToMina && (
-                                <input
-                                  type="time"
-                                  value={editScheduledTime}
-                                  onChange={(e) => setEditScheduledTime(e.target.value)}
-                                  className="rounded-lg border border-[#9DC3B8] bg-white px-2.5 py-1 text-xs tabular-nums text-[#1F3F37]"
-                                />
-                              )}
-                            </div>
+      <nav aria-label="มุมมองหลัก" className="gtasks-nav">
+        <button
+          type="button"
+          onClick={() => onSelectView('all')}
+          className={`gtasks-nav-item ${
+            activeView === 'all' ? 'gtasks-nav-item--active' : ''
+          }`}
+        >
+          <span className="gtasks-nav-label">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>งานทั้งหมด</span>
+          </span>
+          {totalPendingCount > 0 && (
+            <span className="gtasks-count">{totalPendingCount}</span>
+          )}
+        </button>
 
-                            {editAssignToMina && meta.status === 'ready_for_review' && (
-                              <label className="flex cursor-pointer items-center gap-2 text-[11px] text-[#4C423A]">
-                                <input
-                                  type="checkbox"
-                                  checked={editResetMinaRun}
-                                  onChange={(e) => setEditResetMinaRun(e.target.checked)}
-                                  className="rounded border-[#C8B9A6] accent-[#4D7C6F]"
-                                />
-                                <span>ตั้งเวลารอบใหม่ (ล้างสรุปเดิมเพื่อให้MR. Zettascale refacterทำซ้ำเมื่อถึงเวลา)</span>
-                              </label>
-                            )}
+        <button
+          type="button"
+          onClick={() => onSelectView('starred')}
+          className={`gtasks-nav-item ${
+            activeView === 'starred' ? 'gtasks-nav-item--active' : ''
+          }`}
+        >
+          <span className="gtasks-nav-label">
+            <Star
+              className={`h-4 w-4 shrink-0 ${
+                activeView === 'starred' ? 'fill-current' : ''
+              }`}
+            />
+            <span>ติดดาว</span>
+          </span>
+          {starredCount > 0 && (
+            <span className="gtasks-count">{starredCount}</span>
+          )}
+        </button>
+      </nav>
 
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => setEditingTaskId(null)}
-                                className="cursor-pointer rounded-lg border border-[#D4C6B4] bg-white px-3 py-1.5 text-xs font-medium text-[#5C5046] hover:bg-[#F2EAE0]"
-                              >
-                                ยกเลิก
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => requestSaveEdit(task)}
-                                disabled={!editTitle.trim() || isMutating}
-                                className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#4D7C6F] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#3F685D] disabled:opacity-50"
-                              >
-                                <Check className="h-3.5 w-3.5" />
-                                <span>บันทึก</span>
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <>
-                            <div className="space-y-2.5">
-                              {/* Mina scheduled status banner */}
-                              {meta.assignedToMina && (
-                                <div
-                                  className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${
-                                    isMinaRunning
-                                      ? 'border border-[#D8B480] bg-[#FEF6E8] text-[#8A5416]'
-                                      : isDone
-                                        ? 'border border-[#D8CFC3] bg-[#EFE9E0] text-[#6E6258]'
-                                        : isFailed
-                                          ? 'border border-[#DFB4A8] bg-[#FDF2EF] text-[#8C2F1B]'
-                                          : isWaitingReview
-                                            ? 'border border-[#9DC3B8] bg-[#E3F3EE] text-[#1F5347]'
-                                            : 'border border-[#C9DBD5] bg-[#EEF6F4] text-[#2D5A4F]'
-                                  }`}
-                                >
-                                  <div className="flex min-w-0 items-center gap-1.5">
-                                    {isMinaRunning ? (
-                                      <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#C87A2B]" />
-                                    ) : isFailed ? (
-                                      <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#B5472A]" />
-                                    ) : (
-                                      <img
-                                        src={ASSETS.minaPortrait}
-                                        alt=""
-                                        referrerPolicy="no-referrer"
-                                        className="pixelated h-4 w-4 shrink-0 rounded-xs border border-[#9DC3B8] object-cover"
-                                      />
-                                    )}
-                                    <span className="truncate">
-                                      {isMinaRunning
-                                        ? `${meta.assistantName} กำลังทำงานและเตรียมส่งในแชท...`
-                                        : isDone
-                                          ? `มอบหมาย ${meta.assistantName} · ตรวจงานและติ๊กเสร็จแล้ว`
-                                          : isFailed
-                                            ? `${meta.assistantName} แจ้งข้อผิดพลาดในแชทแล้ว${meta.errorMessage ? ` · ${meta.errorMessage}` : ''}`
-                                            : isWaitingReview
-                                              ? `${meta.assistantName} ส่งงานในแชทแล้ว · กดดูในแชทหรือติ๊กเสร็จ`
-                                              : `มอบหมาย ${meta.assistantName} · รอเวลา ${meta.scheduledTime ? `${meta.scheduledTime} น.` : 'ตามกำหนด'}`}
-                                    </span>
-                                  </div>
-                                  {isWaitingReview && meta.completedAtLabel && (
-                                    <span className="shrink-0 text-[10px] font-normal tabular-nums text-[#356B5E]">
-                                      {meta.completedAtLabel}
-                                    </span>
-                                  )}
-                                </div>
-                              )}
+      <div className="gtasks-lists-section">
+        <button
+          type="button"
+          onClick={() => setListsExpanded((prev) => !prev)}
+          className="gtasks-lists-toggle"
+        >
+          <span>รายการ ({lists.length})</span>
+          {listsExpanded ? (
+            <ChevronDown className="h-4 w-4" />
+          ) : (
+            <ChevronRight className="h-4 w-4" />
+          )}
+        </button>
 
-                              <div className="flex items-start gap-3">
-                                <button
-                                  type="button"
-                                  onClick={() => requestToggleStatus(task)}
-                                  disabled={isMutating || isMinaRunning}
-                                  aria-label={
-                                    isDone
-                                      ? `เปิดงาน ${task.title} กลับมาทำ`
-                                      : `ติ๊กงาน ${task.title} ว่าเสร็จแล้ว`
-                                  }
-                                  title={
-                                    isWaitingReview
-                                      ? 'ตรวจสรุปจากMR. Zettascale refacterเสร็จแล้ว? กดเพื่อติ๊กงานนี้ว่าเสร็จสิ้น'
-                                      : isDone
-                                        ? 'เปิดงานกลับมาทำ'
-                                        : 'ติ๊กงานนี้ว่าเสร็จสิ้น'
-                                  }
-                                  className={`mt-0.5 shrink-0 cursor-pointer transition-colors disabled:opacity-50 ${
-                                    isWaitingReview
-                                      ? 'text-[#2E7D6B] hover:text-[#1E5C4E]'
-                                      : 'text-[#6E6258] hover:text-[#4D7C6F]'
-                                  }`}
-                                >
-                                  {isDone ? (
-                                    <CheckCircle2 className="h-5 w-5 text-[#4D7C6F]" />
-                                  ) : (
-                                    <Circle className="h-5 w-5" />
-                                  )}
-                                </button>
+        {listsExpanded && (
+          <div className="cozy-scroll gtasks-lists-scroll">
+            {lists.map((list) => {
+              const checked = visibleListIds.includes(list.id);
+              const pendingCount = list.tasks.filter(
+                (t) => t.status !== 'completed'
+              ).length;
+              return (
+                <label
+                  key={list.id}
+                  onClick={() => {
+                    if (activeView !== 'all') onSelectView('all');
+                  }}
+                  className="gtasks-list-check-row"
+                >
+                  <span className="gtasks-list-check-left">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => onToggleListVisible(list.id)}
+                      className="gtasks-list-checkbox"
+                    />
+                    <span className="gtasks-list-check-title">{list.title}</span>
+                  </span>
+                  {pendingCount > 0 && (
+                    <span className="gtasks-count">{pendingCount}</span>
+                  )}
+                </label>
+              );
+            })}
 
-                                <div className="min-w-0 flex-1">
-                                  <h3
-                                    className={`text-sm font-semibold leading-snug ${
-                                      isDone
-                                        ? 'text-[#8C8075] line-through'
-                                        : 'text-[#29221D]'
-                                    }`}
-                                  >
-                                    {task.title}
-                                  </h3>
-                                  {meta.userPromptNotes && (
-                                    <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-[#63574D]">
-                                      {meta.userPromptNotes}
-                                    </p>
-                                  )}
-                                </div>
-                              </div>
-
-                              {/* Chat delivery status strip (full work & error details live in the AI assistant chat) */}
-                              {!isDone && meta.assignedToMina && (isWaitingReview || isFailed) && (
-                                <div
-                                  className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
-                                    isFailed
-                                      ? 'border-[#E6BFB5] bg-[#FDF5F3] text-[#7D2B1A]'
-                                      : 'border-[#C6DFD7] bg-[#F1F9F6] text-[#225045]'
-                                  }`}
-                                >
-                                  <span className="min-w-0 flex-1 text-[11px] leading-snug">
-                                    {isFailed
-                                      ? 'ดูรายละเอียดข้อผิดพลาดและแก้ไขปัญหาต่อได้ในหน้าต่างแชท'
-                                      : 'ส่งผลงานฉบับเต็มในหน้าต่างแชทแล้ว — เปิดแชทเพื่ออ่านหรือคุยปรับแก้ต่อได้เลย'}
-                                  </span>
-                                  {onOpenAssistantChat && (
-                                    <button
-                                      type="button"
-                                      onClick={() => onOpenAssistantChat(meta.assistantId)}
-                                      className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                                        isFailed
-                                          ? 'bg-[#8C2F1B] text-white hover:bg-[#732515]'
-                                          : 'bg-[#3F6F62] text-white hover:bg-[#2F574C]'
-                                      }`}
-                                    >
-                                      <MessageCircle className="h-3 w-3" />
-                                      <span>เปิดแชท{isFailed ? 'ดูสาเหตุ' : 'ดูงาน'}</span>
-                                    </button>
-                                  )}
-                                </div>
-                              )}
-
-                              {/* Legacy note summary fallback if an older task still has inline summary text */}
-                              {meta.minaSummary && (
-                                <div className="rounded-lg border border-[#C6DFD7] bg-[#F1F9F6] p-3">
-                                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#225045]">
-                                      <Sparkles className="h-3 w-3 text-[#3A8472]" />
-                                      <span>สรุปผลงานจาก {meta.assistantName}</span>
-                                    </span>
-                                    {meta.minaSummaryHeader && (
-                                      <span className="text-[10px] tabular-nums text-[#53786E]">
-                                        {meta.minaSummaryHeader}
-                                      </span>
-                                    )}
-                                  </div>
-                                  <div className="cozy-scroll max-h-36 overflow-y-auto whitespace-pre-wrap text-xs leading-relaxed text-[#2C3A36]">
-                                    {meta.minaSummary}
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-
-                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFE5D7] pt-2.5 text-xs text-[#7D7065]">
-                              <div className="flex items-center gap-1.5 tabular-nums">
-                                {dueLabel ? (
-                                  <>
-                                    <Calendar className="h-3.5 w-3.5 text-[#D97736]" />
-                                    <span>
-                                      {meta.assignedToMina && meta.scheduledTime
-                                        ? `${dueLabel} · ${meta.scheduledTime} น.`
-                                        : `ครบกำหนด ${dueLabel}`}
-                                    </span>
-                                  </>
-                                ) : (
-                                  <span>{isDone ? 'เสร็จสิ้นแล้ว' : 'กำลังดำเนินการ'}</span>
-                                )}
-                              </div>
-
-                              <div className="flex items-center gap-1">
-                                {!isDone && meta.assignedToMina && onRunMinaTaskNow && (
-                                  <button
-                                    type="button"
-                                    onClick={() => void onRunMinaTaskNow(selectedListId, task)}
-                                    disabled={isMutating || isMinaRunning || !isMinaLocalhostAllowed()}
-                                    title={
-                                      !isMinaLocalhostAllowed()
-                                        ? MINA_LOCALHOST_ONLY_MESSAGE
-                                        : isFailed
-                                          ? `ลองให้ ${meta.assistantName} ทำงานนี้อีกครั้งแล้วส่งในแชท`
-                                          : isWaitingReview
-                                            ? `ให้ ${meta.assistantName} ทำใหม่แล้วเดินมาส่งในแชทอีกครั้ง`
-                                            : `ไม่ต้องรอถึงเวลา — สั่งให้ ${meta.assistantName} ทำทันทีแล้วมาส่งในแชท`
-                                    }
-                                    className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
-                                      isFailed
-                                        ? 'border-[#DFB4A8] bg-[#FDF2EF] text-[#8C2F1B] hover:bg-[#F9E3DD]'
-                                        : 'border-[#B8D5CC] bg-[#EDF6F3] text-[#255549] hover:bg-[#DFEFEA]'
-                                    }`}
-                                  >
-                                    {isMinaRunning ? (
-                                      <Loader2 className="h-3 w-3 animate-spin" />
-                                    ) : isFailed || isWaitingReview ? (
-                                      <RotateCcw className="h-3 w-3" />
-                                    ) : (
-                                      <Play className="h-3 w-3" />
-                                    )}
-                                    <span>
-                                      {isMinaRunning
-                                        ? 'กำลังทำ'
-                                        : isFailed
-                                          ? 'ลองใหม่'
-                                          : isWaitingReview
-                                            ? 'ทำใหม่'
-                                            : 'ทำตอนนี้'}
-                                    </span>
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => startEditing(task)}
-                                  disabled={isMutating || isMinaRunning}
-                                  aria-label={`แก้ไขงาน ${task.title}`}
-                                  className="cursor-pointer rounded-md p-1.5 text-[#6E6258] transition-colors hover:bg-[#EFE5D7] hover:text-[#29221D] disabled:opacity-40"
-                                >
-                                  <Edit3 className="h-3.5 w-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => void requestDeleteTask(task)}
-                                  disabled={isMutating || isMinaRunning}
-                                  aria-label={`ลบงาน ${task.title}`}
-                                  className="cursor-pointer rounded-md p-1.5 text-[#7A6D62] transition-colors hover:bg-[#FDF2EF] hover:text-[#B5472A] disabled:opacity-40"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              </div>
-                            </div>
-                          </>
-                        )}
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+            <button
+              type="button"
+              onClick={onOpenCreateList}
+              className="gtasks-create-list-btn"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              <span>สร้างรายการใหม่</span>
+            </button>
+          </div>
+        )}
+      </div>
+    </aside>
   );
 }
 
-export function TasksPinboardNewTaskOptions({
-  showNewOptions,
-  isNewTaskAssignedToMina,
-  newNotes,
-  setNewNotes,
-  effectiveNewAssistantName,
-  newDueDate,
-  setNewDueDate,
-  setNewAssignToMina,
-  newAssignToMina,
-  newScheduledTime,
-  setNewScheduledTime,
-  newTitleMention,
-  dueDateInputRef,
-}: any) {
-  if (!showNewOptions && !isNewTaskAssignedToMina) return null;
-  return (
-    <div className="mt-2.5 space-y-2">
-      <div className="flex flex-col gap-2 sm:flex-row">
+interface InlineAddTaskPayload {
+  title: string;
+  notes: string;
+  dueDate: string;
+  dueTime: string;
+  repeatRule: TaskRepeatRule;
+  location: string;
+  starred: boolean;
+  parentId?: string;
+}
+
+interface TaskRowProps {
+  listId: string;
+  task: GoogleTask;
+  allLists: GoogleTaskList[];
+  meta?: GoogleTaskLocalMeta;
+  isSubtask?: boolean;
+  canReorder: boolean;
+  isFirst: boolean;
+  isLast: boolean;
+  isMutating: boolean;
+  showListBadge?: string;
+  isDragOver?: boolean;
+  onDragStart?: () => void;
+  onDragOver?: (e: React.DragEvent) => void;
+  onDrop?: () => void;
+  onDragEnd?: () => void;
+  onToggleComplete: (listId: string, task: GoogleTask) => void;
+  onToggleStar: (taskId: string) => void;
+  onSaveEdit: (
+    listId: string,
+    task: GoogleTask,
+    patch: { title: string; notes: string }
+  ) => Promise<void>;
+  onOpenSchedulePicker: (listId: string, task: GoogleTask) => void;
+  onReorderTask: (
+    listId: string,
+    taskId: string,
+    direction: 'up' | 'down' | 'top'
+  ) => void;
+  onAddSubtask?: (listId: string, parentTask: GoogleTask) => void;
+  onMoveToList: (sourceListId: string, targetListId: string, task: GoogleTask) => void;
+  onDeleteTask: (listId: string, task: GoogleTask) => void;
+}
+
+function GoogleTaskRow({
+  listId,
+  task,
+  allLists,
+  meta,
+  isSubtask = false,
+  canReorder,
+  isFirst,
+  isLast,
+  isMutating,
+  showListBadge,
+  isDragOver = false,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
+  onToggleComplete,
+  onToggleStar,
+  onSaveEdit,
+  onOpenSchedulePicker,
+  onReorderTask,
+  onAddSubtask,
+  onMoveToList,
+  onDeleteTask,
+}: TaskRowProps) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState(task.title);
+  const [editNotes, setEditNotes] = useState(task.notes ?? '');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [showMoveListSubmenu, setShowMoveListSubmenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+        setShowMoveListSubmenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [menuOpen]);
+
+  const isDone = task.status === 'completed';
+  const isStarred = Boolean(meta?.starred);
+  const schedule = formatTaskSchedule(task.due, meta);
+  const cleanNotes = (task.notes ?? '').trim();
+  const otherLists = allLists.filter((l) => l.id !== listId);
+
+  const openEditor = () => {
+    setEditTitle(task.title);
+    setEditNotes(task.notes ?? '');
+    setIsEditing(true);
+    setMenuOpen(false);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = editTitle.trim();
+    if (!trimmed) return;
+    await onSaveEdit(listId, task, { title: trimmed, notes: editNotes.trim() });
+    setIsEditing(false);
+  };
+
+  const scheduleChipModifier =
+    schedule?.state === 'overdue'
+      ? 'gtasks-schedule-chip--overdue'
+      : schedule?.state === 'today'
+        ? 'gtasks-schedule-chip--today'
+        : '';
+
+  if (isEditing) {
+    return (
+      <form
+        onSubmit={(e) => void handleSave(e)}
+        className={`gtasks-edit-box ${isSubtask ? 'gtasks-edit-box--subtask' : ''}`}
+      >
         <input
           type="text"
-          value={newNotes}
-          onChange={(e) => setNewNotes(e.target.value)}
-          placeholder={
-            isNewTaskAssignedToMina
-              ? 'คำสั่งหรือรายละเอียดให้MR. Zettascale refacterทำ (เช่น เนื้อหาอีเมลที่ต้องการร่าง)...'
-              : 'รายละเอียดเพิ่มเติม (ไม่บังคับ)'
-          }
-          className="h-9 min-w-0 flex-1 rounded-lg border border-[#DDD1C2] bg-white px-3 text-xs text-[#29221D] placeholder:text-[#96897D] focus:border-[#D97736] focus:outline-none"
+          autoFocus
+          value={editTitle}
+          onChange={(e) => setEditTitle(e.target.value)}
+          placeholder="ชื่องาน"
+          className="gtasks-composer-input"
         />
-        <input
-          ref={dueDateInputRef}
-          type="date"
-          value={newDueDate}
-          onChange={(e) => setNewDueDate(e.target.value)}
-          aria-label="วันครบกำหนด"
-          className="h-9 rounded-lg border border-[#DDD1C2] bg-white px-3 text-xs tabular-nums text-[#29221D] focus:border-[#D97736] focus:outline-none"
+        <textarea
+          rows={2}
+          value={editNotes}
+          onChange={(e) => setEditNotes(e.target.value)}
+          placeholder="เพิ่มรายละเอียด"
+          className="gtasks-composer-notes"
         />
-        {newAssignToMina && (
-          <input
-            type="time"
-            value={newScheduledTime}
-            onChange={(e) => setNewScheduledTime(e.target.value)}
-            aria-label="เวลาที่ให้MR. Zettascale refacterเริ่มทำงาน"
-            className="h-9 rounded-lg border border-[#9DC3B8] bg-white px-3 text-xs font-medium tabular-nums text-[#1F3F37] focus:border-[#3F6F62] focus:outline-none"
-          />
+        <div className="gtasks-edit-footer">
+          <button
+            type="button"
+            onClick={() => onOpenSchedulePicker(listId, task)}
+            className="gtasks-chip-btn"
+          >
+            <Calendar className="h-3.5 w-3.5 gtasks-icon-blue" />
+            <span>{schedule ? schedule.label : 'เพิ่มวัน/เวลา'}</span>
+          </button>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setIsEditing(false)}
+              className="gtasks-pill-btn gtasks-pill-btn--ghost gtasks-pill-btn--sm"
+            >
+              ยกเลิก
+            </button>
+            <button
+              type="submit"
+              disabled={!editTitle.trim() || isMutating}
+              className="gtasks-pill-btn gtasks-pill-btn--primary gtasks-pill-btn--sm"
+            >
+              บันทึก
+            </button>
+          </div>
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <div
+      draggable={canReorder && !isDone && !isSubtask}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+      onDragEnd={onDragEnd}
+      className={`gtasks-row ${isSubtask ? 'gtasks-row--subtask' : ''} ${
+        isDragOver ? 'gtasks-row--drag-over' : ''
+      }`}
+    >
+      {canReorder && !isDone && !isSubtask && (
+        <span title="ลากเพื่อจัดลำดับ" className="gtasks-drag-handle">
+          <GripVertical className="h-4 w-4" />
+        </span>
+      )}
+
+      <button
+        type="button"
+        onClick={() => onToggleComplete(listId, task)}
+        disabled={isMutating}
+        aria-label={isDone ? 'ทำเครื่องหมายว่ายังไม่เสร็จ' : 'ทำเครื่องหมายว่าเสร็จแล้ว'}
+        className="gtasks-check-btn"
+      >
+        {isDone ? (
+          <Check className="h-4 w-4 gtasks-icon-blue" />
+        ) : (
+          <span className="gtasks-check-ring">
+            <Check className="h-3 w-3 stroke-[2.5]" />
+          </span>
+        )}
+      </button>
+
+      <div
+        onClick={() => {
+          if (!isDone) openEditor();
+        }}
+        className={`gtasks-row-body ${isDone ? '' : 'cursor-pointer'}`}
+      >
+        <p className={`gtasks-row-title ${isDone ? 'gtasks-row-title--done' : ''}`}>
+          {task.title}
+        </p>
+
+        {cleanNotes && <p className="gtasks-row-notes">{cleanNotes}</p>}
+
+        {(schedule || meta?.location || showListBadge) && (
+          <div className="gtasks-row-meta">
+            {schedule && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (!isDone) onOpenSchedulePicker(listId, task);
+                }}
+                className={`gtasks-schedule-chip ${scheduleChipModifier}`}
+              >
+                {schedule.timePart ? (
+                  <Clock className="h-3 w-3 shrink-0" />
+                ) : (
+                  <Calendar className="h-3 w-3 shrink-0" />
+                )}
+                <span>{schedule.label}</span>
+                {schedule.repeatLabel && (
+                  <span title={`เกิดซ้ำ${schedule.repeatLabel}`} className="inline-flex">
+                    <Repeat className="h-3 w-3" />
+                  </span>
+                )}
+              </button>
+            )}
+
+            {meta?.location && (
+              <span className="gtasks-location-chip">
+                <MapPin className="h-3 w-3 shrink-0 gtasks-icon-muted" />
+                <span className="truncate">{meta.location}</span>
+              </span>
+            )}
+
+            {showListBadge && (
+              <span className="gtasks-source-chip">{showListBadge}</span>
+            )}
+          </div>
         )}
       </div>
 
-      {isNewTaskAssignedToMina && (
-        <div className="flex items-center gap-2 rounded-lg border border-[#C6DFD7] bg-[#EDF6F3] px-3 py-2 text-[11px] leading-relaxed text-[#2D554B]">
-          <img
-            src={ASSETS.minaPortrait}
-            alt=""
-            referrerPolicy="no-referrer"
-            className="pixelated h-5 w-5 shrink-0 rounded border border-[#9DC3B8] object-cover"
-          />
-          <span>
-            {newTitleMention.matched && !newAssignToMina ? (
-              <>
-                ตรวจพบคีย์ลัด <strong>/mina</strong> (<strong>{newTitleMention.cleanTitle}</strong>) —{' '}
-                <strong>MR. Zettascale refacter</strong> จะทำครั้งเดียว
-                {newTitleMention.inlineTime
-                  ? `ตอนเวลา ${newTitleMention.inlineTime} น.`
-                  : newDueDate
-                    ? `ตามวันที่ ${formatDueDate(newDueDate) ?? newDueDate}`
-                    : 'ทันที'}{' '}
-                เมื่อทำงานเสร็จจะเดินมาหา แล้วเปิดแชทส่งงานให้คุณตรวจทันทีครับ
-              </>
-            ) : (
-              <>
-                ระบบจะใส่คีย์ลัด <strong>/mina</strong> ให้อัตโนมัติ เมื่อถึงวันและเวลาที่ตั้งไว้ <strong>MR. Zettascale refacter</strong> จะลงมือทำงานครั้งเดียว พอเสร็จแล้วจะเดินมาหาและเปิดแชทส่งงานให้คุณตรวจทันทีครับ
-              </>
-            )}
-          </span>
-        </div>
-      )}
+      <div className="gtasks-row-actions">
+        {!isDone && (
+          <div ref={menuRef} className="relative">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setMenuOpen((prev) => !prev);
+                setShowMoveListSubmenu(false);
+              }}
+              aria-label="ตัวเลือกเพิ่มเติมของงาน"
+              className={`gtasks-row-action-btn ${
+                menuOpen ? 'gtasks-row-action-btn--visible' : ''
+              }`}
+            >
+              <MoreVertical className="h-4 w-4" />
+            </button>
 
+            {menuOpen && (
+              <div onClick={(e) => e.stopPropagation()} className="gtasks-menu">
+                <button
+                  type="button"
+                  onClick={openEditor}
+                  className="gtasks-menu-item"
+                >
+                  <span className="gtasks-menu-item-left">
+                    <Pencil className="h-3.5 w-3.5 gtasks-icon-muted" />
+                    <span>แก้ไขรายละเอียด</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenSchedulePicker(listId, task);
+                  }}
+                  className="gtasks-menu-item"
+                >
+                  <span className="gtasks-menu-item-left">
+                    <Calendar className="h-3.5 w-3.5 gtasks-icon-muted" />
+                    <span>ตั้งวัน / เวลา / นัดหมาย</span>
+                  </span>
+                </button>
+
+                {!isSubtask && onAddSubtask && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onAddSubtask(listId, task);
+                    }}
+                    className="gtasks-menu-item"
+                  >
+                    <span className="gtasks-menu-item-left">
+                      <CornerDownRight className="h-3.5 w-3.5 gtasks-icon-muted" />
+                      <span>เพิ่มงานย่อย</span>
+                    </span>
+                  </button>
+                )}
+
+                {canReorder && !isSubtask && (
+                  <>
+                    <div className="gtasks-menu-divider" />
+                    {!isFirst && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            onReorderTask(listId, task.id, 'top');
+                          }}
+                          className="gtasks-menu-item"
+                        >
+                          <span className="gtasks-menu-item-left">
+                            <ArrowUpToLine className="h-3.5 w-3.5 gtasks-icon-muted" />
+                            <span>ย้ายไปด้านบนสุด</span>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            onReorderTask(listId, task.id, 'up');
+                          }}
+                          className="gtasks-menu-item"
+                        >
+                          <span className="gtasks-menu-item-left">
+                            <ArrowUp className="h-3.5 w-3.5 gtasks-icon-muted" />
+                            <span>เลื่อนขึ้น</span>
+                          </span>
+                        </button>
+                      </>
+                    )}
+                    {!isLast && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onReorderTask(listId, task.id, 'down');
+                        }}
+                        className="gtasks-menu-item"
+                      >
+                        <span className="gtasks-menu-item-left">
+                          <ArrowDown className="h-3.5 w-3.5 gtasks-icon-muted" />
+                          <span>เลื่อนลง</span>
+                        </span>
+                      </button>
+                    )}
+                  </>
+                )}
+
+                {otherLists.length > 0 && !isSubtask && (
+                  <>
+                    <div className="gtasks-menu-divider" />
+                    <button
+                      type="button"
+                      onClick={() => setShowMoveListSubmenu((prev) => !prev)}
+                      className="gtasks-menu-item"
+                    >
+                      <span className="gtasks-menu-item-left">
+                        <FolderInput className="h-3.5 w-3.5 gtasks-icon-muted" />
+                        <span>ย้ายไปรายการอื่น</span>
+                      </span>
+                      <ChevronRight className="h-3.5 w-3.5 gtasks-icon-muted" />
+                    </button>
+                    {showMoveListSubmenu && (
+                      <div className="gtasks-submenu">
+                        {otherLists.map((target) => (
+                          <button
+                            key={target.id}
+                            type="button"
+                            onClick={() => {
+                              setMenuOpen(false);
+                              setShowMoveListSubmenu(false);
+                              onMoveToList(listId, target.id, task);
+                            }}
+                            className="gtasks-submenu-item"
+                          >
+                            {target.title}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+
+                <div className="gtasks-menu-divider" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onDeleteTask(listId, task);
+                  }}
+                  className="gtasks-menu-item gtasks-menu-item--danger"
+                >
+                  <span className="gtasks-menu-item-left">
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>ลบ</span>
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {isDone ? (
+          <button
+            type="button"
+            onClick={() => onDeleteTask(listId, task)}
+            disabled={isMutating}
+            aria-label="ลบงานที่เสร็จแล้ว"
+            className="gtasks-row-action-btn gtasks-row-action-btn--danger"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleStar(task.id);
+            }}
+            aria-label={isStarred ? 'นำดาวออก' : 'ติดดาว'}
+            title={isStarred ? 'นำดาวออก' : 'เพิ่มลงรายการติดดาว'}
+            className={`gtasks-row-action-btn ${
+              isStarred ? 'gtasks-row-action-btn--starred' : ''
+            }`}
+          >
+            <Star className={`h-4 w-4 ${isStarred ? 'fill-current' : ''}`} />
+          </button>
+        )}
+      </div>
     </div>
   );
 }
 
-export function MinaSlashSuggestionsPopover({
-  suggestions,
-  activeIdx,
-  onHoverIdx,
-  onSelect,
+export function GoogleTaskListCard({
+  list,
+  allLists,
+  isSingleColumn,
+  sortMode,
+  metaMap,
+  isMutating,
+  canDeleteList,
+  onChangeSortMode,
+  onRenameList,
+  onClearCompleted,
+  onDeleteList,
+  onInlineAddTask,
+  onToggleComplete,
+  onToggleStar,
+  onSaveEdit,
+  onOpenSchedulePicker,
+  onReorderTask,
+  onDragReorder,
+  onMoveToList,
+  onDeleteTask,
 }: {
-  suggestions: typeof MINA_TASK_TEMPLATES;
-  activeIdx: number;
-  onHoverIdx: (idx: number) => void;
-  onSelect: (tpl: (typeof MINA_TASK_TEMPLATES)[number]) => void;
+  list: GoogleTaskListWithTasks;
+  allLists: GoogleTaskList[];
+  isSingleColumn: boolean;
+  sortMode: TaskSortMode;
+  metaMap: TaskMetaMap;
+  isMutating: boolean;
+  canDeleteList: boolean;
+  onChangeSortMode: (listId: string, mode: TaskSortMode) => void;
+  onRenameList: (list: GoogleTaskList) => void;
+  onClearCompleted: (list: GoogleTaskList) => void;
+  onDeleteList: (list: GoogleTaskList) => void;
+  onInlineAddTask: (listId: string, payload: InlineAddTaskPayload) => Promise<void>;
+  onToggleComplete: (listId: string, task: GoogleTask) => void;
+  onToggleStar: (taskId: string) => void;
+  onSaveEdit: (
+    listId: string,
+    task: GoogleTask,
+    patch: { title: string; notes: string }
+  ) => Promise<void>;
+  onOpenSchedulePicker: (listId: string, task: GoogleTask) => void;
+  onReorderTask: (
+    listId: string,
+    taskId: string,
+    direction: 'up' | 'down' | 'top'
+  ) => void;
+  onDragReorder: (listId: string, draggedTaskId: string, targetTaskId: string) => void;
+  onMoveToList: (sourceListId: string, targetListId: string, task: GoogleTask) => void;
+  onDeleteTask: (listId: string, task: GoogleTask) => void;
 }) {
-  if (suggestions.length === 0) return null;
-  const clampedIdx = Math.min(activeIdx, suggestions.length - 1);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [subtaskParent, setSubtaskParent] = useState<GoogleTask | null>(null);
+  const [completedExpanded, setCompletedExpanded] = useState(false);
+
+  const [draftTitle, setDraftTitle] = useState('');
+  const [draftNotes, setDraftNotes] = useState('');
+  const [draftDueDate, setDraftDueDate] = useState('');
+  const [draftDueTime, setDraftDueTime] = useState('');
+  const [draftRepeat, setDraftRepeat] = useState<TaskRepeatRule>('none');
+  const [draftLocation, setDraftLocation] = useState('');
+  const [draftStarred, setDraftStarred] = useState(false);
+  const [showScheduleInline, setShowScheduleInline] = useState(false);
+
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [menuOpen]);
+
+  const { topLevelPending, subtasksByParent, completedTasks } = useMemo(() => {
+    const pending: GoogleTask[] = [];
+    const completed: GoogleTask[] = [];
+    const subMap: Record<string, GoogleTask[]> = {};
+
+    for (const task of list.tasks) {
+      if (task.status === 'completed') {
+        completed.push(task);
+      } else if (task.parent) {
+        if (!subMap[task.parent]) subMap[task.parent] = [];
+        subMap[task.parent].push(task);
+      } else {
+        pending.push(task);
+      }
+    }
+
+    const pendingIds = new Set(pending.map((t) => t.id));
+    for (const [parentId, children] of Object.entries(subMap)) {
+      if (!pendingIds.has(parentId)) {
+        pending.push(...children);
+        delete subMap[parentId];
+      } else {
+        subMap[parentId] = sortTasksByMode(children, 'my_order', metaMap);
+      }
+    }
+
+    const sortedPending = sortTasksByMode(pending, sortMode, metaMap);
+    const sortedCompleted = [...completed].sort((a, b) =>
+      (b.completed || b.updated || '').localeCompare(a.completed || a.updated || '')
+    );
+
+    return {
+      topLevelPending: sortedPending,
+      subtasksByParent: subMap,
+      completedTasks: sortedCompleted,
+    };
+  }, [list.tasks, metaMap, sortMode]);
+
+  const dateGroups = useMemo(
+    () => (sortMode === 'date' ? groupTasksByDate(topLevelPending, metaMap) : null),
+    [metaMap, sortMode, topLevelPending]
+  );
+
+  const todayIso = getLocalDateIso(0);
+  const tomorrowIso = getLocalDateIso(1);
+
+  const resetComposer = () => {
+    setDraftTitle('');
+    setDraftNotes('');
+    setDraftDueDate('');
+    setDraftDueTime('');
+    setDraftRepeat('none');
+    setDraftLocation('');
+    setDraftStarred(false);
+    setShowScheduleInline(false);
+    setSubtaskParent(null);
+    setComposerOpen(false);
+  };
+
+  const handleSubmitInline = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = draftTitle.trim();
+    if (!trimmed || isMutating) return;
+    await onInlineAddTask(list.id, {
+      title: trimmed,
+      notes: draftNotes.trim(),
+      dueDate: draftDueDate,
+      dueTime: draftDueTime,
+      repeatRule: draftDueDate ? draftRepeat : 'none',
+      location: draftLocation.trim(),
+      starred: draftStarred,
+      parentId: subtaskParent?.id,
+    });
+    resetComposer();
+  };
+
+  const handleStartAddSubtask = (_listId: string, parentTask: GoogleTask) => {
+    setSubtaskParent(parentTask);
+    setComposerOpen(true);
+  };
+
+  const sortLabels: Array<{ id: TaskSortMode; label: string }> = [
+    { id: 'my_order', label: 'ลำดับของฉัน' },
+    { id: 'date', label: 'วันที่' },
+    { id: 'starred', label: 'ติดดาวล่าสุด' },
+    { id: 'title', label: 'ชื่อเรื่อง' },
+  ];
+
+  const activeSortLabel = sortLabels.find((s) => s.id === sortMode)?.label ?? 'ลำดับของฉัน';
+
+  return (
+    <section className={`gtasks-card ${isSingleColumn ? 'gtasks-card--wide' : ''}`}>
+      <div className="gtasks-card-header">
+        <div className="min-w-0">
+          <h3 className="gtasks-card-title">{list.title}</h3>
+          {sortMode !== 'my_order' && (
+            <p className="gtasks-card-subtitle">เรียงตาม: {activeSortLabel}</p>
+          )}
+        </div>
+
+        <div ref={menuRef} className="relative shrink-0">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            aria-label={`ตัวเลือกของรายการ ${list.title}`}
+            className="gtasks-icon-btn gtasks-icon-btn--sm"
+          >
+            <MoreVertical className="h-4 w-4" />
+          </button>
+
+          {menuOpen && (
+            <div className="gtasks-menu">
+              <div className="gtasks-menu-section">จัดเรียงตาม</div>
+              {sortLabels.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => {
+                    onChangeSortMode(list.id, option.id);
+                    setMenuOpen(false);
+                  }}
+                  className="gtasks-menu-item"
+                >
+                  <span>{option.label}</span>
+                  {sortMode === option.id && (
+                    <Check className="h-3.5 w-3.5 gtasks-icon-blue" />
+                  )}
+                </button>
+              ))}
+
+              <div className="gtasks-menu-divider" />
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onRenameList(list);
+                }}
+                className="gtasks-menu-item"
+              >
+                <span className="gtasks-menu-item-left">
+                  <Pencil className="h-3.5 w-3.5 gtasks-icon-muted" />
+                  <span>เปลี่ยนชื่อรายการ</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={completedTasks.length === 0}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onClearCompleted(list);
+                }}
+                className="gtasks-menu-item"
+              >
+                <span className="gtasks-menu-item-left">
+                  <ListChecks className="h-3.5 w-3.5 gtasks-icon-muted" />
+                  <span>ลบงานที่เสร็จแล้วทั้งหมด</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={!canDeleteList}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onDeleteList(list);
+                }}
+                title={
+                  canDeleteList
+                    ? 'ลบชุดรายการนี้'
+                    : 'ไม่สามารถลบรายการหลักเพียงรายการเดียวได้'
+                }
+                className="gtasks-menu-item gtasks-menu-item--danger"
+              >
+                <span className="gtasks-menu-item-left">
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>ลบรายการ</span>
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Inline "+ เพิ่มงาน" Trigger or Composer */}
+      <div className="gtasks-add-area">
+        {!composerOpen ? (
+          <button
+            type="button"
+            onClick={() => {
+              setSubtaskParent(null);
+              setComposerOpen(true);
+            }}
+            className="gtasks-add-trigger"
+          >
+            <span className="gtasks-add-trigger-icon">
+              <Plus className="h-3.5 w-3.5" />
+            </span>
+            <span>เพิ่มงาน</span>
+          </button>
+        ) : (
+          <form onSubmit={(e) => void handleSubmitInline(e)} className="gtasks-composer">
+            {subtaskParent && (
+              <div className="gtasks-subtask-banner">
+                <span className="flex items-center gap-1 truncate">
+                  <CornerDownRight className="h-3 w-3 shrink-0" />
+                  <span className="truncate">งานย่อยของ: {subtaskParent.title}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSubtaskParent(null)}
+                  className="shrink-0 cursor-pointer underline"
+                >
+                  ยกเลิก
+                </button>
+              </div>
+            )}
+
+            <div className="flex items-start gap-2">
+              <Circle className="mt-1 h-4 w-4 shrink-0 gtasks-icon-muted" />
+              <div className="min-w-0 flex-1">
+                <input
+                  type="text"
+                  autoFocus
+                  value={draftTitle}
+                  onChange={(e) => setDraftTitle(e.target.value)}
+                  placeholder="ชื่อเรื่อง"
+                  className="gtasks-composer-input"
+                />
+                <textarea
+                  rows={2}
+                  value={draftNotes}
+                  onChange={(e) => setDraftNotes(e.target.value)}
+                  placeholder="รายละเอียด"
+                  className="gtasks-composer-notes"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setDraftStarred((prev) => !prev)}
+                title={draftStarred ? 'นำดาวออก' : 'ติดดาว'}
+                className={`gtasks-icon-btn gtasks-icon-btn--xs ${
+                  draftStarred ? 'gtasks-row-action-btn--starred' : ''
+                }`}
+              >
+                <Star className={`h-4 w-4 ${draftStarred ? 'fill-current' : ''}`} />
+              </button>
+            </div>
+
+            <div className="gtasks-quick-chips">
+              <button
+                type="button"
+                onClick={() => setDraftDueDate(draftDueDate === todayIso ? '' : todayIso)}
+                className={`gtasks-chip-btn ${
+                  draftDueDate === todayIso ? 'gtasks-chip-btn--active' : ''
+                }`}
+              >
+                วันนี้
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setDraftDueDate(draftDueDate === tomorrowIso ? '' : tomorrowIso)
+                }
+                className={`gtasks-chip-btn ${
+                  draftDueDate === tomorrowIso ? 'gtasks-chip-btn--active' : ''
+                }`}
+              >
+                พรุ่งนี้
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowScheduleInline((prev) => !prev)}
+                className={`gtasks-chip-btn ${
+                  showScheduleInline ||
+                  draftDueTime ||
+                  draftLocation ||
+                  draftRepeat !== 'none'
+                    ? 'gtasks-chip-btn--active'
+                    : ''
+                }`}
+              >
+                <Calendar className="h-3 w-3" />
+                <span>
+                  {draftDueDate || draftDueTime
+                    ? formatTaskSchedule(
+                        draftDueDate ? `${draftDueDate}T00:00:00.000Z` : undefined,
+                        {
+                          dueTime: draftDueTime,
+                          repeatRule: draftRepeat,
+                        }
+                      )?.label || 'วัน/เวลา'
+                    : 'วัน/เวลา/นัดหมาย'}
+                </span>
+              </button>
+            </div>
+
+            {showScheduleInline && (
+              <div className="gtasks-inline-schedule-box">
+                <div className="gtasks-grid-2">
+                  <input
+                    type="date"
+                    value={draftDueDate}
+                    onChange={(e) => setDraftDueDate(e.target.value)}
+                    aria-label="วันที่"
+                    className="gtasks-field tabular-nums"
+                  />
+                  <input
+                    type="time"
+                    value={draftDueTime}
+                    onChange={(e) => {
+                      setDraftDueTime(e.target.value);
+                      if (e.target.value && !draftDueDate) setDraftDueDate(todayIso);
+                    }}
+                    aria-label="เวลา"
+                    className="gtasks-field tabular-nums"
+                  />
+                </div>
+                <div className="gtasks-grid-2">
+                  <select
+                    value={draftRepeat}
+                    onChange={(e) => {
+                      const next = e.target.value as TaskRepeatRule;
+                      setDraftRepeat(next);
+                      if (next !== 'none' && !draftDueDate) setDraftDueDate(todayIso);
+                    }}
+                    aria-label="การเกิดซ้ำ"
+                    className="gtasks-field"
+                  >
+                    <option value="none">ไม่เกิดซ้ำ</option>
+                    <option value="daily">ทุกวัน</option>
+                    <option value="weekly">ทุกสัปดาห์</option>
+                    <option value="monthly">ทุกเดือน</option>
+                    <option value="yearly">ทุกปี</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={draftLocation}
+                    onChange={(e) => setDraftLocation(e.target.value)}
+                    placeholder="สถานที่นัดหมาย"
+                    className="gtasks-field"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="mt-3 flex items-center justify-end gap-1.5">
+              <button
+                type="button"
+                onClick={resetComposer}
+                className="gtasks-pill-btn gtasks-pill-btn--ghost gtasks-pill-btn--sm"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="submit"
+                disabled={!draftTitle.trim() || isMutating}
+                className="gtasks-pill-btn gtasks-pill-btn--primary gtasks-pill-btn--sm"
+              >
+                เพิ่ม
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+
+      {/* Scrollable Task Rows */}
+      <div className="cozy-scroll gtasks-list-scroll">
+        {topLevelPending.length === 0 ? (
+          <div className="gtasks-empty">
+            <div className="gtasks-empty-icon">
+              <CheckCircle2 className="h-6 w-6" />
+            </div>
+            <p className="gtasks-empty-title">ยังไม่มีงานค้างอยู่</p>
+            <p className="gtasks-empty-desc">
+              กด &quot;เพิ่มงาน&quot; ด้านบนเพื่อบันทึกงานหรือตารางนัดหมายใหม่
+            </p>
+          </div>
+        ) : dateGroups ? (
+          <div>
+            {dateGroups.map((group) => (
+              <div key={group.key} className="mb-2">
+                <div
+                  className={`gtasks-date-group-heading ${
+                    group.key === 'overdue'
+                      ? 'gtasks-date-group-heading--overdue'
+                      : group.key === 'today'
+                        ? 'gtasks-date-group-heading--today'
+                        : ''
+                  }`}
+                >
+                  {group.label}
+                </div>
+                {group.tasks.map((task) => (
+                  <div key={task.id}>
+                    <GoogleTaskRow
+                      listId={list.id}
+                      task={task}
+                      allLists={allLists}
+                      meta={metaMap[task.id]}
+                      canReorder={false}
+                      isFirst={false}
+                      isLast={false}
+                      isMutating={isMutating}
+                      onToggleComplete={onToggleComplete}
+                      onToggleStar={onToggleStar}
+                      onSaveEdit={onSaveEdit}
+                      onOpenSchedulePicker={onOpenSchedulePicker}
+                      onReorderTask={onReorderTask}
+                      onAddSubtask={handleStartAddSubtask}
+                      onMoveToList={onMoveToList}
+                      onDeleteTask={onDeleteTask}
+                    />
+                    {subtasksByParent[task.id]?.map((sub) => (
+                      <GoogleTaskRow
+                        key={sub.id}
+                        listId={list.id}
+                        task={sub}
+                        allLists={allLists}
+                        meta={metaMap[sub.id]}
+                        isSubtask
+                        canReorder={false}
+                        isFirst={false}
+                        isLast={false}
+                        isMutating={isMutating}
+                        onToggleComplete={onToggleComplete}
+                        onToggleStar={onToggleStar}
+                        onSaveEdit={onSaveEdit}
+                        onOpenSchedulePicker={onOpenSchedulePicker}
+                        onReorderTask={onReorderTask}
+                        onMoveToList={onMoveToList}
+                        onDeleteTask={onDeleteTask}
+                      />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div>
+            {topLevelPending.map((task, idx) => (
+              <div key={task.id}>
+                <GoogleTaskRow
+                  listId={list.id}
+                  task={task}
+                  allLists={allLists}
+                  meta={metaMap[task.id]}
+                  canReorder={sortMode === 'my_order'}
+                  isFirst={idx === 0}
+                  isLast={idx === topLevelPending.length - 1}
+                  isMutating={isMutating}
+                  isDragOver={dragOverId === task.id && draggedId !== task.id}
+                  onDragStart={() => setDraggedId(task.id)}
+                  onDragOver={(e) => {
+                    if (sortMode !== 'my_order' || !draggedId || draggedId === task.id) return;
+                    e.preventDefault();
+                    setDragOverId(task.id);
+                  }}
+                  onDrop={() => {
+                    if (draggedId && draggedId !== task.id) {
+                      onDragReorder(list.id, draggedId, task.id);
+                    }
+                    setDraggedId(null);
+                    setDragOverId(null);
+                  }}
+                  onDragEnd={() => {
+                    setDraggedId(null);
+                    setDragOverId(null);
+                  }}
+                  onToggleComplete={onToggleComplete}
+                  onToggleStar={onToggleStar}
+                  onSaveEdit={onSaveEdit}
+                  onOpenSchedulePicker={onOpenSchedulePicker}
+                  onReorderTask={onReorderTask}
+                  onAddSubtask={handleStartAddSubtask}
+                  onMoveToList={onMoveToList}
+                  onDeleteTask={onDeleteTask}
+                />
+                {subtasksByParent[task.id]?.map((sub) => (
+                  <GoogleTaskRow
+                    key={sub.id}
+                    listId={list.id}
+                    task={sub}
+                    allLists={allLists}
+                    meta={metaMap[sub.id]}
+                    isSubtask
+                    canReorder={false}
+                    isFirst={false}
+                    isLast={false}
+                    isMutating={isMutating}
+                    onToggleComplete={onToggleComplete}
+                    onToggleStar={onToggleStar}
+                    onSaveEdit={onSaveEdit}
+                    onOpenSchedulePicker={onOpenSchedulePicker}
+                    onReorderTask={onReorderTask}
+                    onMoveToList={onMoveToList}
+                    onDeleteTask={onDeleteTask}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Collapsible Completed Section */}
+      {completedTasks.length > 0 && (
+        <div className="gtasks-completed-section">
+          <button
+            type="button"
+            onClick={() => setCompletedExpanded((prev) => !prev)}
+            className="gtasks-completed-toggle"
+          >
+            {completedExpanded ? (
+              <ChevronDown className="h-4 w-4" />
+            ) : (
+              <ChevronRight className="h-4 w-4" />
+            )}
+            <span>เสร็จแล้ว ({completedTasks.length})</span>
+          </button>
+
+          {completedExpanded && (
+            <div className="cozy-scroll gtasks-completed-list">
+              {completedTasks.map((task) => (
+                <GoogleTaskRow
+                  key={task.id}
+                  listId={list.id}
+                  task={task}
+                  allLists={allLists}
+                  meta={metaMap[task.id]}
+                  canReorder={false}
+                  isFirst={false}
+                  isLast={false}
+                  isMutating={isMutating}
+                  onToggleComplete={onToggleComplete}
+                  onToggleStar={onToggleStar}
+                  onSaveEdit={onSaveEdit}
+                  onOpenSchedulePicker={onOpenSchedulePicker}
+                  onReorderTask={onReorderTask}
+                  onMoveToList={onMoveToList}
+                  onDeleteTask={onDeleteTask}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function GoogleTasksStarredCard({
+  lists,
+  metaMap,
+  sortMode,
+  isMutating,
+  onChangeSort,
+  onOpenCreateStarred,
+  onToggleComplete,
+  onToggleStar,
+  onSaveEdit,
+  onOpenSchedulePicker,
+  onMoveToList,
+  onDeleteTask,
+}: {
+  lists: GoogleTaskListWithTasks[];
+  metaMap: TaskMetaMap;
+  sortMode: 'starred_recent' | 'date';
+  isMutating: boolean;
+  onChangeSort: (mode: 'starred_recent' | 'date') => void;
+  onOpenCreateStarred: () => void;
+  onToggleComplete: (listId: string, task: GoogleTask) => void;
+  onToggleStar: (taskId: string) => void;
+  onSaveEdit: (
+    listId: string,
+    task: GoogleTask,
+    patch: { title: string; notes: string }
+  ) => Promise<void>;
+  onOpenSchedulePicker: (listId: string, task: GoogleTask) => void;
+  onMoveToList: (sourceListId: string, targetListId: string, task: GoogleTask) => void;
+  onDeleteTask: (listId: string, task: GoogleTask) => void;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [menuOpen]);
+
+  const starredEntries = useMemo(() => {
+    const entries: Array<{ listId: string; listTitle: string; task: GoogleTask }> = [];
+    for (const list of lists) {
+      for (const task of list.tasks) {
+        if (task.status !== 'completed' && metaMap[task.id]?.starred) {
+          entries.push({ listId: list.id, listTitle: list.title, task });
+        }
+      }
+    }
+
+    if (sortMode === 'date') {
+      entries.sort((a, b) => {
+        const da = a.task.due?.slice(0, 10) || '9999-12-31';
+        const db = b.task.due?.slice(0, 10) || '9999-12-31';
+        if (da !== db) return da.localeCompare(db);
+        const ta = metaMap[a.task.id]?.dueTime || '23:59';
+        const tb = metaMap[b.task.id]?.dueTime || '23:59';
+        return ta.localeCompare(tb);
+      });
+    } else {
+      entries.sort(
+        (a, b) =>
+          (metaMap[b.task.id]?.starredAt ?? 0) - (metaMap[a.task.id]?.starredAt ?? 0)
+      );
+    }
+
+    return entries;
+  }, [lists, metaMap, sortMode]);
+
+  return (
+    <section className="gtasks-card gtasks-card--wide">
+      <div className="gtasks-card-header">
+        <div>
+          <h3 className="gtasks-card-title">งานที่ติดดาว</h3>
+          <p className="gtasks-card-subtitle">
+            {sortMode === 'date' ? 'เรียงตามวันที่' : 'เรียงตามติดดาวล่าสุด'}
+          </p>
+        </div>
+
+        <div ref={menuRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            aria-label="ตัวเลือกการเรียงลำดับงานที่ติดดาว"
+            className="gtasks-icon-btn gtasks-icon-btn--sm"
+          >
+            <MoreVertical className="h-4 w-4" />
+          </button>
+
+          {menuOpen && (
+            <div className="gtasks-menu">
+              <div className="gtasks-menu-section">จัดเรียงตาม</div>
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeSort('starred_recent');
+                  setMenuOpen(false);
+                }}
+                className="gtasks-menu-item"
+              >
+                <span>ติดดาวล่าสุด</span>
+                {sortMode === 'starred_recent' && (
+                  <Check className="h-3.5 w-3.5 gtasks-icon-blue" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeSort('date');
+                  setMenuOpen(false);
+                }}
+                className="gtasks-menu-item"
+              >
+                <span>วันที่</span>
+                {sortMode === 'date' && <Check className="h-3.5 w-3.5 gtasks-icon-blue" />}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="gtasks-add-area">
+        <button
+          type="button"
+          onClick={onOpenCreateStarred}
+          className="gtasks-add-trigger"
+        >
+          <span className="gtasks-add-trigger-icon">
+            <Plus className="h-3.5 w-3.5" />
+          </span>
+          <span>เพิ่มงานที่ติดดาว</span>
+        </button>
+      </div>
+
+      <div className="cozy-scroll gtasks-list-scroll">
+        {starredEntries.length === 0 ? (
+          <div className="gtasks-empty">
+            <div className="gtasks-empty-icon gtasks-empty-icon--star">
+              <Star className="h-7 w-7" />
+            </div>
+            <p className="gtasks-empty-title">ยังไม่มีงานที่ติดดาว</p>
+            <p className="gtasks-empty-desc">
+              กดไอคอนรูปดาวท้ายงานสำคัญ เพื่อรวบรวมไว้ดูและติดตามอย่างรวดเร็วที่นี่
+            </p>
+          </div>
+        ) : (
+          <div>
+            {starredEntries.map(({ listId, listTitle, task }) => (
+              <GoogleTaskRow
+                key={`${listId}:${task.id}`}
+                listId={listId}
+                task={task}
+                allLists={lists}
+                meta={metaMap[task.id]}
+                showListBadge={listTitle}
+                canReorder={false}
+                isFirst={false}
+                isLast={false}
+                isMutating={isMutating}
+                onToggleComplete={onToggleComplete}
+                onToggleStar={onToggleStar}
+                onSaveEdit={onSaveEdit}
+                onOpenSchedulePicker={onOpenSchedulePicker}
+                onReorderTask={() => {}}
+                onMoveToList={onMoveToList}
+                onDeleteTask={onDeleteTask}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function TaskListNameDialog({
+  mode,
+  initialTitle,
+  isSaving,
+  onSubmit,
+  onClose,
+}: {
+  mode: 'create' | 'rename';
+  initialTitle: string;
+  isSaving: boolean;
+  onSubmit: (title: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [title, setTitle] = useState(initialTitle);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || isSaving) return;
+    await onSubmit(title.trim());
+  };
+
   return (
     <div
-      role="listbox"
-      aria-label="คำสั่งแนะนำสำหรับMR. Zettascale refacter"
-      className="absolute left-0 right-0 top-[calc(100%+4px)] z-30 rounded-xl border border-[#C6DFD7] bg-white p-1.5 shadow-lg"
+      role="dialog"
+      aria-modal="true"
+      aria-label={mode === 'create' ? 'สร้างรายการใหม่' : 'เปลี่ยนชื่อรายการ'}
+      onClick={onClose}
+      className="gtasks-dialog-backdrop"
     >
-      <div className="flex items-center justify-between px-2.5 py-1 text-[11px] font-medium text-[#3C6457]">
-        <span>เลือกคำสั่งMR. Zettascale refacter (กดแล้วข้ามไปตั้งวันที่และเวลาทันที)</span>
-        <span className="text-[10px] text-[#7D7065]">↑↓ · Enter</span>
-      </div>
-      {suggestions.map((tpl, idx) => {
-        const active = idx === clampedIdx;
-        return (
+      <form
+        onSubmit={(e) => void handleSubmit(e)}
+        onClick={(e) => e.stopPropagation()}
+        className="gtasks-dialog gtasks-dialog--sm"
+      >
+        <div className="gtasks-dialog-head">
+          <h3 className="gtasks-dialog-title">
+            {mode === 'create' ? 'สร้างรายการใหม่' : 'เปลี่ยนชื่อรายการ'}
+          </h3>
+        </div>
+        <div className="gtasks-dialog-body">
+          <input
+            type="text"
+            autoFocus
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="ป้อนชื่อรายการ เช่น งานด่วน, เรื่องส่วนตัว..."
+            className="gtasks-field gtasks-field--lg"
+          />
+        </div>
+        <div className="gtasks-dialog-foot">
           <button
-            key={tpl.label}
             type="button"
-            role="option"
-            aria-selected={active}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              onSelect(tpl);
-            }}
-            onMouseEnter={() => onHoverIdx(idx)}
-            className={`flex w-full cursor-pointer flex-col items-start rounded-lg px-2.5 py-2 text-left transition-colors ${
-              active ? 'bg-[#E5F2EE] text-[#1F3F37]' : 'text-[#29221D] hover:bg-[#F5EFE6]'
-            }`}
+            onClick={onClose}
+            className="gtasks-pill-btn gtasks-pill-btn--ghost"
           >
-            <span className="text-xs font-semibold">{tpl.title}</span>
-            <span className="mt-0.5 line-clamp-1 text-[11px] text-[#6E6258]">{tpl.notes}</span>
+            ยกเลิก
           </button>
-        );
-      })}
+          <button
+            type="submit"
+            disabled={!title.trim() || isSaving}
+            className="gtasks-pill-btn gtasks-pill-btn--primary"
+          >
+            {isSaving ? 'กำลังบันทึก...' : 'เสร็จสิ้น'}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }
@@ -616,64 +1590,68 @@ export function TasksPinboardConfirmDialog({
   pendingConfirm,
   setPendingConfirm,
   runConfirmedMutation,
-}: any) {
-  return (
-    <>
-        {/* Mandatory Explicit Confirmation Dialog for All Google Tasks Mutations */}
-        {pendingConfirm && (
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="tasks-confirm-title"
-            className="absolute inset-0 z-50 flex items-center justify-center bg-[#1A1512]/60 p-4 backdrop-blur-[1px]"
-          >
-            <div className="w-full max-w-md rounded-xl border border-[#DFD2C0] bg-[#FAF6F0] p-6 shadow-2xl">
-              <div className="flex items-start gap-3">
-                <span
-                  className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-                    pendingConfirm.tone === 'danger'
-                      ? 'bg-[#FDF2EF] text-[#B5472A]'
-                      : 'bg-[#EDF4F1] text-[#4D7C6F]'
-                  }`}
-                >
-                  <AlertTriangle className="h-5 w-5" />
-                </span>
-                <div>
-                  <h3
-                    id="tasks-confirm-title"
-                    className="font-display text-base font-bold text-[#29221D]"
-                  >
-                    {pendingConfirm.title}
-                  </h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[#5C5046]">
-                    {pendingConfirm.description}
-                  </p>
-                </div>
-              </div>
+}: {
+  pendingConfirm: PendingConfirmation | null;
+  setPendingConfirm: (next: PendingConfirmation | null) => void;
+  runConfirmedMutation: () => Promise<void>;
+}) {
+  if (!pendingConfirm) return null;
 
-              <div className="mt-6 flex items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setPendingConfirm(null)}
-                  className="cursor-pointer rounded-lg border border-[#D4C6B4] bg-white px-4 py-2 text-xs font-semibold text-[#52473E] transition-colors hover:bg-[#F2EAE0]"
-                >
-                  ยกเลิก
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void runConfirmedMutation()}
-                  className={`cursor-pointer rounded-lg px-4 py-2 text-xs font-semibold text-white transition-colors ${
-                    pendingConfirm.tone === 'danger'
-                      ? 'bg-[#B5472A] hover:bg-[#993A21]'
-                      : 'bg-[#D97736] hover:bg-[#C6682A]'
-                  }`}
-                >
-                  {pendingConfirm.confirmLabel}
-                </button>
-              </div>
+  return (
+    <div
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="tasks-confirm-title"
+      onClick={() => setPendingConfirm(null)}
+      className="gtasks-dialog-backdrop"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="gtasks-dialog gtasks-dialog--sm"
+      >
+        <div className="gtasks-dialog-body">
+          <div className="flex items-start gap-3">
+            <span
+              className={`gtasks-empty-icon h-9 w-9 shrink-0 ${
+                pendingConfirm.tone === 'danger' ? 'gtasks-icon-danger' : ''
+              }`}
+            >
+              <AlertTriangle className="h-5 w-5" />
+            </span>
+            <div>
+              <h3 id="tasks-confirm-title" className="gtasks-dialog-title">
+                {pendingConfirm.title}
+              </h3>
+              <p className="mt-1.5 text-sm leading-relaxed gtasks-text-muted">
+                {pendingConfirm.description}
+              </p>
             </div>
           </div>
-        )}
-    </>
+        </div>
+
+        <div className="gtasks-dialog-foot">
+          <button
+            type="button"
+            onClick={() => setPendingConfirm(null)}
+            className="gtasks-pill-btn gtasks-pill-btn--ghost"
+          >
+            ยกเลิก
+          </button>
+          <button
+            type="button"
+            onClick={() => void runConfirmedMutation()}
+            className={`gtasks-pill-btn ${
+              pendingConfirm.tone === 'danger'
+                ? 'gtasks-pill-btn--danger'
+                : 'gtasks-pill-btn--primary'
+            }`}
+          >
+            {pendingConfirm.confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
+
+export type { InlineAddTaskPayload, ScheduleFormValue };

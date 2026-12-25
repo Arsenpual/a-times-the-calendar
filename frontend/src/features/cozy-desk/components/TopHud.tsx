@@ -3,11 +3,14 @@ import {
   Bell,
   Calendar,
   CheckCircle2,
+  Clock,
   Droplets,
   HelpCircle,
   Home,
   LampDesk,
+  Maximize2,
   Menu,
+  Minimize2,
   Moon,
   Sparkles,
   Sun,
@@ -15,12 +18,14 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type { GameState, RoomZone, TimeOfDay } from '../types/game';
+import type { GameState, RoomZone, TimeOfDay, TimeOfDayMode } from '../types/game';
 
 interface TopHudProps {
   zone: RoomZone;
   gameState: GameState;
   timeOfDay: TimeOfDay;
+  timeOfDayMode?: TimeOfDayMode;
+  liveClockLabel?: string;
   muted: boolean;
   showHelp: boolean;
   navigationExpanded?: boolean;
@@ -36,10 +41,12 @@ interface TopHudProps {
   onFocusPlantQuest?: () => void;
   minaReadyReviewCount?: number;
   onOpenMinaReviewTasks?: () => void;
-  onChangeTimeOfDay: (time: TimeOfDay) => void;
+  onChangeTimeOfDay: (time: TimeOfDayMode) => void;
   onToggleMute: () => void;
   onToggleHelp: () => void;
   onToggleWorkspace: () => void;
+  isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
 }
 
 const TIME_OPTIONS: Array<{ id: TimeOfDay; label: string; icon: typeof Sun }> = [
@@ -52,6 +59,8 @@ export function TopHud({
   zone,
   gameState,
   timeOfDay,
+  timeOfDayMode = 'auto',
+  liveClockLabel = '',
   muted,
   showHelp,
   navigationExpanded = false,
@@ -71,14 +80,36 @@ export function TopHud({
   onToggleMute,
   onToggleHelp,
   onToggleWorkspace,
+  isFullscreen = false,
+  onToggleFullscreen,
 }: TopHudProps) {
   const isWorking = gameState === 'WORKING';
   const showModeSwitcher = Boolean(onSwitchToActivityMode || onSwitchToReminderMode);
+  const hasDailyQuests = Boolean(onFocusPlantQuest || onOpenSleepQuest);
+
+  const zoneLabel =
+    zone === 'office'
+      ? 'ห้องทำงาน'
+      : zone === 'gym'
+        ? 'ห้องออกกำลังกาย'
+        : zone === 'kitchen'
+          ? 'ห้องครัว'
+          : zone === 'bathroom'
+            ? 'ห้องน้ำ'
+            : zone === 'entryway'
+              ? 'โถงทางเข้า'
+              : zone === 'garage'
+                ? 'โรงจอดรถ'
+                : zone === 'bedroom'
+                  ? 'ห้องนอนใหญ่'
+                  : 'ห้องพักผ่อน';
 
   return (
-    <header className="relative z-20 flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-[#2F2823] bg-[#181512] px-4 py-2 sm:px-6 lg:flex-nowrap lg:py-0">
-      {/* Left: App navigation toggle, brand & quiet unboxed zone indicator */}
-      <div className="flex min-w-0 flex-1 items-center gap-3">
+    <header
+      className={`cozy-hud-bar cozy-hud-bar--${timeOfDay} z-20`}
+    >
+      {/* Left: App navigation toggle, warm cozy emblem, title & calm room breadcrumb */}
+      <div className="relative z-10 flex min-w-0 items-center gap-2.5">
         {onToggleNavigation && (
           <button
             type="button"
@@ -86,47 +117,39 @@ export function TopHud({
             aria-expanded={navigationExpanded}
             aria-label={navigationExpanded ? 'ซ่อนแถบนำทางหลัก' : 'เปิดแถบนำทางหลัก'}
             title={navigationExpanded ? 'ซ่อนแถบนำทางหลัก' : 'เปิดแถบนำทางหลัก'}
-            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#362E28] bg-[#221D19] text-[#D8CEC2] transition-colors hover:border-[#594B40] hover:text-[#FAF6F0]"
+            className="cozy-hud-menu-btn"
           >
             <Menu className="h-4 w-4" />
           </button>
         )}
-        <span className="font-display shrink-0 whitespace-nowrap text-base font-bold tracking-tight text-[#FAF6F0]">
-          Cozy Desk
-        </span>
-        <span aria-hidden="true" className="text-[#594E45]">
-          ·
-        </span>
-        <span className="truncate text-sm font-medium text-[#D8CEC2]">
-          {zone === 'office'
-            ? 'ห้องทำงาน'
-            : zone === 'gym'
-              ? 'ห้องออกกำลังกาย'
-              : zone === 'kitchen'
-                ? 'ห้องครัว'
-                : zone === 'bathroom'
-                  ? 'ห้องน้ำ'
-                  : zone === 'entryway'
-                    ? 'โถงทางเข้า · ทางเดินหน้าบ้าน'
-                    : zone === 'garage'
-                      ? 'โรงจอดรถ (2 คัน)'
-                      : zone === 'bedroom'
-                        ? 'ห้องนอนใหญ่'
-                        : 'ห้องพักผ่อน'}
-        </span>
+
+        <div className="flex min-w-0 items-center gap-2">
+          <span aria-hidden="true" className="cozy-hud-emblem">
+            <LampDesk className="h-3.5 w-3.5" />
+          </span>
+          <span className="font-display cozy-hud-title">
+            Cozy Desk
+          </span>
+          <span aria-hidden="true" className="cozy-hud-sep">
+            /
+          </span>
+          <span className="cozy-hud-zone">
+            {zoneLabel}
+          </span>
+        </div>
       </div>
 
       {/* Center: Main app mode switcher */}
       {showModeSwitcher && (
         <nav
           aria-label="สลับโหมดหลัก"
-          className="order-3 mx-auto flex shrink-0 items-center justify-center gap-1 rounded-full border border-[#362E28] bg-[#211C18] p-1 lg:order-none"
+          className="cozy-hud-tray cozy-hud-tray--pill cozy-hud-nav relative z-10"
         >
           {onSwitchToActivityMode && (
             <button
               type="button"
               onClick={onSwitchToActivityMode}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-semibold text-[#C9BEB2] transition-colors duration-150 hover:bg-[#2E2721] hover:text-[#FAF6F0]"
+              className="cozy-hud-mode-btn"
             >
               <Calendar className="h-3.5 w-3.5 shrink-0" />
               <span>Activity</span>
@@ -136,7 +159,7 @@ export function TopHud({
             <button
               type="button"
               onClick={onSwitchToReminderMode}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-semibold text-[#C9BEB2] transition-colors duration-150 hover:bg-[#2E2721] hover:text-[#FAF6F0]"
+              className="cozy-hud-mode-btn"
             >
               <Bell className="h-3.5 w-3.5 shrink-0" />
               <span>Reminder</span>
@@ -146,15 +169,12 @@ export function TopHud({
             type="button"
             aria-current="page"
             aria-label={`Cozy Desk${telegramUnreadCount > 0 ? ` มี ${telegramUnreadCount} ข้อความที่ยังไม่อ่าน` : ''}`}
-            className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#D97736] px-3 text-xs font-semibold text-[#FAF6F0] shadow-xs"
+            className="cozy-hud-mode-btn cozy-hud-mode-btn--active"
           >
             <Home className="h-3.5 w-3.5 shrink-0" />
             <span>Cozy Desk</span>
             {telegramUnreadCount > 0 && (
-              <span
-                aria-hidden="true"
-                className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FAF6F0] px-1 text-[10px] font-bold tabular-nums text-[#B45309]"
-              >
+              <span aria-hidden="true" className="cozy-hud-badge">
                 {telegramUnreadCount > 99 ? '99+' : telegramUnreadCount}
               </span>
             )}
@@ -162,145 +182,194 @@ export function TopHud({
         </nav>
       )}
 
-      {/* Right: Functional controls only */}
-      <div className="flex flex-1 shrink-0 items-center justify-end gap-2 sm:gap-2.5">
-        {/* AI scheduled Task review cue (shown when AI assistants have written summaries awaiting manual user check-off) */}
-        {minaReadyReviewCount > 0 && onOpenMinaReviewTasks && (
-          <button
-            type="button"
-            onClick={onOpenMinaReviewTasks}
-            title={`ผู้ช่วย AI ทำงานตาม Task และเขียนสรุปลงโน้ตแล้ว ${minaReadyReviewCount} รายการ — กดเพื่อเปิดกระดาน Tasks ตรวจงานและติ๊กเสร็จ`}
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#34D399]/70 bg-[#152B24] px-3 text-xs font-semibold tabular-nums text-[#A7F3D0] transition-colors duration-150 hover:border-[#34D399] hover:bg-[#1B372E]"
-          >
-            <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#34D399]" />
-            <span>งาน AI รอตรวจ ({minaReadyReviewCount})</span>
-          </button>
-        )}
+      {/* Right: Neatly grouped cozy trays (Daily Routine · Atmosphere Clock · Utilities) */}
+      <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-end gap-2">
+        {/* Group 1: Daily Routine Tray */}
+        {hasDailyQuests && (
+          <div role="group" aria-label="ภารกิจประจำวัน" className="cozy-hud-tray">
 
-        {/* Daily 5-plant watering quest button (resets at local midnight 00:00) */}
-        {onFocusPlantQuest && (
-          <button
-            type="button"
-            onClick={onFocusPlantQuest}
-            title={
-              hasWateredPlantsToday
-                ? `รดน้ำต้นไม้ทั้ง 5 ต้นแล้ววันนี้ (${todayPlantWaterLabel ?? 'เรียบร้อย'}) · รีเซ็ตอัตโนมัติตอนเที่ยงคืน 00:00 น.`
-                : 'ภารกิจประจำวัน: ยังไม่ได้รดน้ำกระถางต้นไม้ 5 ต้นตรงโถงทางเข้า (อย่างน้อยวันละ 1 ครั้ง · รีเซ็ต 00:00 น.)'
-            }
-            className={`inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-xs font-medium tabular-nums transition-colors duration-150 ${
-              hasWateredPlantsToday
-                ? 'border-[#275A47] bg-[#162720] text-[#A7F3D0] hover:border-[#34D399] hover:bg-[#1B3128]'
-                : 'border-[#1E607D] bg-[#13232E] text-[#BAE6FD] hover:border-[#38BDF8] hover:bg-[#193040]'
-            }`}
-          >
-            {hasWateredPlantsToday ? (
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#34D399]" />
-            ) : (
-              <Droplets className="h-3.5 w-3.5 shrink-0 text-[#38BDF8]" />
+            {onFocusPlantQuest && (
+              <button
+                type="button"
+                onClick={onFocusPlantQuest}
+                title={
+                  hasWateredPlantsToday
+                    ? `รดน้ำต้นไม้ทั้ง 5 ต้นแล้ววันนี้ (${todayPlantWaterLabel ?? 'เรียบร้อย'}) · รีเซ็ตอัตโนมัติตอนเที่ยงคืน 00:00 น.`
+                    : 'ภารกิจประจำวัน: ยังไม่ได้รดน้ำกระถางต้นไม้ 5 ต้นตรงโถงทางเข้า (อย่างน้อยวันละ 1 ครั้ง · รีเซ็ต 00:00 น.)'
+                }
+                className={`cozy-hud-quest-btn ${
+                  hasWateredPlantsToday
+                    ? 'cozy-hud-quest-btn--done'
+                    : 'cozy-hud-quest-btn--water'
+                }`}
+              >
+                {hasWateredPlantsToday ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 cozy-hud-icon--sage" />
+                ) : (
+                  <Droplets className="h-3.5 w-3.5 shrink-0 cozy-hud-icon--mist" />
+                )}
+                <span>
+                  {hasWateredPlantsToday
+                    ? todayPlantWaterLabel
+                      ? `ต้นไม้ · ${todayPlantWaterLabel}`
+                      : 'รดน้ำแล้ว'
+                    : 'รดน้ำต้นไม้'}
+                </span>
+              </button>
             )}
-            <span>
-              {hasWateredPlantsToday
-                ? todayPlantWaterLabel
-                  ? `รดน้ำแล้ว · ${todayPlantWaterLabel}`
-                  : 'รดน้ำต้นไม้แล้ว'
-                : 'ยังไม่ได้รดน้ำต้นไม้'}
-            </span>
-          </button>
-        )}
 
-        {/* Daily sleep upload quest button (resets at local midnight 00:00) */}
-        {onOpenSleepQuest && (
-          <button
-            type="button"
-            onClick={onOpenSleepQuest}
-            title={
-              hasLoggedTodaySleep
-                ? `${todaySleepLabel ?? 'บันทึกการนอนวันนี้แล้ว'} · รีเซ็ตภารกิจอัตโนมัติตอนเที่ยงคืน 00:00 น.`
-                : 'ยังไม่ได้อัปโหลดภาพการนอนวันนี้ (อย่างน้อยวันละ 1 ครั้ง · รีเซ็ต 00:00 น.)'
-            }
-            className={`inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-xs font-medium tabular-nums transition-colors duration-150 ${
-              hasLoggedTodaySleep
-                ? 'border-[#275A47] bg-[#162720] text-[#A7F3D0] hover:border-[#34D399] hover:bg-[#1B3128]'
-                : 'border-[#8C5A1B] bg-[#2B1F14] text-[#FDE68A] hover:border-[#F59E0B] hover:bg-[#382717]'
-            }`}
-          >
-            {hasLoggedTodaySleep ? (
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#34D399]" />
-            ) : (
-              <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#FBBF24]" />
+            {onFocusPlantQuest && onOpenSleepQuest && (
+              <span aria-hidden="true" className="cozy-hud-divider" />
             )}
-            <span>
-              {hasLoggedTodaySleep
-                ? todaySleepLabel || 'บันทึกการนอนแล้ว'
-                : 'ยังไม่ได้บันทึกการนอน'}
-            </span>
-          </button>
+
+            {onOpenSleepQuest && (
+              <button
+                type="button"
+                onClick={onOpenSleepQuest}
+                title={
+                  hasLoggedTodaySleep
+                    ? `${todaySleepLabel ?? 'บันทึกการนอนวันนี้แล้ว'} · รีเซ็ตภารกิจอัตโนมัติตอนเที่ยงคืน 00:00 น.`
+                    : 'ยังไม่ได้อัปโหลดภาพการนอนวันนี้ (อย่างน้อยวันละ 1 ครั้ง · รีเซ็ต 00:00 น.)'
+                }
+                className={`cozy-hud-quest-btn ${
+                  hasLoggedTodaySleep
+                    ? 'cozy-hud-quest-btn--done'
+                    : 'cozy-hud-quest-btn--sleep'
+                }`}
+              >
+                {hasLoggedTodaySleep ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 cozy-hud-icon--sage" />
+                ) : (
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0 cozy-hud-icon--honey" />
+                )}
+                <span>
+                  {hasLoggedTodaySleep
+                    ? todaySleepLabel || 'บันทึกนอนแล้ว'
+                    : 'บันทึกการนอน'}
+                </span>
+              </button>
+            )}
+          </div>
         )}
 
-        {/* Time-of-day segmented control */}
+        {/* Group 2: Live Atmosphere & Time-of-Day Tray */}
         <div
           role="group"
           aria-label="เลือกช่วงเวลาแสงในบ้าน"
-          className="hidden items-center gap-0.5 rounded-lg bg-[#241F1B] p-1 sm:flex"
+          className="cozy-hud-tray cozy-hud-tray--desktop"
         >
+          <button
+            type="button"
+            onClick={() => onChangeTimeOfDay('auto')}
+            aria-pressed={timeOfDayMode === 'auto'}
+            title={`ปรับแสงและบรรยากาศในบ้านอัตโนมัติตามเวลาจริง${liveClockLabel ? ` (${liveClockLabel} น.)` : ''}`}
+            className={`cozy-hud-seg-btn ${
+              timeOfDayMode === 'auto' ? 'cozy-hud-seg-btn--active' : ''
+            }`}
+          >
+            <Clock
+              className={`h-3.5 w-3.5 shrink-0 ${
+                timeOfDayMode === 'auto' ? 'cozy-hud-icon--amber' : ''
+              }`}
+            />
+            <span>{liveClockLabel ? `ตามจริง ${liveClockLabel}` : 'ตามจริง'}</span>
+          </button>
+
+          <span aria-hidden="true" className="cozy-hud-divider" />
+
           {TIME_OPTIONS.map((opt) => {
             const Icon = opt.icon;
-            const active = timeOfDay === opt.id;
+            const active = timeOfDayMode === opt.id;
+            const isAutoMatched = timeOfDayMode === 'auto' && timeOfDay === opt.id;
             return (
               <button
                 key={opt.id}
                 type="button"
                 onClick={() => onChangeTimeOfDay(opt.id)}
-                className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
+                aria-pressed={active}
+                title={`เปลี่ยนบรรยากาศเป็นช่วง${opt.label}`}
+                className={`cozy-hud-seg-btn ${
                   active
-                    ? 'bg-[#3A312A] text-[#FAF6F0]'
-                    : 'text-[#A89C90] hover:text-[#FAF6F0]'
+                    ? 'cozy-hud-seg-btn--active'
+                    : isAutoMatched
+                      ? 'cozy-hud-seg-btn--matched'
+                      : ''
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
+                <Icon
+                  className={`h-3.5 w-3.5 shrink-0 ${
+                    active || isAutoMatched ? 'cozy-hud-icon--amber' : ''
+                  }`}
+                />
                 <span>{opt.label}</span>
               </button>
             );
           })}
         </div>
 
-        {/* End conversation button (only visible while actively talking with Mina inside her radius) */}
+        {/* Contextual action: End active AI conversation */}
         {isWorking && (
           <button
             type="button"
             onClick={onToggleWorkspace}
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#473D35] bg-[#29231E] px-3.5 text-xs font-semibold text-[#FAF6F0] transition-colors duration-150 hover:bg-[#342C26]"
+            className="cozy-hud-end-chat-btn"
           >
-            <LampDesk className="h-3.5 w-3.5" />
+            <LampDesk className="h-3.5 w-3.5 shrink-0 cozy-hud-icon--amber" />
             <span>จบการสนทนา</span>
           </button>
         )}
 
-        {/* Mute toggle */}
-        <button
-          type="button"
-          onClick={onToggleMute}
-          aria-label={muted ? 'เปิดเสียงเอฟเฟกต์' : 'ปิดเสียงเอฟเฟกต์'}
-          title={muted ? 'เปิดเสียงเอฟเฟกต์' : 'ปิดเสียงเอฟเฟกต์'}
-          className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-[#2F2823] bg-[#211C18] text-[#D8CEC2] transition-colors duration-150 hover:border-[#473D35] hover:text-[#FAF6F0]"
-        >
-          {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-        </button>
+        {/* Group 3: Unified Utility Icons Tray (Mute · Fullscreen · Help) */}
+        <div role="group" aria-label="เครื่องมือเสริม" className="cozy-hud-tray">
+          <button
+            type="button"
+            onClick={onToggleMute}
+            aria-pressed={muted}
+            aria-label={muted ? 'เปิดเสียงเอฟเฟกต์' : 'ปิดเสียงเอฟเฟกต์'}
+            title={muted ? 'เปิดเสียงเอฟเฟกต์' : 'ปิดเสียงเอฟเฟกต์'}
+            className={`cozy-hud-util-btn ${muted ? 'cozy-hud-util-btn--active' : ''}`}
+          >
+            {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+          </button>
 
-        {/* Controls help toggle */}
-        <button
-          type="button"
-          onClick={onToggleHelp}
-          aria-label="ดูวิธีควบคุมเกม"
-          title="วิธีควบคุมเกม"
-          className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border transition-colors duration-150 ${
-            showHelp
-              ? 'border-[#D97736] bg-[#33271F] text-[#FAF6F0]'
-              : 'border-[#2F2823] bg-[#211C18] text-[#D8CEC2] hover:border-[#473D35] hover:text-[#FAF6F0]'
-          }`}
-        >
-          <HelpCircle className="h-4 w-4" />
-        </button>
+          {onToggleFullscreen && (
+            <button
+              type="button"
+              onClick={onToggleFullscreen}
+              aria-pressed={isFullscreen}
+              aria-label={
+                isFullscreen
+                  ? 'ออกจากโหมดเต็มจอ (Ctrl+Shift+F)'
+                  : 'เปิด Cozy Desk เต็มจอ (Ctrl+Shift+F)'
+              }
+              title={
+                isFullscreen
+                  ? 'ออกจากเต็มจอ (Ctrl+Shift+F)'
+                  : 'แสดงเต็มจอ (Ctrl+Shift+F)'
+              }
+              className={`cozy-hud-util-btn ${
+                isFullscreen ? 'cozy-hud-util-btn--active' : ''
+              }`}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="h-4 w-4" />
+              ) : (
+                <Maximize2 className="h-4 w-4" />
+              )}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onToggleHelp}
+            aria-pressed={showHelp}
+            aria-label="ดูวิธีควบคุมเกม"
+            title="วิธีควบคุมเกม"
+            className={`cozy-hud-util-btn ${showHelp ? 'cozy-hud-util-btn--active' : ''}`}
+          >
+            <HelpCircle className="h-4 w-4" />
+          </button>
+        </div>
       </div>
     </header>
   );

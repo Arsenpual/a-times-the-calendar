@@ -43,6 +43,7 @@ import {
   getGreenCarInteractable,
   getInteractableAtPoint,
   getRoomZone,
+  GYM_SPEAKER_STAND_POS,
   GYM_SQUAT_RACK_STAND_POS,
   INTERACTABLES,
   isDiningChairSeatId,
@@ -78,6 +79,7 @@ import {
   VIEW_W,
   WORK_SEAT_POS,
   WORK_STAND_POS,
+  WORKDESK_PRIVATE_NOTEBOOK_STAND_POS,
   WORLD_H,
   WORLD_W,
 } from '../game/houseMap';
@@ -327,7 +329,11 @@ export function createCanvasPointerHandlers(ctx: any) {
 
     // Allow clicking office stations directly while conversing with Mina
     if (propsRef.current.gameState === 'WORKING') {
-      if (clickedObj?.id === 'pinboard' || clickedObj?.id === 'drive_table') {
+      if (
+        clickedObj?.id === 'pinboard' ||
+        clickedObj?.id === 'drive_table' ||
+        clickedObj?.id === 'private_notes'
+      ) {
         propsRef.current.onInteract(clickedObj.id);
       }
       return;
@@ -393,6 +399,10 @@ export function createCanvasPointerHandlers(ctx: any) {
       }
       if (player.seat === 'workdesk' && clickedObj?.id === 'pinboard') {
         propsRef.current.onInteract('pinboard');
+        return;
+      }
+      if (player.seat === 'workdesk' && clickedObj?.id === 'private_notes') {
+        propsRef.current.onInteract('private_notes');
         return;
       }
       if (isDiningChairSeatId(player.seat) && clickedObj?.id === 'dining_table') {
@@ -495,7 +505,12 @@ export function createCanvasPointerHandlers(ctx: any) {
       const targetSpot =
         effectiveClickedObj.id === 'workdesk'
           ? { x: WORK_STAND_POS.x, y: WORK_STAND_POS.y }
-          : effectiveClickedObj.id === 'sofa'
+          : effectiveClickedObj.id === 'private_notes'
+            ? {
+                x: WORKDESK_PRIVATE_NOTEBOOK_STAND_POS.x,
+                y: WORKDESK_PRIVATE_NOTEBOOK_STAND_POS.y,
+              }
+            : effectiveClickedObj.id === 'sofa'
             ? { x: SOFA_STAND_POS.x, y: SOFA_STAND_POS.y }
             : effectiveClickedObj.id === 'bedroom_bed'
               ? { x: BEDROOM_BED_STAND_POS.x, y: BEDROOM_BED_STAND_POS.y }
@@ -503,7 +518,9 @@ export function createCanvasPointerHandlers(ctx: any) {
                 ? { x: PORCH_PLANTER_STAND_POS.x, y: PORCH_PLANTER_STAND_POS.y }
                 : effectiveClickedObj.id === 'gym_barbell'
                   ? { x: GYM_SQUAT_RACK_STAND_POS.x, y: GYM_SQUAT_RACK_STAND_POS.y }
-                  : isDiningChairSeatId(effectiveClickedObj.id)
+                  : effectiveClickedObj.id === 'gym_speaker'
+                    ? { x: GYM_SPEAKER_STAND_POS.x, y: GYM_SPEAKER_STAND_POS.y }
+                    : isDiningChairSeatId(effectiveClickedObj.id)
                   ? {
                       x: DINING_CHAIR_SPOTS[effectiveClickedObj.id].standPos.x,
                       y: DINING_CHAIR_SPOTS[effectiveClickedObj.id].standPos.y,

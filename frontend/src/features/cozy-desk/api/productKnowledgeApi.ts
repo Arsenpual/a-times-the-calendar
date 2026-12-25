@@ -2,7 +2,9 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { apiRequest, handleResponse } from '../../../shared/api/client.js';
 import {
   getProductKnowledgeFollowUps,
+  getProductKnowledgeGroups,
   getProductKnowledgeRootQuestions,
+  type ProductKnowledgeGroup,
 } from '../../../shared/config/product-knowledge-questions.js';
 import { soundEngine } from '../lib/sound';
 import type { AssistantMood, ChatMessage, WorkMode } from '../types/game';
@@ -13,6 +15,7 @@ export interface ProductKnowledgeResponse {
   found: boolean;
 }
 
+export const COZY_GENERAL_QUESTION_GROUPS: ProductKnowledgeGroup[] = getProductKnowledgeGroups();
 export const COZY_GENERAL_ROOT_QUESTIONS: string[] = getProductKnowledgeRootQuestions();
 
 export function getCozyKnowledgeFollowUps(question: string): string[] {

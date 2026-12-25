@@ -1,5 +1,13 @@
-import { BookOpen } from 'lucide-react';
-import { COZY_GENERAL_ROOT_QUESTIONS } from '../api/productKnowledgeApi';
+import { useState } from 'react';
+import {
+  BookOpen,
+  CalendarClock,
+  Compass,
+  Home,
+  Link2,
+  Sparkles,
+} from 'lucide-react';
+import { COZY_GENERAL_QUESTION_GROUPS } from '../api/productKnowledgeApi';
 
 interface MinaShortcutsCardProps {
   disabled: boolean;
@@ -7,42 +15,103 @@ interface MinaShortcutsCardProps {
   onSelectQuestion: (question: string) => void;
 }
 
+const GROUP_ICONS: Record<string, typeof BookOpen> = {
+  overview: Compass,
+  planning: CalendarClock,
+  'cozy-desk': Home,
+  assistant: Sparkles,
+  integrations: Link2,
+};
+
 export function MinaShortcutsCard({
   disabled,
   compact = false,
   onSelectQuestion,
 }: MinaShortcutsCardProps) {
-  const pad = compact ? 'px-3 py-2' : 'p-3';
-  const btnBase =
-    'cursor-pointer rounded-lg border bg-white px-2.5 py-1.5 text-left text-xs font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50';
+  const [activeGroupId, setActiveGroupId] = useState<string>('all');
+
+  const visibleGroups =
+    activeGroupId === 'all'
+      ? COZY_GENERAL_QUESTION_GROUPS
+      : COZY_GENERAL_QUESTION_GROUPS.filter((group) => group.id === activeGroupId);
 
   return (
     <div className={compact ? 'space-y-2' : 'space-y-2.5'}>
       <section
         aria-label="คำถามทั่วไป"
-        className={`rounded-xl border border-[#C9DDD4] bg-[#F1F7F4] ${pad}`}
+        className={`cozy-kb-card${compact ? ' cozy-kb-card--compact' : ''}`}
       >
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#23473C]">
-            <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#3B7A67]" />
+        <div className="cozy-kb-head">
+          <div className="cozy-kb-title">
+            <BookOpen className="h-3.5 w-3.5 shrink-0" />
             <span>คำถามทั่วไป</span>
           </div>
-          <span className="text-[11px] font-medium text-[#3C6457]">
+          <span className="cozy-kb-meta">
             ไม่ใช้ข้อมูลส่วนตัว · ไม่ใช้ AI quota
           </span>
         </div>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {COZY_GENERAL_ROOT_QUESTIONS.map((question) => (
-            <button
-              key={question}
-              type="button"
-              disabled={disabled}
-              onClick={() => onSelectQuestion(question)}
-              className={`${btnBase} border-[#BBD4C9] text-[#1F3F37] hover:border-[#3B7A67] hover:bg-[#E7F3EE]`}
-            >
-              {question}
-            </button>
-          ))}
+
+        {/* Category filter bar for fast browsing across the 5 knowledge groups */}
+        <div
+          role="tablist"
+          aria-label="เลือกหมวดคำถามทั่วไป"
+          className="cozy-kb-tabs"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeGroupId === 'all'}
+            onClick={() => setActiveGroupId('all')}
+            className={`cozy-kb-tab${activeGroupId === 'all' ? ' cozy-kb-tab--active' : ''}`}
+          >
+            <span>ทั้งหมด</span>
+          </button>
+          {COZY_GENERAL_QUESTION_GROUPS.map((group) => {
+            const active = activeGroupId === group.id;
+            return (
+              <button
+                key={group.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveGroupId(group.id)}
+                className={`cozy-kb-tab${active ? ' cozy-kb-tab--active' : ''}`}
+              >
+                <span>{group.shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Grouped root question sections */}
+        <div className="cozy-kb-groups">
+          {visibleGroups.map((group) => {
+            const Icon = GROUP_ICONS[group.id] || BookOpen;
+            return (
+              <div key={group.id} className="cozy-kb-group">
+                <div className="cozy-kb-group-head">
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span>{group.label}</span>
+                  <span aria-hidden="true" className="cozy-kb-group-count">
+                    · {group.questions.length}
+                  </span>
+                </div>
+                <div className="cozy-kb-qlist">
+                  {group.questions.map((question) => (
+                    <button
+                      key={question}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => onSelectQuestion(question)}
+                      className="cozy-kb-qbtn"
+                    >
+                      {question}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </div>
       </section>
     </div>

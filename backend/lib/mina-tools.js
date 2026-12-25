@@ -15,6 +15,11 @@ const {
   sanitizeToolError,
   capSerializedPayload,
 } = require("./mina-tool-security.js");
+const {
+  YOUTUBE_MUSIC_TOOL_DECLARATIONS,
+  YOUTUBE_MUSIC_TOOL_STATUS_LABELS,
+  createYouTubeMusicTools,
+} = require("./mina-youtube-music-tools.js");
 
 const GOOGLE_CALENDAR_API = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 const GOOGLE_TASKS_API = "https://tasks.googleapis.com/tasks/v1";
@@ -29,7 +34,15 @@ const TOOL_STATUS_LABELS = {
   get_reminders: "กำลังตรวจสอบรายการ Reminder...",
   get_google_tasks: "กำลังตรวจสอบรายการ Google Tasks...",
   get_sleep_logs: "กำลังตรวจสอบบันทึกการนอน...",
+  ...YOUTUBE_MUSIC_TOOL_STATUS_LABELS,
 };
+
+const NON_CACHEABLE_TOOLS = new Set([
+  "play_youtube_music",
+  "create_youtube_music_playlist",
+  "add_songs_to_youtube_music_playlist",
+  "import_songs_from_drive_csv_to_playlist",
+]);
 
 const MINA_TOOL_DECLARATIONS = [
   {
@@ -118,6 +131,7 @@ const MINA_TOOL_DECLARATIONS = [
       },
     },
   },
+  ...YOUTUBE_MUSIC_TOOL_DECLARATIONS,
 ];
 
 // Bounded per-user short-lived cache to avoid hammering external APIs during follow-up turns
@@ -147,7 +161,14 @@ function writeCache(key, value, nowFn = Date.now) {
   toolResultCache.set(key, { value, expiresAt: now + TOOL_CACHE_TTL_MS });
 }
 
-function clearMinaToolCache() {
+function clearMinaToolCache(userIdPrefix) {
+  if (typeof userIdPrefix === "string" && userIdPrefix) {
+    const prefix = `${userIdPrefix}:`;
+    for (const key of toolResultCache.keys()) {
+      if (key.startsWith(prefix)) toolResultCache.delete(key);
+    }
+    return;
+  }
   toolResultCache.clear();
 }
 
@@ -362,6 +383,7 @@ function createMinaToolExecutor({
   fetchImpl = fetch,
   calendarOAuth = defaultCalendarOAuth,
   cozyGoogleOAuth = defaultCozyGoogleOAuth,
+  fallbackGoogleAccessToken = null,
   getArchiveCol = activityArchiveCol,
   getLockedCol = lockedActivitiesCol,
   getRemindersCol = remindersCol,
@@ -372,6 +394,12 @@ function createMinaToolExecutor({
 } = {}) {
   // Layer 1 Security: bind authenticated userId in closure; tool args can NEVER override it.
   const boundUserId = String(userId || "").trim();
+  const safeFallbackGoogleToken =
+    typeof fallbackGoogleAccessToken === "string" &&
+    fallbackGoogleAccessToken.trim().length >= 16 &&
+    fallbackGoogleAccessToken.trim().length <= 4096
+      ? fallbackGoogleAccessToken.trim()
+      : null;
   if (!boundUserId) {
     throw new Error("Authenticated userId is required for Mina tool executor");
   }
@@ -595,12 +623,41 @@ function createMinaToolExecutor({
     });
   }
 
+  async function resolveGoogleAccessToken({ requiresWrite = false } = {}) {
+    try {
+      const tokenResult = await cozyGoogleOAuth.getFreshAccessTokenResult(boundUserId);
+      if (tokenResult?.connected && tokenResult.accessToken) {
+        if (requiresWrite && typeof tokenResult.scope === "string" && tokenResult.scope.trim()) {
+          const scopes = tokenResult.scope.split(/\s+/);
+          const hasWriteScope =
+            scopes.includes("https://www.googleapis.com/auth/youtube") ||
+            scopes.includes("https://www.googleapis.com/auth/youtube.force-ssl");
+          if (!hasWriteScope && safeFallbackGoogleToken) {
+            return safeFallbackGoogleToken;
+          }
+        }
+        return tokenResult.accessToken;
+      }
+    } catch {
+      // Fall back to client-session Google token below
+    }
+    return safeFallbackGoogleToken;
+  }
+
+  const youtubeMusicHandlers = createYouTubeMusicTools({
+    resolveGoogleAccessToken,
+    fetchImpl,
+    onMutateCache: () => clearMinaToolCache(boundUserId),
+    nowFn,
+  });
+
   const HANDLERS = {
     get_calendar_events: runGetCalendarEvents,
     get_free_slots: runGetFreeSlots,
     get_reminders: runGetReminders,
     get_google_tasks: runGetGoogleTasks,
     get_sleep_logs: runGetSleepLogs,
+    ...youtubeMusicHandlers,
   };
 
   async function executeTool(name, rawArgs) {
@@ -619,15 +676,16 @@ function createMinaToolExecutor({
       cacheArgs[k] = v;
     }
 
+    const canCache = useCache && !NON_CACHEABLE_TOOLS.has(name);
     const cacheKey = `${boundUserId}:${name}:${JSON.stringify(cacheArgs)}`;
-    if (useCache) {
+    if (canCache) {
       const cached = readCache(cacheKey, nowFn);
       if (cached) return cached;
     }
 
     try {
       const result = await handler(cacheArgs);
-      if (useCache && result?.status === "ok") {
+      if (canCache && result?.status === "ok") {
         writeCache(cacheKey, result, nowFn);
       }
       return result;

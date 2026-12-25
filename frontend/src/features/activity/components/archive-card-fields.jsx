@@ -17,7 +17,11 @@ const VIEWPORT_MARGIN = 10;
 
 function getPortalTarget() {
   if (typeof document === "undefined") return null;
-  return document.fullscreenElement || document.webkitFullscreenElement || document.body;
+  const fsEl = document.fullscreenElement || document.webkitFullscreenElement || null;
+  if (!fsEl || fsEl === document.documentElement || fsEl === document.body || !fsEl.isConnected) {
+    return document.body;
+  }
+  return fsEl;
 }
 
 function formatArchiveDateTrigger(value, language) {

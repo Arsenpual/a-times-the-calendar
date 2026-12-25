@@ -367,7 +367,8 @@ export function drawOfficeFurniture(
   assistantMood: AssistantMood,
   minaPhase: MinaNpcState['phase'],
   tick: number,
-  isPlayerAtOwnDesk: boolean
+  isPlayerAtOwnDesk: boolean,
+  isPrivateNotesOpen = false
 ) {
   // 1. North-West Office Potted Fern & North-East Double Reference Bookcase Library
   drawPottedPlant(ctx, 11.18 * TILE, 2.08 * TILE, 'fern');
@@ -448,11 +449,23 @@ export function drawOfficeFurniture(
   pxRect(ctx, mx + 7, dy + 33, 20, 3, '#D6CEC4');
   pxRect(ctx, mx + 33, dy + 32, 6, 7, '#D6CEC4');
 
-  // Notepad & pen on right side of player desk
-  pxRect(ctx, dx + 93, dy + 16, 18, 14, '#FAF6F0');
-  pxRect(ctx, dx + 96, dy + 19, 12, 2, '#94A3B8');
-  pxRect(ctx, dx + 96, dy + 23, 9, 2, '#94A3B8');
-  pxRect(ctx, dx + 114, dy + 18, 3, 12, '#D97736');
+  // User's personal leather-bound private notebook & pen on right side of work desk (interactable: private_notes)
+  const nbX = Math.round(dx) + 95;
+  const nbY = Math.round(dy) + 16;
+  if (isPrivateNotesOpen) {
+    const glowAlpha = (0.28 + Math.sin(tick * 0.16) * 0.08).toFixed(3);
+    pxRect(ctx, nbX - 3, nbY - 3, 24, 19, `rgba(251, 191, 36, ${glowAlpha})`);
+  }
+  drawRoomNotebook(ctx, nbX, nbY, {
+    coverDark: '#5C2D16',
+    coverMain: '#B45309',
+    coverLight: '#D97706',
+    ribbon: '#FDE68A',
+    penColor: '#1E293B',
+  });
+  // Brass private clasp tab on right edge of the hardcover journal
+  pxRect(ctx, nbX + 11, nbY + 4, 3, 3, '#FACC15');
+  pxRect(ctx, nbX + 12, nbY + 5, 1, 1, '#78350F');
 
   // =========================================================================
   // MINA'S EAST-WING AI ASSISTANT SUITE & FULL OFFICE EQUIPMENT

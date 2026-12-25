@@ -3,23 +3,27 @@ const { answerTimesQuestion } = require("./times-knowledge.js");
 
 const GENERAL_QUESTION_BUTTONS = Object.freeze([
   ["times", "T.i.M.E.S. คืออะไร?"],
-  ["features", "T.i.M.E.S. มีฟีเจอร์อะไรบ้าง?"]
+  ["features", "T.i.M.E.S. มีฟีเจอร์อะไรบ้าง?"],
+  ["cozy-desk", "Cozy Desk คืออะไรและทำอะไรได้บ้าง?"],
+  ["assistant", "MR. Zettascale refacter ช่วยทำอะไรได้บ้าง?"],
+  ["connection", "การเชื่อมต่อ, Telegram และการซิงก์"]
 ]);
 
 const PRODUCT_QUESTION_NODES = Object.freeze({
   times: {
     question: "times คืออะไร",
     buttons: [
-      ["purpose", "T.i.M.E.S. ใช้ทำอะไร"],
-      ["activity-reminder", "Activity กับ Reminder ต่างกันอย่างไร"],
-      ["assistant", "MR.Zettascale คืออะไร"]
+      ["activity-reminder", "Activity, Reminder และ Cozy Desk ต่างกันอย่างไร"],
+      ["features", "ดูฟีเจอร์ทั้งหมด"],
+      ["shortcuts", "คีย์ลัดและโหมดเต็มจอใช้อย่างไร?"]
     ]
   },
   features: {
     question: "times มีฟีเจอร์",
     buttons: [
-      ["activity", "🗓️ ฟีเจอร์ Activity Mode"],
-      ["reminder", "🔔 ฟีเจอร์ Reminder Mode"],
+      ["activity", "Activity Mode"],
+      ["reminder", "Reminder Mode"],
+      ["cozy-desk", "Cozy Desk & ภารกิจประจำวัน"],
       ["connection", "การเชื่อมต่อและการซิงก์"]
     ]
   },
@@ -30,24 +34,26 @@ const PRODUCT_QUESTION_NODES = Object.freeze({
   purpose: {
     question: "times คืออะไร",
     buttons: [
-      ["activity-reminder", "Activity กับ Reminder ต่างกันอย่างไร"],
+      ["activity-reminder", "Activity, Reminder และ Cozy Desk ต่างกันอย่างไร"],
       ["features", "ดูฟีเจอร์ทั้งหมด"],
-      ["assistant", "MR.Zettascale คืออะไร"]
+      ["assistant", "MR. Zettascale refacter ช่วยทำอะไรได้บ้าง?"]
     ]
   },
   "activity-reminder": {
-    question: "activity กับ reminder",
+    question: "Activity Mode, Reminder Mode และ Cozy Desk ต่างกันอย่างไร?",
     buttons: [
       ["activity", "ดู Activity Mode"],
       ["reminder", "ดู Reminder Mode"],
+      ["cozy-desk", "ดู Cozy Desk"],
       ["times", "← กลับภาพรวม T.i.M.E.S."]
     ]
   },
   activity: {
-    question: "activity mode",
+    question: "activity mode คืออะไร",
     buttons: [
       ["week-spine", "Week Spine และ Cycle"],
       ["category-tag", "Category และ Tag"],
+      ["shortcuts", "คีย์ลัดและโหมดเต็มจอ"],
       ["features", "← ฟีเจอร์ทั้งหมด"]
     ]
   },
@@ -55,14 +61,46 @@ const PRODUCT_QUESTION_NODES = Object.freeze({
     question: "reminder มีประเภท",
     buttons: [
       ["notifications", "การแจ้งเตือนและโควต้า"],
+      ["cozy-quests", "สมุดแจ้งเตือนใน Cozy Desk"],
       ["features", "← ฟีเจอร์ทั้งหมด"]
+    ]
+  },
+  "cozy-desk": {
+    question: "Cozy Desk คืออะไรและทำอะไรได้บ้าง?",
+    buttons: [
+      ["cozy-realtime", "บรรยากาศตามเวลาจริงและกล้อง"],
+      ["cozy-quests", "ภารกิจประจำวันและสิ่งของในบ้าน"],
+      ["shortcuts", "คีย์ลัดและโหมดเต็มจอ"],
+      ["features", "← ฟีเจอร์ทั้งหมด"]
+    ]
+  },
+  "cozy-realtime": {
+    question: "บรรยากาศตามเวลาจริงและกล้องใน Cozy Desk ทำงานอย่างไร?",
+    buttons: [
+      ["cozy-quests", "ภารกิจประจำวันใน Cozy Desk"],
+      ["cozy-desk", "← กลับ Cozy Desk"]
+    ]
+  },
+  "cozy-quests": {
+    question: "ภารกิจประจำวันใน Cozy Desk มีอะไรบ้าง?",
+    buttons: [
+      ["cozy-realtime", "บรรยากาศตามเวลาจริงและกล้อง"],
+      ["cozy-desk", "← กลับ Cozy Desk"]
+    ]
+  },
+  shortcuts: {
+    question: "คีย์ลัดและโหมดเต็มจอใช้อย่างไร?",
+    buttons: [
+      ["cozy-desk", "ดู Cozy Desk"],
+      ["activity", "ดู Activity Mode"],
+      ["times", "← กลับภาพรวม T.i.M.E.S."]
     ]
   },
   connection: {
     question: "ฟีเจอร์การเชื่อมต่อและการตั้งค่า",
     buttons: [
       ["calendar", "Google Calendar"],
-      ["telegram", "Telegram แจ้งเตือน"],
+      ["telegram", "Telegram แจ้งเตือน & 2 ทาง"],
       ["sync", "ข้อมูลซิงก์อย่างไร"]
     ]
   },
@@ -71,7 +109,7 @@ const PRODUCT_QUESTION_NODES = Object.freeze({
     buttons: [["sync", "ข้อมูลซิงก์อย่างไร"], ["connection", "← การเชื่อมต่อทั้งหมด"], ["features", "ฟีเจอร์ทั้งหมด"]]
   },
   telegram: {
-    question: "telegram",
+    question: "Telegram เชื่อมต่อและรับส่ง 2 ทางอย่างไร?",
     buttons: [["notifications", "การแจ้งเตือนและโควต้า"], ["connection", "← การเชื่อมต่อทั้งหมด"], ["reminder", "ดู Reminder Mode"]]
   },
   sync: {
@@ -79,8 +117,19 @@ const PRODUCT_QUESTION_NODES = Object.freeze({
     buttons: [["calendar", "Google Calendar"], ["telegram", "Telegram"], ["connection", "← การเชื่อมต่อทั้งหมด"]]
   },
   assistant: {
-    question: "mr.zettascale",
-    buttons: [["activity", "ดู Activity Mode"], ["purpose", "T.i.M.E.S. ใช้ทำอะไร"], ["times", "← กลับภาพรวม T.i.M.E.S."]]
+    question: "MR. Zettascale refacter ช่วยทำอะไรได้บ้าง?",
+    buttons: [
+      ["ai-clock", "ผู้ช่วย AI รู้เวลาปัจจุบันไหม?"],
+      ["cozy-desk", "ดู Cozy Desk"],
+      ["times", "← กลับภาพรวม T.i.M.E.S."]
+    ]
+  },
+  "ai-clock": {
+    question: "ผู้ช่วย AI รู้เวลาปัจจุบันไหม?",
+    buttons: [
+      ["assistant", "← กลับผู้ช่วย AI"],
+      ["cozy-realtime", "บรรยากาศตามเวลาจริงใน Cozy Desk"]
+    ]
   },
   "week-spine": {
     question: "week spine และ cycle คือ",
@@ -109,13 +158,15 @@ function productQuestionResponse(nodeId) {
   return {
     node,
     text: nodeId === "general-questions"
-      ? "เลือกคำถามทั่วไปที่ต้องการได้เลยครับ"
+      ? "เลือกหัวข้อคำถามทั่วไปที่ต้องการได้เลยครับ"
       : answerTimesQuestion(node.question) || "ผมยังไม่มีข้อมูลยืนยันเกี่ยวกับส่วนนั้นใน T.i.M.E.S. ครับ"
   };
 }
 
 function productNodeForText(text) {
   const normalized = String(text || "").toLowerCase();
+  if (/cozy desk|บ้านจำลอง|รดน้ำต้นไม้|บันทึกการนอน|sleep quest/.test(normalized)) return "cozy-desk";
+  if (/เต็มจอ|fullscreen|คีย์ลัด|ปุ่มลัด/.test(normalized)) return "shortcuts";
   if (/ฟีเจอร์|ทำอะไรได้บ้าง|ความสามารถ/.test(normalized)) return "features";
   if (/activity|กิจกรรม|week spine|cycle/.test(normalized)) return "activity";
   if (/reminder|countdown|stopwatch/.test(normalized)) return "reminder";

@@ -2,6 +2,7 @@ import type {
   CharacterId,
   CharacterStatusMap,
   CharacterStatusSnapshot,
+  GymMusicTrack,
   TvFeedItem,
   WorkMode,
 } from '../types/game';
@@ -10,6 +11,7 @@ import { cozyStorageKey } from '../api/cozyApi';
 export const STORAGE_MESSAGES_KEY = 'cozy_desk_messages_v1';
 export const STORAGE_DRAFTS_KEY = 'cozy_desk_drafts_v1';
 export const STORAGE_TV_FEED_KEY = 'cozy_desk_tv_custom_feed_v1';
+export const STORAGE_GYM_MUSIC_KEY = 'cozy_desk_gym_music_custom_v1';
 
 export const DEFAULT_TV_FEED: TvFeedItem[] = [
   {
@@ -82,6 +84,57 @@ export const DEFAULT_TV_FEED: TvFeedItem[] = [
     channel: 'Lofi Girl',
     category: 'คาเฟ่ & แจ๊ส',
     videoId: 'DWcJFNfaw9c',
+    isLive: true,
+  },
+];
+
+export const DEFAULT_GYM_MUSIC_TRACKS: GymMusicTrack[] = [
+  {
+    id: 'gym-synthwave-radio',
+    title: 'Synthwave Radio — Beats to Workout / Focus To',
+    artist: 'Lofi Girl · YouTube Music',
+    category: 'คาร์ดิโอ & วิ่ง',
+    videoId: '4xDzrJKXOOY',
+    isLive: true,
+  },
+  {
+    id: 'gym-ncs-electronic',
+    title: 'NCS 24/7 Gaming & Workout Electronic Radio',
+    artist: 'NoCopyrightSounds',
+    category: 'เวทเทรนนิง & HIIT',
+    videoId: '7tNtU5XFwrU',
+    isLive: true,
+  },
+  {
+    id: 'gym-chillstep-power',
+    title: 'Deep Focus & Power Training Electronic Mix',
+    artist: 'Chill Music Lab',
+    category: 'เวทเทรนนิง & HIIT',
+    videoId: 'M5QY2_8704o',
+    duration: '1:00:00',
+  },
+  {
+    id: 'gym-chillhop-warmup',
+    title: 'Chillhop Beats — Warm-Up & Mobility Session',
+    artist: 'Chillhop Music',
+    category: 'วอร์มอัพ & โยคะ',
+    videoId: '7NOSDKb0HlU',
+    isLive: true,
+  },
+  {
+    id: 'gym-lofi-cooldown',
+    title: 'Best of Lo-Fi Beats — Cool-Down & Stretching',
+    artist: 'Lofi Girl',
+    category: 'วอร์มอัพ & โยคะ',
+    videoId: 'n61ULEU7CO0',
+    duration: '1:01:36',
+  },
+  {
+    id: 'gym-coffee-jazz-stretch',
+    title: 'Smooth Lounge Jazz — Morning Stretch & Recovery',
+    artist: 'BGM channel',
+    category: 'คูลดาวน์ & พักฟื้น',
+    videoId: 'fEvM-OUbaKs',
     isLive: true,
   },
 ];

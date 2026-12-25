@@ -533,8 +533,8 @@ function WeekSpineContent({
   };
   useEffect(() => {
     const handleKeyDown = (event) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
-      if (String(event.key || "").toLowerCase() !== "f") return;
+      if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.altKey) return;
+      if (String(event.key || "").toLowerCase() !== "f" && event.code !== "KeyF") return;
       if (event.target?.closest?.("input, textarea, select, [contenteditable='true']")) return;
       if (!timelineRef.current) return;
       event.preventDefault();

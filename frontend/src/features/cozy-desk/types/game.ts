@@ -4,6 +4,8 @@ export type RoomZone = 'living' | 'office' | 'kitchen' | 'bathroom' | 'entryway'
 
 export type TimeOfDay = 'morning' | 'afternoon' | 'evening';
 
+export type TimeOfDayMode = 'auto' | TimeOfDay;
+
 export type WorkMode = 'qa' | 'brainstorm' | 'draft';
 
 export type AssistantMood = 'idle' | 'greeting' | 'thinking' | 'speaking' | 'pinning';
@@ -181,6 +183,7 @@ export type InteractableId =
   | 'tv'
   | 'pinboard'
   | 'workdesk'
+  | 'private_notes'
   | 'drive_table'
   | 'mina_desk'
   | 'dining_table'
@@ -190,6 +193,7 @@ export type InteractableId =
   | 'green_car'
   | 'porch_plants'
   | 'gym_barbell'
+  | 'gym_speaker'
   | RoomNotebookInteractableId
   | DiningChairSeatId;
 
@@ -366,6 +370,8 @@ export interface GoogleDriveFile {
   thumbnailLink?: string;
   starred?: boolean;
   ownerName?: string;
+  ownedByMe?: boolean;
+  trashed?: boolean;
   parents?: string[];
 }
 
@@ -382,7 +388,9 @@ export interface GoogleTask {
   due?: string;
   status: 'needsAction' | 'completed';
   updated?: string;
+  completed?: string;
   parent?: string;
+  position?: string;
 }
 
 export interface GmailAttachmentMeta {
@@ -577,6 +585,30 @@ export interface YouTubePlaylist {
   title: string;
   itemCount: number;
   thumbnailUrl?: string;
+  privacyStatus?: 'public' | 'unlisted' | 'private' | string;
+}
+
+export interface GymMusicQueueEntry {
+  videoId: string;
+  title: string;
+  artist: string;
+  thumbnailUrl?: string;
+}
+
+export interface GymMusicTrack {
+  id: string;
+  title: string;
+  artist: string;
+  category: string;
+  videoId?: string;
+  playlistId?: string;
+  queueTracks?: GymMusicQueueEntry[];
+  queueIndex?: number;
+  syncedAt?: number;
+  duration?: string;
+  isLive?: boolean;
+  isCustom?: boolean;
+  thumbnailUrl?: string;
 }
 
 export interface Rect {
@@ -704,6 +736,19 @@ export interface SavedDraft {
   content: string;
   mode: WorkMode;
   createdAt: number;
+}
+
+export type AssistantPrivateNoteCategory = 'profile' | 'preference' | 'work' | 'general';
+
+export interface AssistantPrivateNote {
+  id: string;
+  title: string;
+  content: string;
+  category: AssistantPrivateNoteCategory;
+  pinned: boolean;
+  includeInAiContext: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface WorldToast {

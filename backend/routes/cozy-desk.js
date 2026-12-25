@@ -41,6 +41,8 @@ const {
 } = require("../lib/cozy-desk-sleep.js");
 const {
   classifyGeminiError,
+  resolveRealtimeClockContext,
+  formatRealtimeClockPromptBlock,
   buildMinaSystemInstruction,
 } = require("../lib/cozy-desk-prompts.js");
 const { isValidFirestoreDocId } = require("../lib/validation.js");
@@ -91,6 +93,8 @@ function shouldSkipFallbackRetry(err) {
 function createCozyDeskRouter({
   generateContent,
   sleepLogsCol = (...args) => require("../lib/firestore-db.js").cozySleepLogsCol(...args),
+  assistantPrivateNotesCol = (...args) =>
+    require("../lib/firestore-db.js").cozyAssistantPrivateNotesCol(...args),
   cozyGoogleOAuth = require("../lib/cozy-google-oauth.js"),
   createToolExecutor = createMinaToolExecutor,
   renderVisualSvg = renderDailyOverviewSvg,
@@ -433,6 +437,114 @@ function createCozyDeskRouter({
     } catch (err) {
       console.error("[cozy-desk] Failed to delete sleep log:", err);
       res.status(500).json({ error: "ไม่สามารถลบบันทึกการนอนได้" });
+    }
+  });
+
+  const ALLOWED_PRIVATE_NOTE_CATEGORIES = new Set(["profile", "preference", "work", "general"]);
+
+  function sanitizeAssistantPrivateNote(raw) {
+    const nowIso = new Date().toISOString();
+    const rawId = typeof raw?.id === "string" ? raw.id.trim() : "";
+    const id =
+      rawId && isValidFirestoreDocId(rawId, 100)
+        ? rawId
+        : `pnote_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    const title = String(raw?.title ?? "").trim().slice(0, 120);
+    const content = String(raw?.content ?? "").trim().slice(0, 4000);
+    const rawCat = typeof raw?.category === "string" ? raw.category.trim() : "general";
+    const category = ALLOWED_PRIVATE_NOTE_CATEGORIES.has(rawCat) ? rawCat : "general";
+    const pinned = Boolean(raw?.pinned);
+    const includeInAiContext = Boolean(raw?.includeInAiContext);
+    const createdAt =
+      typeof raw?.createdAt === "string" && raw.createdAt.trim()
+        ? raw.createdAt.trim().slice(0, 64)
+        : nowIso;
+    const updatedAt =
+      typeof raw?.updatedAt === "string" && raw.updatedAt.trim()
+        ? raw.updatedAt.trim().slice(0, 64)
+        : nowIso;
+    return {
+      id,
+      title: title || "บันทึกไม่มีชื่อ",
+      content,
+      category,
+      pinned,
+      includeInAiContext,
+      createdAt,
+      updatedAt,
+    };
+  }
+
+  function sortPrivateNotes(notes) {
+    return [...notes].sort((a, b) => {
+      if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+      return String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
+    });
+  }
+
+  async function readAssistantPrivateNotes(userId) {
+    const col = assistantPrivateNotesCol(userId);
+    const query = typeof col.limit === "function" ? col.limit(100) : col;
+    const snap = await query.get();
+    return sortPrivateNotes(
+      snap.docs.map((doc) => sanitizeAssistantPrivateNote({ ...doc.data(), id: doc.id }))
+    );
+  }
+
+  router.get("/assistant/private-notes", cozySleepReadLimiter, async (req, res) => {
+    try {
+      const notes = await readAssistantPrivateNotes(req.userId);
+      res.json({ ok: true, notes });
+    } catch (err) {
+      console.error("[cozy-desk] Failed to read assistant private notes:", err);
+      res.status(500).json({ error: "ไม่สามารถอ่านสมุดบันทึกส่วนตัวได้" });
+    }
+  });
+
+  router.post("/assistant/private-notes", cozyMutationLimiter, async (req, res) => {
+    try {
+      const body = req.body ?? {};
+      if (!body.note || typeof body.note !== "object") {
+        return res.status(400).json({ error: "ข้อมูลบันทึกส่วนตัวไม่ถูกต้อง" });
+      }
+      if (
+        body.note.id !== undefined &&
+        body.note.id !== null &&
+        String(body.note.id).trim() !== "" &&
+        !isValidFirestoreDocId(String(body.note.id).trim(), 100)
+      ) {
+        return res.status(400).json({ error: "รหัสบันทึกส่วนตัวไม่ถูกต้อง" });
+      }
+      const rawTitle = String(body.note.title ?? "").trim();
+      const rawContent = String(body.note.content ?? "").trim();
+      if (!rawTitle && !rawContent) {
+        return res.status(400).json({ error: "กรุณากรอกหัวข้อหรือเนื้อหาบันทึกก่อนบันทึกครับ" });
+      }
+      const cleanNote = sanitizeAssistantPrivateNote({
+        ...body.note,
+        updatedAt: new Date().toISOString(),
+      });
+      await assistantPrivateNotesCol(req.userId).doc(cleanNote.id).set(cleanNote, { merge: true });
+      const notes = await readAssistantPrivateNotes(req.userId);
+      res.json({ ok: true, note: cleanNote, notes });
+    } catch (err) {
+      console.error("[cozy-desk] Failed to save assistant private note:", err);
+      res.status(500).json({ error: "ไม่สามารถบันทึกข้อมูลลงสมุดบันทึกส่วนตัวได้" });
+    }
+  });
+
+  router.delete("/assistant/private-notes/:id", cozyMutationLimiter, async (req, res) => {
+    try {
+      const targetId = String(req.params.id || "").trim();
+      if (!isValidFirestoreDocId(targetId, 100)) {
+        return res.status(400).json({ error: "รหัสบันทึกส่วนตัวไม่ถูกต้อง" });
+      }
+      await assistantPrivateNotesCol(req.userId).doc(targetId).delete();
+      const notes = await readAssistantPrivateNotes(req.userId);
+      res.json({ ok: true, notes });
+    } catch (err) {
+      console.error("[cozy-desk] Failed to delete assistant private note:", err);
+      res.status(500).json({ error: "ไม่สามารถลบบันทึกส่วนตัวได้" });
     }
   });
 
@@ -1138,11 +1250,21 @@ function createCozyDeskRouter({
   router.post("/assistant/chat", requireMinaLocalhostOnly, cozyAiLimiter, async (req, res) => {
     const body = req.body ?? {};
     const mode = body.mode === "brainstorm" || body.mode === "draft" ? body.mode : "qa";
-    const timeOfDay = body.timeOfDay === "morning" || body.timeOfDay === "evening" ? body.timeOfDay : "afternoon";
-    const localDate =
-      typeof body.localDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.localDate)
-        ? body.localDate
-        : new Date().toISOString().slice(0, 10);
+    const clockContext = resolveRealtimeClockContext(
+      {
+        localDate: body.localDate,
+        localTime: body.localTime,
+        localTimeSeconds: body.localTimeSeconds,
+        timeZone: body.timeZone,
+        utcOffsetMinutes: body.utcOffsetMinutes,
+      },
+      body.localDate
+    );
+    const timeOfDay =
+      body.timeOfDay === "morning" || body.timeOfDay === "afternoon" || body.timeOfDay === "evening"
+        ? body.timeOfDay
+        : clockContext.realTimeOfDay;
+    const localDate = clockContext.localDate;
     const sanitizedMessages = sanitizeIncomingMessages(body.messages);
 
     if (sanitizedMessages.length === 0 || sanitizedMessages[sanitizedMessages.length - 1].role !== "user") {
@@ -1201,13 +1323,22 @@ function createCozyDeskRouter({
         localDate,
         body.tasksContext,
         body.sleepLogsContext,
-        body.screenContext
+        body.screenContext,
+        clockContext,
+        body.privateNotesContext
       );
+
+      const rawGoogleTokenHeader = req.get?.("x-google-access-token");
+      const fallbackGoogleAccessToken =
+        typeof rawGoogleTokenHeader === "string" && rawGoogleTokenHeader.trim()
+          ? rawGoogleTokenHeader.trim()
+          : null;
 
       const toolExecutor = createToolExecutor({
         userId: req.userId,
         localDate: focusedScreenDate,
         cozyGoogleOAuth,
+        fallbackGoogleAccessToken,
         getSleepLogsCol: sleepLogsCol,
       });
 
@@ -1280,10 +1411,18 @@ function createCozyDeskRouter({
             res.write(
               `data: ${JSON.stringify({ type: "tool_status", tool: fc.name, label: statusLabel })}\n\n`
             );
-            const result = await toolExecutor.executeTool(fc.name, fc.args || {});
+            const rawResult = await toolExecutor.executeTool(fc.name, fc.args || {});
+            let resultForModel = rawResult;
+            if (rawResult && typeof rawResult === "object" && rawResult._speakerAction) {
+              const { _speakerAction, ...cleanResult } = rawResult;
+              resultForModel = cleanResult;
+              res.write(
+                `data: ${JSON.stringify({ type: "music_action", action: _speakerAction })}\n\n`
+              );
+            }
             if (VISUAL_TRIGGER_TOOLS.has(fc.name)) {
               shouldAttachDailyVisual = true;
-              collectedToolResults[fc.name] = result;
+              collectedToolResults[fc.name] = resultForModel;
               const argDate = fc.args?.date || fc.args?.startDate;
               if (isValidIsoDate(argDate)) {
                 visualTargetDate = argDate;
@@ -1292,7 +1431,7 @@ function createCozyDeskRouter({
             responseParts.push({
               functionResponse: {
                 name: fc.name,
-                response: { result },
+                response: { result: resultForModel },
               },
             });
           }
@@ -1395,10 +1534,16 @@ function createCozyDeskRouter({
     const rawNotes = typeof body.notes === "string" ? body.notes.trim().slice(0, 3000) : "";
     const dueDate = typeof body.dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.dueDate.trim()) ? body.dueDate.trim() : "";
     const scheduledTime = typeof body.scheduledTime === "string" && /^\d{2}:\d{2}$/.test(body.scheduledTime.trim()) ? body.scheduledTime.trim() : "";
-    const localDate =
-      typeof body.localDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.localDate.trim())
-        ? body.localDate.trim()
-        : new Date().toISOString().slice(0, 10);
+    const taskClockContext = resolveRealtimeClockContext(
+      {
+        localDate: body.localDate,
+        localTime: body.localTime,
+        localTimeSeconds: body.localTimeSeconds,
+        timeZone: body.timeZone,
+        utcOffsetMinutes: body.utcOffsetMinutes,
+      },
+      body.localDate
+    );
     const refineInstruction = typeof body.refineInstruction === "string" ? body.refineInstruction.trim().slice(0, 600) : "";
     const previousSummary = typeof body.previousSummary === "string" ? body.previousSummary.trim().slice(0, 2000) : "";
 
@@ -1412,7 +1557,7 @@ function createCozyDeskRouter({
 
     const systemInstruction = [
       personaHeader,
-      `วันที่ปัจจุบัน: ${localDate}`,
+      formatRealtimeClockPromptBlock(taskClockContext),
       isSleepSummaryTask
         ? [
             "ผู้ใช้ส่งข้อมูลบันทึกการนอนประจำวัน (.json) ทั้งหมดที่เก็บสะสมไว้มาให้คุณสรุปภาพรวมและส่งงานทางแชท",
@@ -1433,11 +1578,11 @@ function createCozyDeskRouter({
             "### 📅 รายการสรุปรายวัน",
             "**1. วัน...ที่ ...** (คะแนนการนอน, ระยะเวลานอน, ช่วงเวลาเข้านอน–ตื่นนอน, โครงสร้างการนอน 3 ระยะ, ตัวชี้วัดอื่น ๆ: ต่อเนื่องหลับลึก | คะแนนหายใจ | ตื่น ... ครั้ง)",
           ].join("\n")
-        : 'ผู้ใช้ได้มอบหมายงานนี้ผ่านกระดาน Google Tasks เพื่อให้คุณลงมือทำและเขียน "สรุปผลงาน" ลงในช่องโน้ตของ Task',
+        : 'ผู้ใช้ได้มอบหมายงานนี้เพื่อให้คุณลงมือทำและเขียน "สรุปผลงาน"',
       "- ตอบเป็นภาษาไทยที่สุภาพ กระชับ ชัดเจน อ่านง่าย และนำไปใช้ต่อได้จริงทันที",
       isSleepSummaryTask
         ? "- ความยาวไม่เกิน 3,400 ตัวอักษร และยึดตามตัวเลขจริงที่บันทึกไว้เท่านั้น"
-        : "- ความยาวกระชับพอดีอ่านในโน้ต (ประมาณ 4–14 บรรทัด หรือไม่เกิน 1,800 ตัวอักษร)",
+        : "- ความยาวกระชับพอดีอ่าน (ประมาณ 4–14 บรรทัด หรือไม่เกิน 1,800 ตัวอักษร)",
       sleepContextBlock,
     ]
       .filter(Boolean)
@@ -1683,15 +1828,16 @@ function createCozyDeskRouter({
       } catch (cloudErr) {
         const cloudStatus = cloudErr?.status || 503;
         const cloudCode = cloudErr?.code || "CLOUD_TTS_ERROR";
-        if (cloudStatus === 403 || cloudStatus === 429 || cloudCode === "PERMISSION_DENIED") {
-          // Pause Cloud TTS retries for 15 minutes while Billing/permissions are not yet active.
+        const isPermissionBlock = cloudStatus === 403 || cloudCode === "PERMISSION_DENIED";
+        if (isPermissionBlock) {
+          // Pause Cloud TTS retries for 60 minutes while Billing/permissions are not yet active.
+          cloudTtsCooldownUntil = Date.now() + 60 * 60 * 1000;
+        } else if (cloudStatus === 429) {
           cloudTtsCooldownUntil = Date.now() + 15 * 60 * 1000;
         }
-        console.error("[cozy-desk] /tts Google Cloud TTS failed, trying fallback:", {
-          status: cloudStatus,
-          code: cloudCode,
-          message: cloudErr?.message || String(cloudErr),
-        });
+        console.info(
+          `[cozy-desk] /tts Tier 1 (Google Cloud TTS) skipped (HTTP ${cloudStatus}${isPermissionBlock ? ", billing/API not active; cooldown 60m" : ""}) -> using fallback tier.`
+        );
       }
     }
 
@@ -1707,11 +1853,10 @@ function createCozyDeskRouter({
           ...edgeResult,
         });
       } catch (edgeErr) {
-        console.error("[cozy-desk] /tts Edge Neural TTS failed, trying Gemini fallback:", {
-          status: edgeErr?.status || 503,
-          code: edgeErr?.code || "EDGE_TTS_ERROR",
-          message: edgeErr?.message || String(edgeErr),
-        });
+        const edgeStatus = edgeErr?.status || 503;
+        console.info(
+          `[cozy-desk] /tts Tier 2 (Edge Neural TTS) skipped (HTTP ${edgeStatus}) -> using Gemini TTS fallback.`
+        );
       }
     }
 

@@ -155,7 +155,7 @@ function capSerializedPayload(payload, maxBytes = 12_000) {
   }
   // Trim array items gracefully if response exceeds budget
   const copy = { ...payload, truncated: true };
-  for (const key of ["events", "reminders", "tasks", "sleepLogs", "freeSlots"]) {
+  for (const key of ["events", "reminders", "tasks", "sleepLogs", "freeSlots", "playlists", "tracks", "likedSongs", "addedSongs", "files", "songs"]) {
     if (Array.isArray(copy[key]) && copy[key].length > 5) {
       let arr = copy[key].slice();
       while (arr.length > 5 && Buffer.byteLength(JSON.stringify({ ...copy, [key]: arr }), "utf8") > maxBytes) {

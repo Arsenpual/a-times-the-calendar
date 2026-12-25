@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import type {
   AssistantMood,
+  AssistantPrivateNote,
   CharacterId,
   CharacterStatusMap,
   CharacterStatusSnapshot,
@@ -10,11 +11,18 @@ import type {
   DailyPlantWateringRecord,
   DailySleepRecord,
   GameState,
+  GymMusicTrack,
   MinaPinMission,
   SavedDraft,
   TvFeedItem,
   WorldToast,
 } from '../types/game';
+import {
+  fetchAssistantPrivateNotes,
+  loadLocalAssistantPrivateNotes,
+  persistAssistantPrivateNote,
+  removeAssistantPrivateNote,
+} from '../api/assistantPrivateNotesApi';
 import {
   findTodayPlantWatering,
   loadPlantWateringHistory,
@@ -36,6 +44,7 @@ import { cozyApiFetch, cozyStorageKey } from '../api/cozyApi';
 import {
   createFallbackCharacterStatuses,
   STORAGE_DRAFTS_KEY,
+  STORAGE_GYM_MUSIC_KEY,
   STORAGE_MESSAGES_KEY,
   STORAGE_TV_FEED_KEY,
 } from '../lib/cozyDeskDefaults';
@@ -44,6 +53,7 @@ export interface UseCozyQuestsAndStatusesOptions {
   messages: ChatMessage[];
   drafts: SavedDraft[];
   customTvFeed: TvFeedItem[];
+  customGymMusic: GymMusicTrack[];
   firebaseUser: User | null;
   setGoogleUser: React.Dispatch<React.SetStateAction<User | null>>;
   setYoutubeToken: React.Dispatch<React.SetStateAction<string | null>>;
@@ -61,6 +71,7 @@ export interface UseCozyQuestsAndStatusesOptions {
   setMinaBubbleText: React.Dispatch<React.SetStateAction<string | null>>;
   sleepLogs: DailySleepRecord[];
   setSleepLogs: React.Dispatch<React.SetStateAction<DailySleepRecord[]>>;
+  setAssistantPrivateNotes: React.Dispatch<React.SetStateAction<AssistantPrivateNote[]>>;
   gameState: GameState;
 }
 
@@ -68,6 +79,7 @@ export function useCozyQuestsAndStatuses({
   messages,
   drafts,
   customTvFeed,
+  customGymMusic,
   firebaseUser,
   setGoogleUser,
   setYoutubeToken,
@@ -83,6 +95,7 @@ export function useCozyQuestsAndStatuses({
   setMinaBubbleText,
   sleepLogs,
   setSleepLogs,
+  setAssistantPrivateNotes,
   gameState,
 }: UseCozyQuestsAndStatusesOptions) {
   // Persist messages & drafts
@@ -112,6 +125,14 @@ export function useCozyQuestsAndStatuses({
       // Ignore quota errors
     }
   }, [customTvFeed]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(cozyStorageKey(STORAGE_GYM_MUSIC_KEY), JSON.stringify(customGymMusic));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [customGymMusic]);
 
   // Listen to Cozy Desk Google Auth state and clear state on sign-out or expiry
   useEffect(() => {
@@ -273,6 +294,20 @@ export function useCozyQuestsAndStatuses({
     };
   }, [setSleepLogs]);
 
+  // Hydrate user's personal workdesk private notes from server (merged with local backup)
+  useEffect(() => {
+    let active = true;
+    setAssistantPrivateNotes(loadLocalAssistantPrivateNotes());
+    void fetchAssistantPrivateNotes().then((notes) => {
+      if (active) {
+        setAssistantPrivateNotes(notes);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [firebaseUser?.uid, setAssistantPrivateNotes]);
+
   const [todayIsoDate, setTodayIsoDate] = useState<string>(() => getLocalIsoDate());
   const [plantWateringLogs, setPlantWateringLogs] = useState<DailyPlantWateringRecord[]>(() =>
     loadPlantWateringHistory()
@@ -408,6 +443,40 @@ export function useCozyQuestsAndStatuses({
     [setSleepLogs, showToast]
   );
 
+  const handleSaveAssistantPrivateNote = useCallback(
+    async (note: AssistantPrivateNote) => {
+      const result = await persistAssistantPrivateNote(note);
+      setAssistantPrivateNotes(result.notes);
+      if (!result.synced) {
+        showToast(
+          `บันทึกส่วนตัวไว้ในเครื่องแล้ว แต่ยังซิงก์ขึ้นคลาวด์ไม่สำเร็จ (${result.syncError || 'ตรวจสอบการเชื่อมต่อ'})`,
+          'house'
+        );
+      } else {
+        showToast(`บันทึกลงสมุดบันทึกส่วนตัว "${note.title}" เรียบร้อยแล้ว`, 'player');
+      }
+      return result;
+    },
+    [setAssistantPrivateNotes, showToast]
+  );
+
+  const handleDeleteAssistantPrivateNote = useCallback(
+    async (id: string) => {
+      const result = await removeAssistantPrivateNote(id);
+      setAssistantPrivateNotes(result.notes);
+      if (!result.synced) {
+        showToast(
+          result.syncError || 'ลบในเครื่องแล้ว และจะซิงก์การลบบนคลาวด์เมื่อเชื่อมต่อได้',
+          'house'
+        );
+      } else {
+        showToast('ลบบันทึกออกจากสมุดบันทึกส่วนตัวแล้ว', 'player');
+      }
+      return result;
+    },
+    [setAssistantPrivateNotes, showToast]
+  );
+
   return {
     fetchCharacterStatuses,
     handleUpdateCharacterActivity,
@@ -424,5 +493,7 @@ export function useCozyQuestsAndStatuses({
     handleSaveSleepLog,
     handleSaveSleepLogsBatch,
     handleDeleteSleepLog,
+    handleSaveAssistantPrivateNote,
+    handleDeleteAssistantPrivateNote,
   };
 }
