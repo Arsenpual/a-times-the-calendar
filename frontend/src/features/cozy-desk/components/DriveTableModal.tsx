@@ -3,19 +3,14 @@ import type { User } from 'firebase/auth';
 import {
   Check,
   ChevronRight,
-  ExternalLink,
   FolderOpen,
   Info,
   LayoutGrid,
   List,
   Loader2,
-  LogOut,
-  Menu,
-  RefreshCw,
-  Search,
-  X,
 } from 'lucide-react';
 import '../styles/google-drive.css';
+import '../styles/google-drive-views.css';
 import type { GoogleDriveFile } from '../types/game';
 import {
   createDriveFolder,
@@ -33,16 +28,15 @@ import {
   updateDriveFileMetadata,
   uploadRawFileToDrive,
 } from '../api/driveApi';
+import { GoogleDriveSidebar } from './DriveTableSubsections';
+import { DriveFileGridView, DriveFileListTable } from './DriveTableViews';
 import {
   DriveConfirmDialog,
   DriveDetailsDrawer,
-  DriveFileGridView,
-  DriveFileListTable,
   DriveNameDialog,
-  GoogleDriveMark,
-  GoogleDriveSidebar,
-  GoogleSignInButton,
-} from './DriveTableSubsections';
+  DriveTableHeader,
+  DriveWelcomeScreen,
+} from './DriveTableDialogs';
 
 interface DriveTableModalProps {
   googleUser: User | null;
@@ -528,109 +522,26 @@ export function DriveTableModal({
         />
 
         {/* Authentic Google Drive Top Bar */}
-        <header className="gdrive-header">
-          <div className="gdrive-header-brand">
-            {isAuthenticated && (
-              <button
-                type="button"
-                onClick={() => setSidebarOpen((prev) => !prev)}
-                aria-label="สลับเมนูด้านซ้าย"
-                className="gdrive-icon-btn"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-            )}
-            <GoogleDriveMark className="h-8 w-8 shrink-0" />
-            <h2 className="gdrive-wordmark">Drive</h2>
-          </div>
-
-          {isAuthenticated ? (
-            <form onSubmit={handleSearchSubmit} className="gdrive-search-form">
-              <div className="gdrive-search-box">
-                <Search className="h-5 w-5 gdrive-search-icon" />
-                <input
-                  type="text"
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="ค้นหาในไดรฟ์"
-                  aria-label="ค้นหาในไดรฟ์"
-                  className="gdrive-search-input"
-                />
-                {(searchInput || activeSearch) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchInput('');
-                      setActiveSearch('');
-                    }}
-                    aria-label="ล้างคำค้นหา"
-                    className="gdrive-icon-btn gdrive-icon-btn--sm"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
-            </form>
-          ) : (
-            <div className="flex-1" />
-          )}
-
-          <div className="gdrive-header-actions">
-            {isAuthenticated && googleUser && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void loadFiles();
-                    void loadQuota();
-                  }}
-                  disabled={isLoading}
-                  title="รีเฟรชรายการ"
-                  aria-label="รีเฟรชรายการ"
-                  className="gdrive-icon-btn"
-                >
-                  <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-                </button>
-
-                <a
-                  href="https://drive.google.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="เปิด Google Drive ในแท็บใหม่"
-                  aria-label="เปิด Google Drive ในแท็บใหม่"
-                  className="gdrive-icon-btn"
-                >
-                  <ExternalLink className="h-4 w-4" />
-                </a>
-
-                {googleUser.email && (
-                  <span className="gdrive-user-email" title={googleUser.email}>
-                    {googleUser.email}
-                  </span>
-                )}
-
-                <button
-                  type="button"
-                  onClick={onGoogleSignOut}
-                  title="ออกจากระบบเพื่อเปลี่ยนบัญชี Google"
-                  className="gdrive-btn"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">ออกจากระบบ</span>
-                </button>
-              </>
-            )}
-
-            <button
-              type="button"
-              onClick={onClose}
-              className="gdrive-btn"
-            >
-              <X className="h-4 w-4" />
-              <span>ปิด</span>
-            </button>
-          </div>
-        </header>
+        <DriveTableHeader
+          isAuthenticated={isAuthenticated}
+          googleUser={googleUser}
+          searchInput={searchInput}
+          activeSearch={activeSearch}
+          isLoading={isLoading}
+          onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
+          onSearchInputChange={setSearchInput}
+          onClearSearch={() => {
+            setSearchInput('');
+            setActiveSearch('');
+          }}
+          onSearchSubmit={handleSearchSubmit}
+          onRefresh={() => {
+            void loadFiles();
+            void loadQuota();
+          }}
+          onGoogleSignOut={onGoogleSignOut}
+          onClose={onClose}
+        />
 
         {/* Auth or API Error Banner */}
         {(authError || apiError) && (
@@ -648,18 +559,7 @@ export function DriveTableModal({
 
         {/* Unauthenticated Welcome Screen */}
         {!isAuthenticated ? (
-          <div className="gdrive-welcome">
-            <div className="gdrive-welcome-card">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center">
-                <GoogleDriveMark className="h-14 w-14" />
-              </div>
-              <h3 className="gdrive-welcome-title">เชื่อมต่อ Google Drive</h3>
-              <p className="gdrive-welcome-desc">
-                ลงชื่อเข้าใช้ด้วยบัญชี Google เพื่อเข้าถึงไดรฟ์ของฉัน โฟลเดอร์ ไฟล์ที่แชร์ รายการติดดาว อัปโหลดไฟล์ และเปิดอ่านเอกสารได้โดยตรง
-              </p>
-              <GoogleSignInButton onClick={onGoogleSignIn} disabled={isSigningIn} />
-            </div>
-          </div>
+          <DriveWelcomeScreen isSigningIn={isSigningIn} onGoogleSignIn={onGoogleSignIn} />
         ) : (
           <div className="gdrive-body">
             {/* Left Google Drive Sidebar */}

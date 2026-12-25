@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { User } from 'firebase/auth';
-import { Maximize2, MessageSquare, Square } from 'lucide-react';
 import { GameCanvas } from './components/GameCanvas';
 import { TitleScreen } from './components/TitleScreen';
 import { TopHud } from './components/TopHud';
 import { WorkspacePanel } from './components/WorkspacePanel';
 import { CAMERA_DEFAULT_ZOOM } from './game/houseMap';
 import type {
+  ActivityRoomSmartHomeBridge,
+  ActivityRoomVoiceBridge,
   AssistantDeliveryWalkCommand,
   AssistantMood,
   AssistantPrivateNote,
@@ -17,7 +18,9 @@ import type {
   CharacterStatusMap,
   CharacterTaskActivityUpdate,
   ChatMessage,
+  CozyActivityAssistantBridge,
   CozyReminderBridge,
+  CozyScreenContext,
   DailySleepRecord,
   DrivingHudState,
   GameState,
@@ -30,7 +33,7 @@ import type {
   RoomNotebookRoomId,
   RoomZone,
   SavedDraft,
-  TimeOfDay,
+  TelegramMirrorMessage,
   TimeOfDayMode,
   TvFeedItem,
   WorkMode,
@@ -40,13 +43,6 @@ import { loadLocalAssistantPrivateNotes } from './api/assistantPrivateNotesApi';
 import { loadLocalSleepLogs } from './api/sleepLogsApi';
 import { getCurrentCozyGoogleUser, getYouTubeAccessToken } from './api/youtubeAuth';
 import { soundEngine } from './lib/sound';
-import {
-  getFullscreenElement,
-  getSafeFullscreenPortalTarget,
-  isFullscreenShortcut,
-  toggleDocumentFullscreen,
-} from '../../shared/lib/fullscreen-utils';
-import { formatLocalClockHHmm, resolveRealTimeOfDay } from './lib/realTimeClock';
 import type { GoogleTaskListWithTasks } from './api/tasksApi';
 import {
   DEFAULT_GYM_MUSIC_TRACKS,
@@ -62,7 +58,9 @@ import {
   CozyCameraToolbar,
   CozyWorldToastAndHelp,
 } from './components/CozyViewportChrome';
+import { CozyStageOverlays } from './components/CozyStageOverlays';
 import { CozyModalsLayer } from './components/CozyModalsLayer';
+import { useCozyViewportRuntime } from './hooks/useCozyViewportRuntime';
 import { useCozyQuestsAndStatuses } from './hooks/useCozyQuestsAndStatuses';
 import { useCozyWorldInteractions } from './hooks/useCozyWorldInteractions';
 import { useCozyTaskDeliveryAndScheduler } from './hooks/useCozyTaskDeliveryAndScheduler';
@@ -73,13 +71,6 @@ import {
   type ActivityModeEvent,
 } from './hooks/useGrandfatherClockActivities';
 import { useRoomNotebookReminders } from './hooks/useRoomNotebookReminders';
-import type {
-  ActivityRoomSmartHomeBridge,
-  ActivityRoomVoiceBridge,
-  CozyActivityAssistantBridge,
-  CozyScreenContext,
-  TelegramMirrorMessage,
-} from './types/game';
 
 export interface CozyDeskAppProps {
   isVisible?: boolean;
@@ -143,44 +134,25 @@ export default function CozyDeskApp({
   const [gameState, setGameState] = useState<GameState>('TITLE_MENU');
   const [zone, setZone] = useState<RoomZone>('living');
   const [timeOfDayMode, setTimeOfDayMode] = useState<TimeOfDayMode>('auto');
-  const [liveNow, setLiveNow] = useState<Date>(() => new Date());
-  const timeOfDay: TimeOfDay =
-    timeOfDayMode === 'auto' ? resolveRealTimeOfDay(liveNow) : timeOfDayMode;
-  const liveClockLabel = formatLocalClockHHmm(liveNow);
   const [muted, setMuted] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-
-  useEffect(() => {
-    const syncNow = () => setLiveNow(new Date());
-    const intervalId = window.setInterval(syncNow, 15_000);
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') syncNow();
-    };
-    window.addEventListener('focus', syncNow);
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => {
-      window.clearInterval(intervalId);
-      window.removeEventListener('focus', syncNow);
-      document.removeEventListener('visibilitychange', handleVisibility);
-    };
+  const showToastRef = useRef<((msg: string, tone?: 'house' | 'mina') => void) | null>(null);
+  const handleFullscreenError = useCallback(() => {
+    showToastRef.current?.('ไม่สามารถเปิดโหมดเต็มจอได้ในขณะนี้', 'house');
   }, []);
-  const [floatingPortalTarget, setFloatingPortalTarget] = useState<Element | null>(() =>
-    getSafeFullscreenPortalTarget()
-  );
-
-  useEffect(() => {
-    if (typeof document === 'undefined') return undefined;
-    const syncPortalTarget = () => {
-      setFloatingPortalTarget(getSafeFullscreenPortalTarget());
-    };
-    syncPortalTarget();
-    document.addEventListener('fullscreenchange', syncPortalTarget);
-    document.addEventListener('webkitfullscreenchange', syncPortalTarget);
-    return () => {
-      document.removeEventListener('fullscreenchange', syncPortalTarget);
-      document.removeEventListener('webkitfullscreenchange', syncPortalTarget);
-    };
-  }, []);
+  const {
+    setLiveNow,
+    timeOfDay,
+    liveClockLabel,
+    floatingPortalTarget,
+    isFullscreen,
+    handleToggleFullscreen,
+  } = useCozyViewportRuntime({
+    isVisible,
+    muted,
+    timeOfDayMode,
+    onFullscreenError: handleFullscreenError,
+  });
 
   const [nearestInteractable, setNearestInteractable] =
     useState<InteractableObject | null>(null);
@@ -307,6 +279,7 @@ export default function CozyDeskApp({
     minaMission, toastTimerRef, setToast, bubbleTimerRef, setMinaBubbleText, sleepLogs, setSleepLogs,
     setAssistantPrivateNotes, gameState,
   });
+  showToastRef.current = showToast;
 
   const {
     nowMs: clockNowMs, activeClockAnnouncement, completeClockAnnouncement, todayActivities, upcomingWeekActivities,
@@ -353,140 +326,37 @@ export default function CozyDeskApp({
   });
 
   const {
-    handleAssistantDeliveryArrived,
-    handleOpenAssistantChatFromPinboard,
-    executeMinaScheduledTask,
-    handleAskMinaAnalyzeSleep,
-    scanAndRunDueMinaTasks,
+    handleAssistantDeliveryArrived, handleOpenAssistantChatFromPinboard,
+    executeMinaScheduledTask, handleAskMinaAnalyzeSleep, scanAndRunDueMinaTasks,
   } = useCozyTaskDeliveryAndScheduler({
-    setPlayerSeat,
-    setMinaActionMenu,
-    setMessages,
-    workMode,
-    setGameState,
-    setAssistantMood,
-    showMinaBubble,
-    inFlightDeliveryRef,
-    pendingDeliveriesRef,
-    uiBlockersRef,
-    setIsPinboardOpen,
-    showToast,
-    setDeliveryWalkCommand,
-    isTvOpen,
-    isGymSpeakerOpen,
-    isDriveOpen,
-    isMailboxOpen,
-    isSleepLogOpen,
-    isPrivateNotesOpen,
-    gameState,
-    setMinaSummonCommand,
-    youtubeToken,
-    runningMinaTaskIdsRef,
-    setRunningMinaTaskIds,
-    syncedTaskLists,
-    todayIsoDate,
-    timeOfDay,
-    sleepLogs,
-    setSyncedTaskLists,
-    setMinaReadyReviewCount,
-    setTasksBoardRefreshNonce,
-    fetchCharacterStatuses,
-    handleYouTubeTokenExpired,
-    setIsSleepLogOpen,
-    handleUpdateCharacterActivity,
-    googleUser,
-    isScanningMinaTasksRef,
-    setTasksSyncError,
-    tasksScopeMissing,
-    setTasksScopeMissing,
+    setPlayerSeat, setMinaActionMenu, setMessages, workMode, setGameState, setAssistantMood, showMinaBubble,
+    inFlightDeliveryRef, pendingDeliveriesRef, uiBlockersRef, setIsPinboardOpen, showToast, setDeliveryWalkCommand,
+    isTvOpen, isGymSpeakerOpen, isDriveOpen, isMailboxOpen, isSleepLogOpen, isPrivateNotesOpen, gameState,
+    setMinaSummonCommand, youtubeToken, runningMinaTaskIdsRef, setRunningMinaTaskIds, syncedTaskLists, todayIsoDate,
+    timeOfDay, sleepLogs, setSyncedTaskLists, setMinaReadyReviewCount, setTasksBoardRefreshNonce, fetchCharacterStatuses,
+    handleYouTubeTokenExpired, setIsSleepLogOpen, handleUpdateCharacterActivity, googleUser, isScanningMinaTasksRef,
+    setTasksSyncError, tasksScopeMissing, setTasksScopeMissing,
   });
 
   const {
-    syncGmailUnreadStatus,
-    handleMarkMailRead,
-    handleMarkAllMailRead,
-    effectiveMailboxUnreadCount,
-    handleToggleWorkspace,
-    handleToggleMute,
-    handleConfirmChatTask,
-    handleCancelChatTask,
-    handleMinaMissionEvent,
-    handleSendMessage,
-    handleRunDailySummary,
-    handleRunVisualOverview,
-    handleSendGeneralQuestion,
-    handleRetryLast,
-    handleClearChat,
-    handleSaveDraft,
-    handleDeleteDraft,
+    syncGmailUnreadStatus, handleMarkMailRead, handleMarkAllMailRead, effectiveMailboxUnreadCount,
+    handleToggleWorkspace, handleToggleMute, handleConfirmChatTask, handleCancelChatTask, handleMinaMissionEvent,
+    handleSendMessage, handleRunDailySummary, handleRunVisualOverview, handleSendGeneralQuestion,
+    handleRetryLast, handleClearChat, handleSaveDraft, handleDeleteDraft,
   } = useCozyAssistantStreaming({
-    youtubeToken,
-    setGmailUnreadTotal,
-    setGmailFreshArrival,
-    setGmailScopeMissing,
-    knownGmailUnreadIdsRef,
-    hasPolledGmailOnceRef,
-    freshArrivalTimerRef,
-    showToast,
-    handleYouTubeTokenExpired,
-    gmailScopeMissing,
-    setLocallyReadMailIds,
-    setLocallyReadUnreadIds,
-    gmailUnreadTotal,
-    locallyReadUnreadIds,
-    suppressedUnreadBaseline,
-    setSuppressedUnreadBaseline,
-    setSyncedTaskLists,
-    setTasksSyncError,
-    tasksScopeMissing,
-    setTasksScopeMissing,
-    setIsSyncingTasks,
-    gameState,
-    syncedTaskLists,
-    setGameState,
-    showMinaBubble,
-    muted,
-    setMuted,
-    abortControllerRef,
-    setMessages,
-    setIsStreaming,
-    setApiError,
-    setAssistantMood,
-    handleUpdateCharacterActivity,
-    timeOfDay,
-    sleepLogs,
-    assistantPrivateNotes,
-    fetchCharacterStatuses,
-    todayIsoDate,
-    setMinaMission,
-    scanAndRunDueMinaTasks,
-    setExtraPinCount,
-    messages,
-    workMode,
-    isStreaming,
-    setDrafts,
-    cozyActivityAssistantBridge,
-    screenContext: effectiveScreenContext,
-    isVisible,
-    onAiPlayGymMusic: (track: GymMusicTrack) => {
-      setActiveGymTrack(track);
-    },
-    onAiStopGymMusic: () => {
-      setActiveGymTrack(null);
-    },
-    onAiPlaylistsUpdated: () => {
-      setGymPlaylistSyncNonce((n) => n + 1);
-    },
+    youtubeToken, setGmailUnreadTotal, setGmailFreshArrival, setGmailScopeMissing, knownGmailUnreadIdsRef,
+    hasPolledGmailOnceRef, freshArrivalTimerRef, showToast, handleYouTubeTokenExpired, gmailScopeMissing,
+    setLocallyReadMailIds, setLocallyReadUnreadIds, gmailUnreadTotal, locallyReadUnreadIds, suppressedUnreadBaseline,
+    setSuppressedUnreadBaseline, setSyncedTaskLists, setTasksSyncError, tasksScopeMissing, setTasksScopeMissing,
+    setIsSyncingTasks, gameState, syncedTaskLists, setGameState, showMinaBubble, muted, setMuted, abortControllerRef,
+    setMessages, setIsStreaming, setApiError, setAssistantMood, handleUpdateCharacterActivity, timeOfDay, sleepLogs,
+    assistantPrivateNotes, fetchCharacterStatuses, todayIsoDate, setMinaMission, scanAndRunDueMinaTasks,
+    setExtraPinCount, messages, workMode, isStreaming, setDrafts, cozyActivityAssistantBridge,
+    screenContext: effectiveScreenContext, isVisible,
+    onAiPlayGymMusic: (track: GymMusicTrack) => setActiveGymTrack(track),
+    onAiStopGymMusic: () => setActiveGymTrack(null),
+    onAiPlaylistsUpdated: () => setGymPlaylistSyncNonce((n) => n + 1),
   });
-
-  // Sync soundEngine mute state when Cozy Desk mode visibility changes
-  useEffect(() => {
-    if (!isVisible) {
-      soundEngine.setMuted(true);
-    } else {
-      soundEngine.setMuted(muted);
-    }
-  }, [isVisible, muted]);
 
   useEffect(() => {
     if (openTelegramTabNonce > 0) {
@@ -495,6 +365,15 @@ export default function CozyDeskApp({
   }, [openTelegramTabNonce]);
 
   const isWorking = gameState === 'WORKING';
+  const hasBlockingModal =
+    isTvOpen ||
+    isGymSpeakerOpen ||
+    isPinboardOpen ||
+    isDriveOpen ||
+    isMailboxOpen ||
+    isSleepLogOpen ||
+    isPrivateNotesOpen ||
+    Boolean(activeNotebookRoom);
   const renderWorkspacePanel = (closeHandler: () => void, isActivityRoom = false) => (
     <WorkspacePanel
       isActivityRoom={isActivityRoom}
@@ -556,37 +435,6 @@ export default function CozyDeskApp({
           floatingPortalTarget
         )
       : null;
-
-  const [isFullscreen, setIsFullscreen] = useState(() => Boolean(getFullscreenElement()));
-
-  useEffect(() => {
-    const syncFullscreen = () => setIsFullscreen(Boolean(getFullscreenElement()));
-    document.addEventListener('fullscreenchange', syncFullscreen);
-    document.addEventListener('webkitfullscreenchange', syncFullscreen);
-    return () => {
-      document.removeEventListener('fullscreenchange', syncFullscreen);
-      document.removeEventListener('webkitfullscreenchange', syncFullscreen);
-    };
-  }, []);
-
-  const handleToggleFullscreen = useCallback(async () => {
-    try {
-      await toggleDocumentFullscreen();
-    } catch {
-      showToast('ไม่สามารถเปิดโหมดเต็มจอได้ในขณะนี้', 'house');
-    }
-  }, [showToast]);
-
-  useEffect(() => {
-    if (!isVisible) return undefined;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (!isFullscreenShortcut(event)) return;
-      event.preventDefault();
-      void handleToggleFullscreen();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isVisible, handleToggleFullscreen]);
 
   if (gameState === 'TITLE_MENU') {
     return (
@@ -713,15 +561,8 @@ export default function CozyDeskApp({
                   roomNotebookStatuses={roomNotebookStatuses}
                   isModalOpen={
                     !isVisible ||
-                    isTvOpen ||
-                    isGymSpeakerOpen ||
-                    isPinboardOpen ||
-                    isDriveOpen ||
-                    isMailboxOpen ||
-                    isSleepLogOpen ||
-                    isPrivateNotesOpen ||
+                    hasBlockingModal ||
                     isClockScheduleOpen ||
-                    Boolean(activeNotebookRoom) ||
                     Boolean(saveToDriveRequest)
                   }
                   isFullscreenMap={isFullscreen}
@@ -741,83 +582,15 @@ export default function CozyDeskApp({
                   onWorkoutRepsChange={setWorkoutReps}
                 />
 
-                {/* Floating action menu when clicking Mina at her computer desk */}
-                {minaActionMenu &&
-                  !isWorking &&
-                  !isTvOpen &&
-                  !isGymSpeakerOpen &&
-                  !isPinboardOpen &&
-                  !isDriveOpen &&
-                  !isMailboxOpen &&
-                  !isSleepLogOpen &&
-                  !isPrivateNotesOpen &&
-                  !activeNotebookRoom && (
-                  <div
-                    role="menu"
-                    aria-label="เลือกวิธีเริ่มสนทนากับMR. Zettascale refacter"
-                    style={{
-                      left: `${Math.round(Math.max(12, Math.min(76, minaActionMenu.normX * 100 - 12)))}%`,
-                      top: `${Math.round(minaActionMenu.normY * 100)}%`,
-                    }}
-                    className="absolute z-20 flex -translate-y-1/2 flex-col gap-1.5 rounded-lg border border-[#54453A] bg-[#241E1A]/95 p-1.5 shadow-xl backdrop-blur-xs"
-                  >
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => handleSelectMinaSummonMode('chat_then_walk')}
-                      className="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-md border border-[#473B32] bg-[#2E2620] px-3 py-1.5 text-xs font-medium text-[#FAF6F0] transition-colors hover:border-[#6B9080] hover:bg-[#2B332F]"
-                    >
-                      <MessageSquare className="h-3.5 w-3.5 shrink-0 text-[#8CB8A5]" />
-                      <span>เริ่มคุยทันที</span>
-                    </button>
-                  </div>
-                )}
-
-                {/* Compact floating Now Playing dock when Gym Speaker plays in background */}
-                {activeGymTrack && !isGymSpeakerOpen && (
-                  <div
-                    role="region"
-                    aria-label="เพลงที่กำลังเล่นจากตู้ลำโพงห้องออกกำลังกาย"
-                    className="cozy-music-dock"
-                  >
-                    <div className="cozy-music-eq" aria-hidden="true">
-                      <span />
-                      <span />
-                      <span />
-                    </div>
-                    <div className="cozy-music-dock-info">
-                      <div className="cozy-music-dock-label">ลำโพงยิม · YouTube Music</div>
-                      <div className="cozy-music-dock-title">
-                        {activeGymTrack.queueTracks?.[activeGymTrack.queueIndex ?? 0]?.title ||
-                          activeGymTrack.title}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundEngine.playInteract();
-                        setIsGymSpeakerOpen(true);
-                      }}
-                      className="cozy-music-btn cozy-music-btn--icon"
-                      title="เปิดหน้าต่างควบคุมตู้ลำโพง"
-                      aria-label="เปิดหน้าต่างควบคุมตู้ลำโพง"
-                    >
-                      <Maximize2 className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundEngine.playInteract();
-                        setActiveGymTrack(null);
-                      }}
-                      className="cozy-music-btn cozy-music-btn--icon"
-                      title="หยุดเล่นเพลง"
-                      aria-label="หยุดเล่นเพลง"
-                    >
-                      <Square className="h-3 w-3 fill-current" />
-                    </button>
-                  </div>
-                )}
+                <CozyStageOverlays
+                  minaActionMenu={minaActionMenu}
+                  canShowMinaMenu={!isWorking && !hasBlockingModal}
+                  onSelectMinaSummonMode={handleSelectMinaSummonMode}
+                  activeGymTrack={activeGymTrack}
+                  isGymSpeakerOpen={isGymSpeakerOpen}
+                  onOpenGymSpeaker={() => setIsGymSpeakerOpen(true)}
+                  onStopGymMusic={() => setActiveGymTrack(null)}
+                />
               </div>
             </div>
 

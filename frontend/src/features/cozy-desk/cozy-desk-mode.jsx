@@ -1,5 +1,6 @@
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import "./styles/cozy-desk.css";
+import "./styles/cozy-gym-music.css";
 
 const COZY_CHUNK_RELOAD_KEY = "times.cozy-desk-chunk-reloaded-at";
 const COZY_CHUNK_RELOAD_COOLDOWN_MS = 30_000;
