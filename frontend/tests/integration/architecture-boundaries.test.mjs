@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -257,15 +258,28 @@ for (const f of files) {
 assert.deepEqual(undefErrors, [], `Undefined references detected in frontend/src:\n${undefErrors.join("\n")}`);
 
 // ============================================================================
-// 6. Docs Hygiene: kebab-case filenames (zero whitespace) in docs/
+// 6. Docs Hygiene: kebab-case filenames (zero whitespace) on disk AND in Git index
 // ============================================================================
-const docsFiles = walk(`${repoRoot}/docs`);
+const docsFiles = walk(`${repoRoot}/docs`).map((f) => `docs/${f.slice(`${repoRoot}/docs/`.length)}`);
+if (fs.existsSync(`${repoRoot}/.git`)) {
+  try {
+    const gitDocs = execFileSync("git", ["ls-files", "docs"], {
+      cwd: repoRoot,
+      encoding: "utf8",
+    })
+      .split(/\r?\n/)
+      .filter(Boolean);
+    docsFiles.push(...gitDocs);
+  } catch {
+    // Skip git index check when git binary is unavailable
+  }
+}
 const badDocPaths = [];
-for (const f of docsFiles) {
-  const rel = f.slice(`${repoRoot}/docs/`.length);
+for (const docPath of new Set(docsFiles)) {
+  const rel = docPath.slice("docs/".length);
   for (const seg of rel.split("/")) {
     if (!/^[a-z0-9-]+(?:\.md)?$/.test(seg)) {
-      badDocPaths.push(`docs/${rel}`);
+      badDocPaths.push(docPath);
       break;
     }
   }
