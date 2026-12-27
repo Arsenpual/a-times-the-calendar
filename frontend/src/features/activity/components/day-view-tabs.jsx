@@ -278,6 +278,38 @@ export default function DayViewTabs({
             {zoomLabel}
           </span>
         )}
+        {onToggleAgendaPanel && (
+          <button
+            type="button"
+            className={`activity-day-view-schedule-bar-icon-btn${showAgendaPanel ? " is-active" : ""}`}
+            onClick={() => onToggleAgendaPanel()}
+            aria-pressed={showAgendaPanel}
+            aria-label={showAgendaPanel ? "ซ่อนคอลัมน์กำหนดการซ้าย" : "แสดงคอลัมน์กำหนดการซ้าย"}
+            title={showAgendaPanel ? "ซ่อนคอลัมน์กำหนดการซ้าย" : "แสดงคอลัมน์กำหนดการซ้าย"}
+          >
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <path d="M9 4v16" />
+            </svg>
+          </button>
+        )}
+        {onToggleArchivePanel && (
+          <button
+            type="button"
+            className={`activity-day-view-schedule-bar-icon-btn${showArchivePanel ? " is-active" : ""}`}
+            onClick={() => onToggleArchivePanel()}
+            aria-pressed={showArchivePanel}
+            aria-label={showArchivePanel ? "ซ่อนคอลัมน์คลังขวา" : "แสดงคอลัมน์คลังขวา"}
+            title={typeof archiveCount === "number"
+              ? `${showArchivePanel ? "ซ่อน" : "แสดง"}คลัง (${archiveCount})`
+              : (showArchivePanel ? "ซ่อนคอลัมน์คลังขวา" : "แสดงคอลัมน์คลังขวา")}
+          >
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <path d="M15 4v16" />
+            </svg>
+          </button>
+        )}
         <div ref={moreMenuRef} className="activity-day-view-schedule-bar-more-wrap">
           <button
             type="button"
@@ -341,40 +373,6 @@ export default function DayViewTabs({
                 </span>
                 <span className={`activity-day-view-schedule-bar-switch${!reminderChipsDisabled && showReminderChips ? " is-on" : ""}`} aria-hidden="true" />
               </button>
-              <button
-                type="button"
-                role="menuitemcheckbox"
-                aria-checked={showAgendaPanel}
-                className={`activity-day-view-schedule-bar-menu-item${showAgendaPanel ? " is-active" : ""}`}
-                onClick={() => onToggleAgendaPanel?.()}
-              >
-                <span className="activity-day-view-schedule-bar-menu-label">
-                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <rect x="3" y="4" width="18" height="16" rx="2" />
-                    <path d="M9 4v16" />
-                  </svg>
-                  <span>แสดงคอลัมน์กำหนดการซ้าย</span>
-                </span>
-                <span className={`activity-day-view-schedule-bar-switch${showAgendaPanel ? " is-on" : ""}`} aria-hidden="true" />
-              </button>
-              {onToggleArchivePanel && (
-                <button
-                  type="button"
-                  role="menuitemcheckbox"
-                  aria-checked={showArchivePanel}
-                  className={`activity-day-view-schedule-bar-menu-item${showArchivePanel ? " is-active" : ""}`}
-                  onClick={() => onToggleArchivePanel()}
-                >
-                  <span className="activity-day-view-schedule-bar-menu-label">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <rect x="3" y="4" width="18" height="16" rx="2" />
-                      <path d="M15 4v16" />
-                    </svg>
-                    <span>{typeof archiveCount === "number" ? `แสดงคลัง (${archiveCount})` : "แสดงคลัง"}</span>
-                  </span>
-                  <span className={`activity-day-view-schedule-bar-switch${showArchivePanel ? " is-on" : ""}`} aria-hidden="true" />
-                </button>
-              )}
             </div>
           )}
         </div>

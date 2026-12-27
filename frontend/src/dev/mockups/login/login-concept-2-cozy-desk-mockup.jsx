@@ -63,8 +63,8 @@ const ROOM_STATIONS = [
     label: "Cozy Desk & AI",
     title: "ห้องทำงาน 2D พิกเซลอาร์ตพร้อมผู้ช่วยส่วนตัว",
     detail:
-      "วางแผนกิจกรรมกับ MR.Zettascale และมีน่า พร้อมบันทึกสถิติการนอนรายวันให้ทุกอย่างอยู่ในพื้นที่เดียว",
-    deskNote: "โต๊ะทำงานและห้องนอน · MR.Zettascale & มีน่า",
+      "วางแผนกิจกรรมกับ MR.Zettascale และMR. Zettascale พร้อมบันทึกสถิติการนอนรายวันให้ทุกอย่างอยู่ในพื้นที่เดียว",
+    deskNote: "โต๊ะทำงานและห้องนอน · MR.Zettascale & MR. Zettascale",
   },
 ];
 

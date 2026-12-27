@@ -1,1 +1,1 @@
-export * from "../../../../../functions/domain/reminder-notification-format.js";
+export * from "#times-domain/reminder-notification-format.js";

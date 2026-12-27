@@ -483,7 +483,7 @@ export function SleepQuestModal({
       } else {
         setStatusTone('success');
         setStatusMessage(
-          `จัดระเบียบและบันทึกไฟล์ข้อมูลประจำวัน ${recordToSave.date}.json เรียบร้อยแล้ว${summaryBits ? ` (${summaryBits})` : ''} สะสมข้อมูลแล้วกดส่งให้MR. Zettascale refacterสรุปภาพรวมทางแชท AI ได้เลย`
+          `จัดระเบียบและบันทึกไฟล์ข้อมูลประจำวัน ${recordToSave.date}.json เรียบร้อยแล้ว${summaryBits ? ` (${summaryBits})` : ''} สะสมข้อมูลแล้วกดส่งให้MR. Zettascaleสรุปภาพรวมทางแชท AI ได้เลย`
         );
       }
       setActiveTab('history');

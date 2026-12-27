@@ -1,21 +1,21 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const express = require("express");
-const { createCozyDeskRouter } = require("../routes/cozy-desk.js");
+const { createCozyDeskRouter } = require("../features/cozy-desk/cozy-desk.routes.js");
 const {
   computeFreeSlotsForDay,
   createMinaToolExecutor,
   clearMinaToolCache,
-} = require("../lib/mina-tools.js");
+} = require("../features/ai/mina-tools.js");
 const {
   redactSensitiveOutput,
   sanitizeToolError,
-} = require("../lib/mina-tool-security.js");
+} = require("../features/ai/mina-tool-security.js");
 const {
   buildMinimalPythonEnv,
   renderDailyOverviewSvg,
   validateStaticSvg,
-} = require("../lib/python-visual-renderer.js");
+} = require("../features/activity/python-visual-renderer.js");
 
 async function withServer(router, fn, userId = "alice-uid") {
   const app = express();

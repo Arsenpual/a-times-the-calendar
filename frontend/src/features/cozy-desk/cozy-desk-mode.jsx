@@ -37,8 +37,27 @@ async function importCozyDeskWithRecovery() {
   }
 }
 
-function createLazyCozyDeskApp() {
-  return React.lazy(() => importCozyDeskWithRecovery());
+function createLazyCozyDeskApp(loadAiModule) {
+  return React.lazy(async () => {
+    const [cozyMod, aiMod] = await Promise.all([
+      importCozyDeskWithRecovery(),
+      typeof loadAiModule === "function" ? loadAiModule() : Promise.resolve(null),
+    ]);
+    if (!aiMod) return cozyMod;
+    const CozyDeskApp = cozyMod.default;
+    return {
+      default: function BoundCozyDeskApp(props) {
+        return (
+          <CozyDeskApp
+            {...props}
+            WorkspacePanelComponent={aiMod.WorkspacePanel}
+            AssistantPrivateNotesModalComponent={aiMod.AssistantPrivateNotesModal}
+            useAssistantStreamingHook={aiMod.useAssistantStreaming}
+          />
+        );
+      },
+    };
+  });
 }
 
 class CozyDeskErrorBoundary extends React.Component {
@@ -95,6 +114,7 @@ class CozyDeskErrorBoundary extends React.Component {
 }
 
 export default function CozyDeskMode({
+  loadAiModule = null,
   isVisible,
   firebaseUser,
   activities = [],
@@ -126,7 +146,7 @@ export default function CozyDeskMode({
   // (like Reminder Mode) so scheduled Mina tasks, character positions, and TV state persist.
   const [hasActivated, setHasActivated] = useState(Boolean(isVisible || floatingChatOpen));
   const [retryAttempt, setRetryAttempt] = useState(0);
-  const LazyCozyDeskApp = useMemo(() => createLazyCozyDeskApp(), [retryAttempt]);
+  const LazyCozyDeskApp = useMemo(() => createLazyCozyDeskApp(loadAiModule), [loadAiModule, retryAttempt]);
 
   useEffect(() => {
     if ((isVisible || floatingChatOpen) && !hasActivated) {

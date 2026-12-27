@@ -3,8 +3,8 @@ import { reminderSlotsOnDate, localDateKey } from "../lib/reminder-date-view.js"
 import { resolveIntervalSlotsOnDate } from "../lib/reminder-time-conflict.js";
 import { REMINDER_TYPE } from "../lib/reminder-due-logic.js";
 import { activityDate } from "../../../shared/lib/date-utils.js";
-import { getDisplayColor } from "../../../shared/lib/activity-colors.js";
-import { layoutOverlaps } from "../../../shared/lib/timeline-layout.js";
+import { getDisplayColor } from "../../../domains/schedule/activity-colors.js";
+import { layoutOverlaps } from "../../../domains/schedule/timeline-layout.js";
 
 export const ZOOM_LEVELS_MINUTES = [60, 15, 5, 1];
 export const ZOOM_MULTIPLIERS = ["×1", "×4", "×12", "×60"];

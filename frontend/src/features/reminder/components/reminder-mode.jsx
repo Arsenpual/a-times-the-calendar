@@ -20,7 +20,7 @@ import ReminderRoutinePickerModal from "./reminder-routine-picker-modal.jsx";
 import { REMINDER_TYPE } from "../lib/reminder-due-logic.js";
 import ReminderTimelinePanel, { readInitialTimelineWidth } from "./reminder-timeline-panel.jsx";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
-import { buildActivityBufferReminders } from "../../../shared/lib/activity-buffer.js";
+import { buildActivityBufferReminders } from "../../../domains/schedule/activity-buffer.js";
 import { PopupLayerItem } from "../../../shared/ui/popup-layer.jsx";
 import { useLanguage } from "../../../shared/i18n/i18n.jsx";
 import { useReminderExport } from "../hooks/use-reminder-export.js";

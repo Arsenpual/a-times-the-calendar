@@ -5,7 +5,7 @@ import {
   fetchAllTaskListsWithTasks,
   GoogleTasksApiError,
   type GoogleTaskListWithTasks,
-} from '../api/tasksApi';
+} from '../../../domains/ai/tasksApi';
 
 export function useCozyInboxAndTasksSync(ctx: any) {
   const {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { activityDate } from "../../../shared/lib/date-utils.js";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
-import { formatActivityNotificationPath, formatActivityNotificationText } from "../../../shared/lib/notification-format.js";
+import { formatActivityNotificationPath, formatActivityNotificationText } from "#times-domain/reminder-notification-format.js";
 import { areTelegramNotificationsEnabled } from "../lib/telegram-notification-preferences.js";
 import { sendTelegramActivity } from "../api/telegram-api.js";
 

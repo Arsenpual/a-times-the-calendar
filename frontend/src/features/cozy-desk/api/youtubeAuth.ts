@@ -14,7 +14,7 @@ import {
   registerSignOutCleanup,
   revokeGoogleAccessTokenBestEffort,
 } from '../../../shared/lib/session-cleanup.js';
-import { cozyApiFetch } from './cozyApi';
+import { cozyApiFetch } from '../../../domains/ai/cozyApi';
 
 export const SCOPES = [
   'https://www.googleapis.com/auth/youtube',

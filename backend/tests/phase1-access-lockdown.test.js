@@ -6,13 +6,13 @@ const vm = require("node:vm");
 const {
   createTelegramWebhookHandlers,
   isValidWebhookSecret,
-} = require("../lib/telegram-webhook.js");
+} = require("../features/telegram/telegram-webhook.js");
 const {
   isHostedOrProductionEnv,
   isSandboxFallbackAllowed,
   resolveFallbackAuth,
   assertProductionFirebaseConfigured,
-} = require("../lib/firestore-db.js");
+} = require("../shared/db/firestore-db.js");
 
 function makeRes() {
   return {
@@ -93,7 +93,7 @@ test("Phase 1 / SEC-06: Telegram webhook fails closed when secret is unset, empt
 });
 
 test("Phase 1 / SEC-01: GET /api/telegram/status never overwrites another user's telegram-chat-owners mapping", async () => {
-  const source = fs.readFileSync(require.resolve("../routes/telegram.js"), "utf8");
+  const source = fs.readFileSync(require.resolve("../features/telegram/telegram.routes.js"), "utf8");
   const start = source.indexOf('router.get("/status",');
   const end = source.indexOf('router.get("/messages",', start);
   assert.ok(start > 0 && end > start, "located /status handler");

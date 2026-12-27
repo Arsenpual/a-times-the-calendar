@@ -122,6 +122,7 @@ export default defineConfig(({ command, mode }) => {
     ],
     resolve: {
       alias: {
+        "#times-domain": fileURLToPath(new URL("./src/domains/reminder-core", import.meta.url)),
         "@dev-mockups": fileURLToPath(new URL(
           includeDevMockups ? "./src/dev/mockups/dev-mockups-entry.jsx" : "./src/app/dev-mockups.production.jsx",
           import.meta.url,

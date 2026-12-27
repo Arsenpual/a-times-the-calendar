@@ -1,0 +1,492 @@
+/* ==========================================================================
+   Activity Mode — Dedicated 7-Day View Dark Mode (Warm Charcoal)
+   Scoped strictly to .week-spine-list-grid.is-dark; intentionally excludes
+   the shared ActivityArchivePanel (.week-spine-archive-panel) used in both
+   1-day and 7-day views.
+   ========================================================================== */
+
+.app-main:has(.week-spine-list-grid.is-dark),
+.activity-dashboard.has-summary-hero:has(.week-spine-list-grid.is-dark),
+.activity-dashboard.has-summary-hero:has(.week-spine-list-grid.is-dark) .week-spine,
+.week-spine-timeline-surface:fullscreen:has(.week-spine-list-grid.is-dark) {
+  background: #141311;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark {
+  color-scheme: dark;
+  --bg: #141311;
+  --bg-muted: #181715;
+  --hover: #2b2924;
+  --dv-bg: #141311;
+  --dv-surface: #1b1a17;
+  --dv-surface-elevated: #23211d;
+  --dv-surface-subtle: #24221e;
+  --dv-hover: #2b2924;
+  --dv-active-bg: #f0ede6;
+  --dv-active-text: #161512;
+  --border: #2c2a25;
+  --dv-border: #2c2a25;
+  --dv-border-strong: #3d3a33;
+  --text-primary: #f2efe9;
+  --text-secondary: #a8a398;
+  --dv-text-muted: #847f75;
+  --today: #f0ede6;
+  --archive-accent: #f0ede6;
+  --archive-accent-strong: #f0ede6;
+  --archive-accent-soft: #24221e;
+  background: var(--dv-bg);
+  color: var(--text-primary);
+}
+
+/* Header & shared controls inside 7-day view */
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-view-header {
+  background: var(--dv-surface);
+  border-bottom-color: var(--dv-border);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-view-date-badge:not(.is-today) {
+  background: var(--dv-bg);
+  border-color: var(--dv-border);
+  color: var(--text-primary);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-view-today-pill {
+  border-color: var(--dv-border);
+  background: var(--dv-bg);
+  color: var(--text-secondary);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-view-today-pill:hover {
+  border-color: var(--dv-border-strong);
+  background: var(--dv-hover);
+  color: var(--text-primary);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-view-today-pill.is-today {
+  border-color: var(--dv-border-strong);
+  background: var(--dv-surface-subtle);
+  color: var(--text-primary);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-view-step-group button:not(.activity-day-view-theme-toggle) {
+  background: var(--dv-surface);
+  border-color: var(--dv-border);
+  color: var(--text-primary);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-view-step-group button:not(.activity-day-view-theme-toggle):hover {
+  background: var(--dv-hover);
+  border-color: var(--dv-border-strong);
+}
+
+/* Keep the shared Archive Panel (คลัง) in light mode with a clean divider */
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-archive-panel {
+  color-scheme: light;
+  --bg: #fbfaf7;
+  --bg-muted: #fbfaf7;
+  --hover: #f1efe8;
+  --today: #1c1b18;
+  --dv-bg: #fbfaf7;
+  --dv-surface: #ffffff;
+  --dv-surface-subtle: #f5f3ed;
+  --dv-hover: #f1efe8;
+  --dv-active-bg: #1c1b18;
+  --dv-active-text: #ffffff;
+  --border: #ece9e1;
+  --dv-border: #ece9e1;
+  --dv-border-strong: #dcd8cd;
+  --text-primary: #1c1b18;
+  --text-secondary: #706c64;
+  --dv-text-muted: #8c887e;
+  --archive-accent: #1c1b18;
+  --archive-accent-strong: #1c1b18;
+  --archive-accent-soft: #f3f1eb;
+  border-left-color: #2c2a25;
+  background: #fbfaf7;
+  color: #1c1b18;
+}
+
+@media (max-width: 960px) {
+  .activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-archive-panel {
+    border-left: 0;
+    border-top-color: #2c2a25;
+  }
+}
+
+/* Week Tabs Bar & Year/Week Picker Popover */
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-schedule-bar {
+  background: none;
+  border: 0;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-schedule-bar .week-spine-tabs-right {
+  background: #23211d;
+  border: 0;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-schedule-bar .activity-day-view-tab {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-schedule-bar .activity-day-view-tab:hover {
+  background: var(--dv-hover);
+  color: var(--text-primary);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-schedule-bar .activity-day-view-tab.is-active {
+  background: var(--dv-surface);
+  border-color: var(--dv-border);
+  color: var(--text-primary);
+  box-shadow: none;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-schedule-bar .activity-day-view-tab-close:hover {
+  background: rgb(242 239 233 / 12%);
+  color: var(--text-primary);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .activity-day-view-tab-popover {
+  background: var(--dv-surface-elevated);
+  border-color: var(--dv-border-strong);
+  color: var(--text-primary);
+  box-shadow: 0 16px 36px rgb(0 0 0 / 54%);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .activity-day-view-tab-popover-nav {
+  background: var(--dv-surface-subtle);
+  border-color: var(--dv-border);
+  color: var(--text-primary);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .activity-day-view-tab-popover.week-tab-year-popover {
+  background: #ffffff;
+  border-color: #dcd8cd;
+  color: #1c1b18;
+  box-shadow: 0 16px 36px rgb(0 0 0 / 54%);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-popover .week-tab-year-heading strong {
+  color: #1c1b18;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-popover .week-tab-year-heading span {
+  color: #706c64;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-popover .activity-day-view-tab-popover-nav {
+  background: #f5f3ed;
+  border-color: #dcd8cd;
+  color: #1c1b18;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-popover .activity-day-view-tab-popover-nav:hover:not(:disabled) {
+  background: #ebe8e0;
+  border-color: #c9c4b8;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-popover .week-tab-year-cell {
+  background: #ffffff;
+  border-color: #e5e2d9;
+  color: #1c1b18;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-popover .week-tab-year-cell:hover:not(.is-active),
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-popover .week-tab-year-cell.is-open-tab:not(.is-active) {
+  border-color: #c9c4b8;
+  background: #f1efe8;
+  color: #1c1b18;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-popover .week-tab-year-cell.is-today:not(.is-active) {
+  border-color: #1c1b18;
+  color: #1c1b18;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-popover .week-tab-year-cell.is-active {
+  border-color: #1c1b18;
+  background: #1c1b18;
+  color: #ffffff;
+}
+
+/* 7-Day Rows, Headings & Resizer */
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-day {
+  background: var(--dv-surface);
+  border-bottom-color: var(--dv-border);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-day.is-weekend {
+  background: #171613;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-days .week-spine-day.is-today {
+  background: #201e1a;
+  border-bottom-color: var(--dv-border);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-days .week-spine-day.is-today .week-spine-track,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-days .week-spine-day.is-today .daily-planner {
+  background-color: #201e1a;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-day.is-selected .week-spine-track {
+  box-shadow: inset 0 0 0 1px var(--dv-border-strong);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-day.is-outside-year,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-day.is-outside-year.is-weekend {
+  background: color-mix(in srgb, #8b5cf6 14%, #171613);
+  border-bottom-color: color-mix(in srgb, #8b5cf6 26%, #2c2a25);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-day.is-summary-drop-target {
+  outline-color: #93c5fd;
+  background: color-mix(in srgb, #3b82f6 12%, var(--dv-surface));
+}
+
+/* Activity Cards & Row Controls in 7-Day View: keep solid dark rich colors independent of theme */
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-activity-list .week-spine-block {
+  border-color: color-mix(in srgb, var(--block-color, #16a34a) 82%, #000000);
+  border-left-color: var(--block-color, #16a34a);
+  background: color-mix(in srgb, var(--block-color, #16a34a) 68%, #18181b) !important;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 34%);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-activity-list .week-spine-block:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 44%);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-activity-list .week-spine-block-time {
+  background: color-mix(in srgb, var(--block-color, #2d4fe8) 54%, #111113);
+  border-bottom-color: rgb(255 255 255 / 24%);
+  color: rgb(255 255 255 / 92%);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-activity-list .week-spine-block-title {
+  color: #ffffff;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-activity-list .week-spine-block.is-locked {
+  border-color: color-mix(in srgb, var(--block-color, #16a34a) 40%, #3f3f46);
+  border-left-color: color-mix(in srgb, var(--block-color, #16a34a) 55%, #3f3f46);
+  background: color-mix(in srgb, var(--block-color, #16a34a) 34%, #27272a) !important;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-activity-list .week-spine-block.is-locked .week-spine-block-time {
+  background: color-mix(in srgb, var(--block-color, #2d4fe8) 28%, #1e1e22);
+  border-bottom-color: rgb(255 255 255 / 16%);
+  color: rgb(255 255 255 / 72%);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-activity-list .week-spine-block.is-locked .week-spine-block-title {
+  color: rgb(255 255 255 / 78%);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-activity-list .week-spine-block.is-now-active {
+  box-shadow: 0 0 0 1.5px var(--app-now-indicator-color, #ea4335), 0 2px 8px color-mix(in srgb, var(--app-now-indicator-color, #ea4335) 28%, transparent);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-now-badge,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-now-progress-fill,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-now-progress-dot,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-block-now-dot {
+  background: var(--app-now-indicator-color, #ea4335);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-planner-open {
+  background: var(--dv-surface-subtle);
+  border-color: var(--dv-border);
+  color: var(--text-primary);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-planner-open:hover {
+  background: var(--dv-hover);
+  border-color: var(--dv-border-strong);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-list-add {
+  border-color: var(--dv-border-strong);
+  color: var(--text-secondary);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-list-add:hover {
+  background: var(--dv-hover);
+  color: var(--text-primary);
+}
+
+/* Inline Daily Planner Drawer inside 7-Day View */
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .daily-planner {
+  background: var(--dv-surface);
+  border-left-color: var(--dv-border);
+  color: var(--text-primary);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .daily-planner button {
+  background: var(--dv-surface-subtle);
+  border-color: var(--dv-border-strong);
+  color: var(--text-primary);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .daily-planner button:hover:not(:disabled) {
+  background: var(--dv-hover);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .daily-planner .daily-planner-normal-view {
+  background: var(--dv-surface-subtle);
+  border-color: var(--dv-border-strong);
+  color: var(--text-primary);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .daily-planner-header small {
+  color: var(--text-secondary);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .daily-planner-axis {
+  border-bottom-color: var(--dv-border);
+  color: var(--dv-text-muted);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .daily-planner-lanes {
+  background-image: linear-gradient(to right, #2a2822 1px, transparent 1px);
+  border-right-color: #2a2822;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .daily-planner .daily-planner-event {
+  border-color: color-mix(in srgb, var(--event-color, #16a34a) 82%, #000000);
+  border-left-color: var(--event-color, #16a34a);
+  background: color-mix(in srgb, var(--event-color, #16a34a) 68%, #18181b);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 34%);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .daily-planner-event .daily-planner-event-duration {
+  background: #ffffff;
+  color: #1c1b18;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .daily-planner-event.is-all-day .daily-planner-all-day-badge {
+  background: #ffffff;
+  color: #1c1b18;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .daily-planner .daily-planner-event.is-conflicting {
+  border-color: #f87171;
+  outline-color: #f87171;
+  background: color-mix(in srgb, #ef4444 22%, #1e1d19);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .planner-time-actions {
+  border-color: var(--dv-border-strong);
+  background: var(--dv-surface-elevated);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .planner-time-actions .planner-save {
+  background: var(--dv-active-bg);
+  border-color: var(--dv-active-bg);
+  color: var(--dv-active-text);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .daily-planner-archive-drop-preview {
+  background: color-mix(in srgb, var(--event-color, #f0ede6) 18%, var(--dv-surface-elevated));
+  color: var(--text-primary);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .daily-planner-archive-drop-preview small {
+  background: rgb(27 26 23 / 86%);
+  color: var(--text-primary);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .planner-drag-ghost {
+  background: var(--dv-surface-elevated);
+  color: var(--text-primary);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 55%);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .planner-drag-preview {
+  background: #2f2614;
+  color: #fde68a;
+  border: 1px solid #59441a;
+}
+
+/* Scrollbars inside 7-day dark mode (excluding archive list) */
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-days,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-grid {
+  scrollbar-color: rgb(168 163 152 / 30%) transparent;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-days::-webkit-scrollbar-thumb,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-grid::-webkit-scrollbar-thumb {
+  background: rgb(168 163 152 / 28%);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-days::-webkit-scrollbar-thumb:hover,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-tab-year-grid::-webkit-scrollbar-thumb:hover {
+  background: rgb(168 163 152 / 48%);
+}
+
+/* 7-Day View Dark Mode: Left Agenda Sidebar, Inline Calendar & 3-Dot Menu */
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .activity-day-view-agenda {
+  background: var(--dv-surface);
+  border-right-color: var(--dv-border);
+  color: var(--text-primary);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .activity-day-view-agenda-item {
+  background: var(--dv-surface-subtle);
+  border-color: var(--dv-border);
+  color: var(--text-primary);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .activity-day-view-agenda-item:hover {
+  background: var(--dv-hover);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .activity-day-view-tab-popover.is-inline {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--text-primary);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .activity-day-view-schedule-bar-menu {
+  background: var(--dv-surface-elevated, #23211d);
+  border-color: var(--dv-border-strong, #3d3a33);
+  box-shadow: 0 14px 32px rgb(0 0 0 / 52%);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .activity-day-view-schedule-bar-switch.is-on {
+  background: #f0ede6;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .activity-day-view-schedule-bar-switch.is-on::after {
+  background: #1c1b18;
+}
+
+/* Subtle pulsing hourly slot highlight on Weekly Portrait Planner (.daily-planner-lanes) */
+@keyframes dailyPlannerHourChipPulse {
+  0%, 100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+.daily-planner-lanes {
+  cursor: pointer;
+}
+
+.daily-planner-hour-chip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--dv-active-bg, #1c1b18) 9%, transparent);
+  pointer-events: none;
+  animation: dailyPlannerHourChipPulse 1.2s ease-in-out infinite;
+}

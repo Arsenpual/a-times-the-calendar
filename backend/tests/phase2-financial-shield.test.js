@@ -3,14 +3,13 @@ const assert = require("node:assert/strict");
 const express = require("express");
 const http = require("node:http");
 
-const { createCozyDeskRouter } = require("../routes/cozy-desk.js");
-const { createAiWeatherPlanRouter } = require("../routes/ai-weather-plan.js");
-const { formatSleepLogsContext } = require("../lib/cozy-desk-sleep.js");
-const { formatGoogleTasksContext } = require("../lib/cozy-desk-prompts.js");
-const { buildSdkConfigFromBody, DEFAULT_MAX_OUTPUT_TOKENS, HARD_MAX_OUTPUT_TOKENS } = require("../lib/gemini-api.js");
-const { positiveIntEnv, claimWeatherUsage } = require("../lib/gemini-chat.js");
-const { createWeatherController } = require("../lib/telegram-weather.js");
-const { findGoogleWeatherLocation, lookupGoogleWeather, clearGoogleWeatherCaches } = require("../lib/google-weather.js");
+const { createCozyDeskRouter } = require("../features/cozy-desk/cozy-desk.routes.js");
+const { formatSleepLogsContext } = require("../features/cozy-desk/cozy-desk-sleep.js");
+const { formatGoogleTasksContext } = require("../features/ai/ai-prompts.js");
+const { buildSdkConfigFromBody, DEFAULT_MAX_OUTPUT_TOKENS, HARD_MAX_OUTPUT_TOKENS } = require("../shared/ai/gemini-api.js");
+const { positiveIntEnv, claimWeatherUsage } = require("../shared/ai/gemini-chat.js");
+const { createWeatherController } = require("../features/telegram/telegram-weather.js");
+const { findGoogleWeatherLocation, lookupGoogleWeather, clearGoogleWeatherCaches } = require("../features/telegram/google-weather.js");
 
 async function withExpress(setupApp, run) {
   const app = express();
@@ -195,38 +194,7 @@ test("Phase 2 / SEC-04: Google Weather API enforces Option A dev-only/kill-switc
     status: "not-allowed",
   });
 
-  // 2. POST /api/ai/weather-plan blocks non-developer / disabled / over-quota BEFORE calling Google
-  let googleCalls = 0;
-  for (const [claimStatus, expectedHttp] of [
-    ["not-allowed", 403],
-    ["globally-disabled", 503],
-    ["global-limited", 429],
-  ]) {
-    await withExpress(
-      (app) => {
-        app.use(express.json());
-        app.use((req, _res, next) => { req.userId = "ordinary-user"; next(); });
-        app.use(
-          createAiWeatherPlanRouter({
-            claimWeatherUsage: async () => ({ status: claimStatus, retryAfterSeconds: 60 }),
-            find: async () => { googleCalls += 1; return { name: "x", latitude: 13.7, longitude: 100.5 }; },
-            lookup: async () => { googleCalls += 1; return {}; },
-          })
-        );
-      },
-      async (baseUrl) => {
-        const res = await fetch(`${baseUrl}/weather-plan`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ location: "กรุงเทพฯ", activity: "outdoor", day: "today", durationHours: 1 }),
-        });
-        assert.equal(res.status, expectedHttp);
-      }
-    );
-  }
-  assert.equal(googleCalls, 0, "blocked weather requests must never call Google Geocoding/Weather");
-
-  // 3. Telegram Weather controller caches across 5 inline UI button taps (1 lookup, 1 quota claim)
+  // 2. Telegram Weather controller caches across 5 inline UI button taps (1 lookup, 1 quota claim)
   let tgFindCalls = 0;
   let tgLookupCalls = 0;
   let tgWeatherClaims = 0;

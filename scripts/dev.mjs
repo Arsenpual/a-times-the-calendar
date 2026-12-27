@@ -82,7 +82,7 @@ function ensureFrontendBuilt() {
   }
 
   console.log("[T.i.M.E.S.] Building frontend bundle with active runtime environment...");
-  const result = spawnSync(npmCmd, ["run", "build", "--workspace=times-the-calendar-frontend"], {
+  const result = spawnSync(npmCmd, ["--prefix", "frontend", "run", "build"], {
     cwd: rootDir,
     stdio: "inherit",
     shell: isWin,

@@ -4,7 +4,7 @@ const express = require("express");
 const {
   createActivityCategoriesRouter,
   extractGoogleSheetTitleFromHtml
-} = require("../routes/activity-categories.js");
+} = require("../features/activity/activity-categories.routes.js");
 
 function makeMemoryCollection(initialEntries = []) {
   const store = new Map(initialEntries);

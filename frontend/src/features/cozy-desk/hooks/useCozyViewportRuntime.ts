@@ -5,7 +5,7 @@ import {
   isFullscreenShortcut,
   toggleDocumentFullscreen,
 } from '../../../shared/lib/fullscreen-utils';
-import { formatLocalClockHHmm, resolveRealTimeOfDay } from '../lib/realTimeClock';
+import { formatLocalClockHHmm, resolveRealTimeOfDay } from '../../../domains/ai/realTimeClock';
 import { soundEngine } from '../lib/sound';
 import type { TimeOfDay, TimeOfDayMode } from '../types/game';
 

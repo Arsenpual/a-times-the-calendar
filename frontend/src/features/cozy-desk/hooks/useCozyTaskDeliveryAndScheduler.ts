@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef } from 'react';
 import type { AssistantTaskDelivery, TaskAssistantId } from '../types/game';
 import { soundEngine } from '../lib/sound';
 import { compileSleepLogsCollection } from '../lib/sleepReportCompiler';
-import { fetchAllTaskListsWithTasks, GoogleTasksApiError } from '../api/tasksApi';
-import { isMinaLocalhostAllowed, MINA_LOCALHOST_ONLY_MESSAGE } from '../lib/minaAvailability';
+import { fetchAllTaskListsWithTasks, GoogleTasksApiError } from '../../../domains/ai/tasksApi';
+import { isMinaLocalhostAllowed, MINA_LOCALHOST_ONLY_MESSAGE } from '../../../domains/ai/minaAvailability';
 
 function formatThaiShortDateTime(date = new Date()): string {
   const dateLabel = date.toLocaleDateString('th-TH', {
@@ -246,7 +246,7 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
     setIsSleepLogOpen(false);
     setGameState('PLAYING');
     showMinaBubble(`รับทราบครับ! รวบรวมข้อมูลการนอน ${totalDays} วันเรียบร้อยแล้ว เดี๋ยวเดินไปส่งในแชทนะครับ`, 4500);
-    showToast(`MR. Zettascale refacterรวบรวมข้อมูลการนอน ${totalDays} วันเรียบร้อยแล้ว — กำลังเดินมาส่งในแชท`, 'mina');
+    showToast(`MR. Zettascaleรวบรวมข้อมูลการนอน ${totalDays} วันเรียบร้อยแล้ว — กำลังเดินมาส่งในแชท`, 'mina');
 
     try {
       const compiledText = compileSleepLogsCollection(sleepLogs);
@@ -257,7 +257,7 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
       enqueueTaskDelivery({
         id: Date.now(),
         assistantId: 'mina',
-        assistantName: 'MR. Zettascale refacter',
+        assistantName: 'MR. Zettascale',
         taskListId: 'sleep-analysis',
         taskId: `sleep-collection-${Date.now()}`,
         taskTitle,
@@ -275,7 +275,7 @@ export function useCozyTaskDeliveryAndScheduler(ctx: any) {
       enqueueTaskDelivery({
         id: Date.now(),
         assistantId: 'mina',
-        assistantName: 'MR. Zettascale refacter',
+        assistantName: 'MR. Zettascale',
         taskListId: 'sleep-analysis',
         taskId: `sleep-collection-${Date.now()}`,
         taskTitle,

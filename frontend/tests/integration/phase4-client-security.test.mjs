@@ -162,7 +162,7 @@ function makeMemoryStorage(initial = {}) {
   );
   assert.match(ytAuthSrc, /registerSignOutCleanup\(signOutGoogle\)/);
 
-  const streamingSrc = readFrontendFile("src/features/cozy-desk/hooks/useCozyAssistantStreaming.ts");
+  const streamingSrc = readFrontendFile("src/features/ai/hooks/useAssistantStreaming.ts");
   assert.equal(streamingSrc.includes("X-Google-Access-Token"), false, "must not send X-Google-Access-Token");
   assert.equal(streamingSrc.includes("fetchGmailMessages"), false, "must not import unused fetchGmailMessages");
 

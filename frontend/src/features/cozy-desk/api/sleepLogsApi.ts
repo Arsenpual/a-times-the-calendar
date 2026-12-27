@@ -3,7 +3,7 @@ import type {
   RawSleepInfographic,
   SleepAiAnalysis,
 } from '../types/game';
-import { cozyApiFetch, cozyStorageKey } from './cozyApi';
+import { cozyApiFetch, cozyStorageKey } from '../../../domains/ai/cozyApi';
 import {
   buildRawSleepInfographic,
   getLocalIsoDate,

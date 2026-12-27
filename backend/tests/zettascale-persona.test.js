@@ -2,8 +2,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
-const { buildZettascaleInstruction } = require("../lib/zettascale-persona.js");
-const source = fs.readFileSync(require.resolve("../routes/telegram.js"), "utf8");
+const { buildZettascaleInstruction } = require("../features/ai/zettascale-persona.js");
+const source = fs.readFileSync(require.resolve("../features/telegram/telegram.routes.js"), "utf8");
 
 test("Telegram conversation composes Afterlight character, optional owner tone and open conversation requirements", () => {
   const start = source.indexOf("function telegramFreeAiSystemInstruction()");

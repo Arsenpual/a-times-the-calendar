@@ -7,13 +7,13 @@ const {
   createTtsLruCache,
   insertBilingualSpeechPauses,
   synthesizeMinaSpeech,
-} = require("../lib/gemini-tts.js");
+} = require("../shared/tts/gemini-tts.js");
 const {
   DEFAULT_CLOUD_EN_VOICE,
   DEFAULT_CLOUD_THAI_VOICE,
   buildBilingualCloudSsml,
   synthesizeGoogleCloudSpeech,
-} = require("../lib/google-cloud-tts.js");
+} = require("../shared/tts/google-cloud-tts.js");
 const {
   DEFAULT_EDGE_EN_VOICE,
   DEFAULT_EDGE_THAI_VOICE,
@@ -21,8 +21,8 @@ const {
   buildSilentMp3PauseBuffer,
   collapseEdgeSegments,
   synthesizeEdgeSpeech,
-} = require("../lib/edge-tts.js");
-const { createCozyDeskRouter } = require("../routes/cozy-desk.js");
+} = require("../shared/tts/edge-tts.js");
+const { createCozyDeskRouter } = require("../features/cozy-desk/cozy-desk.routes.js");
 
 test("synthesizeMinaSpeech calls Gemini 3.8 Flash-Lite TTS and caches repeated text", async () => {
   const calls = [];

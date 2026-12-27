@@ -27,7 +27,7 @@ export function CozyStageOverlays({
       {minaActionMenu && canShowMinaMenu && (
         <div
           role="menu"
-          aria-label="เลือกวิธีเริ่มสนทนากับMR. Zettascale refacter"
+          aria-label="เลือกวิธีเริ่มสนทนากับMR. Zettascale"
           style={{
             left: `${Math.round(Math.max(12, Math.min(76, minaActionMenu.normX * 100 - 12)))}%`,
             top: `${Math.round(minaActionMenu.normY * 100)}%`,

@@ -1,186 +1,82 @@
-import React, { useState } from "react";
-import { combineDateAndTime } from "../../../shared/lib/date-utils.js";
-import { countRepeatOccurrences, describeRepeat, MIN_REPEAT_OCCURRENCES, RRULE_WEEKDAYS } from "../lib/rrule-utils.js";
+import React from "react";
+import {
+  toDateInputValue,
+  toTimeInputValue,
+  combineDateAndTime
+} from "../../../shared/lib/date-utils.js";
+import {
+  describeRepeat,
+  countRepeatOccurrences,
+  expandRepeatOccurrences,
+  resolveDailyOnOff,
+  RRULE_WEEKDAYS,
+  MAX_REPEAT_OCCURRENCES,
+  MIN_REPEAT_OCCURRENCES,
+  MAX_DAILY_ON_OFF_DAYS,
+  MAX_DAILY_OFF_DAYS
+} from "../lib/rrule-utils.js";
+import { minutesToTime } from "../lib/quick-activity-parser.js";
+import {
+  combineBufferDuration,
+  formatBufferDuration,
+  MAX_ACTIVITY_BUFFER_DAYS,
+  splitBufferMinutes
+} from "../../../domains/schedule/activity-buffer.js";
 
+const MAX_REPEAT_COUNT = MAX_REPEAT_OCCURRENCES;
 const WEEKDAY_SHORT = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
 
-export function ActivityModalHeader({
-  isEditing,
-  onClose
-}) {
-  return (
-    <div className="modal-header">
-      <h2 className="modal-title">{isEditing ? "แก้ไขกิจกรรม" : "เพิ่มกิจกรรม"}</h2>
-      <div className="modal-header-actions">
-        <button type="button" className="modal-close" onClick={onClose} aria-label="ปิด">
-          ✕
-        </button>
-      </div>
-    </div>
-  );
-}
+export const CATEGORY_COLOR_SWATCHES = [
+  "#1557B0", "#0B6B33", "#B71C1C", "#F29900", "#6A1B9A",
+  "#D84315", "#0277BD", "#237B4B", "#C0392B", "#303F9F",
+  "#00838F", "#AD1457", "#5D4037", "#424242", "#7CB342"
+];
 
-export function ActivityDateTimeFields({
-  date,
-  endDate,
-  startTime,
-  endTime,
-  startMissing,
-  endMissing,
-  assistantHighlightField,
-  dateTimeValue,
-  updateDateTime
-}) {
-  return (
-    <>
-      <div className="modal-field-row">
-        <label className={`modal-field${startMissing ? " is-required-missing" : ""}${["date", "time"].includes(assistantHighlightField) ? " is-assistant-highlight" : ""}`}>
-          <span className="field-label">วันและเวลาเริ่ม</span>
-          <input key={`start-${dateTimeValue(date, startTime)}`} type="datetime-local" defaultValue={dateTimeValue(date, startTime)} onChange={(event) => updateDateTime("start", event.target.value)} required />
-        </label>
-        <label className={`modal-field${endMissing ? " is-required-missing" : ""}${assistantHighlightField === "durationMinutes" ? " is-assistant-highlight" : ""}`}>
-          <span className="field-label">วันและเวลาสิ้นสุด</span>
-          <input key={`end-${dateTimeValue(endDate, endTime)}`} type="datetime-local" defaultValue={dateTimeValue(endDate, endTime)} min={dateTimeValue(date, startTime)} onChange={(event) => updateDateTime("end", event.target.value)} required />
-        </label>
-      </div>
-      {endDate === date && endTime <= startTime && (
-        <p className="modal-hint">
-          ⏰ เวลาสิ้นสุดอยู่ก่อนเวลาเริ่ม — ระบบจะถือว่ากิจกรรมนี้จบในวันถัดไป (ข้ามเที่ยงคืน)
-        </p>
-      )}
-    </>
-  );
-}
-
-export function ActivityCategoryField({
-  categoryFieldRef,
-  selectedCategory,
-  categoryDropdownOpen,
-  setCategoryDropdownOpen,
-  categoryId,
-  setCategoryId,
-  categories,
-  onCreateCategory,
-  onUpdateCategoryColor,
-  onDeleteCategory,
-  deletingCategoryId,
-  handleDeleteCategory,
+export function ActivityModalCategoryCreator({
   creatingCategory,
   setCreatingCategory,
+  setCategoryError,
   newCategoryName,
   setNewCategoryName,
-  categoryColorSwatches,
+  handleCreateCategory,
   newCategoryColor,
   setNewCategoryColor,
   categoryError,
-  setCategoryError,
-  categorySaving,
-  handleCreateCategory
+  categorySaving
 }) {
-  const [paletteOpen, setPaletteOpen] = useState(false);
-  const [colorBusy, setColorBusy] = useState(false);
-  const [colorError, setColorError] = useState("");
-  const saveColor = async color => {
-    if (colorBusy || !onUpdateCategoryColor || !selectedCategory) return;
-    setColorBusy(true); setColorError("");
-    try { await onUpdateCategoryColor(selectedCategory.id, color); }
-    catch (error) { setColorError(error?.message || "เปลี่ยนสีไม่สำเร็จ"); }
-    finally { setColorBusy(false); }
-  };
   return (
-    <div className="modal-field" ref={categoryFieldRef} style={{ position: "relative" }}>
-      <span className="field-label">หมวดหมู่</span>
-      <div className="category-select-wrap">
-        {selectedCategory && <button type="button" className="category-swatch category-swatch-trigger" style={{ background: selectedCategory.color }} onClick={() => { setPaletteOpen(value => !value); setCategoryDropdownOpen(false); }} aria-label={`เลือกสีหมวดหมู่ ${selectedCategory.name} สีปัจจุบัน ${selectedCategory.color}`} aria-expanded={paletteOpen} title="เปลี่ยนสีหมวดหมู่" />}
-        <button
-          type="button"
-          className="category-dropdown-trigger"
-          onClick={() => setCategoryDropdownOpen((value) => !value)}
-          aria-haspopup="listbox"
-          aria-expanded={categoryDropdownOpen}
-        >
-          <span>{selectedCategory ? selectedCategory.name : "ไม่ระบุ"}</span>
-          <span className="category-dropdown-arrow">{categoryDropdownOpen ? "▲" : "▼"}</span>
-        </button>
-      </div>
-
-      {paletteOpen && selectedCategory && <div className="category-palette" role="group" aria-label={`สีหมวดหมู่ ${selectedCategory.name}`}>
-        <div className="category-palette-heading">สีปัจจุบัน <strong>{selectedCategory.color.toUpperCase()}</strong><button type="button" onClick={() => setPaletteOpen(false)} aria-label="ปิดถาดสี">×</button></div>
-        <div className="category-color-swatch-row">{categoryColorSwatches.map(hex => <button key={hex} type="button" className={`color-dot${selectedCategory.color.toLowerCase() === hex.toLowerCase() ? " is-selected" : ""}`} style={{ background: hex, color: hex }} onClick={() => saveColor(hex)} disabled={colorBusy} aria-label={`เลือกสี ${hex}`} aria-pressed={selectedCategory.color.toLowerCase() === hex.toLowerCase()} title={hex} />)}
-        <label className="category-custom-color" title="เลือกสีเอง"><input type="color" value={selectedCategory.color} disabled={colorBusy} onChange={event => saveColor(event.target.value)} aria-label="เลือกสีเอง" /></label></div>
-        <small>สีนี้ใช้กับทุกกิจกรรมในหมวดหมู่</small>{colorError && <p className="modal-error" role="alert">{colorError}</p>}
-      </div>}
-
-      {categoryDropdownOpen && (
-        <ul className="category-dropdown-list" role="listbox">
-          <li
-            className={`category-dropdown-item${categoryId === "" ? " is-active" : ""}`}
-            role="option"
-            aria-selected={categoryId === ""}
-            onClick={() => {
-              setCategoryId("");
-              setCategoryDropdownOpen(false);
-            }}
-          >
-            <span className="category-dropdown-item-label">ไม่ระบุ</span>
-          </li>
-          {categories.map((category) => (
-            <li
-              key={category.id}
-              className={`category-dropdown-item${categoryId === category.id ? " is-active" : ""}`}
-              role="option"
-              aria-selected={categoryId === category.id}
-              onClick={() => {
-                setCategoryId(category.id);
-                setCategoryDropdownOpen(false);
-              }}
-            >
-              <span className="category-dropdown-item-label">
-                <span className="category-swatch" style={{ background: category.color }} />
-                {category.name}
-              </span>
-              {onDeleteCategory && (
-                <button
-                  type="button"
-                  className="category-delete-btn"
-                  onClick={(event) => handleDeleteCategory(event, category)}
-                  disabled={deletingCategoryId === category.id}
-                  title={`ลบหมวดหมู่ "${category.name}"`}
-                  aria-label={`ลบหมวดหมู่ ${category.name}`}
-                >
-                  {deletingCategoryId === category.id ? "…" : "✕"}
-                </button>
-              )}
-            </li>
-          ))}
-          {onCreateCategory && (
-            <li
-              className="category-dropdown-item category-dropdown-create"
-              role="option"
-              onClick={() => {
-                setCreatingCategory(true);
-                setCategoryError(null);
-                setCategoryDropdownOpen(false);
-              }}
-            >
-              <span className="category-dropdown-item-label">+ สร้างหมวดหมู่ใหม่</span>
-            </li>
-          )}
-        </ul>
-      )}
-
+    <>
       {creatingCategory && (
-        <div className="new-category-form">
+        <div className="aah-field aah-new-cat">
+          <div className="aah-fieldhead">
+            <span>สร้างหมวดหมู่ใหม่</span>
+            <button
+              type="button"
+              onClick={() => {
+                setCreatingCategory(false);
+                setCategoryError(null);
+              }}
+              aria-label="ปิดฟอร์มสร้างหมวดหมู่"
+            >
+              ✕
+            </button>
+          </div>
           <input
             type="text"
-            className="new-category-name-input"
+            className="aah-in"
             value={newCategoryName}
             onChange={(event) => setNewCategoryName(event.target.value)}
             placeholder="ชื่อหมวดหมู่ เช่น งานอดิเรก"
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                handleCreateCategory();
+              }
+            }}
             autoFocus
           />
           <div className="category-color-swatch-row">
-            {categoryColorSwatches.map((hex) => (
+            {CATEGORY_COLOR_SWATCHES.map((hex) => (
               <button
                 key={hex}
                 type="button"
@@ -191,15 +87,19 @@ export function ActivityCategoryField({
                 aria-label={`เลือกสี ${hex}`}
               />
             ))}
-            <label className="category-custom-color" title="เลือกสีเอง (color picker)">
-              <input type="color" value={newCategoryColor} onChange={(event) => setNewCategoryColor(event.target.value)} />
+            <label className="category-custom-color" title="เลือกสีเอง">
+              <input
+                type="color"
+                value={newCategoryColor}
+                onChange={(event) => setNewCategoryColor(event.target.value)}
+              />
             </label>
           </div>
-          {categoryError && <p className="modal-error">{categoryError}</p>}
-          <div className="new-category-actions">
+          {categoryError && <div className="aah-note aah-note--error">{categoryError}</div>}
+          <div className="aah-new-cat-actions">
             <button
               type="button"
-              className="btn btn-outline btn-small"
+              className="aah-ghost aah-btn-sm"
               onClick={() => {
                 setCreatingCategory(false);
                 setCategoryError(null);
@@ -208,206 +108,415 @@ export function ActivityCategoryField({
             >
               ยกเลิก
             </button>
-            <button type="button" className="btn btn-primary btn-small" onClick={handleCreateCategory} disabled={categorySaving}>
-              {categorySaving ? "กำลังสร้าง..." : "สร้างหมวดหมู่"}
+            <button
+              type="button"
+              className="aah-primary aah-btn-sm"
+              onClick={handleCreateCategory}
+              disabled={categorySaving}
+            >
+              {categorySaving ? "กำลังสร้าง…" : "สร้างหมวดหมู่"}
             </button>
           </div>
         </div>
       )}
-
-      {!creatingCategory && categoryError && <p className="modal-error">{categoryError}</p>}
-    </div>
+    </>
   );
 }
 
-export function ActivityTagField({ tags, tagDraft, setTagDraft, maxCount, addTagFromDraft, removeTag, handleTagInputKeyDown }) {
-  return (
-    <div className="modal-field">
-      <span className="field-label">Tag</span>
-      <div className="tag-input-wrap">
-        {tags.map((tag) => (
-          <span key={tag} className="tag-chip">
-            {tag}
-            <button type="button" className="tag-chip-remove" onClick={() => removeTag(tag)} aria-label={`ลบ tag ${tag}`}>
-              ✕
-            </button>
-          </span>
-        ))}
-        <input
-          type="text"
-          className="tag-input"
-          value={tagDraft}
-          onChange={(event) => setTagDraft(event.target.value)}
-          onKeyDown={handleTagInputKeyDown}
-          onBlur={addTagFromDraft}
-          placeholder={tags.length >= maxCount ? "ครบจำนวน tag สูงสุดแล้ว" : "พิมพ์แล้วกด Enter..."}
-          disabled={tags.length >= maxCount}
-        />
-      </div>
-    </div>
-  );
-}
-
-export function ActivityRepeatFields({
+export function ActivityModalRepeatAndBufferSections({
+  showField,
+  wrapField,
   recurrenceEditable,
+  isSingleOccurrenceEdit,
+  onEditSeries,
+  switchingToSeries,
+  saving,
+  handleSwitchToSeriesEdit,
+  isSeries,
   isEditing,
-  isSeries = false,
-  isSingleOccurrenceEdit = false,
-  wasUnlimitedRepeat,
   repeat,
-  setRepeat,
-  toggleWeekday,
-  maxRepeatCount,
-  repeatMaximumUntil,
   date,
-  startTime
+  startTime,
+  wasUnlimitedRepeat,
+  activeRepeatKey,
+  selectRepeatPreset,
+  toggleWeekday,
+  setDailyOnOff,
+  updateRepeat,
+  repeatMaximumUntil,
+  isBufferMuted,
+  bufferBeforeMinutes,
+  setBufferBeforeMinutes,
+  bufferAfterMinutes,
+  setBufferAfterMinutes,
+  startMinutes
 }) {
-  if (!recurrenceEditable) {
-    if (isSingleOccurrenceEdit) {
-      return (
-        <p className="allday-hint">
-          กำลังแก้ไขเฉพาะครั้งนี้เท่านั้น (ค่าชั่วคราว) — หากภายหลังมีการแก้ไขทั้งชุด ค่าที่แก้รายครั้งนี้จะถูกรีเซ็ตกลับตามชุดหลัก
-        </p>
-      );
-    }
-    return isEditing ? (
-      <p className="allday-hint">
-        กิจกรรมนี้เป็นส่วนหนึ่งของชุดกิจกรรมที่ทำซ้ำอยู่แล้ว — การแก้ไขรูปแบบการทำซ้ำยังไม่รองรับในแอปนี้
-        (แก้ไขได้โดยตรงใน Google Calendar)
-      </p>
-    ) : null;
-  }
-
   return (
-    <div className="modal-field">
-      <span className="field-label">ทำซ้ำ</span>
-      {isSeries && isEditing && (
-        <p className="allday-hint" style={{ marginBottom: "6px" }}>
-          {repeat.mode === "custom" && countRepeatOccurrences(repeat, combineDateAndTime(date, startTime || "00:00")) >= MIN_REPEAT_OCCURRENCES
-            ? "ℹ การบันทึกการแก้ไขทั้งชุดจะคืนค่าทุกครั้งกลับมารวมเป็นชุดเดียวกัน และล้างการแก้ไข/การลบรายครั้งก่อนหน้าทั้งหมด"
-            : "ℹ กำลังยกเลิกการทำซ้ำ — การบันทึกจะปลดกิจกรรมนี้ออกจากชุดทำซ้ำเป็นกิจกรรมเดี่ยว (ไม่ใช้กฎรีเซ็ตทั้งชุด)"}
-        </p>
-      )}
-      {wasUnlimitedRepeat && (
-        <p className="modal-error" style={{ marginBottom: "6px" }}>
-          ℹ กิจกรรมนี้เดิมตั้งไว้แบบ "ไม่มีวันสิ้นสุด" หรือเกิน {maxRepeatCount} ครั้ง — หากไม่ได้แก้ไขส่วนทำซ้ำ ค่าเดิมจะถูกคงไว้ตามปกติ แต่หากปรับแก้การทำซ้ำจะจำกัดไม่เกิน {maxRepeatCount} ครั้ง
-        </p>
-      )}
-      <div className="repeat-summary">
-        <select
-          value={repeat.mode === "none" ? "none" : "custom"}
-          onChange={(event) => setRepeat((previous) => ({ ...previous, mode: event.target.value === "none" ? "none" : "custom" }))}
-        >
-          <option value="none">ไม่ซ้ำ</option>
-          <option value="custom">กำหนดเอง</option>
-        </select>
-      </div>
-
-      {repeat.mode === "custom" && (
-        <div className="repeat-custom">
-          <div className="repeat-freq-row">
-            <span>ทำซ้ำทุก</span>
-            <input
-              type="number"
-              min="1"
-              value={repeat.interval}
-              onChange={(event) => setRepeat((previous) => ({ ...previous, interval: Math.max(1, parseInt(event.target.value, 10) || 1) }))}
-            />
-            <select value={repeat.freq} onChange={(event) => setRepeat((previous) => ({ ...previous, freq: event.target.value }))}>
-              <option value="DAILY">วัน</option>
-              <option value="WEEKLY">สัปดาห์</option>
-              <option value="MONTHLY">เดือน</option>
-            </select>
+    <>
+      {showField("repeat") && wrapField("repeat", "ทำซ้ำ", (
+        !recurrenceEditable ? (
+          <div className="aah-repeat-stack">
+            {isSingleOccurrenceEdit && onEditSeries && (
+              <div className="aah-scope-bar">
+                <span className="aah-scope-bar-text">กำลังแก้ไขเฉพาะครั้งนี้เท่านั้น</span>
+                <button
+                  type="button"
+                  className="aah-scope-switch-btn"
+                  disabled={switchingToSeries || saving}
+                  onClick={handleSwitchToSeriesEdit}
+                >
+                  {switchingToSeries ? "กำลังโหลดทั้งชุด…" : "🔁 เปลี่ยนเป็นแก้ไขทั้งชุด"}
+                </button>
+              </div>
+            )}
+            <p className="aah-subtle-note">
+              {isSingleOccurrenceEdit
+                ? "การแก้ไขเฉพาะครั้งนี้จะไม่เปลี่ยนรอบทำซ้ำของทั้งชุด หากต้องการแก้เวลา/วัน/ความถี่ของทุกครั้งให้กดปุ่ม \"เปลี่ยนเป็นแก้ไขทั้งชุด\" ด้านบน"
+                : "กิจกรรมนี้เป็นส่วนหนึ่งของชุดทำซ้ำที่ยังไม่รองรับการแก้ไขรูปแบบในแอปนี้ (แก้ไขได้โดยตรงใน Google Calendar)"}
+            </p>
           </div>
+        ) : (
+          <div className="aah-repeat-stack">
+            {isSeries && isEditing && (
+              <p className="aah-subtle-note">
+                {repeat.mode === "custom" && countRepeatOccurrences(repeat, combineDateAndTime(date, startTime || "00:00")) >= MIN_REPEAT_OCCURRENCES
+                  ? "ℹ กำลังแก้ไขทั้งชุด — การบันทึกจะปรับทุกครั้งในชุดให้เป็นกฎเดียวกัน และล้างการแก้ไข/การลบรายครั้งก่อนหน้า"
+                  : "ℹ กำลังยกเลิกการทำซ้ำ — การบันทึกจะปลดกิจกรรมนี้ออกจากชุดทำซ้ำเป็นกิจกรรมเดี่ยว (ไม่ใช้กฎรีเซ็ตทั้งชุด)"}
+              </p>
+            )}
+            {wasUnlimitedRepeat && (
+              <p className="aah-note aah-note--warn">
+                ℹ กิจกรรมนี้เดิมตั้งไว้แบบ &ldquo;ไม่มีวันสิ้นสุด&rdquo; หรือเกิน {MAX_REPEAT_COUNT} ครั้ง — หากปรับแก้การทำซ้ำจะจำกัดไม่เกิน {MAX_REPEAT_COUNT} ครั้ง
+              </p>
+            )}
 
-          {repeat.freq === "WEEKLY" && (
-            <div className="modal-field" style={{ gap: "8px" }}>
-              <span className="field-label">ในวัน</span>
-              <div className="weekday-picker">
+            <div className="aah-seg" role="group" aria-label="ความถี่การทำซ้ำ">
+              {[
+                ["none", "ไม่ซ้ำ"],
+                ["DAILY", "รายวัน"],
+                ["WEEKLY", "รายสัปดาห์"],
+                ["MONTHLY", "รายเดือน"]
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={activeRepeatKey === key ? "on" : ""}
+                  onClick={() => selectRepeatPreset(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {repeat.mode === "custom" && repeat.freq === "WEEKLY" && (
+              <div className="aah-wd" role="group" aria-label="เลือกวันในสัปดาห์">
                 {RRULE_WEEKDAYS.map((code, index) => (
                   <button
                     key={code}
                     type="button"
-                    className={`weekday-chip${repeat.byDay.includes(code) ? " is-active" : ""}`}
+                    className={repeat.byDay.includes(code) ? "on" : ""}
                     onClick={() => toggleWeekday(code)}
                   >
                     {WEEKDAY_SHORT[index]}
                   </button>
                 ))}
               </div>
-            </div>
-          )}
+            )}
 
-          <div className="modal-field" style={{ gap: "8px" }}>
-            <span className="field-label">สิ้นสุด</span>
-            <div className="repeat-end-row">
-              <label className="radio-inline">
-                <input type="radio" name="repeat-end" checked={repeat.end === "count"} onChange={() => setRepeat((previous) => ({ ...previous, end: "count" }))} />
-                หลังจาก
-              </label>
+            {repeat.mode === "custom" && (() => {
+              const dailyOnOff = repeat.freq === "DAILY" ? resolveDailyOnOff(repeat) : null;
+              return (
+                <>
+                  <div className="aah-row aah-repeat-row">
+                    {repeat.freq === "DAILY" ? (
+                      <>
+                        <span className="aah-repeat-label">ทำ</span>
+                        <input
+                          type="number"
+                          className="aah-in aah-num-in"
+                          min="1"
+                          max={MAX_DAILY_ON_OFF_DAYS}
+                          aria-label="จำนวนวันทำติดกัน"
+                          value={dailyOnOff.onDays}
+                          onChange={(event) => setDailyOnOff(event.target.value, dailyOnOff.offDays)}
+                        />
+                        <span className="aah-repeat-label">วัน เว้น</span>
+                        <input
+                          type="number"
+                          className="aah-in aah-num-in"
+                          min="0"
+                          max={MAX_DAILY_OFF_DAYS}
+                          aria-label="จำนวนวันเว้นว่าง"
+                          value={dailyOnOff.offDays}
+                          onChange={(event) => setDailyOnOff(dailyOnOff.onDays, event.target.value)}
+                        />
+                        <span className="aah-repeat-label">วัน</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="aah-repeat-label">ทุก</span>
+                        <input
+                          type="number"
+                          className="aah-in aah-num-in"
+                          min="1"
+                          value={repeat.interval}
+                          onChange={(event) =>
+                            updateRepeat((prev) => ({
+                              ...prev,
+                              interval: Math.max(1, parseInt(event.target.value, 10) || 1)
+                            }))
+                          }
+                        />
+                        <span className="aah-repeat-label">
+                          {repeat.freq === "WEEKLY" ? "สัปดาห์" : "เดือน"}
+                        </span>
+                      </>
+                    )}
+
+                    <div className="aah-seg">
+                      <button
+                        type="button"
+                        className={repeat.end === "count" ? "on" : ""}
+                        onClick={() => updateRepeat((prev) => {
+                          if (prev.end === "until" && prev.until) {
+                            const startObj = combineDateAndTime(date, startTime || "00:00");
+                            const syncedCount = Math.min(
+                              MAX_REPEAT_COUNT,
+                              Math.max(MIN_REPEAT_OCCURRENCES, countRepeatOccurrences(prev, startObj))
+                            );
+                            return { ...prev, end: "count", count: syncedCount };
+                          }
+                          return { ...prev, end: "count" };
+                        })}
+                      >
+                        จบหลัง
+                      </button>
+                      <button
+                        type="button"
+                        className={repeat.end === "until" ? "on" : ""}
+                        onClick={() => updateRepeat((prev) => {
+                          const startObj = combineDateAndTime(date, startTime || "00:00");
+                          const occs = expandRepeatOccurrences(
+                            { ...prev, end: "count" },
+                            startObj,
+                            new Date(startObj.getTime() + 60 * 60000),
+                            MAX_REPEAT_COUNT
+                          );
+                          const fallbackUntil = occs.length > 0
+                            ? toDateInputValue(occs[occs.length - 1].start)
+                            : repeatMaximumUntil;
+                          const nextUntil = prev.until && (!date || prev.until >= date) && prev.until <= repeatMaximumUntil
+                            ? prev.until
+                            : fallbackUntil;
+                          return { ...prev, end: "until", until: nextUntil };
+                        })}
+                      >
+                        จบวันที่
+                      </button>
+                    </div>
+
+                    {repeat.end === "count" ? (
+                      <span className="aah-repeat-inline">
+                        <input
+                          className="aah-in aah-num-in"
+                          type="number"
+                          min="1"
+                          max={MAX_REPEAT_COUNT}
+                          value={repeat.count}
+                          onChange={(event) =>
+                            updateRepeat((prev) => ({
+                              ...prev,
+                              count: Math.min(MAX_REPEAT_COUNT, Math.max(1, parseInt(event.target.value, 10) || 1))
+                            }))
+                          }
+                        />
+                        <span>ครั้ง</span>
+                      </span>
+                    ) : (
+                      <input
+                        className="aah-in aah-date-in"
+                        type="date"
+                        aria-label="วันที่สิ้นสุดการทำซ้ำ"
+                        value={repeat.until}
+                        min={date || undefined}
+                        max={repeatMaximumUntil}
+                        onChange={(event) => {
+                          const raw = event.target.value;
+                          const clamped = !raw
+                            ? ""
+                            : raw < date
+                              ? date
+                              : raw > repeatMaximumUntil
+                                ? repeatMaximumUntil
+                                : raw;
+                          updateRepeat((prev) => ({ ...prev, until: clamped }));
+                        }}
+                      />
+                    )}
+                  </div>
+                  <p className="aah-repeat-summary">
+                    {describeRepeat(repeat, combineDateAndTime(date, startTime || "00:00"))}
+                    {" · "}ขั้นต่ำ {MIN_REPEAT_OCCURRENCES} ครั้ง · สูงสุด {MAX_REPEAT_COUNT} ครั้ง
+                  </p>
+                </>
+              );
+            })()}
+          </div>
+        )
+      ))}
+
+      {showField("buffer") && wrapField("buffer", isBufferMuted ? "Buffer (ต้องเข้าสู่ระบบ · Reminder Mode)" : "Buffer", (() => {
+        const beforeParts = splitBufferMinutes(bufferBeforeMinutes);
+        const afterParts = splitBufferMinutes(bufferAfterMinutes);
+        const updateBeforePart = (part, raw) => {
+          const parsed = parseInt(raw, 10);
+          const nextVal = Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
+          setBufferBeforeMinutes(combineBufferDuration({ ...beforeParts, [part]: nextVal }));
+        };
+        const updateAfterPart = (part, raw) => {
+          const parsed = parseInt(raw, 10);
+          const nextVal = Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
+          setBufferAfterMinutes(combineBufferDuration({ ...afterParts, [part]: nextVal }));
+        };
+        const formatOffsetStamp = (offsetMinutes) => {
+          if (!date || !startTime) return "";
+          const base = combineDateAndTime(date, startTime);
+          if (Number.isNaN(base.getTime())) return "";
+          const target = new Date(base.getTime() + offsetMinutes * 60_000);
+          const sameCalendarDay =
+            target.getFullYear() === base.getFullYear() &&
+            target.getMonth() === base.getMonth() &&
+            target.getDate() === base.getDate();
+          const hhmm = toTimeInputValue(target);
+          if (sameCalendarDay) return hhmm;
+          const dayLabel = target.toLocaleDateString("th-TH", { day: "numeric", month: "short" });
+          return `${dayLabel} ${hhmm}`;
+        };
+        const quickPresets = [
+          { label: "+15น", minutes: 15 },
+          { label: "+1ชม", minutes: 60 },
+          { label: "+1ว", minutes: 1440 }
+        ];
+        const renderCompactRow = ({
+          idPrefix,
+          shortLabel,
+          fullLabel,
+          totalMinutes,
+          parts,
+          onChangePart,
+          onSelectPreset,
+          onClear
+        }) => (
+          <div className="aah-buffer-row">
+            <span className="aah-buffer-label" title={fullLabel}>{shortLabel}</span>
+            <div className="aah-buffer-inputs">
               <input
                 type="number"
-                min="1"
-                max={maxRepeatCount}
-                value={repeat.count}
-                disabled={repeat.end !== "count"}
-                onChange={(event) => setRepeat((previous) => ({
-                  ...previous,
-                  count: Math.min(maxRepeatCount, Math.max(1, parseInt(event.target.value, 10) || 1))
-                }))}
+                className="aah-in aah-buffer-num aah-buffer-num--day"
+                min="0"
+                max={MAX_ACTIVITY_BUFFER_DAYS}
+                step="1"
+                aria-label={`${fullLabel} (วัน)`}
+                value={parts.days}
+                onChange={(event) => onChangePart("days", event.target.value)}
               />
-              <span>ครั้ง (สูงสุด {maxRepeatCount} ครั้ง)</span>
-              <label className="radio-inline">
-                <input type="radio" name="repeat-end" checked={repeat.end === "until"} onChange={() => setRepeat((previous) => ({ ...previous, end: "until" }))} />
-                ในวันที่
-              </label>
+              <span className="aah-buffer-unit-lbl">ว.</span>
               <input
-                type="date"
-                disabled={repeat.end !== "until"}
-                value={repeat.until}
-                max={repeatMaximumUntil}
-                onChange={(event) => setRepeat((previous) => ({ ...previous, until: event.target.value > repeatMaximumUntil ? repeatMaximumUntil : event.target.value }))}
+                type="number"
+                className="aah-in aah-buffer-num"
+                min="0"
+                max="23"
+                step="1"
+                aria-label={`${fullLabel} (ชั่วโมง)`}
+                value={parts.hours}
+                onChange={(event) => onChangePart("hours", event.target.value)}
               />
+              <span className="aah-buffer-unit-lbl">ชม.</span>
+              <input
+                type="number"
+                className="aah-in aah-buffer-num"
+                min="0"
+                max="59"
+                step="1"
+                aria-label={`${fullLabel} (นาที)`}
+                value={parts.minutes}
+                onChange={(event) => onChangePart("minutes", event.target.value)}
+              />
+              <span className="aah-buffer-unit-lbl">น.</span>
             </div>
-            <p className="repeat-limit-note">จำกัดกิจกรรมทำซ้ำ {MIN_REPEAT_OCCURRENCES}–{maxRepeatCount} ครั้งต่อชุด (ลดเหลือ 1 ครั้งจะยกเลิกการทำซ้ำอัตโนมัติ){repeat.end === "until" ? ` · เลือกได้ไม่เกิน ${repeatMaximumUntil}` : ""}</p>
+            <div className="aah-buffer-presets" role="group" aria-label={`ตัวเลือกด่วน ${fullLabel}`}>
+              {quickPresets.map((preset) => (
+                <button
+                  key={`${idPrefix}-${preset.minutes}`}
+                  type="button"
+                  className={`aah-buffer-preset${totalMinutes === preset.minutes ? " is-active" : ""}`}
+                  onClick={() => onSelectPreset(preset.minutes)}
+                >
+                  {preset.label}
+                </button>
+              ))}
+              {totalMinutes > 0 && (
+                <button
+                  type="button"
+                  className="aah-buffer-clear"
+                  onClick={onClear}
+                  aria-label={`ล้างค่า ${fullLabel}`}
+                  title="ล้าง"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
           </div>
+        );
 
-          <p className="repeat-preview">{describeRepeat(repeat, combineDateAndTime(date, startTime || "00:00"))}</p>
-        </div>
-      )}
-    </div>
-  );
-}
+        return (
+          <fieldset
+            disabled={isBufferMuted}
+            className="aah-buffer-panel"
+            style={isBufferMuted ? { border: 0, margin: 0, padding: 0, opacity: 0.42, cursor: "not-allowed" } : { border: 0, margin: 0, padding: 0 }}
+            title={isBufferMuted ? "Buffer ใช้งานร่วมกับ Reminder Mode — ต้องเข้าสู่ระบบก่อน" : undefined}
+          >
+            {renderCompactRow({
+              idPrefix: "before",
+              shortLabel: "ก่อน",
+              fullLabel: "Timer ก่อนเริ่ม",
+              totalMinutes: bufferBeforeMinutes,
+              parts: beforeParts,
+              onChangePart: updateBeforePart,
+              onSelectPreset: (mins) => setBufferBeforeMinutes((prev) => (prev === mins ? 0 : mins)),
+              onClear: () => setBufferBeforeMinutes(0)
+            })}
+            {renderCompactRow({
+              idPrefix: "after",
+              shortLabel: "หลัง",
+              fullLabel: "Stopwatch หลังเริ่ม",
+              totalMinutes: bufferAfterMinutes,
+              parts: afterParts,
+              onChangePart: updateAfterPart,
+              onSelectPreset: (mins) => setBufferAfterMinutes((prev) => (prev === mins ? 0 : mins)),
+              onClear: () => setBufferAfterMinutes(0)
+            })}
 
-export function ActivityNotesField({ notesOpen, setNotesOpen, notes, setNotes }) {
-  return (
-    <div className="modal-field">
-      <button type="button" className={`collapsible-trigger${notesOpen ? " is-open" : ""}`} onClick={() => setNotesOpen((value) => !value)}>
-        <span className="chevron">▸</span> เพิ่มรายละเอียด / โน้ต
-      </button>
-      {notesOpen && (
-        <textarea
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
-          placeholder="รายละเอียดเพิ่มเติม เช่น ลิงก์ประชุม, สิ่งที่ต้องเตรียม..."
-        />
-      )}
-    </div>
-  );
-}
-
-export function ActivityModalActions({ isEditing, isRecurringOccurrence, saving, onDelete, onClose }) {
-  return (
-    <div className="modal-actions">
-      {isEditing && (
-        <button type="button" className="btn btn-danger" onClick={onDelete} disabled={saving}>
-          {isRecurringOccurrence ? "ลบครั้งนี้" : "ลบ"}
-        </button>
-      )}
-      <div className="modal-actions-right">
-        <button type="button" className="btn btn-outline" onClick={onClose} disabled={saving}>ยกเลิก</button>
-        <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? "กำลังบันทึก..." : "บันทึก"}</button>
-      </div>
-    </div>
+            {(bufferBeforeMinutes > 0 || bufferAfterMinutes > 0) && (
+              <p className="aah-buffer-summary">
+                {bufferBeforeMinutes > 0 && (
+                  <span>
+                    ก่อน {formatBufferDuration(bufferBeforeMinutes, { compact: true })} ({formatOffsetStamp(-bufferBeforeMinutes)}–{startTime || minutesToTime(startMinutes)})
+                  </span>
+                )}
+                {bufferBeforeMinutes > 0 && bufferAfterMinutes > 0 && " · "}
+                {bufferAfterMinutes > 0 && (
+                  <span>
+                    หลัง {formatBufferDuration(bufferAfterMinutes, { compact: true })} ({startTime || minutesToTime(startMinutes)}–{formatOffsetStamp(bufferAfterMinutes)})
+                  </span>
+                )}
+                {" · "}รวม {formatBufferDuration(bufferBeforeMinutes + bufferAfterMinutes, { compact: true })}
+              </p>
+            )}
+          </fieldset>
+        );
+      })())}
+    </>
   );
 }

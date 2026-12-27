@@ -3,7 +3,7 @@ import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
 import {
   hasActivityBuffer,
   normalizeActivityBuffer
-} from "../lib/activity-buffer-utils.js";
+} from "../../../domains/schedule/activity-buffer.js";
 import { expandSharedActivityEvents } from "../lib/activity-share-utils.js";
 import { expandRepeatOccurrences, MAX_REPEAT_OCCURRENCES } from "../lib/rrule-utils.js";
 import {
@@ -14,7 +14,7 @@ import {
 import {
   detectScheduleConstraintDetail,
   formatScheduleConstraintError
-} from "../../../shared/lib/timeline-layout.js";
+} from "../../../domains/schedule/timeline-layout.js";
 
 const STORAGE_KEYS = {
   enabled: "times-guest-mode-enabled:v1",

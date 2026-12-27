@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
-const { startStartupTask } = require("../lib/startup-task.js");
+const { startStartupTask } = require("../shared/config/startup-task.js");
 
 test("quota backoff retries only cleanup; successful webhook and menu stay complete", async () => {
   const scheduled = [], logs = [];
@@ -31,7 +31,7 @@ test("transient startup failures retry with bounded backoff", async () => {
 });
 
 test("webhook registration succeeds independently of Firestore and menu cleanup", async () => {
-  const source = fs.readFileSync(require.resolve("../routes/telegram.js"), "utf8");
+  const source = fs.readFileSync(require.resolve("../features/telegram/telegram.routes.js"), "utf8");
   const start = source.indexOf("module.exports.registerWebhook =");
   const end = source.indexOf("module.exports.webhook =", start);
   const module = { exports: {} };

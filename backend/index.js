@@ -1,34 +1,34 @@
 const fs = require("fs");
 const path = require("path");
-require("./lib/load-env.js");
+require("./shared/config/load-env.js");
 const express = require("express");
 const cors = require("cors");
 const rateLimit = require("express-rate-limit");
 
-const { requireAuth } = require("./middleware/require-auth.js");
-const categoriesRouter = require("./routes/categories.js");
-const activityCategoriesRouter = require("./routes/activity-categories.js");
-const summaryRouter = require("./routes/summary.js");
-const remindersRouter = require("./routes/reminders.js");
-const reminderGroupsRouter = require("./routes/reminder-groups.js");
-const activityArchiveRouter = require("./routes/activity-archive.js");
-const linkVaultRouter = require("./routes/link-vault.js");
-const fcmTokensRouter = require("./routes/fcm-tokens.js");
-const activityNotificationsRouter = require("./routes/activity-notifications.js");
-const activitySharesRouter = require("./routes/activity-shares.js");
-const calendarAuthRouter = require("./routes/calendar-auth.js");
-const calendarRouter = require("./routes/calendar.js");
-const telegramRouter = require("./routes/telegram.js");
-const { telegramFetch } = require("./lib/telegram-fetch.js");
-const announcementRouter = require("./routes/announcement.js");
-const cozyDeskRouter = require("./routes/cozy-desk.js");
-const { firestoreQuotaExhaustedPayload } = require("./lib/firestore-quota.js");
-const { startStartupTask } = require("./lib/startup-task.js");
+const { requireAuth } = require("./shared/middleware/require-auth.js");
+const categoriesRouter = require("./features/reminder/categories.routes.js");
+const activityCategoriesRouter = require("./features/activity/activity-categories.routes.js");
+const summaryRouter = require("./features/activity/summary.routes.js");
+const remindersRouter = require("./features/reminder/reminders.routes.js");
+const reminderGroupsRouter = require("./features/reminder/reminder-groups.routes.js");
+const activityArchiveRouter = require("./features/activity/activity-archive.routes.js");
+const linkVaultRouter = require("./features/activity/link-vault.routes.js");
+const fcmTokensRouter = require("./features/push/fcm-tokens.routes.js");
+const activityNotificationsRouter = require("./features/activity/activity-notifications.routes.js");
+const activitySharesRouter = require("./features/activity/activity-shares.routes.js");
+const calendarAuthRouter = require("./features/calendar/calendar-auth.routes.js");
+const calendarRouter = require("./features/calendar/calendar.routes.js");
+const telegramRouter = require("./features/telegram/telegram.routes.js");
+const { telegramFetch } = require("./shared/http/telegram-fetch.js");
+const announcementRouter = require("./features/announcements/announcement.routes.js");
+const cozyDeskRouter = require("./features/cozy-desk/cozy-desk.routes.js");
+const { firestoreQuotaExhaustedPayload } = require("./shared/db/firestore-quota.js");
+const { startStartupTask } = require("./shared/config/startup-task.js");
 const {
   auth,
   isFirebaseAdminConfigured,
   assertProductionFirebaseConfigured
-} = require("./lib/firestore-db.js");
+} = require("./shared/db/firestore-db.js");
 const {
   createCorsOptions,
   isLocalhostRequest,
@@ -36,7 +36,7 @@ const {
   resolveTelegramWebhookBaseUrl,
   resolveListenPort,
   createCentralErrorHandler
-} = require("./lib/server-security.js");
+} = require("./shared/security/server-security.js");
 
 const app = express();
 app.disable("x-powered-by");

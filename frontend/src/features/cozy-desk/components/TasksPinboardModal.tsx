@@ -16,7 +16,7 @@ import {
   fetchTasks,
   GoogleTasksApiError,
   type GoogleTaskListWithTasks,
-} from '../api/tasksApi';
+} from '../../../domains/ai/tasksApi';
 import {
   loadTaskMetaMap,
   loadTasksUiPrefs,

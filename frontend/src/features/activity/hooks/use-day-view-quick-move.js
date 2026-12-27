@@ -3,7 +3,7 @@ import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
 import {
   detectScheduleConstraintViolation,
   formatScheduleConstraintError
-} from "../../../shared/lib/timeline-layout.js";
+} from "../../../domains/schedule/timeline-layout.js";
 import { computeArchiveCanvasMinutes } from "../lib/day-view-drag-preview.js";
 
 const AUTO_SCROLL_EDGE_PX = 96;

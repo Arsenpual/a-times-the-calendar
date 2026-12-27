@@ -3,7 +3,7 @@ import {
   MAX_OVERLAP_STACKS,
   SNAP_MINUTES,
   detectScheduleConstraintViolation
-} from "../../../shared/lib/timeline-layout.js";
+} from "../../../domains/schedule/timeline-layout.js";
 import { expandRepeatOccurrences } from "./rrule-utils.js";
 
 function isAllDayShape(item) {

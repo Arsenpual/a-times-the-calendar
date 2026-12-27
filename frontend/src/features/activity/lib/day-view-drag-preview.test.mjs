@@ -5,7 +5,7 @@ import {
   MAX_STAGING_OVERLAP_STACKS,
   exceedsOverlapLimit,
   layoutOverlaps
-} from "../../../shared/lib/timeline-layout.js";
+} from "../../../domains/schedule/timeline-layout.js";
 import {
   clampMinute,
   isPointInRect,
@@ -226,10 +226,10 @@ test("isPointInTimelinePreviewBox checks exact dashed preview box bounds, not th
 
 test("layoutOverlaps expands entries and previews into non-overlapping space and empty adjacent columns", () => {
   const layout = layoutOverlaps([
-    { id: "long", startMin: 540, endMin: 720 },     // 09:00-12:00 (col 2 in 3-col cluster)
     { id: "shortA", startMin: 540, endMin: 600 },   // 09:00-10:00 (col 0)
-    { id: "shortB", startMin: 570, endMin: 630 },   // 09:30-10:30 (col 1)
-    { id: "previewInGap", startMin: 660, endMin: 720 }, // 11:00-12:00 (col 0, col 1 is free -> span 2)
+    { id: "long", startMin: 540, endMin: 720 },     // 09:00-12:00 (col 1)
+    { id: "shortB", startMin: 570, endMin: 630 },   // 09:30-10:30 (col 2)
+    { id: "previewInGap", startMin: 660, endMin: 720 }, // 11:00-12:00 (col 0, col 1 occupied by long -> span 1)
     { id: "previewOpen", startMin: 780, endMin: 840 }   // 13:00-14:00 (no overlap -> 1 col, span 1 = 100%)
   ]);
 
@@ -239,60 +239,54 @@ test("layoutOverlaps expands entries and previews into non-overlapping space and
 
   assert.equal(layout.previewInGap.columns, 3);
   assert.equal(layout.previewInGap.stackIndex, 0);
-  assert.equal(layout.previewInGap.span, 2);
+  assert.equal(layout.previewInGap.span, 1);
 
-  assert.equal(layout.shortA.span, 1);
-  assert.equal(layout.shortB.span, 1);
-  assert.equal(layout.long.span, 1);
+  assert.equal(layout.shortA.column, 0);
+  assert.equal(layout.long.column, 1);
+  assert.equal(layout.shortB.column, 2);
 });
 
-test("overlap rules: max 2 layers, longer duration always on the right, and zero visual intersection", () => {
+test("overlap rules: Planner-style First-Fit reuses freed column 0 for staircase chains and only marks true 3rd stack as staging", () => {
   const mkDate = (min) => new Date(2026, 11, 3, Math.floor(min / 60), min % 60, 0, 0);
 
-  // 1) Locked event and saved event follow duration order (longer -> right) within max 2 saveable layers
-  const items = [
-    { id: "lockedLong", startMin: 540, endMin: 720, start: mkDate(540), end: mkDate(720) },   // 3h
-    { id: "savedShort", startMin: 585, endMin: 615, start: mkDate(585), end: mkDate(615) }    // 0.5h
+  // 1) Staircase chain (13:00-14:00, 13:30-15:00, 14:00-16:00): max 2 concurrent -> stays in 2 columns, no staging badge
+  const staircase = [
+    { id: "workout", startMin: 780, endMin: 840, start: mkDate(780), end: mkDate(840) }, // 13:00-14:00 (1h)
+    { id: "buyFood", startMin: 810, endMin: 900, start: mkDate(810), end: mkDate(900) }, // 13:30-15:00 (1.5h)
+    { id: "eatMeal", startMin: 840, endMin: 960, start: mkDate(840), end: mkDate(960) }  // 14:00-16:00 (2h)
   ];
-  assert.equal(exceedsOverlapLimit(items), false);
-  const layout = layoutOverlaps(items);
-  assert.equal(layout.savedShort.column < layout.lockedLong.column, true);
+  assert.equal(exceedsOverlapLimit(staircase), false);
+  const staircaseLayout = layoutOverlaps(staircase);
+  assert.equal(staircaseLayout.workout.column, 0);
+  assert.equal(staircaseLayout.buyFood.column, 1);
+  assert.equal(staircaseLayout.eatMeal.column, 0);
+  assert.equal(staircaseLayout.eatMeal.columns, 2);
+  assert.equal(staircaseLayout.eatMeal.isStagingColumn, false);
 
-  // Verify zero horizontal overlap between any two concurrent visible items
-  for (let i = 0; i < items.length; i += 1) {
-    for (let j = i + 1; j < items.length; j += 1) {
-      const a = items[i];
-      const b = items[j];
-      const timeOverlaps = a.endMin > b.startMin && a.startMin < b.endMin;
-      if (!timeOverlaps) continue;
-      const pa = layout[a.id];
-      const pb = layout[b.id];
-      const aStart = pa.stackIndex;
-      const aEnd = pa.stackIndex + pa.span;
-      const bStart = pb.stackIndex;
-      const bEnd = pb.stackIndex + pb.span;
-      assert.equal(aEnd <= bStart || bEnd <= aStart, true);
-    }
-  }
-
-  // 2) Adding a 3rd overlapping preview (2+1 staging rule):
+  // 2) Adding a true 3rd concurrent item (2+1 staging rule):
   //    - Exceeds save limit (MAX_OVERLAP_STACKS = 2) so saving is blocked
   //    - Stays within staging workspace limit (MAX_STAGING_OVERLAP_STACKS = 3)
-  //    - All 3 entries remain visible (no "+N" hiding), and the 3rd column is marked isStagingColumn
+  //    - All 3 entries remain visible (no "+N" hiding), and only the 3rd concurrent column is marked isStagingColumn
+  const items = [
+    { id: "lockedLong", startMin: 540, endMin: 720, start: mkDate(540), end: mkDate(720) },   // 09:00-12:00
+    { id: "savedShort", startMin: 585, endMin: 615, start: mkDate(585), end: mkDate(615) }    // 09:45-10:15
+  ];
   const withThirdShortPreview = [
     ...items,
-    { id: "thirdShortPreview", startMin: 590, endMin: 605, start: mkDate(590), end: mkDate(605) }
+    { id: "thirdShortPreview", startMin: 590, endMin: 605, start: mkDate(590), end: mkDate(605) } // 09:50-10:05
   ];
   assert.equal(exceedsOverlapLimit(withThirdShortPreview, MAX_OVERLAP_STACKS), true);
   assert.equal(exceedsOverlapLimit(withThirdShortPreview, MAX_STAGING_OVERLAP_STACKS), false);
   const threeColLayout = layoutOverlaps(withThirdShortPreview);
   assert.equal(Object.values(threeColLayout).every((p) => p.hidden === false && p.hiddenCount === 0), true);
-  assert.equal(threeColLayout.lockedLong.column, 2);
-  assert.equal(threeColLayout.lockedLong.isStagingColumn, true);
-  assert.equal(threeColLayout.thirdShortPreview.isStagingColumn, false);
+  assert.equal(threeColLayout.lockedLong.column, 0);
+  assert.equal(threeColLayout.savedShort.column, 1);
+  assert.equal(threeColLayout.thirdShortPreview.column, 2);
+  assert.equal(threeColLayout.thirdShortPreview.isStagingColumn, true);
+  assert.equal(threeColLayout.lockedLong.isStagingColumn, false);
 });
 
-test("layoutOverlaps invariants: deterministic order, NaN resilience, zero overlap, and longer always right", () => {
+test("layoutOverlaps invariants: deterministic order, NaN resilience, zero overlap, and optimal column count", () => {
   const schedule = [
     { id: "e1", startMin: 480, endMin: 720 }, // 08:00-12:00 (4h)
     { id: "e2", startMin: 510, endMin: 570 }, // 08:30-09:30 (1h)
@@ -320,7 +314,7 @@ test("layoutOverlaps invariants: deterministic order, NaN resilience, zero overl
   assert.equal(layoutForward.e5.columns, 1);
   assert.equal(layoutForward.e5.span, 1);
 
-  // Verify invariants for every overlapping pair
+  // Verify zero horizontal intersection for every overlapping pair
   for (let i = 0; i < schedule.length; i += 1) {
     for (let j = i + 1; j < schedule.length; j += 1) {
       const a = schedule[i];
@@ -328,10 +322,6 @@ test("layoutOverlaps invariants: deterministic order, NaN resilience, zero overl
       if (!(a.endMin > b.startMin && a.startMin < b.endMin)) continue;
       const pa = layoutForward[a.id];
       const pb = layoutForward[b.id];
-      const durA = a.endMin - a.startMin;
-      const durB = b.endMin - b.startMin;
-      if (durA < durB) assert.equal(pa.column < pb.column, true, `${a.id} shorter than ${b.id}`);
-      if (durB < durA) assert.equal(pb.column < pa.column, true, `${b.id} shorter than ${a.id}`);
       assert.equal(pa.stackIndex + pa.span <= pb.stackIndex || pb.stackIndex + pb.span <= pa.stackIndex, true);
     }
   }

@@ -1,5 +1,5 @@
 import type { DailyPlantWateringRecord } from '../types/game';
-import { cozyStorageKey } from '../api/cozyApi';
+import { cozyStorageKey } from '../../../domains/ai/cozyApi';
 import { getLocalIsoDate } from '../api/sleepLogsApi';
 
 const PLANT_WATERING_STORAGE_KEY = 'cozy_desk_plant_watering_v1';

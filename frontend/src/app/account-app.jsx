@@ -2,19 +2,16 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useAppNavigation } from "./hooks/use-app-navigation.js";
 import { useAppShellUi } from "./hooks/use-app-shell-ui.js";
 import { useDisplayPreferences } from "../features/settings/hooks/use-display-preferences.js";
-import ActivityModeWeekSpine from "../features/activity/components/activity-mode-week-spine.jsx";
 import ActivityPopup from "../features/activity/components/activity-popup.jsx";
-import TagSearchResults from "../features/activity/components/tag-search-results.jsx";
 import ActivityModal from "../features/activity/components/activity-modal.jsx";
 import ReminderMode from "../features/reminder/components/reminder-mode.jsx";
 import CozyDeskMode from "../features/cozy-desk/cozy-desk-mode.jsx";
 import AnnouncementTicker from "../features/announcements/components/announcement-ticker.jsx";
 import SettingsDrawer from "../features/settings/components/settings-drawer.jsx";
 import { useActivityWorkspace } from "../features/activity/hooks/use-activity-workspace.js";
-import { useCozyActivityBridge } from "./hooks/use-cozy-activity-bridge.js";
-import { useActivityRoomSession } from "./hooks/use-activity-room-session.js";
-import { buildActivityScreenContext } from "./lib/mina-screen-context.js";
-import { pickNewActivityRoomNotification } from "../shared/lib/mina-voice-tts.js";
+import { useCozyActivityBridge } from "../features/ai/hooks/use-cozy-activity-bridge.js";
+import { useActivityRoomSession } from "../features/ai/hooks/use-activity-room-session.js";
+import { buildActivityScreenContext } from "../domains/ai/mina-screen-context.js";
 import { useAnnouncementMessage } from "../features/announcements/hooks/use-announcement-message.js";
 import { useActivityTelegramNotifications } from "../features/notifications/hooks/use-activity-telegram-notifications.js";
 import { usePushNotifications } from "../features/notifications/hooks/use-push-notifications.js";
@@ -22,67 +19,24 @@ import { useTelegramConnection } from "../features/notifications/hooks/use-teleg
 import { useTelegramWebChat } from "../features/notifications/hooks/use-telegram-web-chat.js";
 import AppHeader from "./components/app-header.jsx";
 import HeaderRightUtilities, { TagSearchBar } from "./components/header-right-utilities.jsx";
-import BrandWordmark from "../shared/ui/brand-wordmark.jsx";
-import ActivityAppModeSwitch from "../features/activity/components/activity-app-mode-switch.jsx";
 import CalendarConnectionOverlays from "../features/calendar-connection/components/calendar-connection-overlays.jsx";
-import ActivityAuthState from "./components/activity-auth-state.jsx";
 import FirestoreQuotaBanner from "./components/firestore-quota-banner.jsx";
+import AccountActivityWorkspace, { SharedActivityTopBanners } from "./components/account-activity-workspace.jsx";
+import ReminderUnifiedHeader from "./components/reminder-unified-header.jsx";
+import { useActivityRoomNotificationsAndReminderShell } from "../features/ai/hooks/use-activity-room-notifications.js";
+import { useGuestSharedSession } from "./hooks/use-guest-shared-session.js";
 import { PopupLayerItem } from "../shared/ui/popup-layer.jsx";
 import { setFirestoreQuotaStatus, useFirestoreQuotaStatus } from "../shared/api/firestore-quota-status.js";
-import { isReminderModeSuggestedError } from "../shared/lib/timeline-layout.js";
-import { normalizeActivityId } from "../shared/lib/id-utils.js";
+import { isReminderModeSuggestedError } from "../domains/schedule/timeline-layout.js";
 import {
-  getFullscreenElement,
-  isFullscreenShortcut,
-  toggleDocumentFullscreen
-} from "../shared/lib/fullscreen-utils.js";
-import { fetchPublicSharedActivity } from "../features/activity/api/shares.js";
-import {
-  expandSharedActivityEvents,
-  getSharedActivityAnchorDate,
-  parseShareIdFromLocation
-} from "../features/activity/lib/activity-share-utils.js";
-import {
-  SharedActivityBanner,
   SharedActivityDetailModal,
   SharedActivityEntryModal
 } from "../features/activity/components/shared-activity-overlay.jsx";
-import {
-  persistGuestModeEnabled,
-  readInitialGuestModeEnabled,
-  useGuestLocalActivities
-} from "../features/activity/hooks/use-guest-local-activities.js";
 
-const GUEST_SHARE_CATEGORY = { id: "shared-activity", name: "กิจกรรมที่แชร์", color: "#2f5bd8" };
 
-// Fallback only: after sign-in the app replaces this with the announcement
-// configured through the authorised Telegram command. It remains useful when
-// no remote announcement has ever been set or the backend is temporarily down.
 const PRIVACY_POLICY_URL = `${import.meta.env.BASE_URL}privacy.html`;
+const loadCozyAiFeature = () => import("../features/ai/index.ts");
 
-/**
- * State/effects previously all lived directly in this component (~1650
- * lines). Now composed from app and feature hooks, split by concern:
- *   - useAuth: Firebase session + Google Calendar OAuth token
- *   - useWeekNavigation: cursorDate/expandedDate and Activity keyboard navigation
- *   - useAppNavigation: mode, settings drawer and login guide
- *   - useDisplayPreferences: theme and reminder timeline colors
- *   - useCalendarData: activities/categories/tags/locks/summary (reads)
- *   - useTagSearch: tag search terms + wide-range fetch
- *   - useActivityModal: ActivityModal open/close state
- *   - useActivityMutations: every write handler (save/delete/move/etc.)
- *
- * These hooks are NOT fully independent of each other — see each hook's
- * own doc comment. useCalendarData/useTagSearch/useActivityModal/
- * useActivityMutations all take calendarAccessToken (from useAuth) and a
- * shared setError as inputs, and useActivityMutations additionally reads
- * from and writes into useCalendarData's state directly. This mirrors the
- * actual shape of the app (nearly every write touches Google Calendar,
- * local optimistic state, and triggers a reload) rather than forcing an
- * artificial isolation that would just relocate the coupling into more
- * prop-drilling. AccountApp's job is to wire account-scoped hooks together
- * and keep those subscriptions mounted while switching modes.
- */
 // Reset all feature state and effect subscriptions when the Firebase identity
 // changes. Mode switches keep this boundary mounted so reminder timers continue.
 export default function AccountApp({ auth }) {
@@ -240,7 +194,9 @@ export default function AccountApp({ auth }) {
     visibleActivities,
     displayedActivityCategoryMap,
     weekNamesState,
-    visibleHeaderWeekStart
+    visibleHeaderWeekStart,
+    stagedReplacementDrafts,
+    clearStagedReplacementDraft
   } = useActivityWorkspace({
     mode,
     firebaseUser,
@@ -335,164 +291,83 @@ export default function AccountApp({ auth }) {
     return () => window.clearTimeout(timer);
   }, [lastDueNotificationId, telegramIntegration.telegramConnection.isConnected, telegramRefreshNow]);
 
-  // Activity Room: when a new Activity/Reminder notification arrives while Mina is in the room
-  // (even if the chat window was closed), open the Telegram chat first, wait briefly for audio/UI
-  // to settle, and then have Mina read the notification aloud.
-  const roomNotifJoinedAtRef = React.useRef(0);
-  const roomNotifSeenIdsRef = React.useRef(new Set());
-  const roomNotifSeenTextsRef = React.useRef(new Map());
-  const roomNotifSpeakTimerRef = React.useRef(null);
-  const wasMinaInActivityRoomRef = React.useRef(false);
-
-  useEffect(() => {
-    const inRoom = activityRoom.isMinaInActivityRoom;
-    if (inRoom && !wasMinaInActivityRoomRef.current) {
-      roomNotifJoinedAtRef.current = Date.now();
-      let persistedSeen = [];
-      try {
-        const raw = window.sessionStorage.getItem("times.activity-room.seen-notif-ids");
-        const parsed = raw ? JSON.parse(raw) : [];
-        if (Array.isArray(parsed)) persistedSeen = parsed.map(String);
-      } catch {
-        // Ignore sessionStorage errors.
-      }
-      roomNotifSeenIdsRef.current = new Set([
-        ...persistedSeen,
-        ...(telegramChat.messages || []).map((m) => String(m.id)),
-        ...(mergedCozyReminderBridge?.dueNotifications || []).map((r) => String(r.id)),
-      ]);
-      roomNotifSeenTextsRef.current = new Map();
-    } else if (!inRoom && wasMinaInActivityRoomRef.current) {
-      if (roomNotifSpeakTimerRef.current) {
-        window.clearTimeout(roomNotifSpeakTimerRef.current);
-        roomNotifSpeakTimerRef.current = null;
-      }
-    }
-    wasMinaInActivityRoomRef.current = inRoom;
-  }, [activityRoom.isMinaInActivityRoom, telegramChat.messages, mergedCozyReminderBridge]);
-
-  useEffect(() => {
-    if (!activityRoom.isMinaInActivityRoom) return undefined;
-    const nextNotification = pickNewActivityRoomNotification({
-      telegramMessages: telegramChat.messages,
-      reminderDueNotifications: mergedCozyReminderBridge?.dueNotifications ?? [],
-      seenIds: roomNotifSeenIdsRef.current,
-      seenTextTimestamps: roomNotifSeenTextsRef.current,
-      mountedAtMs: roomNotifJoinedAtRef.current,
-    });
-    if (!nextNotification) return undefined;
-
-    try {
-      const recentIds = Array.from(roomNotifSeenIdsRef.current).slice(-50);
-      window.sessionStorage.setItem("times.activity-room.seen-notif-ids", JSON.stringify(recentIds));
-    } catch {
-      // Ignore sessionStorage errors.
-    }
-
-    // 1. Open chat drawer & switch to Telegram layer first.
-    activityRoom.openChatDrawer();
-    setCozyTelegramOpenNonce((n) => n + 1);
-
-    // 2. Open Telegram chat immediately, then delay TTS (~2200ms) so UI & audio
-    // pipeline finish settling and the opening words are never clipped.
-    if (roomNotifSpeakTimerRef.current) {
-      window.clearTimeout(roomNotifSpeakTimerRef.current);
-    }
-    if (activityRoom.voice.supported && activityRoom.voice.enabled) {
-      const isActivityNotif =
-        /^activity\//i.test(nextNotification.text) || String(nextNotification.id || "").startsWith("act:");
-      const ttsSource = isActivityNotif ? "activity-notification" : "reminder-notification";
-      roomNotifSpeakTimerRef.current = window.setTimeout(() => {
-        roomNotifSpeakTimerRef.current = null;
-        activityRoom.speakRoomText(nextNotification.text, {
-          id: nextNotification.id,
-          source: ttsSource,
-        });
-      }, 2200);
-    }
-    return undefined;
-  }, [
-    activityRoom.isMinaInActivityRoom,
-    activityRoom.openChatDrawer,
-    activityRoom.speakRoomText,
-    activityRoom.voice.supported,
-    activityRoom.voice.enabled,
-    telegramChat.messages,
-    mergedCozyReminderBridge,
-  ]);
-
-  useEffect(() => () => {
-    if (roomNotifSpeakTimerRef.current) {
-      window.clearTimeout(roomNotifSpeakTimerRef.current);
-    }
-  }, []);
-
-  const reminderTimelineBridge = useMemo(() => {
-    if (!cozyReminderBridge) return null;
-    return {
-      reminders: cozyReminderBridge.reminders || [],
-      getSlotsOnDate: cozyReminderBridge.getSlotsOnDate || null,
-      describeReminder: cozyReminderBridge.describeReminder || null,
-      onEditReminder: (reminder) => {
-        if (!reminder) return;
-        setMode("reminder");
-        cozyReminderBridge.startEdit?.(reminder);
-      }
-    };
-  }, [cozyReminderBridge, setMode]);
-
   const [reminderHeaderCenterEl, setReminderHeaderCenterEl] = useState(null);
   const [reminderHeaderActionsEl, setReminderHeaderActionsEl] = useState(null);
   const [reminderTagSearchTerms, setReminderTagSearchTerms] = useState([]);
   const [reminderTagSearchDraft, setReminderTagSearchDraft] = useState("");
-  const [reminderFullscreen, setReminderFullscreen] = useState(() => Boolean(getFullscreenElement()));
-  useEffect(() => {
-    const syncFullscreen = () => setReminderFullscreen(Boolean(getFullscreenElement()));
-    document.addEventListener("fullscreenchange", syncFullscreen);
-    document.addEventListener("webkitfullscreenchange", syncFullscreen);
-    return () => {
-      document.removeEventListener("fullscreenchange", syncFullscreen);
-      document.removeEventListener("webkitfullscreenchange", syncFullscreen);
-    };
-  }, []);
-  const toggleReminderFullscreen = useCallback(async () => {
-    try {
-      await toggleDocumentFullscreen();
-    } catch {
-      // Ignore fullscreen rejection from non-user-gesture environments.
-    }
-  }, []);
 
-  // Guest Local Mode + Shared Activity preview inside the existing AccountApp shell
-  const guestLocal = useGuestLocalActivities();
-  const [guestModeEnabled, setGuestModeEnabled] = useState(() => readInitialGuestModeEnabled());
-  const [sharedActivityId, setSharedActivityId] = useState(() => parseShareIdFromLocation());
-  const [sharedActivityStatus, setSharedActivityStatus] = useState(() =>
-    parseShareIdFromLocation() ? "loading" : "idle"
-  );
-  const [sharedActivity, setSharedActivity] = useState(null);
-  const [sharedActivityError, setSharedActivityError] = useState("");
-  const [sharedDetailOpen, setSharedDetailOpen] = useState(false);
-  const [sharedEntryPromptOpen, setSharedEntryPromptOpen] = useState(false);
-  const [guestBannerDismissed, setGuestBannerDismissed] = useState(false);
-  const promptedShareIdRef = React.useRef(null);
-  const [sharedImportedLocally, setSharedImportedLocally] = useState(false);
-  const [guestFeatureToast, setGuestFeatureToast] = useState("");
-  const guestToastTimerRef = React.useRef(null);
-  const [sharedSaveToast, setSharedSaveToast] = useState("");
-  const sharedSaveToastTimerRef = React.useRef(null);
-  const isGuestShareMode = !firebaseUser && (guestModeEnabled || Boolean(sharedActivityId));
-  const effectiveMode = isGuestShareMode ? "activity" : mode;
-  useEffect(() => {
-    if (!firebaseUser || effectiveMode !== "reminder") return undefined;
-    const handleKeyDown = (event) => {
-      if (!isFullscreenShortcut(event)) return;
-      event.preventDefault();
-      void toggleReminderFullscreen();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [firebaseUser, effectiveMode, toggleReminderFullscreen]);
+  const {
+    guestLocal,
+    isGuestShareMode,
+    effectiveMode,
+    sharedActivityId,
+    sharedActivityStatus,
+    sharedActivity,
+    sharedActivityError,
+    sharedDetailOpen,
+    setSharedDetailOpen,
+    sharedEntryPromptOpen,
+    setSharedEntryPromptOpen,
+    guestBannerDismissed,
+    setGuestBannerDismissed,
+    sharedImportedLocally,
+    guestFeatureToast,
+    sharedSaveToast,
+    enterGuestMode,
+    handleEnterGuestModeFromAccount,
+    exitGuestMode,
+    notifyGuestLimitation,
+    notifySaveSharedRequired,
+    handleSelectAppMode,
+    loadSharedActivity,
+    dismissSharedActivity,
+    guestSharedEventIdSet,
+    isUnsavedSharedTarget,
+    handleImportSharedToLocal,
+    effectiveTimelineActivities,
+    effectiveTimelineCategories,
+    effectiveTimelineCategoryMap,
+    effectiveTimelineTagMap,
+    effectiveTimelineSheetMap,
+    guestTagFilteredActivities,
+    effectiveLockedActivities,
+    handleGuestEditSeries
+  } = useGuestSharedSession({
+    firebaseUser,
+    mode,
+    setMode,
+    setAccountMenuOpen,
+    setSettingsOpen,
+    handleLogout,
+    selectDayDate,
+    weekSpineViewMode,
+    setWeekSpineView,
+    visibleActivities,
+    categories,
+    displayedActivityCategoryMap,
+    activityTagMap,
+    activitySheetMap,
+    lockedActivities,
+    tagSearchTerms,
+    archivedActivityIds,
+    openEditActivity
+  });
+
+  const {
+    reminderTimelineBridge,
+    reminderFullscreen,
+    toggleReminderFullscreen
+  } = useActivityRoomNotificationsAndReminderShell({
+    activityRoom,
+    telegramMessages: telegramChat.messages,
+    mergedCozyReminderBridge,
+    cozyReminderBridge,
+    setMode,
+    setCozyTelegramOpenNonce,
+    firebaseUser,
+    effectiveMode
+  });
+
   const activityScreenContext = useMemo(
     () =>
       buildActivityScreenContext({
@@ -528,252 +403,6 @@ export default function AccountApp({ auth }) {
     ]
   );
   const effectiveHeaderInSummary = effectiveMode === "activity" && !isSearchingTags;
-
-  const enterGuestMode = useCallback(() => {
-    setMode("activity");
-    setGuestBannerDismissed(false);
-    setGuestModeEnabled(true);
-    persistGuestModeEnabled(true);
-  }, [setMode]);
-
-  const handleEnterGuestModeFromAccount = async () => {
-    setAccountMenuOpen(false);
-    setSettingsOpen(false);
-    if (firebaseUser) {
-      enterGuestMode();
-      try {
-        await handleLogout();
-      } catch (logoutError) {
-        setGuestModeEnabled(false);
-        persistGuestModeEnabled(false);
-        throw logoutError;
-      }
-      return;
-    }
-    enterGuestMode();
-  };
-
-  useEffect(() => {
-    if (isGuestShareMode && mode !== "activity") {
-      setMode("activity");
-    }
-  }, [isGuestShareMode, mode, setMode]);
-
-  useEffect(() => {
-    if (!firebaseUser && sharedActivityId && !guestModeEnabled) {
-      setGuestModeEnabled(true);
-      persistGuestModeEnabled(true);
-    }
-  }, [firebaseUser, sharedActivityId, guestModeEnabled]);
-
-  useEffect(() => {
-    if (
-      isGuestShareMode &&
-      sharedActivityId &&
-      sharedActivityStatus === "ready" &&
-      sharedActivity &&
-      promptedShareIdRef.current !== sharedActivityId
-    ) {
-      promptedShareIdRef.current = sharedActivityId;
-      setSharedEntryPromptOpen(true);
-    }
-  }, [isGuestShareMode, sharedActivityId, sharedActivityStatus, sharedActivity]);
-
-  const exitGuestMode = useCallback(() => {
-    setGuestModeEnabled(false);
-    setGuestBannerDismissed(false);
-    persistGuestModeEnabled(false);
-    setMode("activity");
-    setSharedActivityId(null);
-    setSharedActivity(null);
-    setSharedActivityStatus("idle");
-    if (typeof window !== "undefined") {
-      try {
-        const url = new URL(window.location.href);
-        url.searchParams.delete("share");
-        window.history.replaceState({}, "", url.pathname + url.search + url.hash);
-      } catch {
-        // ignore
-      }
-    }
-  }, [setMode]);
-
-  useEffect(() => () => {
-    window.clearTimeout(guestToastTimerRef.current);
-    window.clearTimeout(sharedSaveToastTimerRef.current);
-  }, []);
-
-  const notifyGuestLimitation = useCallback((featureLabel) => {
-    setGuestFeatureToast(
-      `ฟีเจอร์ "${featureLabel}" ใช้งานไม่ได้ในโหมดผู้เยี่ยมชม — กรุณาเข้าสู่ระบบเพื่อใช้งานเต็มรูปแบบ`
-    );
-    window.clearTimeout(guestToastTimerRef.current);
-    guestToastTimerRef.current = window.setTimeout(() => setGuestFeatureToast(""), 4200);
-  }, []);
-
-  const notifySaveSharedRequired = useCallback((actionLabel = "แก้ไข") => {
-    setSharedSaveToast(
-      `กิจกรรมที่แชร์นี้ยังไม่ได้บันทึกลงอุปกรณ์ — กรุณากดบันทึกลงอุปกรณ์นี้ก่อน เพื่อ${actionLabel}กิจกรรมต่อ`
-    );
-    window.clearTimeout(sharedSaveToastTimerRef.current);
-    sharedSaveToastTimerRef.current = window.setTimeout(() => setSharedSaveToast(""), 5200);
-  }, []);
-
-  const handleSelectAppMode = useCallback((nextMode) => {
-    if (isGuestShareMode && nextMode !== "activity") {
-      const modeLabel = nextMode === "reminder" ? "Reminder Mode" : nextMode === "cozy" ? "Cozy Desk" : nextMode;
-      notifyGuestLimitation(modeLabel);
-      return;
-    }
-    setMode(nextMode);
-  }, [isGuestShareMode, notifyGuestLimitation, setMode]);
-
-  const loadSharedActivity = useCallback(async (id, signal) => {
-    if (!id) return;
-    setSharedActivityStatus("loading");
-    setSharedActivityError("");
-    try {
-      const data = await fetchPublicSharedActivity(id, { signal });
-      if (signal?.aborted) return;
-      setSharedActivity(data);
-      setSharedActivityStatus("ready");
-      const anchor = getSharedActivityAnchorDate(data);
-      selectDayDate(anchor);
-      if (weekSpineViewMode !== "day" && weekSpineViewMode !== "week") {
-        setWeekSpineView("day");
-      }
-    } catch (err) {
-      if (signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) return;
-      setSharedActivityError(err?.message || "ไม่สามารถโหลดข้อมูลกิจกรรมได้");
-      setSharedActivityStatus(err?.status === 404 ? "not_found" : "error");
-    }
-  }, [selectDayDate, setWeekSpineView, weekSpineViewMode]);
-
-  useEffect(() => {
-    if (!sharedActivityId) return undefined;
-    const controller = new AbortController();
-    void loadSharedActivity(sharedActivityId, controller.signal);
-    return () => controller.abort();
-  }, [sharedActivityId, loadSharedActivity]);
-
-  const dismissSharedActivity = useCallback(() => {
-    setSharedActivityId(null);
-    setSharedActivity(null);
-    setSharedActivityStatus("idle");
-    setSharedDetailOpen(false);
-    if (typeof window !== "undefined") {
-      try {
-        const url = new URL(window.location.href);
-        url.searchParams.delete("share");
-        window.history.replaceState({}, "", url.pathname + url.search + url.hash);
-      } catch {
-        // ignore history error
-      }
-    }
-  }, []);
-
-  const guestSharedEvents = useMemo(
-    () => (sharedActivity && !sharedImportedLocally
-      ? expandSharedActivityEvents(sharedActivity).map((ev) => ({ ...ev, isSharedPreview: true }))
-      : []),
-    [sharedActivity, sharedImportedLocally]
-  );
-
-  const guestSharedEventIdSet = useMemo(
-    () => new Set(guestSharedEvents.map((ev) => ev.id)),
-    [guestSharedEvents]
-  );
-
-  const isUnsavedSharedTarget = useCallback((target) => {
-    if (guestSharedEvents.length === 0) return false;
-    if (Array.isArray(target)) {
-      return target.some((entry) => {
-        const id = typeof entry === "string" ? entry : entry?.id;
-        return Boolean(id && (guestSharedEventIdSet.has(id) || guestSharedEvents.some((ev) => ev.recurringEventId === id || normalizeActivityId(ev.id) === normalizeActivityId(id))));
-      });
-    }
-    const id = typeof target === "string" ? target : target?.id;
-    if (!id) return false;
-    const norm = normalizeActivityId(id);
-    return (
-      guestSharedEventIdSet.has(id) ||
-      guestSharedEvents.some((ev) => ev.recurringEventId === id || normalizeActivityId(ev.id) === norm)
-    );
-  }, [guestSharedEvents, guestSharedEventIdSet]);
-
-  const handleImportSharedToLocal = useCallback(() => {
-    if (!sharedActivity || sharedImportedLocally) return;
-    guestLocal.importSharedActivity(sharedActivity);
-    setSharedImportedLocally(true);
-    setSharedDetailOpen(false);
-    setSharedSaveToast("");
-  }, [sharedActivity, sharedImportedLocally, guestLocal]);
-
-  const effectiveTimelineActivities = useMemo(() => {
-    const base = isGuestShareMode ? guestLocal.activities : visibleActivities;
-    if (guestSharedEvents.length === 0) return base;
-    const existingIds = new Set(base.map((ev) => ev.id));
-    const additions = guestSharedEvents.filter((ev) => !existingIds.has(ev.id));
-    return additions.length > 0 ? [...additions, ...base] : base;
-  }, [isGuestShareMode, guestLocal.activities, guestSharedEvents, visibleActivities]);
-
-  const effectiveTimelineCategories = useMemo(() => {
-    const base = isGuestShareMode ? guestLocal.categories : categories;
-    if (guestSharedEvents.length > 0 && !base.some((c) => c.id === GUEST_SHARE_CATEGORY.id)) {
-      return [...base, GUEST_SHARE_CATEGORY];
-    }
-    return base;
-  }, [isGuestShareMode, guestLocal.categories, guestSharedEvents, categories]);
-
-  const effectiveTimelineCategoryMap = useMemo(() => {
-    const base = isGuestShareMode ? guestLocal.activityCategoryMap : displayedActivityCategoryMap;
-    if (guestSharedEvents.length === 0) return base;
-    const next = { ...base };
-    for (const ev of guestSharedEvents) {
-      next[normalizeActivityId(ev.id)] = GUEST_SHARE_CATEGORY.id;
-      next[ev.id] = GUEST_SHARE_CATEGORY.id;
-    }
-    return next;
-  }, [isGuestShareMode, guestLocal.activityCategoryMap, guestSharedEvents, displayedActivityCategoryMap]);
-
-  const effectiveTimelineTagMap = isGuestShareMode ? guestLocal.activityTagMap : activityTagMap;
-  const effectiveTimelineSheetMap = useMemo(() => {
-    const base = isGuestShareMode ? guestLocal.activitySheetMap : activitySheetMap;
-    const sharedLinks = Array.isArray(sharedActivity?.links) ? sharedActivity.links : [];
-    if (guestSharedEvents.length === 0 || sharedLinks.length === 0) return base;
-    const next = { ...base };
-    for (const ev of guestSharedEvents) {
-      next[normalizeActivityId(ev.id)] = sharedLinks;
-      next[ev.id] = sharedLinks;
-    }
-    return next;
-  }, [isGuestShareMode, guestLocal.activitySheetMap, activitySheetMap, sharedActivity?.links, guestSharedEvents]);
-
-  const guestTagFilteredActivities = useMemo(() => {
-    if (!isGuestShareMode || tagSearchTerms.length === 0) return effectiveTimelineActivities;
-    const loweredTerms = tagSearchTerms.map((term) => String(term).toLowerCase());
-    return effectiveTimelineActivities.filter((activity) => {
-      if (archivedActivityIds?.has?.(activity.id)) return false;
-      const tags = effectiveTimelineTagMap[normalizeActivityId(activity.id)] || [];
-      return tags.some((tag) => {
-        const lowerTag = String(tag).toLowerCase();
-        return loweredTerms.some((term) => lowerTag.includes(term));
-      });
-    });
-  }, [isGuestShareMode, tagSearchTerms, effectiveTimelineActivities, effectiveTimelineTagMap, archivedActivityIds]);
-
-  const handleGuestEditSeries = useCallback(
-    async (activity) => {
-      const master = guestLocal.getSeriesMaster(activity);
-      if (!master) {
-        openEditActivity(activity);
-        return true;
-      }
-      openEditActivity(master, { asSeries: true });
-      return true;
-    },
-    [guestLocal, openEditActivity]
-  );
 
   const appHeader = (
     <AppHeader
@@ -823,11 +452,6 @@ export default function AccountApp({ auth }) {
     />
   );
 
-  const effectiveLockedActivities = useMemo(
-    () => (isGuestShareMode ? guestLocal.lockedActivities : lockedActivities),
-    [isGuestShareMode, guestLocal.lockedActivities, lockedActivities]
-  );
-
   const isActivityTagSearchVisible = activityTagSearchOpen || tagSearchTerms.length > 0 || Boolean(tagSearchDraft);
   const handleToggleActivityTagSearch = useCallback(() => {
     if (isActivityTagSearchVisible) {
@@ -871,7 +495,7 @@ export default function AccountApp({ auth }) {
       setAccountMenuOpen={setAccountMenuOpen}
       setSettingsOpen={setSettingsOpen}
       handleLogout={handleLogout}
-      onToggleMinaChat={firebaseUser ? activityRoom.toggleMinaInvitation : () => notifyGuestLimitation("เชิญMR. Zettascale refacterเข้าห้องทำงาน")}
+      onToggleMinaChat={firebaseUser ? activityRoom.toggleMinaInvitation : () => notifyGuestLimitation("เชิญMR. Zettascaleเข้าห้องทำงาน")}
       minaChatOpen={activityRoom.isMinaInvited}
       activityRoom={activityRoom}
     />
@@ -882,115 +506,49 @@ export default function AccountApp({ auth }) {
       {!effectiveHeaderInSummary && effectiveMode !== "cozy" && (
         effectiveMode === "reminder" ? (
           firebaseUser && (
-            <header className="week-spine-view-header reminder-unified-header" aria-label="ส่วนหัว Reminder">
-              <div className="unified-header-left">
-                <BrandWordmark className="app-logo" textOnly monochrome />
-                <div className="week-spine-view-heading">
-                  <div className="week-spine-view-date-badge is-today">
-                    <span className="week-spine-view-badge-kicker">R</span>
-                    <span className="week-spine-view-date-num">
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9m4 12h4" />
-                      </svg>
-                    </span>
-                  </div>
-                  <div className="week-spine-view-date-meta">
-                    <div className="week-spine-view-date-title-row">
-                      <h2>Reminder</h2>
-                    </div>
-                    <p>การแจ้งเตือนและไทม์ไลน์</p>
-                  </div>
-                </div>
-              </div>
-              <div className="unified-header-center" ref={setReminderHeaderCenterEl} />
-              <div className="unified-header-right">
-                <ActivityAppModeSwitch
-                  mode="reminder"
-                  onSelectMode={(nextMode) => setMode(nextMode)}
-                  unreadCount={telegramChat.unreadCount}
-                />
-                <div className="week-spine-view-actions">
-                  <div className="week-spine-view-actions" ref={setReminderHeaderActionsEl} />
-                  <div className="week-spine-view-step-group">
-                    <button
-                      type="button"
-                      onClick={toggleReminderFullscreen}
-                      aria-pressed={reminderFullscreen}
-                      aria-label={reminderFullscreen ? "ออกจากเต็มจอ (Ctrl+Shift+F)" : "แสดง Reminder เต็มจอ (Ctrl+Shift+F)"}
-                      title={reminderFullscreen ? "ออกจากเต็มจอ (Ctrl+Shift+F)" : "แสดง Reminder เต็มจอ (Ctrl+Shift+F)"}
-                    >
-                      {reminderFullscreen ? "×" : "⛶"}
-                    </button>
-                  </div>
-                </div>
-                <HeaderRightUtilities
-                  firebaseUser={firebaseUser}
-                  isGuest={isGuestShareMode}
-                  onLogin={handleLogin}
-                  onEnterGuestMode={handleEnterGuestModeFromAccount}
-                  onExitGuestMode={exitGuestMode}
-                  tagSearchTerms={reminderTagSearchTerms}
-                  setTagSearchTerms={setReminderTagSearchTerms}
-                  tagSearchDraft={reminderTagSearchDraft}
-                  setTagSearchDraft={setReminderTagSearchDraft}
-                  accountMenuRef={accountMenuRef}
-                  accountMenuOpen={accountMenuOpen}
-                  setAccountMenuOpen={setAccountMenuOpen}
-                  setSettingsOpen={setSettingsOpen}
-                  handleLogout={handleLogout}
-                />
-              </div>
-            </header>
+            <ReminderUnifiedHeader
+              setReminderHeaderCenterEl={setReminderHeaderCenterEl}
+              setMode={setMode}
+              telegramChat={telegramChat}
+              setReminderHeaderActionsEl={setReminderHeaderActionsEl}
+              toggleReminderFullscreen={toggleReminderFullscreen}
+              reminderFullscreen={reminderFullscreen}
+              firebaseUser={firebaseUser}
+              isGuestShareMode={isGuestShareMode}
+              handleLogin={handleLogin}
+              handleEnterGuestModeFromAccount={handleEnterGuestModeFromAccount}
+              exitGuestMode={exitGuestMode}
+              reminderTagSearchTerms={reminderTagSearchTerms}
+              setReminderTagSearchTerms={setReminderTagSearchTerms}
+              reminderTagSearchDraft={reminderTagSearchDraft}
+              setReminderTagSearchDraft={setReminderTagSearchDraft}
+              accountMenuRef={accountMenuRef}
+              accountMenuOpen={accountMenuOpen}
+              setAccountMenuOpen={setAccountMenuOpen}
+              setSettingsOpen={setSettingsOpen}
+              handleLogout={handleLogout}
+            />
           )
         ) : appHeader
       )}
 
-      {(sharedActivityId || isGuestShareMode) && !guestBannerDismissed && (
-        <SharedActivityBanner
-          isGuest={isGuestShareMode}
-          hasShareLink={Boolean(sharedActivityId)}
-          status={sharedActivityStatus}
-          share={sharedActivity}
-          errorMessage={sharedActivityError}
-          sharedImportedLocally={sharedImportedLocally}
-          onImportToLocal={handleImportSharedToLocal}
-          onRetry={() => void loadSharedActivity(sharedActivityId)}
-          onOpenDetail={() => setSharedDetailOpen(true)}
-          onLogin={handleLogin}
-          onDismiss={dismissSharedActivity}
-          onCloseBanner={() => setGuestBannerDismissed(true)}
-        />
-      )}
-
-      {guestFeatureToast && (
-        <div className="ashare-guest-toast" role="status" aria-live="polite">
-          <span>🔒 {guestFeatureToast}</span>
-          <button
-            type="button"
-            className="ashare-guest-toast-link"
-            style={{ background: "transparent", border: 0, cursor: "pointer", padding: 0, fontFamily: "inherit" }}
-            onClick={handleLogin}
-          >
-            เข้าสู่ระบบ
-          </button>
-        </div>
-      )}
-
-      {sharedSaveToast && (
-        <div className="ashare-guest-toast" role="alert" aria-live="assertive">
-          <span>💾 {sharedSaveToast}</span>
-          {isGuestShareMode && sharedActivity && !sharedImportedLocally && (
-            <button
-              type="button"
-              className="ashare-guest-toast-link"
-              style={{ background: "transparent", border: 0, cursor: "pointer", padding: 0, fontFamily: "inherit" }}
-              onClick={handleImportSharedToLocal}
-            >
-              บันทึกลงอุปกรณ์นี้
-            </button>
-          )}
-        </div>
-      )}
+      <SharedActivityTopBanners
+        sharedActivityId={sharedActivityId}
+        isGuestShareMode={isGuestShareMode}
+        guestBannerDismissed={guestBannerDismissed}
+        setGuestBannerDismissed={setGuestBannerDismissed}
+        sharedActivityStatus={sharedActivityStatus}
+        sharedActivity={sharedActivity}
+        sharedActivityError={sharedActivityError}
+        sharedImportedLocally={sharedImportedLocally}
+        handleImportSharedToLocal={handleImportSharedToLocal}
+        loadSharedActivity={loadSharedActivity}
+        setSharedDetailOpen={setSharedDetailOpen}
+        handleLogin={handleLogin}
+        dismissSharedActivity={dismissSharedActivity}
+        guestFeatureToast={guestFeatureToast}
+        sharedSaveToast={sharedSaveToast}
+      />
 
       {firebaseUser && <AnnouncementTicker message={announcement.message} config={announcement.config} />}
 
@@ -1067,6 +625,7 @@ export default function AccountApp({ auth }) {
 
         {firebaseUser && (
           <CozyDeskMode
+            loadAiModule={loadCozyAiFeature}
             isVisible={effectiveMode === "cozy"}
             firebaseUser={firebaseUser}
             activities={calendarActivities.length > 0 ? calendarActivities : visibleActivities}
@@ -1096,273 +655,93 @@ export default function AccountApp({ auth }) {
             activityRoomSmartHome={activityRoom.smartHome}
           />
         )}
-
         {effectiveMode === "activity" && (
-          <React.Fragment>
-            {!isGuestShareMode && (
-              <ActivityAuthState
-                authReady={authReady}
-                firebaseUser={firebaseUser}
-                privacyPolicyUrl={PRIVACY_POLICY_URL}
-                handleLogin={handleLogin}
-                onEnterGuestMode={enterGuestMode}
-              />
-            )}
-
-            {/* Signed in to Firebase, but the Google Calendar consent hasn't
-                happened yet (first sign-in denied Calendar scope), OR its
-                token specifically expired mid-session. Show this only while
-                there is no previously synced activity data to read. */}
-            {firebaseUser && calendarConnectionState === "needs-reauth" && activities.length === 0 && (
-              <div className="empty-state">
-                <p>ต้องยืนยันตัวตนกับ Google Calendar อีกครั้งเพื่อดึงปฏิทินของคุณมาแสดง</p>
-              </div>
-            )}
-
-            {firebaseUser && calendarConnectionState === "unavailable" && (
-              <PopupLayerItem id="calendar-backend-unavailable" region="top-right" priority={80}><div className="error-banner" role="status">
-                <span>ยังติดต่อ Calendar backend ไม่ได้ชั่วคราว — อาจกำลังเริ่มทำงาน</span>
-                <button type="button" className="btn btn-outline" onClick={refreshCalendarConnection}>ลองเชื่อมต่อใหม่</button>
-              </div></PopupLayerItem>
-            )}
-
-            {firebaseUser && loading && (
-              <PopupLayerItem id="activity-loading" region="bottom-right" priority={10}><div className="loading-banner" role="status" aria-live="polite">
-                กำลังโหลด...
-              </div></PopupLayerItem>
-            )}
-            {(firebaseUser || isGuestShareMode) && isSearchingTags && (!firebaseUser || !tagSearchLoading) && (
-              <div className="tag-search-status">
-                พบ {(isGuestShareMode ? guestTagFilteredActivities : visibleActivities).length} กิจกรรมที่มี tag ตรงกับ{" "}
-                {tagSearchTerms.map((t) => `#${t}`).join(" หรือ ")}
-                {firebaseUser ? " (ค้นหาช่วง ±3 เดือนจากวันนี้)" : " (ค้นหาจากกิจกรรมบนเครื่องนี้)"}
-              </div>
-            )}
-
-            {(firebaseUser || isGuestShareMode) && (
-              <div ref={activityDashboardRef} data-view={weekSpineViewMode} className={`dashboard activity-dashboard${(weekSpineViewMode === "day" || weekSpineViewMode === "week" || weekSpineViewMode === "four-weeks" || weekSpineViewMode === "month" || weekSpineViewMode === "cycle-zero") && !isSearchingTags ? " has-summary-hero" : ""}`} onScroll={handleActivityDashboardScroll}>
-                {isSearchingTags ? (
-                  <TagSearchResults
-                    activities={isGuestShareMode ? guestTagFilteredActivities : effectiveTimelineActivities}
-                    categories={effectiveTimelineCategories}
-                    activityCategoryMap={effectiveTimelineCategoryMap}
-                    activityTagMap={effectiveTimelineTagMap}
-                    searchTerms={tagSearchTerms}
-                    loading={firebaseUser ? tagSearchLoading : false}
-                    error={firebaseUser ? tagSearchError : null}
-                    onEditActivity={(activity) => {
-                      if (isUnsavedSharedTarget(activity)) {
-                        notifySaveSharedRequired("แก้ไข");
-                      }
-                      openEditActivity(activity);
-                    }}
-                  />
-                ) : (
-                  <ActivityModeWeekSpine
-                    summaryHeader={null}
-                    headerUtilities={headerRightUtilities}
-                    tagSearchOpen={isActivityTagSearchVisible}
-                    onToggleTagSearch={handleToggleActivityTagSearch}
-                    tagSearchBar={activityTagSearchBar}
-                    reminderTimelineBridge={firebaseUser ? reminderTimelineBridge : null}
-                    weekNamesState={weekNamesState}
-                    anchorDate={cursorDate}
-                    activities={effectiveTimelineActivities}
-                    categories={effectiveTimelineCategories}
-                    activityCategoryMap={effectiveTimelineCategoryMap}
-                    activitiesLoading={isGuestShareMode ? sharedActivityStatus === "loading" : loading}
-                    activityTagMap={effectiveTimelineTagMap}
-                    activitySheetMap={effectiveTimelineSheetMap}
-                    onSetActivitySheets={async (activityId, sheets) => {
-                      if (isUnsavedSharedTarget(activityId)) {
-                        notifySaveSharedRequired("แก้ไข");
-                        return;
-                      }
-                      return (firebaseUser ? handleSetActivitySheets : guestLocal.setSheets)(activityId, sheets);
-                    }}
-                    onSetActivityLocation={async (activity, nextLocation) => {
-                      if (isUnsavedSharedTarget(activity)) {
-                        notifySaveSharedRequired("แก้ไข");
-                        return false;
-                      }
-                      if (!firebaseUser) return guestLocal.setLocation(activity, nextLocation);
-                      if (!activity?.id) return false;
-                      const normalizedId = normalizeActivityId(activity.id);
-                      const trimmed = String(nextLocation || "").trim();
-                      const body = {
-                        summary: activity.summary || "",
-                        start: activity.start,
-                        end: activity.end,
-                        location: trimmed
-                      };
-                      if (activity.description) body.description = activity.description;
-                      await handleSaveActivity({
-                        activityBody: body,
-                        categoryId: activityCategoryMap[normalizedId] || null,
-                        tags: activityTagMap[normalizedId] || [],
-                        existingId: activity.id
-                      });
-                      return true;
-                    }}
-                    onSetActivityTags={async (normalizedId, tags) => {
-                      if (isUnsavedSharedTarget(normalizedId)) {
-                        notifySaveSharedRequired("แก้ไข");
-                        return;
-                      }
-                      return (firebaseUser ? handleSetActivityTags : guestLocal.setTags)(normalizedId, tags);
-                    }}
-                    onQuickRenameActivity={async (activity, nextTitle) => {
-                      if (isUnsavedSharedTarget(activity)) {
-                        notifySaveSharedRequired("แก้ไข");
-                        return false;
-                      }
-                      if (!firebaseUser) return guestLocal.quickRename(activity, nextTitle);
-                      const trimmed = String(nextTitle || "").trim();
-                      if (!activity?.id || !trimmed || trimmed === (activity.summary || "").trim()) return true;
-                      const normalizedId = normalizeActivityId(activity.id);
-                      const body = {
-                        summary: trimmed,
-                        start: activity.start,
-                        end: activity.end
-                      };
-                      if (activity.description) body.description = activity.description;
-                      if (activity.location) body.location = activity.location;
-                      await handleSaveActivity({
-                        activityBody: body,
-                        categoryId: activityCategoryMap[normalizedId] || null,
-                        tags: activityTagMap[normalizedId] || [],
-                        existingId: activity.id
-                      });
-                      return true;
-                    }}
-                    onAddActivity={openAddActivity}
-                    onSelectDay={openDay}
-                    onEditActivity={(activity) => {
-                      if (isUnsavedSharedTarget(activity)) {
-                        notifySaveSharedRequired("แก้ไข");
-                      }
-                      openEditActivity(activity);
-                    }}
-                    onSaveTimes={async (...args) => {
-                      if (isUnsavedSharedTarget(args[0])) {
-                        notifySaveSharedRequired("ลากหรือปรับเวลา");
-                        return false;
-                      }
-                      return (firebaseUser ? handleSaveTimes : guestLocal.saveTimes)(...args);
-                    }}
-                    onRestoreArchivedActivity={firebaseUser ? async ({ calendarId, title, start, end, categoryId, tags, skipReload = false }) => handleSaveActivity({
-                      activityBody: {
-                        summary: title,
-                        start: { dateTime: start.toISOString() },
-                        end: { dateTime: end.toISOString() }
-                      },
-                      categoryId,
-                      tags,
-                      existingId: calendarId || undefined,
-                      skipReload
-                    }) : async ({ calendarId, title, start, end, categoryId, tags }) => guestLocal.saveActivity({
-                      activityBody: {
-                        summary: title,
-                        start: { dateTime: start.toISOString() },
-                        end: { dateTime: end.toISOString() }
-                      },
-                      categoryId,
-                      tags,
-                      existingId: calendarId || null
-                    })}
-                    lockedActivities={effectiveLockedActivities}
-                    onAssignCategory={async (normalizedId, categoryId) => {
-                      if (isUnsavedSharedTarget(normalizedId)) {
-                        notifySaveSharedRequired("แก้ไข");
-                        return;
-                      }
-                      return (firebaseUser ? handleAssignCategory : guestLocal.assignCategory)(normalizedId, categoryId);
-                    }}
-                    onToggleLock={async (normalizedId, nextLocked) => {
-                      if (isUnsavedSharedTarget(normalizedId)) {
-                        notifySaveSharedRequired("แก้ไข");
-                        return;
-                      }
-                      return (firebaseUser ? handleToggleLock : guestLocal.toggleLock)(normalizedId, nextLocked);
-                    }}
-                    onDeleteActivity={async (activityId) => {
-                      if (isUnsavedSharedTarget(activityId)) {
-                        notifySaveSharedRequired("ลบ");
-                        return;
-                      }
-                      return (firebaseUser ? handleDeleteActivity : guestLocal.deleteActivity)(activityId);
-                    }}
-                    onDeleteSeries={async (recurringEventId) => {
-                      if (isUnsavedSharedTarget(recurringEventId)) {
-                        notifySaveSharedRequired("ลบ");
-                        return;
-                      }
-                      return (firebaseUser ? handleDeleteSeries : guestLocal.deleteSeries)(recurringEventId);
-                    }}
-                    onDuplicateActivity={firebaseUser ? handleDuplicateActivity : guestLocal.duplicateActivity}
-                    onMoveActivityToDay={async (...args) => {
-                      if (isUnsavedSharedTarget(args[0])) {
-                        notifySaveSharedRequired("ย้ายวัน");
-                        return false;
-                      }
-                      return (firebaseUser ? handleMoveActivityToDay : guestLocal.moveActivityToDay)(...args);
-                    }}
-                    onEditSeries={async (activity) => {
-                      if (isUnsavedSharedTarget(activity)) {
-                        notifySaveSharedRequired("แก้ไข");
-                        return false;
-                      }
-                      return (firebaseUser ? handleEditSeries : handleGuestEditSeries)(activity);
-                    }}
-                    onQuickUpdateSeries={async (recurringEventId, patch) => {
-                      if (isUnsavedSharedTarget(recurringEventId)) {
-                        notifySaveSharedRequired("แก้ไข");
-                        return false;
-                      }
-                      return (firebaseUser ? handleQuickUpdateSeries : guestLocal.quickUpdateSeries)(recurringEventId, patch);
-                    }}
-                    onFetchSeriesCount={firebaseUser ? handleFetchSeriesCount : guestLocal.fetchSeriesCount}
-                    onRequireSaveSharedActivity={notifySaveSharedRequired}
-                    onNavigateWeek={navigateWeek}
-                    onNavigateDay={navigateDay}
-                    onShiftDay={shiftDay}
-                    onSelectDayDate={selectDayDate}
-                    onGoToday={goToday}
-                    activityHeaderTitle={activityHeaderTitle}
-                    onFocusArchiveTimeline={focusDate}
-                    onOpenArchiveDraft={(item, warning = "") => openAddActivity(item.start ? new Date(item.start) : new Date(cursorDate), { preserveTime: Boolean(item.start), end: item.end || null, title: item.title, warning, missingFields: [!item.start && "start", !item.end && "end"].filter(Boolean) })}
-                    onEditArchivedActivity={firebaseUser ? openEditActivityById : (id) => {
-                      const found = guestLocal.activities.find((a) => a.id === id);
-                      if (found) openEditActivity(found);
-                    }}
-                    userId={firebaseUser?.uid || null}
-                    viewMode={weekSpineViewMode}
-                    onSelectViewMode={setWeekSpineView}
-                    weekRangeOverride={weekRangeOverride}
-                    cycleStartDate={cycleAnchorDate}
-                    monthAnchorDate={monthAnchorDate}
-                    onSelectOverviewWeek={selectCycleWeek}
-                    onSelectOverviewDay={focusDate}
-                    onNavigateCycle={navigateCycle}
-                    onNavigateMonth={navigateMonth}
-                    onSelectLonthDate={selectCycleDate}
-                    onSelectMonthDate={selectMonthDate}
-                    onOpenOverviewWeekEditor={openCycleWeekEditor}
-                    onOpenOverviewWeekView={openCycleWeekView}
-                    onFocusOverviewSummary={focusCycleSummary}
-                    onFocusWeekSummary={focusWeeklySummary}
-                    onSwitchToReminderMode={firebaseUser ? () => setMode("reminder") : null}
-                    onSelectAppMode={handleSelectAppMode}
-                    lockedAppModes={isGuestShareMode ? ["reminder", "cozy"] : []}
-                    cozyUnreadCount={firebaseUser ? telegramChat.unreadCount : 0}
-                    cycleData={cycleData}
-                    darkMode={darkMode}
-                    onToggleDarkMode={toggleDarkMode}
-                  />
-                )}
-              </div>
-            )}
-          </React.Fragment>
+          <AccountActivityWorkspace
+            isGuestShareMode={isGuestShareMode}
+            authReady={authReady}
+            firebaseUser={firebaseUser}
+            PRIVACY_POLICY_URL={PRIVACY_POLICY_URL}
+            handleLogin={handleLogin}
+            enterGuestMode={enterGuestMode}
+            calendarConnectionState={calendarConnectionState}
+            activities={activities}
+            refreshCalendarConnection={refreshCalendarConnection}
+            loading={loading}
+            isSearchingTags={isSearchingTags}
+            tagSearchLoading={tagSearchLoading}
+            guestTagFilteredActivities={guestTagFilteredActivities}
+            visibleActivities={visibleActivities}
+            tagSearchTerms={tagSearchTerms}
+            activityDashboardRef={activityDashboardRef}
+            weekSpineViewMode={weekSpineViewMode}
+            handleActivityDashboardScroll={handleActivityDashboardScroll}
+            effectiveTimelineActivities={effectiveTimelineActivities}
+            effectiveTimelineCategories={effectiveTimelineCategories}
+            effectiveTimelineCategoryMap={effectiveTimelineCategoryMap}
+            effectiveTimelineTagMap={effectiveTimelineTagMap}
+            effectiveTimelineSheetMap={effectiveTimelineSheetMap}
+            tagSearchError={tagSearchError}
+            isUnsavedSharedTarget={isUnsavedSharedTarget}
+            notifySaveSharedRequired={notifySaveSharedRequired}
+            openEditActivity={openEditActivity}
+            headerRightUtilities={headerRightUtilities}
+            isActivityTagSearchVisible={isActivityTagSearchVisible}
+            handleToggleActivityTagSearch={handleToggleActivityTagSearch}
+            activityTagSearchBar={activityTagSearchBar}
+            reminderTimelineBridge={reminderTimelineBridge}
+            weekNamesState={weekNamesState}
+            cursorDate={cursorDate}
+            sharedActivityStatus={sharedActivityStatus}
+            handleSetActivitySheets={handleSetActivitySheets}
+            guestLocal={guestLocal}
+            handleSaveActivity={handleSaveActivity}
+            activityCategoryMap={activityCategoryMap}
+            activityTagMap={activityTagMap}
+            handleSetActivityTags={handleSetActivityTags}
+            openAddActivity={openAddActivity}
+            openDay={openDay}
+            handleSaveTimes={handleSaveTimes}
+            effectiveLockedActivities={effectiveLockedActivities}
+            handleAssignCategory={handleAssignCategory}
+            handleToggleLock={handleToggleLock}
+            handleDeleteActivity={handleDeleteActivity}
+            handleDeleteSeries={handleDeleteSeries}
+            handleDuplicateActivity={handleDuplicateActivity}
+            handleMoveActivityToDay={handleMoveActivityToDay}
+            handleEditSeries={handleEditSeries}
+            handleGuestEditSeries={handleGuestEditSeries}
+            handleQuickUpdateSeries={handleQuickUpdateSeries}
+            handleFetchSeriesCount={handleFetchSeriesCount}
+            navigateWeek={navigateWeek}
+            navigateDay={navigateDay}
+            shiftDay={shiftDay}
+            selectDayDate={selectDayDate}
+            goToday={goToday}
+            activityHeaderTitle={activityHeaderTitle}
+            focusDate={focusDate}
+            openEditActivityById={openEditActivityById}
+            setWeekSpineView={setWeekSpineView}
+            weekRangeOverride={weekRangeOverride}
+            cycleAnchorDate={cycleAnchorDate}
+            monthAnchorDate={monthAnchorDate}
+            selectCycleWeek={selectCycleWeek}
+            navigateCycle={navigateCycle}
+            navigateMonth={navigateMonth}
+            selectCycleDate={selectCycleDate}
+            selectMonthDate={selectMonthDate}
+            openCycleWeekEditor={openCycleWeekEditor}
+            openCycleWeekView={openCycleWeekView}
+            focusCycleSummary={focusCycleSummary}
+            focusWeeklySummary={focusWeeklySummary}
+            setMode={setMode}
+            handleSelectAppMode={handleSelectAppMode}
+            telegramChat={telegramChat}
+            cycleData={cycleData}
+            stagedReplacementDrafts={stagedReplacementDrafts}
+            clearStagedReplacementDraft={clearStagedReplacementDraft}
+            darkMode={darkMode}
+            toggleDarkMode={toggleDarkMode}
+          />
         )}
       </main>
       </div>

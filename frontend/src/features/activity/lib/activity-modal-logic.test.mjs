@@ -8,6 +8,7 @@ import {
   normalizeActivityRepeatState
 } from "./activity-modal-logic.js";
 import {
+  describeRepeat,
   MAX_DAILY_OFF_DAYS,
   MAX_DAILY_ON_OFF_DAYS,
   parseRRule,
@@ -312,5 +313,34 @@ assert.equal(parsedEvery30.offDays, 29);
 const parsedMaxOff = parseRRule(["RRULE:FREQ=DAILY;INTERVAL=32;COUNT=3"], new Date("2027-01-31T09:00:00"));
 assert.equal(parsedMaxOff.onDays, 1);
 assert.equal(parsedMaxOff.offDays, 31);
+
+// Choosing `end: "until"` converts cleanly to exact formula-verified COUNT
+// (avoiding UTC UNTIL off-by-1 mismatches) and reports actual last occurrence date.
+const untilBody = buildActivityCalendarBody({
+  title: "วันเว้นวันถึงวันที่ 6",
+  notes: "",
+  isAllDay: false,
+  date: "2027-01-01",
+  endDate: "2027-01-01",
+  startTime: "09:00",
+  endTime: "10:00",
+  recurrenceEditable: true,
+  repeat: { mode: "custom", freq: "DAILY", interval: 2, onDays: 1, offDays: 1, byDay: [], end: "until", count: 10, until: "2027-01-06" },
+  isEditing: false,
+  resetSeriesExceptions: false,
+  initialRecurrence: [],
+  timeZone: "Asia/Bangkok"
+});
+assert.deepEqual(
+  untilBody.recurrence,
+  ["RRULE:FREQ=DAILY;INTERVAL=2;COUNT=3"],
+  "end=until on Jan 1,3,5 (until Jan 6) must emit exact COUNT=3"
+);
+const untilSummary = describeRepeat(
+  { mode: "custom", freq: "DAILY", interval: 2, onDays: 1, offDays: 1, byDay: [], end: "until", count: 10, until: "2027-01-06" },
+  new Date("2027-01-01T09:00:00")
+);
+assert.ok(untilSummary.includes("รวม 3 ครั้ง"), "summary must include exact occurrence count");
+assert.ok(untilSummary.includes("5 ม.ค."), "summary must include actual last occurrence date");
 
 console.log("PASS: Activity modal dates, all-day payload, overnight payload and repeat normalization");

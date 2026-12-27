@@ -10,7 +10,7 @@ import {
   updateTask,
   updateTaskList,
   type GoogleTaskListWithTasks,
-} from '../api/tasksApi';
+} from '../../../domains/ai/tasksApi';
 import {
   sortTasksByMode,
   type GoogleTaskLocalMeta,

@@ -1,5 +1,5 @@
+import type { ComponentType } from 'react';
 import type { User } from 'firebase/auth';
-import { AssistantPrivateNotesModal } from './AssistantPrivateNotesModal';
 import { DriveTableModal } from './DriveTableModal';
 import { GrandfatherClockScheduleModal } from './GrandfatherClockScheduleModal';
 import { GymMusicModal } from './GymMusicModal';
@@ -129,6 +129,12 @@ export interface CozyModalsLayerProps {
   assistantPrivateNotes?: AssistantPrivateNote[];
   handleSaveAssistantPrivateNote?: (note: AssistantPrivateNote) => Promise<unknown>;
   handleDeleteAssistantPrivateNote?: (id: string) => Promise<unknown>;
+  AssistantPrivateNotesModalComponent?: ComponentType<{
+    notes: AssistantPrivateNote[];
+    onSaveNote: (note: AssistantPrivateNote) => Promise<unknown>;
+    onDeleteNote: (id: string) => Promise<unknown>;
+    onClose: () => void;
+  }> | null;
 }
 
 export function CozyModalsLayer({
@@ -212,6 +218,7 @@ export function CozyModalsLayer({
   assistantPrivateNotes = [],
   handleSaveAssistantPrivateNote,
   handleDeleteAssistantPrivateNote,
+  AssistantPrivateNotesModalComponent = null,
 }: CozyModalsLayerProps) {
   return (
     <>
@@ -411,14 +418,17 @@ export function CozyModalsLayer({
           onClose={() => setActiveNotebookRoom?.(null)}
         />
       )}
-      {isPrivateNotesOpen && handleSaveAssistantPrivateNote && handleDeleteAssistantPrivateNote && (
-        <AssistantPrivateNotesModal
-          notes={assistantPrivateNotes}
-          onSaveNote={handleSaveAssistantPrivateNote}
-          onDeleteNote={handleDeleteAssistantPrivateNote}
-          onClose={() => setIsPrivateNotesOpen?.(false)}
-        />
-      )}
+      {isPrivateNotesOpen &&
+        AssistantPrivateNotesModalComponent &&
+        handleSaveAssistantPrivateNote &&
+        handleDeleteAssistantPrivateNote && (
+          <AssistantPrivateNotesModalComponent
+            notes={assistantPrivateNotes}
+            onSaveNote={handleSaveAssistantPrivateNote}
+            onDeleteNote={handleDeleteAssistantPrivateNote}
+            onClose={() => setIsPrivateNotesOpen?.(false)}
+          />
+        )}
     </>
   );
 }

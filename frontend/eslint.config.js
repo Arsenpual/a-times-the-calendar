@@ -6,9 +6,9 @@ import reactHooks from "eslint-plugin-react-hooks";
 export default [
   {
     files: [
-      "src/shared/lib/daily-summary-chat.js",
-      "src/shared/config/assistant-shortcuts.js",
-      "src/app/hooks/use-cozy-activity-bridge.js",
+      "src/domains/ai/daily-summary-chat.js",
+      "src/domains/ai/assistant-shortcuts.js",
+      "src/features/ai/hooks/use-cozy-activity-bridge.js",
       "src/features/settings/components/**/*.{js,jsx}",
     ],
     ignores: ["**/tests/**"],
@@ -27,9 +27,9 @@ export default [
   },
   {
     files: [
-      "src/shared/lib/daily-summary-chat.js",
-      "src/shared/config/assistant-shortcuts.js",
-      "src/app/hooks/use-cozy-activity-bridge.js",
+      "src/domains/ai/daily-summary-chat.js",
+      "src/domains/ai/assistant-shortcuts.js",
+      "src/features/ai/hooks/use-cozy-activity-bridge.js",
     ],
     ignores: ["**/tests/**"],
     rules: {

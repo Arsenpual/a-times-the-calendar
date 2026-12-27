@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import {
   detectScheduleConstraintViolation,
   formatScheduleConstraintError
-} from "../../../shared/lib/timeline-layout.js";
+} from "../../../domains/schedule/timeline-layout.js";
 import { computeTimelineMoveMinutes } from "../lib/day-view-drag-preview.js";
 
 const MIN_DURATION_MIN = 5;

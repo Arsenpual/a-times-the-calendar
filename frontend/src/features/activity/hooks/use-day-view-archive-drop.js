@@ -3,7 +3,7 @@ import { toDayTabKey } from "../components/day-view-tabs.jsx";
 import {
   detectScheduleConstraintViolation,
   formatScheduleConstraintError
-} from "../../../shared/lib/timeline-layout.js";
+} from "../../../domains/schedule/timeline-layout.js";
 import { computeArchiveCanvasMinutes } from "../lib/day-view-drag-preview.js";
 
 const ONE_HOUR_MS = 60 * 60 * 1000;

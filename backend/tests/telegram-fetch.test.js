@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { telegramFetch } = require("../lib/telegram-fetch.js");
+const { telegramFetch } = require("../shared/http/telegram-fetch.js");
 const url = "https://api.telegram.org/botTEST_SECRET/sendMessage";
 
 function connectFailure(code = "ETIMEDOUT") {

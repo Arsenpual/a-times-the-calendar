@@ -22,7 +22,7 @@ import {
   loadLocalAssistantPrivateNotes,
   persistAssistantPrivateNote,
   removeAssistantPrivateNote,
-} from '../api/assistantPrivateNotesApi';
+} from '../../../domains/ai/assistantPrivateNotesApi';
 import {
   findTodayPlantWatering,
   loadPlantWateringHistory,
@@ -40,7 +40,7 @@ import {
 } from '../api/sleepLogsApi';
 import { soundEngine } from '../lib/sound';
 import { initYouTubeAuth } from '../api/youtubeAuth';
-import { cozyApiFetch, cozyStorageKey } from '../api/cozyApi';
+import { cozyApiFetch, cozyStorageKey } from '../../../domains/ai/cozyApi';
 import {
   createFallbackCharacterStatuses,
   STORAGE_DRAFTS_KEY,

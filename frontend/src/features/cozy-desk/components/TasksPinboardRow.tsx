@@ -19,7 +19,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { GoogleTask, GoogleTaskList } from '../types/game';
-import type { GoogleTaskListWithTasks } from '../api/tasksApi';
+import type { GoogleTaskListWithTasks } from '../../../domains/ai/tasksApi';
 import {
   formatTaskSchedule,
   type GoogleTaskLocalMeta,

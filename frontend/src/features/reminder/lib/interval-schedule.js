@@ -1,1 +1,1 @@
-export * from "../../../../../functions/domain/interval-schedule.js";
+export * from "#times-domain/interval-schedule.js";

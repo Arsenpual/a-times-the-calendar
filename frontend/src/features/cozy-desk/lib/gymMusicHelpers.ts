@@ -4,7 +4,7 @@ import type {
   TvFeedItem,
   YouTubePlaylist,
 } from '../types/game';
-import { cozyStorageKey } from '../api/cozyApi';
+import { cozyStorageKey } from '../../../domains/ai/cozyApi';
 
 export type MusicTabId = 'gym_mix' | 'playlists' | 'liked' | 'search';
 

@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { nextFirestoreQuotaReset, firestoreQuotaExhaustedPayload } = require("../lib/firestore-quota.js");
+const { nextFirestoreQuotaReset, firestoreQuotaExhaustedPayload } = require("../shared/db/firestore-quota.js");
 
 test("Firestore reset uses Pacific midnight during daylight saving time", () => {
   assert.equal(nextFirestoreQuotaReset(new Date("2026-09-27T01:00:00.000Z")).toISOString(), "2026-09-27T07:00:00.000Z");

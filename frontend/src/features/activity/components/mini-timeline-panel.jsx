@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import "../styles/mini-timeline-panel.css";
 import { activityDate, formatTime, isSameDay } from "../../../shared/lib/date-utils.js";
-import { getDisplayColor } from "../../../shared/lib/activity-colors.js";
+import { getDisplayColor } from "../../../domains/schedule/activity-colors.js";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
 
 const WEEKDAY_SHORT = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];

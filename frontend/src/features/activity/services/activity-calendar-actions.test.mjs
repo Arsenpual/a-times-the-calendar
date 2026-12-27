@@ -338,7 +338,8 @@ await assert.rejects(
   "Recurring series whose 2nd/3rd occurrence collides on 2027-09-02 / 2027-09-03 must be blocked"
 );
 
-// Option 1: handleSaveActivity with resetSeriesExceptions replaces old series cleanly (create new -> migrate metadata -> delete old)
+// Option 1: handleSaveActivity with resetSeriesExceptions stages #3 off-calendar,
+// deletes old series (#2) first, then saves fresh series (#3) and migrates metadata.
 const resetLog = [];
 const resetState = {
   activities: [
@@ -350,6 +351,7 @@ const resetState = {
 const resetActions = createActivityCalendarActions({
   ...common,
   activities: resetState.activities,
+  setActivities: (updater) => { resetState.activities = typeof updater === "function" ? updater(resetState.activities) : updater; },
   activityCategoryMap: resetState.categoryMap,
   setActivityCategoryMap: (updater) => { resetState.categoryMap = updater(resetState.categoryMap); },
   activityTagMap: resetState.tagMap,
@@ -376,12 +378,151 @@ await resetActions.handleSaveActivity({
   existingId: "old-series",
   resetSeriesExceptions: true
 });
-assert.equal(resetLog[0][0], "create");
-assert.ok(resetLog.some(([op, id]) => op === "delete" && id === "old-series"), "Old series must be deleted after creating fresh series");
+assert.equal(resetLog[0][0], "delete", "Old series (#2) must be deleted before creating fresh series (#3)");
+assert.equal(resetLog[0][1], "old-series");
+assert.ok(resetLog.findIndex(([op]) => op === "create") > 0, "Fresh series (#3) must be created only after deleting #2");
 assert.equal(resetState.categoryMap["fresh-series"], "work");
 assert.equal(resetState.categoryMap["old-series"], undefined);
 assert.deepEqual(resetState.tagMap["fresh-series"], ["weekly"]);
 assert.equal(resetState.tagMap["old-series"], undefined);
+
+// 2-layer overlap replacement:
+//   #1 partner-b (unrelated overlapping activity)
+//   #2 old-overlap (series being edited & deleted)
+//   #3 new-overlap (staged draft -> saved only after #2 is deleted)
+const twoStackLog = [];
+const twoStackState = {
+  activities: [
+    { id: "old-overlap_20271001T090000Z", recurringEventId: "old-overlap", summary: "Series A", start: { dateTime: "2027-10-01T09:00:00Z" }, end: { dateTime: "2027-10-01T11:00:00Z" } },
+    { id: "partner-b", summary: "Partner B", start: { dateTime: "2027-10-01T09:30:00Z" }, end: { dateTime: "2027-10-01T10:30:00Z" } }
+  ]
+};
+const twoStackActions = createActivityCalendarActions({
+  ...common,
+  activities: twoStackState.activities,
+  setActivities: (updater) => {
+    twoStackState.activities = typeof updater === "function" ? updater(twoStackState.activities) : updater;
+    twoStackLog.push(["setActivities", twoStackState.activities.map((item) => item.id)]);
+  },
+  activityCategoryMap: {},
+  activityTagMap: {},
+  createActivity: async (_token, body) => {
+    twoStackLog.push(["create", twoStackState.activities.map((item) => item.id)]);
+    return { id: "new-overlap", ...body };
+  },
+  updateActivity: async () => { throw new Error("should not PATCH when resetSeriesExceptions is true"); },
+  deleteActivity: async (_token, id) => {
+    twoStackLog.push(["delete", id, twoStackState.activities.map((item) => item.id)]);
+  },
+  syncActivityNotification: async () => {},
+  deleteActivityNotification: async () => {},
+  loadActivities: async () => {},
+  refreshTagSearchIfActive: () => {}
+});
+await twoStackActions.handleSaveActivity({
+  activityBody: {
+    summary: "Series A (moved)",
+    start: { dateTime: "2027-10-01T09:15:00Z" },
+    end: { dateTime: "2027-10-01T11:15:00Z" },
+    recurrence: ["RRULE:FREQ=WEEKLY;COUNT=2"]
+  },
+  categoryId: null,
+  tags: [],
+  existingId: "old-overlap",
+  resetSeriesExceptions: true
+});
+assert.deepEqual(twoStackLog, [
+  ["delete", "old-overlap", ["old-overlap_20271001T090000Z", "partner-b"]],
+  ["setActivities", ["partner-b"]],
+  ["create", ["partner-b"]],
+  ["setActivities", ["partner-b", "new-overlap"]]
+], "must delete #2 first, leave only #1, then create and commit #3 (never 3 saved layers)");
+
+// Safety net: if creating #3 fails after deleting #2, #3 must be handed to onStageFailedReplacement with all metadata preserved.
+const stagedRecoveries = [];
+const recoveryActions = createActivityCalendarActions({
+  ...common,
+  activities: [
+    { id: "old-r_20271001T090000Z", recurringEventId: "old-r", summary: "Series R", start: { dateTime: "2027-10-01T09:00:00Z" }, end: { dateTime: "2027-10-01T10:00:00Z" } }
+  ],
+  setActivities: () => {},
+  activityCategoryMap: { "old-r": "work" },
+  setActivityCategoryMap: () => {},
+  activityTagMap: { "old-r": ["focus"] },
+  setActivityTagMap: () => {},
+  deleteActivity: async () => {},
+  createActivity: async () => { throw new Error("network down"); },
+  deleteActivityNotification: async () => {},
+  onStageFailedReplacement: (draft) => stagedRecoveries.push(draft),
+  loadActivities: async () => {},
+  refreshTagSearchIfActive: () => {}
+});
+await assert.rejects(
+  recoveryActions.handleSaveActivity({
+    activityBody: {
+      summary: "Series R (new)",
+      start: { dateTime: "2027-10-01T09:15:00Z" },
+      end: { dateTime: "2027-10-01T10:15:00Z" },
+      recurrence: ["RRULE:FREQ=WEEKLY;COUNT=2"]
+    },
+    categoryId: "work",
+    tags: ["focus"],
+    sheets: [{ url: "https://example.com", title: "Ref" }],
+    existingId: "old-r",
+    resetSeriesExceptions: true
+  }),
+  /เก็บฉบับร่างไว้ในพื้นที่สำรอง/
+);
+assert.equal(stagedRecoveries.length, 1);
+assert.equal(stagedRecoveries[0].isStagedReplacement, true);
+assert.equal(stagedRecoveries[0].summary, "Series R (new)");
+assert.equal(stagedRecoveries[0].categoryId, "work");
+assert.deepEqual(stagedRecoveries[0].tags, ["focus"]);
+assert.deepEqual(stagedRecoveries[0].sheets, [{ url: "https://example.com", title: "Ref" }]);
+
+// Pre-flight future-week span check: when replacing a recurring series collides
+// with two unrelated activities in a future week (loaded via fetchActivities),
+// handleSaveActivity must abort upfront BEFORE deleting #2 or creating #3,
+// naming the exact rule, date/time, and unrelated conflicting titles (never #2 itself).
+let preflightDeleteCalled = false;
+let preflightCreateCalled = false;
+const preflightActions = createActivityCalendarActions({
+  ...common,
+  activities: [
+    { id: "old-preflight_20271001T090000Z", recurringEventId: "old-preflight", summary: "My Series", start: { dateTime: "2027-10-01T09:00:00Z" }, end: { dateTime: "2027-10-01T11:00:00Z" } }
+  ],
+  fetchActivities: async () => [
+    { id: "future-1", summary: "ประชุมทีมใหญ่", start: { dateTime: "2027-10-08T09:00:00Z" }, end: { dateTime: "2027-10-08T11:00:00Z" } },
+    { id: "future-2", summary: "ตรวจงานลูกค้า", start: { dateTime: "2027-10-08T09:30:00Z" }, end: { dateTime: "2027-10-08T10:30:00Z" } }
+  ],
+  deleteActivity: async () => { preflightDeleteCalled = true; },
+  createActivity: async () => { preflightCreateCalled = true; return { id: "should-not-create" }; },
+  loadActivities: async () => {},
+  refreshTagSearchIfActive: () => {}
+});
+await assert.rejects(
+  preflightActions.handleSaveActivity({
+    activityBody: {
+      summary: "My Series",
+      start: { dateTime: "2027-10-01T09:15:00Z" },
+      end: { dateTime: "2027-10-01T11:15:00Z" },
+      recurrence: ["RRULE:FREQ=WEEKLY;COUNT=2"]
+    },
+    categoryId: null,
+    tags: [],
+    existingId: "old-preflight",
+    resetSeriesExceptions: true
+  }),
+  (err) => {
+    assert.match(err.message, /ซ้อนกันเกิน 2 ชั้น/);
+    assert.match(err.message, /ประชุมทีมใหญ่/);
+    assert.match(err.message, /ตรวจงานลูกค้า/);
+    assert.ok(!err.message.includes("My Series"), "Conflict list must exclude #2 itself");
+    return true;
+  }
+);
+assert.equal(preflightDeleteCalled, false, "must NOT delete #2 when pre-flight detects a violation");
+assert.equal(preflightCreateCalled, false, "must NOT create #3 when pre-flight detects a violation");
 
 // Duplicate must never share the same start time and must append (copy).
 const dupCreated = [];

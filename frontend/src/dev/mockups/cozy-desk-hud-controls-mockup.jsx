@@ -141,7 +141,7 @@ export default function CozyDeskHudMockup() {
   const [sleep, setSleep] = useState(false);
   const [due, setDue] = useState({ 1: 2, 3: 1 });
   const [ai, setAi] = useState([
-    { id: 1, t: "สรุปประชุมทีม (มีน่าเขียนสรุปแล้ว)", done: false },
+    { id: 1, t: "สรุปประชุมทีม (MR. Zettascaleเขียนสรุปแล้ว)", done: false },
     { id: 2, t: "จัดตารางสัปดาห์หน้า", done: false },
   ]);
   const [toast, setToast] = useState(null);
@@ -195,7 +195,7 @@ export default function CozyDeskHudMockup() {
       if (help) setHelp(false);
       else if (pinOpen) setPinOpen(false);
       else if (capOpen) setCapOpen(false);
-      else if (chatOpen) { setChatOpen(false); say("💬", "จบการสนทนากับมีน่า"); }
+      else if (chatOpen) { setChatOpen(false); say("💬", "จบการสนทนากับMR. Zettascale"); }
       else if (act && act.k !== "drive") leave();
       return;
     }
@@ -250,7 +250,7 @@ export default function CozyDeskHudMockup() {
     const verb = near.k === "sit" ? near.verb : near.k === "lift" ? "ยกบาร์เบลล์" : near.k === "drive" ? "ขึ้นรถ" : near.k === "water" ? "รดน้ำต้นไม้" : near.k === "mail" ? "เปิดตู้ไปรษณีย์" : near.k === "note" ? "เปิดสมุดประจำห้อง" : "ใช้งาน";
     island = <><button className="chh__key chh__key--btn" onClick={interact}>E</button><span>{verb} · {near.lab}</span>{live && <span className="chh__hint">{live}</span>}</>;
   } else if (chatOpen) {
-    island = <><span>💬</span><span>กำลังคุยกับมีน่า</span><span className="chh__hint">กด <b>Esc</b> เพื่อจบการสนทนา</span></>;
+    island = <><span>💬</span><span>กำลังคุยกับMR. Zettascale</span><span className="chh__hint">กด <b>Esc</b> เพื่อจบการสนทนา</span></>;
   } else {
     island = <><span aria-hidden="true">🧭</span><span>{ROOMS[here].g}</span>{dragging && <span className="chh__hint">ปล่อยเมาส์เพื่อกลับมาที่ตัวละคร · ล้อเมาส์ = ซูม</span>}</>;
   }
@@ -284,7 +284,7 @@ export default function CozyDeskHudMockup() {
             </button>
           ))}
         </div>
-        {chatOpen && <button className="chh__end" onClick={() => { setChatOpen(false); say("💬", "จบการสนทนากับมีน่า"); }}>✕ จบการสนทนา</button>}
+        {chatOpen && <button className="chh__end" onClick={() => { setChatOpen(false); say("💬", "จบการสนทนากับMR. Zettascale"); }}>✕ จบการสนทนา</button>}
       </div>
 
       {capOpen && (
@@ -294,7 +294,7 @@ export default function CozyDeskHudMockup() {
           </div>
           <div className="chh__row"><span>เสียงเอฟเฟกต์</span><button className="chh__btn" onClick={() => setSound(!sound)}>{sound ? "🔊 เปิด" : "🔇 ปิด"}</button></div>
           <div className="chh__row"><span>แถบนำทางหลัก</span><button className="chh__btn" onClick={() => setNavOn(!navOn)}>☰ {navOn ? "ซ่อน" : "แสดง"}</button></div>
-          <div className="chh__row"><span>ลิ้นชักมีน่า</span><button className="chh__btn" onClick={() => { setChatOpen(!chatOpen); setCapOpen(false); }}>{chatOpen ? "ปิด" : "💬 เปิด"}</button></div>
+          <div className="chh__row"><span>ลิ้นชักMR. Zettascale</span><button className="chh__btn" onClick={() => { setChatOpen(!chatOpen); setCapOpen(false); }}>{chatOpen ? "ปิด" : "💬 เปิด"}</button></div>
           <div className="chh__row"><span>คู่มือการเล่น</span><button className="chh__btn" onClick={() => { setHelp(true); setCapOpen(false); }}>? เปิดคู่มือ</button></div>
         </div>
       )}

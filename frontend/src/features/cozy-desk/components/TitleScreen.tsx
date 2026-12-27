@@ -85,7 +85,7 @@ export function TitleScreen({
               </h1>
               <p className="max-w-lg text-base leading-relaxed text-[#D8CEC2]">
                 พักผ่อนในมุมโซฟาอุ่นๆ ชงกาแฟ และเดินเข้าห้องทำงานไปนั่งโต๊ะคอมคู่กับ
-                <span className="font-medium text-[#FAF6F0]"> MR. Zettascale refacter </span>
+                <span className="font-medium text-[#FAF6F0]"> MR. Zettascale </span>
                 ผู้ช่วย AI ที่พร้อมช่วยตอบคำถาม ระดมสมอง และร่างเอกสารจริงแบบเรียลไทม์
               </p>
             </div>
@@ -111,7 +111,7 @@ export function TitleScreen({
                   <MessageSquare className="mt-0.5 h-4 w-4 shrink-0 text-[#D97736]" />
                   <div>
                     <p className="font-medium text-[#FAF6F0]">โต๊ะห้องทำงาน</p>
-                    <p className="text-xs text-[#A89C90]">คุยช่วยงานกับMR. Zettascale refacter</p>
+                    <p className="text-xs text-[#A89C90]">คุยช่วยงานกับMR. Zettascale</p>
                   </div>
                 </div>
               </div>
@@ -136,26 +136,26 @@ export function TitleScreen({
                 {!portraitFailed ? (
                   <img
                     src={ASSETS.minaPortrait}
-                    alt="ภาพพิกเซลของMR. Zettascale refacter ผู้ช่วย AI ประจำห้องทำงาน"
+                    alt="ภาพพิกเซลของMR. Zettascale ผู้ช่วย AI ประจำห้องทำงาน"
                     referrerPolicy="no-referrer"
                     onError={() => setPortraitFailed(true)}
                     className="pixelated h-full w-full object-cover"
                   />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center text-lg font-semibold text-[#D9A066]">
-                    MR. Zettascale refacter
+                    MR. Zettascale
                   </div>
                 )}
               </div>
               <div>
                 <p className="text-xs text-[#A89C90]">ผู้ช่วยประจำโต๊ะทำงาน</p>
-                <h2 className="font-display text-xl font-semibold text-[#FAF6F0]">MR. Zettascale refacter</h2>
+                <h2 className="font-display text-xl font-semibold text-[#FAF6F0]">MR. Zettascale</h2>
                 <p className="mt-0.5 text-xs text-[#8BB5A7]">ประจำอยู่ที่ห้องทำงานฝั่งขวา</p>
               </div>
             </div>
 
             <blockquote className="mt-5 border-t border-[#3A312A] pt-4 text-sm leading-relaxed text-[#E3DACD]">
-              “สวัสดีครับ วันนี้พักจิบกาแฟให้สบายก่อนได้เลยนะ ถ้าพร้อมลุยงานเมื่อไหร่ เดินมาหาMR. Zettascale refacterที่โต๊ะทำงานได้ทันทีเลย”
+              “สวัสดีครับ วันนี้พักจิบกาแฟให้สบายก่อนได้เลยนะ ถ้าพร้อมลุยงานเมื่อไหร่ เดินมาหาMR. Zettascaleที่โต๊ะทำงานได้ทันทีเลย”
             </blockquote>
 
             <div className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#A89C90]">

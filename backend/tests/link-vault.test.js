@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const express = require("express");
-const { createLinkVaultRouter } = require("../routes/link-vault.js");
+const { createLinkVaultRouter } = require("../features/activity/link-vault.routes.js");
 
 function makeMemoryCollection(initialEntries = []) {
   const store = new Map(initialEntries);

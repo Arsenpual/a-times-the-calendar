@@ -15,14 +15,14 @@ const {
   resolveTelegramWebhookBaseUrl,
   resolveListenPort,
   createCentralErrorHandler
-} = require("../lib/server-security.js");
-const { createTelegramWebhookHandlers } = require("../lib/telegram-webhook.js");
+} = require("../shared/security/server-security.js");
+const { createTelegramWebhookHandlers } = require("../features/telegram/telegram-webhook.js");
 const {
   searchGoogleNews,
   parseGoogleNewsRss,
   readBoundedResponseText,
   MAX_GOOGLE_NEWS_XML_BYTES
-} = require("../lib/google-news.js");
+} = require("../features/telegram/google-news.js");
 
 async function withApp(configureApp, fn) {
   const app = express();

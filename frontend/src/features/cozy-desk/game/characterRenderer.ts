@@ -227,7 +227,7 @@ export function drawActiveCharacterOverlay(
       dist: Math.min(minaDistToPlayer, minaDistToDesk),
       priority: state.isWorking ? 3 : 1,
       interactableId: 'mina_desk',
-      fallbackName: 'MR. Zettascale refacter',
+      fallbackName: 'MR. Zettascale',
       accentColor: '#6B9080',
     });
   }

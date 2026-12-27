@@ -6,7 +6,7 @@ import type {
   TvFeedItem,
   WorkMode,
 } from '../types/game';
-import { cozyStorageKey } from '../api/cozyApi';
+import { cozyStorageKey } from '../../../domains/ai/cozyApi';
 
 export const STORAGE_MESSAGES_KEY = 'cozy_desk_messages_v1';
 export const STORAGE_DRAFTS_KEY = 'cozy_desk_drafts_v1';
@@ -176,19 +176,8 @@ export function createFallbackCharacterStatuses(): CharacterStatusMap {
     unavailableCode: null,
   });
   return {
-    mina: base('mina', 'MR. Zettascale refacter'),
+    mina: base('mina', 'MR. Zettascale'),
   };
 }
 
-export function summarizeMinaTask(prompt: string, mode: WorkMode): string {
-  const cleaned = prompt.replace(/\s+/g, ' ').trim();
-  const prefix =
-    mode === 'draft'
-      ? 'ร่างข้อความ'
-      : mode === 'brainstorm'
-        ? 'ระดมไอเดีย'
-        : 'ตอบคำถาม';
-  if (!cleaned) return prefix;
-  const snippet = cleaned.length > 26 ? `${cleaned.slice(0, 25)}…` : cleaned;
-  return `${prefix}: ${snippet}`;
-}
+export { summarizeMinaTask } from '../../../domains/ai/types';

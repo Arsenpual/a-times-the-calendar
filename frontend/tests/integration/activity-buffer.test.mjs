@@ -9,7 +9,7 @@ import {
   MAX_ACTIVITY_BUFFER_MINUTES,
   normalizeActivityBuffer,
   splitBufferMinutes
-} from "../../src/shared/lib/activity-buffer.js";
+} from "../../src/domains/schedule/activity-buffer.js";
 import { REMINDER_TYPE } from "../../src/features/reminder/lib/reminder-due-logic.js";
 import {
   FIXED_UTILITY_REMINDER_TYPES,

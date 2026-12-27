@@ -16,7 +16,7 @@ import type {
 } from '../types/game';
 import { soundEngine } from '../lib/sound';
 import { BOOKSHELF_TIPS } from '../lib/cozyDeskDefaults';
-import { isMinaLocalhostAllowed, MINA_LOCALHOST_ONLY_MESSAGE } from '../lib/minaAvailability';
+import { isMinaLocalhostAllowed, MINA_LOCALHOST_ONLY_MESSAGE } from '../../../domains/ai/minaAvailability';
 import { useCozyGoogleAuthActions } from './useCozyGoogleAuthActions';
 
 
@@ -182,7 +182,7 @@ export function useCozyWorldInteractions(ctx: any) {
     soundEngine.playInteract();
     setGameState('PLAYING');
     showToast(
-      'เดินสำรวจห้องพักผ่อน หรือข้ามประตูฝั่งขวาเข้าห้องทำงานไปหาMR. Zettascale refacterได้เลยครับ',
+      'เดินสำรวจห้องพักผ่อน หรือข้ามประตูฝั่งขวาเข้าห้องทำงานไปหาMR. Zettascaleได้เลยครับ',
       'house'
     );
   };

@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "imports": {
+    "#times-domain/*": "./src/domains/reminder-core/*"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -10,7 +13,7 @@
     "test": "node scripts/run-tests.mjs",
     "test:browser": "node scripts/run-tests.mjs --browser",
     "test:all": "node scripts/run-tests.mjs --all",
-    "lint": "eslint src/shared/lib/daily-summary-chat.js src/shared/config/assistant-shortcuts.js src/app/hooks/use-cozy-activity-bridge.js src/features/settings/components",
+    "lint": "eslint src/domains/ai/daily-summary-chat.js src/domains/ai/assistant-shortcuts.js src/features/ai/hooks/use-cozy-activity-bridge.js src/features/settings/components",
     "verify": "npm run lint && npm test && npm run build",
     "verify:full": "npm run test:all && npm run build"
   },

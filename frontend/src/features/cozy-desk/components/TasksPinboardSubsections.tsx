@@ -7,7 +7,7 @@ import {
   Plus,
   Star,
 } from 'lucide-react';
-import type { GoogleTaskListWithTasks } from '../api/tasksApi';
+import type { GoogleTaskListWithTasks } from '../../../domains/ai/tasksApi';
 import type {
   TaskRepeatRule,
   TasksSidebarView,

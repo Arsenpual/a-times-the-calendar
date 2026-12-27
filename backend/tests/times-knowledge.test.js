@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { existsSync } = require("node:fs");
 const { resolve } = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { TOPICS, answerTimesQuestion } = require("../lib/times-knowledge");
+const { TOPICS, answerTimesQuestion } = require("../features/ai/times-knowledge");
 
 test("reviewed answers match their exact questions and reference existing implementations", () => {
   const reviewed = TOPICS.filter((topic) => topic.question);
@@ -17,7 +17,7 @@ test("reviewed answers match their exact questions and reference existing implem
 });
 
 test("every reachable general question has a deterministic backend answer", async () => {
-  const tree = await import(pathToFileURL(resolve(__dirname, "../../frontend/src/shared/config/product-knowledge-questions.js")).href);
+  const tree = await import(pathToFileURL(resolve(__dirname, "../../frontend/src/domains/ai/product-knowledge-questions.js")).href);
   const groups = tree.getProductKnowledgeGroups();
   assert.ok(Array.isArray(groups) && groups.length >= 5, "expected at least 5 knowledge groups");
   for (const group of groups) {

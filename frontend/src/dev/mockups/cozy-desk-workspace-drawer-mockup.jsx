@@ -114,7 +114,7 @@ let seq = 100;
 const uid = () => ++seq;
 
 const START_MSGS = [
-  { id: 1, role: "mina", kind: "text", text: "สวัสดีค่ะ วันนี้อยากให้มีน่าช่วยอะไรดี" },
+  { id: 1, role: "mina", kind: "text", text: "สวัสดีค่ะ วันนี้อยากให้MR. Zettascaleช่วยอะไรดี" },
   { id: 2, role: "user", kind: "text", text: "เพิ่มงานส่งรายงานลูกค้า พรุ่งนี้ 10 โมง" },
   { id: 3, role: "mina", kind: "task", text: "ร่างงานให้แล้วค่ะ ตรวจรายละเอียดก่อนบันทึกนะคะ", card: { title: "ส่งรายงานลูกค้า", due: "อา. 6 ธ.ค.", time: "10:00", status: "draft", editing: false } },
   { id: 4, role: "user", kind: "text", text: "ช่วยหาเวลาซ้อมพรีเซนต์ 1 ชม. สัปดาห์หน้า" },
@@ -208,7 +208,7 @@ export default function CozyDeskDrawerMockup() {
       setTyping(false);
       const r = reply(t, mode, ok);
       setMsgs((l) => [...l, r]);
-      if (levelRef.current === 1) showPeek("มีน่า: " + r.text);
+      if (levelRef.current === 1) showPeek("MR. Zettascale: " + r.text);
     }, 700);
   };
   const retry = (m) => { setMsgs((l) => l.filter((x) => x.id !== m.id)); send(m.retry, true); };
@@ -310,7 +310,7 @@ export default function CozyDeskDrawerMockup() {
       <div className="czd__desk" aria-hidden="true"><span>💻</span><span>☕</span><span>📝</span></div>
       {toast && <div className="czd__toast" role="status">{toast}</div>}
 
-      <section className={`czd__panel czd__panel--${level}`} aria-label="ลิ้นชักผู้ช่วย มีน่า">
+      <section className={`czd__panel czd__panel--${level}`} aria-label="ลิ้นชักผู้ช่วย MR. Zettascale">
         {level === 1 && peek && <div className="czd__peek" onClick={() => { setPeek(null); setLevel(2); }}>{peek}</div>}
 
         <div className="czd__handle" onPointerDown={hDown} onPointerUp={hUp} role="button" aria-label="ลากหรือกดเพื่อเปลี่ยนขนาดลิ้นชัก"><i /></div>
@@ -318,7 +318,7 @@ export default function CozyDeskDrawerMockup() {
         {level > 1 && (
           <div className="czd__head">
             <div className="czd__avatar">ม</div>
-            <div className="czd__name">มีน่า<small>{mode === "qa" ? "ถาม-ตอบ · Google Tasks" : "สร้างกิจกรรม · Calendar"}</small></div>
+            <div className="czd__name">MR. Zettascale<small>{mode === "qa" ? "ถาม-ตอบ · Google Tasks" : "สร้างกิจกรรม · Calendar"}</small></div>
             <button className="czd__ib" onClick={() => openLayer("tg")} aria-label={`Telegram ยังไม่ได้อ่าน ${unread}`}>✈{unread > 0 && <span className="czd__badge">{unread}</span>}</button>
             <button className="czd__ib" onClick={() => openLayer("drafts")} aria-label={`ดราฟต์ ${drafts.length}`}>📄{drafts.length > 0 && <span className="czd__badge czd__badge--soft">{drafts.length}</span>}</button>
             <button className="czd__ib" onClick={() => setMenu(!menu)} aria-label="เมนูเพิ่มเติม" aria-expanded={menu}>⋯</button>
@@ -339,7 +339,7 @@ export default function CozyDeskDrawerMockup() {
             <div className="czd__chat" ref={chatRef}>
               {msgs.length === 0 && (
                 <div className="czd__empty">
-                  <div>เริ่มคุยกับมีน่าได้เลยค่ะ</div>
+                  <div>เริ่มคุยกับMR. Zettascaleได้เลยค่ะ</div>
                   <div className="czd__chips">
                     {["สรุปงานค้างวันนี้", "เพิ่มงานใหม่", "หาเวลาว่างสัปดาห์นี้"].map((s) => (
                       <button key={s} className="czd__chip" onClick={() => send(s)}>{s}</button>
@@ -348,7 +348,7 @@ export default function CozyDeskDrawerMockup() {
                 </div>
               )}
               {msgs.map(renderMsg)}
-              {typing && <div className="czd__typing" aria-live="polite">มีน่ากำลังพิมพ์…</div>}
+              {typing && <div className="czd__typing" aria-live="polite">MR. Zettascaleกำลังพิมพ์…</div>}
             </div>
 
             {layer && (
@@ -373,7 +373,7 @@ export default function CozyDeskDrawerMockup() {
                         <small>{x.mine ? "ฉัน" : `✈ ${x.from} · Telegram`}</small>{x.text}
                       </div>
                     ))}
-                    {layer === "drafts" && drafts.length === 0 && <div className="czd__empty">ยังไม่มีดราฟต์<br />กด 📌 ที่ข้อความของมีน่าเพื่อเก็บไว้</div>}
+                    {layer === "drafts" && drafts.length === 0 && <div className="czd__empty">ยังไม่มีดราฟต์<br />กด 📌 ที่ข้อความของMR. Zettascaleเพื่อเก็บไว้</div>}
                     {layer === "drafts" && drafts.map((d) => (
                       <div className="czd__draft" key={d.id}>
                         {d.text}
@@ -398,7 +398,7 @@ export default function CozyDeskDrawerMockup() {
             {confirm && (
               <div className="czd__confirm">
                 <div className="czd__dlg" role="alertdialog">
-                  <div>{confirm === "chat" ? "ล้างประวัติแชทกับมีน่าทั้งหมด?" : "ล้างข้อความ Telegram ทั้งหมดในลิ้นชัก?"}</div>
+                  <div>{confirm === "chat" ? "ล้างประวัติแชทกับMR. Zettascaleทั้งหมด?" : "ล้างข้อความ Telegram ทั้งหมดในลิ้นชัก?"}</div>
                   <div className="czd__cbtns" style={{ justifyContent: "flex-end" }}>
                     <button className="czd__btn" autoFocus onClick={() => setConfirm(null)}>ยกเลิก</button>
                     <button className="czd__btn czd__btn--danger" onClick={() => { if (confirm === "chat") setMsgs([]); else setTg([]); setConfirm(null); say("ล้างแล้ว"); }}>ล้าง</button>
@@ -427,7 +427,7 @@ export default function CozyDeskDrawerMockup() {
               ))}
             </div>
           )}
-          <input className="czd__in" value={text} placeholder="พิมพ์คุยกับมีน่า หรือ / เพื่อเลือกคำสั่ง" aria-label="ข้อความถึงมีน่า"
+          <input className="czd__in" value={text} placeholder="พิมพ์คุยกับMR. Zettascale หรือ / เพื่อเลือกคำสั่ง" aria-label="ข้อความถึงMR. Zettascale"
             onChange={(e) => { setText(e.target.value); setPalIdx(0); }} onKeyDown={onKey} />
           {level === 1 && (
             <>

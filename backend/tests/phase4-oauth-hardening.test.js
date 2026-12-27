@@ -3,8 +3,8 @@ const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
-const { createCalendarOAuthService, CalendarReauthRequiredError } = require("../lib/calendar-oauth.js");
-const { createCalendarAuthHandlers, parseValidFrontendUrl } = require("../routes/calendar-auth.js");
+const { createCalendarOAuthService, CalendarReauthRequiredError } = require("../features/calendar/calendar-oauth.js");
+const { createCalendarAuthHandlers, parseValidFrontendUrl } = require("../features/calendar/calendar-auth.routes.js");
 
 function makeTestEnv() {
   return {

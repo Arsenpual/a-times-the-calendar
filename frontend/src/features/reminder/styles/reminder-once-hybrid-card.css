@@ -1,0 +1,813 @@
+/* ============================================================
+   HYBRID CARD — Once-At + Routine (2-column span × 232px height)
+   Built directly on the exact design tokens & component patterns of
+   reminder-once-card.css (--ro-*) and reminder-routine-card.css.
+   ============================================================ */
+.reminder-app-container .reminder-card.hybrid-card {
+  --ro-bg: #fdf4ff;
+  --ro-stub-bg: #e9d5ff;
+  --ro-stub-border: #c084fc;
+  --ro-fill-accent: #a855f7;
+  --ro-fill-hover: #9333ea;
+  --ro-on-accent: #ffffff;
+  --ro-text-primary: #701a75;
+  --ro-text-secondary: #86198f;
+  --ro-box-bg: #f3e8ff;
+  --ro-surface-2: #ffffff;
+  --ro-switch-off: #d8b4fe;
+  --ro-text-muted: #71717a;
+
+  --hc-font-mono: "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  grid-column: span 2;
+  width: 100%;
+  height: 232px;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  align-self: start;
+  padding: 0;
+  gap: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ro-bg);
+  box-shadow: none;
+  overflow: hidden;
+  transition: opacity 0.15s ease, transform 0.16s ease, box-shadow 0.16s ease;
+  animation: hybridCardMergeIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes hybridCardMergeIn {
+  from { opacity: 0.72; transform: scale(0.975); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@container (max-width: 520px) {
+  .reminder-app-container .reminder-card.hybrid-card {
+    grid-column: span 1;
+  }
+}
+
+.reminder-app-container .reminder-card.hybrid-card.active {
+  background: var(--ro-bg);
+  border-color: transparent;
+}
+
+.reminder-app-container .reminder-card.hybrid-card.is-paused {
+  opacity: 0.72;
+}
+
+.reminder-app-container .reminder-card.hybrid-card[data-phase="completed"] {
+  --ro-bg: #f4f4f5;
+  --ro-stub-bg: #e4e4e7;
+  --ro-stub-border: #a1a1aa;
+  --ro-fill-accent: #a1a1aa;
+  --ro-fill-hover: #71717a;
+  --ro-on-accent: #ffffff;
+  --ro-text-primary: #3f3f46;
+  --ro-text-secondary: #52525b;
+  --ro-box-bg: #e4e4e7;
+  --ro-switch-off: #a1a1aa;
+  opacity: 0.85;
+}
+
+.reminder-app-container .reminder-card.hybrid-card:hover,
+.reminder-app-container .reminder-card.hybrid-card:focus-within {
+  box-shadow: 0 3px 10px rgb(112 26 117 / 14%);
+  transform: translateY(-1px);
+}
+
+/* 1) Left Ticket Stub — exact match to .reminder-once-stub (84px) */
+.hybrid-card .stub {
+  position: relative;
+  width: 84px;
+  height: 100%;
+  flex-shrink: 0;
+  padding: 10px 6px;
+  border: 0;
+  border-right: 2px dashed var(--ro-stub-border);
+  background: var(--ro-stub-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  text-align: center;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.hybrid-card .stub::before,
+.hybrid-card .stub::after {
+  content: "";
+  position: absolute;
+  right: -8px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--g-surface);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.hybrid-card .stub::before { top: -7px; }
+.hybrid-card .stub::after { bottom: -7px; }
+
+.hybrid-card .stub-month {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ro-text-secondary);
+  line-height: 1.2;
+}
+
+.hybrid-card .stub-day {
+  font-size: 38px;
+  font-weight: 700;
+  color: var(--ro-text-secondary);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.hybrid-card .stub-weekday {
+  font-size: 11px;
+  color: var(--ro-text-secondary);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.hybrid-card .stub-state {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--ro-fill-accent);
+  color: var(--ro-on-accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.hybrid-card .pulse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ro-on-accent);
+  animation: hybrid-pulse 1.5s infinite;
+}
+
+@keyframes hybrid-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.45); opacity: 0.45; }
+}
+
+/* 2) Main Dual-Column Body */
+.hybrid-card .hybrid-body {
+  flex: 1 1 auto;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  background: var(--ro-bg);
+  overflow: hidden;
+}
+
+/* Left Pane — mirrors .reminder-once-body (padding 14px 12px) */
+.hybrid-card .pane-left {
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  border-right: 1px solid var(--ro-box-bg);
+  overflow: hidden;
+}
+
+.hybrid-card .head-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+/* Matches .reminder-routine-type-icon (22×22, rounded-6, accent fill) */
+.hybrid-card .hybrid-badge {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ro-fill-accent);
+  color: var(--ro-on-accent);
+  flex-shrink: 0;
+}
+
+/* Matches .reminder-once-title (15px, 600, --ro-text-primary) */
+.hybrid-card .card-title {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ro-text-primary);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1 1 auto;
+  cursor: pointer;
+}
+
+.hybrid-card .card-title:hover {
+  text-decoration: underline;
+}
+
+.hybrid-card .hero-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* Matches .reminder-once-dhm-box (--ro-box-bg, rounded-7) */
+.hybrid-card .hero-box {
+  padding: 10px;
+  border-radius: 9px;
+  background: var(--ro-box-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  cursor: pointer;
+  transition: background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.hybrid-card .hero-box.is-compact {
+  padding: 7px 9px;
+}
+
+.hybrid-card .hero-kicker {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--ro-text-secondary);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hybrid-card .hero-main {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ro-text-primary);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hybrid-card .hero-main.is-mono {
+  font-family: var(--hc-font-mono);
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+
+.hybrid-card .hero-box.is-snooze-timer {
+  box-shadow: inset 0 0 0 1px var(--ro-stub-border);
+}
+
+.hybrid-card .hybrid-snooze-track {
+  height: 3px;
+  border-radius: 999px;
+  background: var(--ro-stub-bg);
+  overflow: hidden;
+  margin: 2px 0;
+}
+
+.hybrid-card .hybrid-snooze-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ro-fill-accent);
+  transition: width 0.5s linear;
+}
+
+.hybrid-card .hero-sub {
+  font-size: 10.5px;
+  color: var(--ro-text-secondary);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hybrid-card .left-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.hybrid-card .left-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.hybrid-card .tiny-icon-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 0;
+  background: var(--ro-box-bg);
+  color: var(--ro-text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.hybrid-card .tiny-icon-btn:hover {
+  background: var(--ro-stub-bg);
+}
+
+.hybrid-card .tiny-icon-btn.is-active {
+  background: var(--ro-fill-accent);
+  color: var(--ro-on-accent);
+}
+
+.hybrid-card .tiny-icon-btn.is-muted {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+/* Matches .reminder-once-menu-btn (plain icon, no box) */
+.hybrid-card .hybrid-menu-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--ro-text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* Right Pane — clean --ro-surface-2 (#ffffff) with purple text */
+.hybrid-card .pane-right {
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 12px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  background: var(--ro-surface-2);
+  overflow: hidden;
+}
+
+.hybrid-card .right-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.hybrid-card .right-title {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ro-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hybrid-card .right-head-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.hybrid-card .right-progress-text {
+  font-family: var(--hc-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--ro-text-primary);
+}
+
+.hybrid-card[data-phase="waiting"] .right-progress-text {
+  color: var(--ro-text-secondary);
+}
+
+.hybrid-card .progress-track {
+  height: 3.5px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--ro-box-bg);
+  overflow: hidden;
+}
+
+.hybrid-card .progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ro-fill-accent);
+  transition: width 0.25s ease, background 0.2s ease;
+}
+
+.hybrid-card .steps-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2.5px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding-right: 2px;
+}
+
+.hybrid-card .steps-list::-webkit-scrollbar {
+  width: 4px;
+}
+
+.hybrid-card .steps-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.hybrid-card .steps-list::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+}
+
+.hybrid-card .steps-list:hover,
+.hybrid-card .steps-list:focus-within,
+.hybrid-card .steps-list.is-dragging-active {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ro-switch-off) transparent;
+}
+
+.hybrid-card .steps-list:hover::-webkit-scrollbar-thumb,
+.hybrid-card .steps-list:focus-within::-webkit-scrollbar-thumb,
+.hybrid-card .steps-list.is-dragging-active::-webkit-scrollbar-thumb {
+  background: var(--ro-switch-off);
+}
+
+.hybrid-card .hybrid-steps-empty {
+  font-size: 11px;
+  color: var(--ro-text-muted);
+  text-align: center;
+  padding: 16px 8px;
+}
+
+.hybrid-card .step-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  line-height: 1.25;
+  color: var(--ro-text-primary);
+  cursor: grab;
+  border: 1px solid transparent;
+  transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+}
+
+.hybrid-card .step-item:active { cursor: grabbing; }
+.hybrid-card .step-item:hover { background: var(--ro-bg); }
+.hybrid-card .step-item.is-dragging { opacity: 0.35; }
+.hybrid-card .step-item.is-drag-over-top { border-top: 2px solid var(--ro-fill-accent); }
+.hybrid-card .step-item.is-drag-over-bottom { border-bottom: 2px solid var(--ro-fill-accent); }
+
+.hybrid-card .step-item.is-current {
+  background: var(--ro-box-bg);
+  border-color: var(--ro-stub-border);
+  color: var(--ro-text-primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hybrid-card .step-item.is-done {
+  color: var(--ro-text-muted);
+  text-decoration: line-through;
+  opacity: 0.72;
+}
+
+.hybrid-card .step-grip {
+  color: var(--ro-switch-off);
+  opacity: 0.55;
+  flex-shrink: 0;
+  transition: opacity 0.12s ease;
+}
+
+.hybrid-card .step-item:hover .step-grip {
+  opacity: 1;
+}
+
+.hybrid-card .step-icon-done {
+  color: var(--ro-fill-accent);
+  flex-shrink: 0;
+}
+
+.hybrid-card .step-icon-current {
+  color: var(--ro-fill-accent);
+  flex-shrink: 0;
+}
+
+.hybrid-card .step-icon-todo {
+  color: var(--ro-switch-off);
+  flex-shrink: 0;
+}
+
+.hybrid-card .step-item-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Matches .reminder-once-status (deep purple pill, white text) */
+.hybrid-card .step-now-dot {
+  font-size: 9px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--ro-fill-accent);
+  color: var(--ro-on-accent);
+  flex-shrink: 0;
+}
+
+.hybrid-card .step-delete-btn {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 0;
+  background: var(--ro-box-bg);
+  color: var(--ro-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  flex-shrink: 0;
+  padding: 0;
+  transition: opacity 0.12s ease, color 0.12s ease, background 0.12s ease;
+}
+
+.hybrid-card .step-item:hover .step-delete-btn,
+.hybrid-card .step-delete-btn:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.hybrid-card .step-delete-btn:hover {
+  color: #ffffff;
+  background: #dc2626;
+}
+
+.hybrid-card .steps-list-add-btn {
+  margin-top: 2px;
+  width: 100%;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px dashed var(--ro-switch-off);
+  background: transparent;
+  color: var(--ro-text-secondary);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.hybrid-card .steps-list-add-btn:hover {
+  background: var(--ro-box-bg);
+  border-color: var(--ro-stub-border);
+  color: var(--ro-text-primary);
+}
+
+.hybrid-card .right-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.hybrid-card .right-cta-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.hybrid-card .cta-reset-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 8px;
+  border: 0;
+  background: var(--ro-box-bg);
+  color: var(--ro-text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, transform 0.1s ease;
+}
+
+.hybrid-card .cta-reset-btn:hover {
+  background: var(--ro-stub-bg);
+}
+
+.hybrid-card .cta-reset-btn:active {
+  transform: scale(0.95);
+}
+
+/* Matches .reminder-routine-dots pattern (done fill, current hollow ring, pending soft) */
+.hybrid-card .step-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.hybrid-card .step-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ro-switch-off);
+}
+
+.hybrid-card .step-dot.is-done {
+  background: var(--ro-fill-accent);
+}
+
+.hybrid-card .step-dot.is-current {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--ro-fill-accent);
+  background: var(--ro-surface-2);
+}
+
+/* Waiting CTA: soft purple (--ro-box-bg); In-progress CTA: deep purple (--ro-fill-accent) */
+.hybrid-card .cta-btn {
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 0;
+  background: var(--ro-box-bg);
+  color: var(--ro-text-primary);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, transform 0.1s ease;
+}
+
+.hybrid-card .cta-btn:hover:not(:disabled) {
+  background: var(--ro-stub-bg);
+}
+
+.hybrid-card .cta-btn:active:not(:disabled) { transform: scale(0.97); }
+.hybrid-card .cta-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.hybrid-card[data-phase="in-progress"] .cta-btn {
+  background: var(--ro-fill-accent);
+  color: var(--ro-on-accent);
+}
+
+.hybrid-card[data-phase="in-progress"] .cta-btn:hover:not(:disabled) {
+  background: var(--ro-fill-hover);
+}
+
+.hybrid-card[data-phase="completed"] .cta-btn {
+  background: var(--ro-fill-accent);
+  color: var(--ro-on-accent);
+}
+
+/* Inline Add Step Bar inside steps-list (replaces dashed button spot, pushing button below) */
+.hybrid-card .hybrid-inline-add-step {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.hybrid-card .hybrid-inline-add-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid var(--ro-stub-border);
+  background: var(--ro-surface-2);
+  color: var(--ro-text-primary);
+  font-family: inherit;
+  font-size: 11px;
+  outline: none;
+}
+
+.hybrid-card .hybrid-inline-add-input:focus {
+  border-color: var(--ro-fill-accent);
+}
+
+.hybrid-card .hybrid-inline-add-submit,
+.hybrid-card .hybrid-inline-add-cancel {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.hybrid-card .hybrid-inline-add-submit {
+  background: var(--ro-fill-accent);
+  color: var(--ro-on-accent);
+}
+
+.hybrid-card .hybrid-inline-add-cancel {
+  background: var(--ro-box-bg);
+  color: var(--ro-text-secondary);
+}
+
+/* Transient centered notice inside Hybrid Card (e.g. Telegram mute feedback) */
+.hybrid-card .hybrid-card-notice {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgb(112 26 117 / 92%);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgb(112 26 117 / 28%);
+  animation: hybridNoticePop 160ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+
+@keyframes hybridNoticePop {
+  from { opacity: 0; transform: translate(-50%, -44%) scale(0.95); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+/* Completed Rubber Stamp inside Hybrid Card */
+.hybrid-card .reminder-once-stamp {
+  z-index: 5;
+  box-shadow: 0 4px 14px rgb(220 38 38 / 16%);
+  animation: hybrid-stamp-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes hybrid-stamp-in {
+  from { transform: translate(-50%, -50%) rotate(-18deg) scale(1.28); opacity: 0; }
+  to { transform: translate(-50%, -50%) rotate(-14deg) scale(1); opacity: 1; }
+}

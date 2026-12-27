@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { generateContent, normalizeGeminiModel, DEFAULT_MODEL, FALLBACK_MODEL } = require('../lib/gemini-api.js');
+const { generateContent, normalizeGeminiModel, DEFAULT_MODEL, FALLBACK_MODEL } = require('../shared/ai/gemini-api.js');
 
 test('Developer API uses server header and preserves structured output settings', async () => {
   const body = { contents: [], generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT' } } };

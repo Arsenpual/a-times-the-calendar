@@ -3,7 +3,7 @@ import { createTimeChangeState, timeChangeReducer } from "../lib/week-spine-time
 import {
   detectScheduleConstraintViolation,
   formatScheduleConstraintError
-} from "../../../shared/lib/timeline-layout.js";
+} from "../../../domains/schedule/timeline-layout.js";
 import { overlapEntriesFromActivities } from "../lib/activity-mutation-logic.js";
 
 const STAGED_DUPLICATE_PREFIX = "duplicate-draft:";

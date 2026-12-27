@@ -6,7 +6,7 @@ const path = require("node:path");
 const {
   resolveQuotaAlertThreshold,
   createQuotaAlertNotifier
-} = require("../lib/quota-alerts.js");
+} = require("../shared/db/quota-alerts.js");
 
 const REPO_ROOT = path.resolve(__dirname, "../..");
 

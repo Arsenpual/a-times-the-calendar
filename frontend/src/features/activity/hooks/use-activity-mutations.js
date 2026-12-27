@@ -68,6 +68,7 @@ export function useActivityMutations({
   setCategories: rawSetCategories,
   loadActivities: rawLoadActivities,
   refreshTagSearchIfActive: rawRefreshTagSearchIfActive,
+  onStageFailedReplacement: rawOnStageFailedReplacement = null,
   setError: rawSetError
 }) {
   const { guardTask, guardCallback } = useSessionTaskGuard();
@@ -105,6 +106,7 @@ export function useActivityMutations({
   const setCategories = guardCallback(rawSetCategories);
   const loadActivities = guardTask(rawLoadActivities);
   const refreshTagSearchIfActive = guardCallback(rawRefreshTagSearchIfActive);
+  const onStageFailedReplacement = rawOnStageFailedReplacement ? guardCallback(rawOnStageFailedReplacement) : null;
   const setError = guardCallback(rawSetError);
 
   const clearTokenIfExpired = (error) => {
@@ -209,7 +211,8 @@ export function useActivityMutations({
     setCalendarAccessToken,
     setError,
     loadActivities,
-    refreshTagSearchIfActive
+    refreshTagSearchIfActive,
+    onStageFailedReplacement
   });
 
   return {

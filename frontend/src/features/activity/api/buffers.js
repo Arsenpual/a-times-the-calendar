@@ -1,5 +1,5 @@
 import { apiRequest, handleResponse } from "../../../shared/api/client.js";
-import { normalizeActivityBuffer } from "../lib/activity-buffer-utils.js";
+import { normalizeActivityBuffer } from "../../../domains/schedule/activity-buffer.js";
 
 /** GET /api/activities/buffers — mapping { [normalizedActivityId]: { beforeMinutes, afterMinutes } } */
 export async function fetchActivityBufferMap() {

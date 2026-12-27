@@ -13,7 +13,7 @@ function statusPanelHarness({ existingMessageId = null, editError = null, pinErr
       calls.push({ type: "saveAuth", value });
     }
   };
-  const source = fs.readFileSync(require.resolve("../routes/telegram.js"), "utf8");
+  const source = fs.readFileSync(require.resolve("../features/telegram/telegram.routes.js"), "utf8");
   const start = source.indexOf("function telegramAiStatusPanel(enabled)");
   const end = source.indexOf("async function handleAiCommandCallback", start);
   assert.ok(start >= 0 && end > start);

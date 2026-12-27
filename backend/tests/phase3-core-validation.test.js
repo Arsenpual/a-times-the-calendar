@@ -8,23 +8,22 @@ const {
   isValidFirestoreDocId,
   normalizeActivityId,
   commitBatchInChunks
-} = require("../lib/validation.js");
-const calendarRouter = require("../routes/calendar.js");
+} = require("../shared/security/validation.js");
+const calendarRouter = require("../features/calendar/calendar.routes.js");
 const { createCalendarRouter, assertRepeatOccurrenceLimit, isValidCalendarEventId } = calendarRouter;
-const { findGoogleWeatherLocation } = require("../lib/google-weather.js");
-const { createAiWeatherPlanRouter } = require("../routes/ai-weather-plan.js");
-const { createWeatherController } = require("../lib/telegram-weather.js");
-const { createTelegramWebhookHandlers } = require("../lib/telegram-webhook.js");
-const { PRODUCT_QUESTION_NODES, productQuestionResponse, productQuestionKeyboard } = require("../lib/telegram-product-questions.js");
-const { createActivityCategoriesRouter } = require("../routes/activity-categories.js");
-const { createCategoriesRouter } = require("../routes/categories.js");
-const { createReminderGroupsRouter } = require("../routes/reminder-groups.js");
-const remindersRouter = require("../routes/reminders.js");
+const { findGoogleWeatherLocation } = require("../features/telegram/google-weather.js");
+const { createWeatherController } = require("../features/telegram/telegram-weather.js");
+const { createTelegramWebhookHandlers } = require("../features/telegram/telegram-webhook.js");
+const { PRODUCT_QUESTION_NODES, productQuestionResponse, productQuestionKeyboard } = require("../features/telegram/telegram-product-questions.js");
+const { createActivityCategoriesRouter } = require("../features/activity/activity-categories.routes.js");
+const { createCategoriesRouter } = require("../features/reminder/categories.routes.js");
+const { createReminderGroupsRouter } = require("../features/reminder/reminder-groups.routes.js");
+const remindersRouter = require("../features/reminder/reminders.routes.js");
 const { sanitizeReminderFields } = remindersRouter;
-const { createActivityArchiveRouter, sanitizeArchiveItem } = require("../routes/activity-archive.js");
-const { createFcmTokensRouter } = require("../routes/fcm-tokens.js");
-const { createSummaryRouter } = require("../routes/summary.js");
-const { createCozyDeskRouter } = require("../routes/cozy-desk.js");
+const { createActivityArchiveRouter, sanitizeArchiveItem } = require("../features/activity/activity-archive.routes.js");
+const { createFcmTokensRouter } = require("../features/push/fcm-tokens.routes.js");
+const { createSummaryRouter } = require("../features/activity/summary.routes.js");
+const { createCozyDeskRouter } = require("../features/cozy-desk/cozy-desk.routes.js");
 
 /**
  * Sends a raw HTTP request WITHOUT WHATWG URL path normalization so `%2E%2E`,
@@ -307,29 +306,7 @@ test("SEC-20: Google Weather rejects dot-segment path traversal addresses before
 // =========================================================================
 // 3. SEC-12: Prototype-key allowlist bypass & nested delete fix
 // =========================================================================
-test("SEC-12: prototype keys (toString, constructor, __proto__) rejected on ai-weather-plan, Telegram product & weather", async () => {
-  // 3c. ai-weather-plan router
-  let weatherClaimCalled = false;
-  const weatherRouter = createAiWeatherPlanRouter({
-    claimWeatherUsage: async () => {
-      weatherClaimCalled = true;
-      return { status: "claimed" };
-    },
-    find: async () => { throw new Error("should not be called"); },
-    lookup: async () => { throw new Error("should not be called"); }
-  });
-  await withServer(weatherRouter, async (baseUrl) => {
-    for (const protoKey of ["toString", "constructor", "__proto__"]) {
-      const res = await fetch(`${baseUrl}/weather-plan`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ location: "Bangkok", activity: protoKey, day: "today", durationHours: 1 })
-      });
-      assert.equal(res.status, 400);
-    }
-    assert.equal(weatherClaimCalled, false);
-  });
-
+test("SEC-12: prototype keys (toString, constructor, __proto__) rejected on Telegram product & weather", async () => {
   // 3d. Telegram product: callback & productQuestionResponse
   let editCalled = false;
   const handlers = createTelegramWebhookHandlers({

@@ -362,11 +362,11 @@ export function buildRRule(state, startDate = new Date(), options = {}) {
     }
   }
   if (state.end === "until" && state.until) {
-    const permittedUntil = maxRepeatUntil(state, alignedStart);
-    const safeUntil = state.until > permittedUntil ? permittedUntil : state.until;
-    const formattedUntil = formatRRuleUntil(safeUntil, { isAllDay });
-    if (formattedUntil) parts.push(`UNTIL=${formattedUntil}`);
-    else parts.push(`COUNT=${MAX_REPEAT_OCCURRENCES}`);
+    // Convert `until` into the exact formula-verified occurrence COUNT so Google
+    // Calendar never drifts by ±1 day due to UTC UNTIL boundaries or WKST differences.
+    const exactCount = Math.min(MAX_REPEAT_OCCURRENCES, countRepeatOccurrences(state, alignedStart));
+    if (exactCount < MIN_REPEAT_OCCURRENCES) return null;
+    parts.push(`COUNT=${exactCount}`);
   } else {
     const safeCount = Math.min(MAX_REPEAT_OCCURRENCES, Math.max(1, Number(state.count) || MAX_REPEAT_OCCURRENCES));
     if (safeCount < MIN_REPEAT_OCCURRENCES) return null;
@@ -636,11 +636,19 @@ function formatThaiDate(dateStr) {
  */
 export function describeRepeat(state, startDate) {
   if (!state || state.mode !== "custom") return "";
-  if (countRepeatOccurrences(state, startDate) < MIN_REPEAT_OCCURRENCES) {
+  const safeStart = startDate instanceof Date && !Number.isNaN(startDate.getTime()) ? startDate : new Date();
+  const occurrences = expandRepeatOccurrences(
+    state,
+    safeStart,
+    new Date(safeStart.getTime() + 60 * 60000),
+    MAX_REPEAT_OCCURRENCES
+  );
+  if (occurrences.length < MIN_REPEAT_OCCURRENCES) {
     return "ℹ เหลือเพียง 1 ครั้ง — จะยกเลิกการทำซ้ำและบันทึกเป็นกิจกรรมเดี่ยวอัตโนมัติ (ต้องทำซ้ำอย่างน้อย 2 ครั้ง)";
   }
 
-  const effectiveStart = alignStartToRepeatRule(state, startDate);
+  const effectiveStart = occurrences[0].start;
+  const lastDateStr = toIsoDate(occurrences[occurrences.length - 1].start);
   const startLabel = formatThaiDate(toIsoDate(effectiveStart));
   let whenPart;
 
@@ -670,10 +678,12 @@ export function describeRepeat(state, startDate) {
   }
 
   let endPart = "";
-  if (state.end === "count" && state.count > 0) {
-    endPart = ` — รวม ${Math.min(MAX_REPEAT_OCCURRENCES, state.count)} ครั้ง`;
-  } else if (state.end === "until" && state.until) {
-    endPart = ` — สิ้นสุดในวันที่ ${formatThaiDate(state.until)}`;
+  if (state.end === "until" && state.until) {
+    endPart = lastDateStr === state.until
+      ? ` — รวม ${occurrences.length} ครั้ง · สิ้นสุดวันที่ ${formatThaiDate(lastDateStr)}`
+      : ` — รวม ${occurrences.length} ครั้ง · ครั้งสุดท้ายจริงวันที่ ${formatThaiDate(lastDateStr)} (เลือกถึง ${formatThaiDate(state.until)})`;
+  } else {
+    endPart = ` — รวม ${occurrences.length} ครั้ง · ครั้งสุดท้ายวันที่ ${formatThaiDate(lastDateStr)}`;
   }
 
   return `🔁 เกิดซ้ำ${whenPart} เริ่ม ${startLabel}${endPart}`;

@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const express = require("express");
-const { createCozyDeskRouter } = require("../routes/cozy-desk.js");
+const { createCozyDeskRouter } = require("../features/cozy-desk/cozy-desk.routes.js");
 
 function createTestServer({
   generateContent,
@@ -308,7 +308,7 @@ test("Cozy Desk enforces per-user AI rate limit, daily token quota, and skips fa
 });
 
 test("Cozy Desk sleep extraction uses Huawei Health as canonical standard and sets missing other-app fields to null", async () => {
-  const { resolveSleepStartDate, sanitizeSleepRecord, countStandardHuaweiFields } = require("../lib/cozy-desk-sleep.js");
+  const { resolveSleepStartDate, sanitizeSleepRecord, countStandardHuaweiFields } = require("../features/cozy-desk/cozy-desk-sleep.js");
   assert.equal(resolveSleepStartDate("2026-03-01", "23:40", "07:10"), "2026-02-28");
   assert.equal(resolveSleepStartDate("2026-11-20", "06:43", "14:47"), "2026-11-20");
 
@@ -953,7 +953,7 @@ test("Cozy Desk manual sleep record normalizes time range (22.00 - 06.00) withou
     parseSleepTimeRangeInput,
     calculateSleepWindowMinutes,
     sanitizeSleepRecord,
-  } = require("../lib/cozy-desk-sleep.js");
+  } = require("../features/cozy-desk/cozy-desk-sleep.js");
 
   assert.equal(normalizeSingleTime24h("22.00"), "22:00");
   assert.equal(normalizeSingleTime24h("06.00 น."), "06:00");

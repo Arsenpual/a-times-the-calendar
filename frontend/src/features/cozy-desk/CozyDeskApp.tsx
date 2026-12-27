@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { createPortal } from 'react-dom';
 import type { User } from 'firebase/auth';
 import { GameCanvas } from './components/GameCanvas';
 import { TitleScreen } from './components/TitleScreen';
 import { TopHud } from './components/TopHud';
-import { WorkspacePanel } from './components/WorkspacePanel';
 import { CAMERA_DEFAULT_ZOOM } from './game/houseMap';
 import type {
   ActivityRoomSmartHomeBridge,
@@ -39,11 +38,11 @@ import type {
   WorkMode,
   WorldToast,
 } from './types/game';
-import { loadLocalAssistantPrivateNotes } from './api/assistantPrivateNotesApi';
+import { loadLocalAssistantPrivateNotes } from '../../domains/ai/assistantPrivateNotesApi';
 import { loadLocalSleepLogs } from './api/sleepLogsApi';
 import { getCurrentCozyGoogleUser, getYouTubeAccessToken } from './api/youtubeAuth';
 import { soundEngine } from './lib/sound';
-import type { GoogleTaskListWithTasks } from './api/tasksApi';
+import type { GoogleTaskListWithTasks } from '../../domains/ai/tasksApi';
 import {
   DEFAULT_GYM_MUSIC_TRACKS,
   DEFAULT_TV_FEED,
@@ -64,7 +63,27 @@ import { useCozyViewportRuntime } from './hooks/useCozyViewportRuntime';
 import { useCozyQuestsAndStatuses } from './hooks/useCozyQuestsAndStatuses';
 import { useCozyWorldInteractions } from './hooks/useCozyWorldInteractions';
 import { useCozyTaskDeliveryAndScheduler } from './hooks/useCozyTaskDeliveryAndScheduler';
-import { useCozyAssistantStreaming } from './hooks/useCozyAssistantStreaming';
+import { useCozyInboxAndTasksSync } from './hooks/useCozyInboxAndTasksSync';
+
+function useNoopAssistantStreaming(_ctx: any) {
+  const noop = () => {};
+  const noopAsync = async () => {};
+  return {
+    handleToggleWorkspace: noop,
+    handleToggleMute: noop,
+    handleConfirmChatTask: noopAsync,
+    handleCancelChatTask: noop,
+    handleMinaMissionEvent: noop,
+    handleSendMessage: noop,
+    handleRunDailySummary: noop,
+    handleRunVisualOverview: noop,
+    handleSendGeneralQuestion: noop,
+    handleRetryLast: noop,
+    handleClearChat: noop,
+    handleSaveDraft: noop,
+    handleDeleteDraft: noop,
+  };
+}
 import {
   useGrandfatherClockActivities,
   type ActivityModeCategory,
@@ -99,6 +118,9 @@ export interface CozyDeskAppProps {
   screenContext?: CozyScreenContext | null;
   activityRoomVoice?: ActivityRoomVoiceBridge | null;
   activityRoomSmartHome?: ActivityRoomSmartHomeBridge | null;
+  WorkspacePanelComponent?: ComponentType<any> | null;
+  AssistantPrivateNotesModalComponent?: ComponentType<any> | null;
+  useAssistantStreamingHook?: (ctx: any) => any;
 }
 
 export default function CozyDeskApp({
@@ -128,6 +150,9 @@ export default function CozyDeskApp({
   screenContext = null,
   activityRoomVoice = null,
   activityRoomSmartHome = null,
+  WorkspacePanelComponent = null,
+  AssistantPrivateNotesModalComponent = null,
+  useAssistantStreamingHook = useNoopAssistantStreaming,
 }: CozyDeskAppProps) {
   const [screenFocusEnabled, setScreenFocusEnabled] = useState(true);
   const effectiveScreenContext = screenFocusEnabled ? screenContext : null;
@@ -339,11 +364,23 @@ export default function CozyDeskApp({
   });
 
   const {
-    syncGmailUnreadStatus, handleMarkMailRead, handleMarkAllMailRead, effectiveMailboxUnreadCount,
+    syncGmailUnreadStatus,
+    handleMarkMailRead,
+    handleMarkAllMailRead,
+    effectiveMailboxUnreadCount,
+  } = useCozyInboxAndTasksSync({
+    youtubeToken, setGmailUnreadTotal, setGmailFreshArrival, setGmailScopeMissing, knownGmailUnreadIdsRef,
+    hasPolledGmailOnceRef, freshArrivalTimerRef, showToast, handleYouTubeTokenExpired, gmailScopeMissing,
+    setLocallyReadMailIds, setLocallyReadUnreadIds, gmailUnreadTotal, locallyReadUnreadIds, suppressedUnreadBaseline,
+    setSuppressedUnreadBaseline, setSyncedTaskLists, setTasksSyncError, tasksScopeMissing, setTasksScopeMissing,
+    setIsSyncingTasks, gameState, isVisible,
+  });
+
+  const {
     handleToggleWorkspace, handleToggleMute, handleConfirmChatTask, handleCancelChatTask, handleMinaMissionEvent,
     handleSendMessage, handleRunDailySummary, handleRunVisualOverview, handleSendGeneralQuestion,
     handleRetryLast, handleClearChat, handleSaveDraft, handleDeleteDraft,
-  } = useCozyAssistantStreaming({
+  } = useAssistantStreamingHook({
     youtubeToken, setGmailUnreadTotal, setGmailFreshArrival, setGmailScopeMissing, knownGmailUnreadIdsRef,
     hasPolledGmailOnceRef, freshArrivalTimerRef, showToast, handleYouTubeTokenExpired, gmailScopeMissing,
     setLocallyReadMailIds, setLocallyReadUnreadIds, gmailUnreadTotal, locallyReadUnreadIds, suppressedUnreadBaseline,
@@ -374,8 +411,9 @@ export default function CozyDeskApp({
     isSleepLogOpen ||
     isPrivateNotesOpen ||
     Boolean(activeNotebookRoom);
-  const renderWorkspacePanel = (closeHandler: () => void, isActivityRoom = false) => (
-    <WorkspacePanel
+  const renderWorkspacePanel = (closeHandler: () => void, isActivityRoom = false) =>
+    WorkspacePanelComponent ? (
+    <WorkspacePanelComponent
       isActivityRoom={isActivityRoom}
       activityRoomVoice={isActivityRoom ? activityRoomVoice : null}
       activityRoomSmartHome={isActivityRoom ? activityRoomSmartHome : null}
@@ -425,7 +463,7 @@ export default function CozyDeskApp({
       }}
       onCloseWorkspace={closeHandler}
     />
-  );
+    ) : null;
   const floatingChatPortal =
     !isVisible && floatingChatOpen && floatingPortalTarget
       ? createPortal(
@@ -705,6 +743,7 @@ export default function CozyDeskApp({
         assistantPrivateNotes={assistantPrivateNotes}
         handleSaveAssistantPrivateNote={handleSaveAssistantPrivateNote}
         handleDeleteAssistantPrivateNote={handleDeleteAssistantPrivateNote}
+        AssistantPrivateNotesModalComponent={AssistantPrivateNotesModalComponent}
       />
     </div>
   );

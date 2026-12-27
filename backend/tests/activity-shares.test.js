@@ -5,7 +5,7 @@ const {
   createActivitySharesRouter,
   createPublicSharedActivityRouter,
   createSharePreviewPageRouter
-} = require("../routes/activity-shares.js");
+} = require("../features/activity/activity-shares.routes.js");
 
 function createInMemoryCollection(store) {
   return {

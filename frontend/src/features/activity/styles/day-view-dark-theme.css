@@ -1,0 +1,768 @@
+/* Fit Day View cleanly to the bottom edge of the viewport */
+.activity-dashboard.has-summary-hero:has(.activity-day-view) {
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: stretch;
+  overflow: hidden;
+}
+
+.activity-dashboard.has-summary-hero:has(.activity-day-view) .week-spine {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+
+.activity-dashboard.has-summary-hero:has(.activity-day-view) .week-spine-timeline-surface:not(.is-fullscreen),
+.week-spine-timeline-surface:fullscreen:has(.activity-day-view) {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.activity-day-view {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+}
+
+.activity-day-view-header {
+  flex: 0 0 auto;
+}
+
+.activity-day-view-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+}
+
+.activity-day-view-agenda,
+.activity-day-view-schedule {
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.activity-day-view-archive {
+  position: relative;
+  min-height: 0;
+  height: 100%;
+  overflow: visible;
+  transition: box-shadow 120ms ease, background-color 120ms ease;
+}
+
+.activity-day-view-archive.is-timeline-drop-target {
+  box-shadow: inset 0 0 0 2px var(--archive-accent, #16a34a);
+  background: color-mix(in srgb, var(--archive-accent, #16a34a) 5%, #fff);
+}
+
+.activity-day-view-archive-receive-hint {
+  position: absolute;
+  top: 52px;
+  left: 50%;
+  z-index: 30;
+  transform: translateX(-50%);
+  max-width: calc(100% - 20px);
+  pointer-events: none;
+  padding: 6px 12px;
+  border: 1px solid var(--dv-border-strong);
+  border-radius: 999px;
+  background: var(--dv-surface);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 6px 18px rgb(28 27 24 / 12%);
+}
+
+.activity-day-view-agenda-head,
+.activity-day-view-all-day,
+.activity-day-view-archive-head {
+  flex: 0 0 auto;
+}
+
+.activity-day-view-grid-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+}
+
+.activity-day-view-agenda-list,
+.activity-day-view-agenda > .activity-day-view-empty,
+.activity-day-view-archive-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-x: hidden;
+}
+
+@media (max-width: 1180px) {
+  .activity-day-view-body.has-archive-open {
+    grid-template-columns: 224px minmax(220px, 1fr) var(--day-archive-width, 268px);
+  }
+  .activity-day-view-body.is-agenda-hidden.has-archive-open {
+    grid-template-columns: minmax(220px, 1fr) var(--day-archive-width, 268px);
+  }
+}
+
+@media (max-width: 960px) {
+  .activity-dashboard.has-summary-hero:has(.activity-day-view) {
+    grid-template-rows: auto auto;
+    align-content: start;
+    overflow-y: auto;
+  }
+  .activity-dashboard.has-summary-hero:has(.activity-day-view) .week-spine,
+  .activity-dashboard.has-summary-hero:has(.activity-day-view) .week-spine-timeline-surface:not(.is-fullscreen),
+  .activity-day-view,
+  .activity-day-view-body,
+  .activity-day-view-agenda,
+  .activity-day-view-schedule,
+  .activity-day-view-archive {
+    height: auto;
+    overflow: visible;
+  }
+  .activity-day-view-body,
+  .activity-day-view-body.has-archive-open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .activity-day-view-agenda {
+    border-right: 0;
+    border-bottom: 0;
+  }
+  .activity-day-view-archive {
+    border-left: 0;
+    border-top: 1px solid var(--border, #e3e8f0);
+  }
+  .activity-day-view-archive-resizer,
+  .activity-day-view-agenda-resizer {
+    display: none;
+  }
+  .activity-day-view-grid-scroll {
+    height: 520px;
+  }
+  .activity-day-view-agenda-list,
+  .activity-day-view-archive-list {
+    max-height: 280px;
+  }
+}
+
+@media (max-width: 640px) {
+  .activity-day-view-header {
+    padding: 12px 14px;
+  }
+  .activity-day-view-schedule {
+    padding: 0;
+    border-left: 0;
+    border-right: 0;
+  }
+  .activity-day-view-grid {
+    grid-template-columns: 46px minmax(0, 1fr);
+  }
+}
+
+/* ==========================================================================
+   Activity Mode — Dedicated 1-Day View Dark Mode (Warm Charcoal)
+   Scoped strictly to .activity-day-view.is-dark; intentionally excludes the
+   shared ActivityArchivePanel (.activity-day-view-archive) used in both
+   1-day and 7-day views.
+   ========================================================================== */
+
+/* Theme toggle button styles are unified in shared/styles/portal-theme.css */
+
+.app-main:has(.activity-day-view.is-dark),
+.activity-dashboard.has-summary-hero:has(.activity-day-view.is-dark),
+.activity-dashboard.has-summary-hero:has(.activity-day-view.is-dark) .week-spine {
+  background: #141311;
+}
+
+.activity-day-view.is-dark {
+  color-scheme: dark;
+  --bg: #141311;
+  --bg-muted: #181715;
+  --hover: #2b2924;
+  --dv-bg: #141311;
+  --dv-surface: #1b1a17;
+  --dv-surface-elevated: #23211d;
+  --dv-surface-subtle: #24221e;
+  --dv-hover: #2b2924;
+  --dv-active-bg: #f0ede6;
+  --dv-active-text: #161512;
+  --border: #2c2a25;
+  --dv-border: #2c2a25;
+  --dv-border-strong: #3d3a33;
+  --text-primary: #f2efe9;
+  --text-secondary: #a8a398;
+  --dv-text-muted: #847f75;
+  --today: #f0ede6;
+  --archive-accent: #f0ede6;
+  --archive-accent-strong: #f0ede6;
+  --archive-accent-soft: #24221e;
+}
+
+/* Header & shared header controls inside 1-day and 7-day dark views */
+.activity-day-view.is-dark .activity-day-view-archive-toggle,
+.week-spine-list-grid.is-dark .activity-day-view-archive-toggle {
+  --dv-surface: #1b1a17;
+  --dv-surface-subtle: #24221e;
+  --dv-hover: #2b2924;
+  --dv-border: #2c2a25;
+  --dv-border-strong: #3d3a33;
+  --text-primary: #f2efe9;
+  --text-secondary: #a8a398;
+}
+
+/* Keep the shared Archive Panel (คลัง) in light mode with a clean divider */
+.activity-day-view.is-dark .activity-day-view-archive {
+  border-left: 0;
+}
+
+@media (max-width: 960px) {
+  .activity-day-view.is-dark .activity-day-view-archive {
+    border-left: 0;
+    border-top: 1px solid #2c2a25;
+  }
+}
+
+/* Left Agenda Sidebar */
+.activity-day-view.is-dark .activity-day-view-agenda {
+  background: var(--dv-surface);
+}
+
+.activity-day-view.is-dark .activity-day-view-agenda-item.is-ongoing {
+  background: #26231d;
+  box-shadow: inset 0 0 0 1px #453f34;
+}
+
+.activity-day-view.is-dark .activity-day-view-agenda-item.is-ongoing:hover {
+  background: #2e2a23;
+  box-shadow: inset 0 0 0 1px #574f40;
+}
+
+.activity-day-view.is-dark .activity-day-view-agenda-list::-webkit-scrollbar-thumb,
+.activity-day-view.is-dark .activity-day-view-grid-scroll::-webkit-scrollbar-thumb {
+  background: rgb(168 163 152 / 28%);
+}
+
+.activity-day-view.is-dark .activity-day-view-agenda-list::-webkit-scrollbar-thumb:hover,
+.activity-day-view.is-dark .activity-day-view-grid-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgb(168 163 152 / 48%);
+}
+
+.activity-day-view.is-dark .activity-day-view-grid-scroll,
+.activity-day-view.is-dark .activity-day-view-agenda-list {
+  scrollbar-color: rgb(168 163 152 / 30%) transparent;
+}
+
+/* Schedule Bar, Day Tabs & Date Picker Popover */
+.activity-day-view.is-dark .activity-day-view-schedule-bar {
+  background: var(--dv-bg);
+  border: 0;
+}
+
+.activity-day-view.is-dark .activity-day-view-tab {
+  background: transparent;
+  border-color: transparent;
+}
+
+.activity-day-view.is-dark .activity-day-view-tab:hover,
+.activity-day-view.is-dark .activity-day-view-tab.is-link-hover {
+  background: var(--dv-hover);
+}
+
+.activity-day-view.is-dark .activity-day-view-tab.is-active {
+  background: var(--dv-surface);
+  border-color: var(--dv-border);
+  box-shadow: none;
+}
+
+.activity-day-view.is-dark .activity-day-view-tab-close:hover {
+  background: rgb(242 239 233 / 12%);
+  color: var(--text-primary);
+}
+
+.activity-day-view.is-dark .activity-day-view-tab-popover {
+  background: var(--dv-surface-elevated);
+  border-color: var(--dv-border-strong);
+  box-shadow: 0 16px 36px rgb(0 0 0 / 54%);
+}
+
+.activity-day-view.is-dark .activity-day-view-tab-popover-nav {
+  background: var(--dv-surface-subtle);
+  border-color: var(--dv-border);
+  color: var(--text-primary);
+}
+
+.activity-day-view.is-dark .activity-day-view-tab-popover-month.is-active,
+.activity-day-view.is-dark .activity-day-view-tab-popover-day.is-active {
+  background: var(--dv-active-bg);
+  color: var(--dv-active-text);
+}
+
+.activity-day-view.is-dark .activity-day-view-tab-popover-month.is-active .activity-day-view-tab-popover-dot,
+.activity-day-view.is-dark .activity-day-view-tab-popover-day.is-active .activity-day-view-tab-popover-dot {
+  background: var(--dv-active-text);
+}
+
+/* All-day Strip */
+.activity-day-view.is-dark .activity-day-view-all-day {
+  background: var(--dv-surface);
+  border-bottom-color: var(--dv-border);
+}
+
+.activity-day-view.is-dark .activity-day-view-all-day-chip {
+  border-color: color-mix(in srgb, var(--block-color, #16a34a) 82%, #000000);
+  border-left-color: var(--block-color, #16a34a);
+  background: color-mix(in srgb, var(--block-color, #16a34a) 68%, #18181b);
+  color: #ffffff;
+}
+
+.activity-day-view.is-dark .activity-day-view-all-day-chip:hover {
+  filter: brightness(1.06);
+}
+
+/* Hourly Grid, Hours Gutter, Canvas & Now Line */
+.activity-day-view.is-dark .activity-day-view-hours {
+  background: #e6e4de;
+  border-right-color: #ccc9c0;
+}
+
+.activity-day-view.is-dark .activity-day-view-hour-label {
+  color: #2a2824;
+}
+
+.activity-day-view.is-dark .activity-day-view-hour-label.is-subhour {
+  color: #59564f;
+}
+
+.activity-day-view.is-dark .activity-day-view-canvas {
+  background: var(--dv-surface);
+}
+
+.activity-day-view.is-dark .activity-day-view-hour-slot {
+  border-bottom-color: #2f2c26;
+}
+
+.activity-day-view.is-dark .activity-day-view-hour-slot::after,
+.activity-day-view.is-dark .activity-day-view-hour-slot.is-subhour {
+  border-color: #25231e;
+}
+
+.activity-day-view.is-dark .activity-day-view-hour-slot:hover {
+  background: rgb(242 239 233 / 4%);
+}
+
+.activity-day-view.is-dark .activity-day-view-hours-now-line,
+.activity-day-view.is-dark .activity-day-view-now-line {
+  border-top-color: var(--app-now-indicator-color, #ea4335);
+}
+
+.activity-day-view.is-dark .activity-day-view-now-line::before,
+.activity-day-view.is-dark .activity-day-view-now-pill {
+  background: var(--app-now-indicator-color, #ea4335);
+}
+
+.activity-day-view.is-dark .activity-day-view-zoom-overlay {
+  color: var(--text-primary);
+  text-shadow: 0 2px 16px rgb(0 0 0 / 75%);
+}
+
+/* Drop Hints & Guides */
+.activity-day-view.is-dark .activity-day-view-archive-drop-hint {
+  background: var(--dv-surface-elevated);
+  border-color: var(--dv-border-strong);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 48%);
+}
+
+.activity-day-view.is-dark .activity-day-view-archive-drop-guide {
+  background: var(--text-primary);
+  box-shadow: 0 0 8px rgb(242 239 233 / 30%);
+}
+
+/* Quick Move Bar */
+.activity-day-view.is-dark .activity-day-view-quick-move-bar {
+  background: color-mix(in srgb, var(--archive-accent, #f0ede6) 10%, var(--dv-surface-elevated));
+  border-color: var(--dv-border-strong);
+}
+
+.activity-day-view.is-dark .activity-day-view-quick-move-bar.is-conflict-notice {
+  border-color: color-mix(in srgb, #f59e0b 48%, var(--dv-border));
+  background: color-mix(in srgb, #f59e0b 14%, var(--dv-surface));
+}
+
+.activity-day-view.is-dark .activity-day-view-quick-move-title {
+  color: #fbbf24;
+}
+
+.activity-day-view.is-dark .activity-day-view-quick-move-done {
+  background: var(--dv-surface-subtle);
+  border-color: var(--dv-border-strong);
+  color: var(--text-primary);
+}
+
+/* Event Blocks: keep each card's own rich color independent of light/dark theme */
+.activity-day-view.is-dark .activity-day-view-event {
+  color-scheme: light;
+  --dv-surface: #ffffff;
+  --dv-surface-subtle: #f5f3ed;
+  --dv-hover: #f1efe8;
+  --dv-active-bg: #1c1b18;
+  --dv-active-text: #ffffff;
+  --text-primary: #1c1b18;
+  --text-secondary: #566174;
+  border-color: color-mix(in srgb, var(--block-color, #16a34a) 82%, #000000);
+  border-left-color: var(--block-color, #16a34a);
+  background: color-mix(in srgb, var(--block-color, #16a34a) 68%, #18181b);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 34%);
+}
+
+.activity-day-view.is-dark .activity-day-view-event:not(.has-embedded-map):not(.is-location-editing):hover {
+  filter: brightness(1.06);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 44%);
+}
+
+.activity-day-view.is-dark .activity-day-view-event.is-compact {
+  background: color-mix(in srgb, var(--block-color, #16a34a) 74%, #18181b);
+}
+
+.activity-day-view.is-dark .activity-day-view-event-time {
+  background: color-mix(in srgb, var(--block-color, #2d4fe8) 54%, #111113);
+  border-bottom-color: rgb(255 255 255 / 24%);
+  color: rgb(255 255 255 / 92%);
+}
+
+.activity-day-view.is-dark .activity-day-view-event.is-compact .activity-day-view-event-time {
+  background: transparent;
+}
+
+.activity-day-view.is-dark .activity-day-view-event.is-locked {
+  border-color: color-mix(in srgb, var(--block-color, #16a34a) 40%, #3f3f46);
+  background: color-mix(in srgb, var(--block-color, #16a34a) 34%, #27272a);
+}
+
+.activity-day-view.is-dark .activity-day-view-event.is-locked.is-compact {
+  background: color-mix(in srgb, var(--block-color, #16a34a) 38%, #27272a);
+}
+
+.activity-day-view.is-dark .activity-day-view-event.is-locked .activity-day-view-event-time {
+  background: color-mix(in srgb, var(--block-color, #2d4fe8) 28%, #1e1e22);
+  border-bottom-color: rgb(255 255 255 / 16%);
+  color: rgb(255 255 255 / 72%);
+}
+
+.activity-day-view.is-dark .activity-day-view-event.is-locked .activity-day-view-event-title {
+  color: rgb(255 255 255 / 78%);
+}
+
+.activity-day-view.is-dark .activity-day-view-lock-shimmer::after {
+  background: linear-gradient(
+    90deg,
+    rgb(255 255 255 / 0%) 0%,
+    rgb(255 255 255 / 12%) 28%,
+    rgb(255 255 255 / 32%) 50%,
+    rgb(255 255 255 / 12%) 72%,
+    rgb(255 255 255 / 0%) 100%
+  );
+}
+
+.activity-day-view.is-dark .activity-day-view-event.is-conflicting {
+  outline-color: #f87171;
+  border-color: #f87171;
+  background: color-mix(in srgb, #ef4444 22%, #1e1d19);
+}
+
+.activity-day-view.is-dark .activity-day-view-event.is-archive-drop-preview {
+  background: color-mix(in srgb, var(--block-color, #f0ede6) 14%, var(--dv-surface));
+  box-shadow: 0 8px 22px rgb(0 0 0 / 42%);
+}
+
+.activity-day-view.is-dark .activity-day-view-event.is-archive-drop-preview.is-conflicting {
+  --block-color: #f87171;
+  border-color: #f87171;
+  background: color-mix(in srgb, #ef4444 18%, #261818);
+}
+
+.activity-day-view.is-dark .activity-day-view-event.is-archive-drop-preview.is-staging-slot {
+  --block-color: #f59e0b;
+  border-color: #f59e0b;
+  background: color-mix(in srgb, #f59e0b 18%, #241f14);
+}
+
+.activity-day-view.is-dark .activity-day-view-archive-preview-badge {
+  background: rgb(27 26 23 / 88%);
+  color: var(--text-primary);
+}
+
+.activity-day-view.is-dark .activity-day-view-event.is-archive-drop-preview.is-conflicting .activity-day-view-archive-preview-badge {
+  color: #fca5a5;
+}
+
+.activity-day-view.is-dark .activity-day-view-event.is-archive-drop-preview.is-staging-slot .activity-day-view-archive-preview-badge {
+  color: #fcd34d;
+}
+
+.activity-day-view.is-dark .activity-day-view-event.is-staging-overflow {
+  outline-color: #f59e0b;
+  border-color: #f59e0b;
+  background: color-mix(in srgb, #f59e0b 18%, #241f14);
+}
+
+.activity-day-view.is-dark .activity-day-view-staging-badge {
+  border-color: color-mix(in srgb, #f59e0b 48%, transparent);
+  background: color-mix(in srgb, #f59e0b 24%, #1b1a17);
+  color: #fde68a;
+}
+
+.activity-day-view.is-dark .activity-day-view-event-save {
+  background: #1c1b18;
+  color: #ffffff;
+}
+
+.activity-day-view.is-dark .activity-day-view-event-discard {
+  border-color: rgb(28 27 24 / 22%);
+  background: rgb(255 255 255 / 86%);
+  color: #1c1b18;
+}
+
+.activity-day-view.is-dark .activity-day-view-event-discard:hover:not(:disabled) {
+  background: #ffffff;
+}
+
+.activity-day-view.is-dark .activity-day-view-event-time-text.is-editable:hover,
+.activity-day-view.is-dark .activity-day-view-event-title.is-editable:hover {
+  background: rgb(255 255 255 / 16%);
+}
+
+.activity-day-view.is-dark .activity-day-view-inline-time-input,
+.activity-day-view.is-dark .activity-day-view-event-title-input {
+  border-color: rgb(28 27 24 / 28%);
+  background: rgb(255 255 255 / 94%);
+  color: #1c1b18;
+}
+
+.activity-day-view.is-dark .activity-day-view-inline-time-apply {
+  background: var(--today, #16a34a);
+  color: #ffffff;
+}
+
+.activity-day-view.is-dark .activity-day-view-inline-time-cancel {
+  border-color: rgb(28 27 24 / 22%);
+  background: rgb(255 255 255 / 86%);
+  color: #1c1b18;
+}
+
+.activity-day-view.is-dark .activity-day-view-inline-time-cancel:hover {
+  background: #ffffff;
+}
+
+.activity-day-view.is-dark .activity-day-view-event-link-drop-badge {
+  background: var(--dv-active-bg);
+  color: var(--dv-active-text);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 48%);
+}
+
+.activity-day-view.is-dark .activity-day-view-event-link-drop-badge.is-invalid {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+/* Keep event-time-actions, event-sheets, GPS pin tools & map render in light-mode colors in dark mode */
+.activity-day-view.is-dark :is(
+  .activity-day-view-event-time-actions,
+  .activity-day-view-event-sheets,
+  .activity-day-view-event-map-wrap,
+  .activity-day-view-event-location-pill,
+  .activity-day-view-location-popover,
+  .activity-day-view-location-inline-editor,
+  .activity-day-view-location-preview
+) {
+  color-scheme: light;
+  --bg-muted: #fbfaf7;
+  --dv-bg: #fbfaf7;
+  --dv-surface: #ffffff;
+  --dv-surface-subtle: #f5f3ed;
+  --dv-surface-elevated: #ffffff;
+  --dv-hover: #f1efe8;
+  --dv-active-bg: #1c1b18;
+  --dv-active-text: #ffffff;
+  --border: #ece9e1;
+  --dv-border: #ece9e1;
+  --dv-border-strong: #dcd8cd;
+  --text-primary: #1c1b18;
+  --text-secondary: #706c64;
+  --dv-text-muted: #8c887e;
+}
+
+/* Sheet / Link Attachment Popover */
+.activity-day-view.is-dark .activity-day-view-sheet-popover {
+  background: var(--dv-surface-elevated);
+  border-color: var(--dv-border-strong);
+  color: var(--text-primary);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 56%);
+}
+
+.activity-day-view.is-dark .activity-day-view-sheet-popover-close:hover {
+  background: var(--dv-hover);
+  color: var(--text-primary);
+}
+
+.activity-day-view.is-dark .activity-day-view-sheet-popover-item {
+  border-color: var(--dv-border-strong);
+  background: var(--dv-surface-subtle);
+}
+
+.activity-day-view.is-dark .activity-day-view-sheet-popover-item.is-sheet {
+  border-color: color-mix(in srgb, #22c55e 36%, transparent);
+  background: color-mix(in srgb, #16a34a 14%, var(--dv-surface-subtle));
+}
+
+.activity-day-view.is-dark .activity-day-view-sheet-popover-item.is-youtube {
+  border-color: color-mix(in srgb, #f87171 36%, transparent);
+  background: color-mix(in srgb, #ef4444 14%, var(--dv-surface-subtle));
+}
+
+.activity-day-view.is-dark .activity-day-view-sheet-popover-item.is-facebook,
+.activity-day-view.is-dark .activity-day-view-sheet-popover-item.is-google-doc {
+  border-color: color-mix(in srgb, #60a5fa 36%, transparent);
+  background: color-mix(in srgb, #3b82f6 14%, var(--dv-surface-subtle));
+}
+
+.activity-day-view.is-dark .activity-day-view-sheet-popover-item.is-instagram {
+  border-color: color-mix(in srgb, #f472b6 36%, transparent);
+  background: color-mix(in srgb, #ec4899 14%, var(--dv-surface-subtle));
+}
+
+.activity-day-view.is-dark .activity-day-view-sheet-popover-item.is-line {
+  border-color: color-mix(in srgb, #4ade80 36%, transparent);
+  background: color-mix(in srgb, #22c55e 14%, var(--dv-surface-subtle));
+}
+
+.activity-day-view.is-dark .activity-day-view-sheet-popover-link {
+  color: var(--text-primary);
+}
+
+.activity-day-view.is-dark .activity-day-view-sheet-popover-item.is-sheet .activity-day-view-sheet-popover-link,
+.activity-day-view.is-dark .activity-day-view-sheet-popover-item.is-line .activity-day-view-sheet-popover-link {
+  color: #86efac;
+}
+
+.activity-day-view.is-dark .activity-day-view-sheet-popover-item.is-youtube .activity-day-view-sheet-popover-link {
+  color: #fca5a5;
+}
+
+.activity-day-view.is-dark .activity-day-view-sheet-popover-item.is-facebook .activity-day-view-sheet-popover-link,
+.activity-day-view.is-dark .activity-day-view-sheet-popover-item.is-google-doc .activity-day-view-sheet-popover-link {
+  color: #93c5fd;
+}
+
+.activity-day-view.is-dark .activity-day-view-sheet-popover-item.is-instagram .activity-day-view-sheet-popover-link {
+  color: #f9a8d4;
+}
+
+.activity-day-view.is-dark .activity-day-view-sheet-popover-input,
+.activity-day-view.is-dark .activity-day-view-sheet-popover-rename-input {
+  background: var(--dv-bg);
+  border-color: var(--dv-border-strong);
+  color: var(--text-primary);
+}
+
+.activity-day-view.is-dark .activity-day-view-sheet-popover-drive-btn {
+  background: color-mix(in srgb, #16a34a 18%, var(--dv-surface-subtle));
+  border-color: color-mix(in srgb, #4ade80 42%, transparent);
+  color: #86efac;
+}
+
+.activity-day-view.is-dark .activity-day-view-sheet-popover-drive-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, #16a34a 28%, var(--dv-surface-subtle));
+  border-color: #4ade80;
+}
+
+.activity-day-view.is-dark .activity-day-view-sheet-popover-error {
+  color: #fca5a5;
+}
+
+/* Drag Ghosts (1-day timeline & link drag) */
+.activity-day-view.is-dark .activity-day-view-drag-ghost {
+  background: color-mix(in srgb, var(--block-color, #2d4fe8) 22%, #1e1d19);
+  color: var(--text-primary);
+  box-shadow: 0 14px 32px rgb(0 0 0 / 56%), 0 2px 8px rgb(0 0 0 / 32%);
+}
+
+.activity-day-view.is-dark .activity-day-view-drag-ghost-time {
+  background: color-mix(in srgb, var(--block-color, #2d4fe8) 34%, #1e1d19);
+  color: var(--text-primary);
+}
+
+.activity-day-view.is-dark .activity-link-drag-ghost {
+  border-color: var(--dv-border-strong);
+  background: var(--dv-surface-elevated);
+  color: var(--text-primary);
+  box-shadow: 0 16px 36px rgb(0 0 0 / 56%), 0 2px 8px rgb(0 0 0 / 32%);
+}
+
+.activity-day-view.is-dark .activity-link-drag-ghost-text small {
+  color: var(--text-secondary);
+}
+
+/* Trash Drop Zone & Recurring Delete Dialog (Dark Mode) */
+.activity-day-view.is-dark .activity-day-view-trash-zone {
+  background: rgb(32 18 18 / 88%);
+  border-color: rgb(248 113 113 / 42%);
+  color: #fca5a5;
+}
+
+.activity-day-view.is-dark .activity-day-view-trash-zone.is-active {
+  background: rgb(69 18 20 / 94%);
+  border-color: #f87171;
+  color: #fecaca;
+  box-shadow: inset 0 0 0 2px rgb(248 113 113 / 26%);
+}
+
+.activity-day-view.is-dark .activity-day-view-trash-icon-wrap {
+  background: rgb(248 113 113 / 14%);
+}
+
+.activity-day-view.is-dark .activity-day-view-trash-zone.is-active .activity-day-view-trash-icon-wrap {
+  background: rgb(248 113 113 / 24%);
+}
+
+.activity-day-view.is-dark .activity-day-view-trash-confirm {
+  background: var(--dv-surface-elevated);
+  border-color: var(--dv-border-strong);
+  box-shadow: 0 22px 52px rgb(0 0 0 / 60%);
+}
+
+.activity-day-view.is-dark .activity-day-view-trash-confirm-icon {
+  background: color-mix(in srgb, #ef4444 22%, var(--dv-surface-subtle));
+  color: #fca5a5;
+}
+
+.activity-day-view.is-dark .activity-day-view-trash-choice-btn {
+  border-color: var(--dv-border-strong);
+  background: var(--dv-surface-subtle);
+  color: var(--text-primary);
+}
+
+.activity-day-view.is-dark .activity-day-view-trash-choice-btn.is-single:hover:not(:disabled) {
+  border-color: #f59e0b;
+  background: color-mix(in srgb, #f59e0b 16%, var(--dv-surface-subtle));
+}
+
+.activity-day-view.is-dark .activity-day-view-trash-choice-btn.is-series {
+  border-color: color-mix(in srgb, #f87171 42%, transparent);
+  background: color-mix(in srgb, #ef4444 16%, var(--dv-surface-subtle));
+}
+
+.activity-day-view.is-dark .activity-day-view-trash-choice-btn.is-series strong {
+  color: #fca5a5;
+}
+
+.activity-day-view.is-dark .activity-day-view-trash-choice-btn.is-series:hover:not(:disabled) {
+  border-color: #f87171;
+  background: color-mix(in srgb, #ef4444 26%, var(--dv-surface-subtle));
+}

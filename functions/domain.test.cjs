@@ -45,7 +45,7 @@ test('frontend and Functions share canonical reminder/<type>/... notification fo
     'reminder/ทำซ้ำเป็นช่วง/ทดสอบ'
   );
 
-  const sharedFmt = await import('../frontend/src/shared/lib/notification-format.js');
+  const sharedFmt = await import('../frontend/src/domains/reminder-core/reminder-notification-format.js');
   assert.equal(sharedFmt.formatActivityNotificationText, domainFmt.formatActivityNotificationText);
   assert.equal(
     sharedFmt.formatActivityNotificationText({ id: 'a1', summary: 'ทดสอบ' }),

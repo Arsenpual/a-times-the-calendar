@@ -24,7 +24,7 @@ import {
   searchYouTubeVideos,
   YouTubeApiError,
 } from '../api/youtubeApi';
-import { cozyApiFetch } from '../api/cozyApi';
+import { cozyApiFetch } from '../../../domains/ai/cozyApi';
 
 interface TvModalProps {
   feedItems: TvFeedItem[];

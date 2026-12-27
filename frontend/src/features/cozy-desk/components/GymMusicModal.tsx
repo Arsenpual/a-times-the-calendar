@@ -12,7 +12,7 @@ import {
   searchYouTubeMusic,
   YouTubeApiError,
 } from '../api/youtubeApi';
-import { cozyApiFetch } from '../api/cozyApi';
+import { cozyApiFetch } from '../../../domains/ai/cozyApi';
 import { soundEngine } from '../lib/sound';
 import {
   AUTO_SYNC_MIN_INTERVAL_MS,

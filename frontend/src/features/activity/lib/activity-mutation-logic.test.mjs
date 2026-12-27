@@ -7,7 +7,7 @@ import {
   introducesSameStartTimeViolation,
   isReminderModeSuggestedError,
   layoutOverlaps
-} from "../../../shared/lib/timeline-layout.js";
+} from "../../../domains/schedule/timeline-layout.js";
 import * as logic from "./activity-mutation-logic.js";
 
 const activities = [

@@ -23,7 +23,7 @@ function menuHarness(ids, failDeletion = false) {
       }
     };
   } };
-  const source = fs.readFileSync(require.resolve("../routes/telegram.js"), "utf8");
+  const source = fs.readFileSync(require.resolve("../features/telegram/telegram.routes.js"), "utf8");
   const catalogStart = source.indexOf("const BOT_MENU_COMMANDS =");
   const catalogEnd = source.indexOf("\nconst COMMAND_HELP_TEXT", catalogStart);
   assert.ok(catalogStart >= 0 && catalogEnd > catalogStart);

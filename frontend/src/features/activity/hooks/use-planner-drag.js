@@ -3,7 +3,7 @@ import { activityDate } from "../../../shared/lib/date-utils.js";
 import {
   detectScheduleConstraintViolation,
   formatScheduleConstraintError
-} from "../../../shared/lib/timeline-layout.js";
+} from "../../../domains/schedule/timeline-layout.js";
 import { overlapEntriesFromActivities } from "../lib/activity-mutation-logic.js";
 
 export function usePlannerDrag({ day, activities = [], changes, onArchiveActivity = null, onArchiveHover = null, onShowWarning = null }) {
@@ -16,100 +16,64 @@ export function usePlannerDrag({ day, activities = [], changes, onArchiveActivit
     if (event.button !== 0 || item.isLocked || item.source.isOnboardingSample || changes.isSavingTimeChanges) return;
     event.stopPropagation();
     const handle = event.currentTarget;
-    const origin = handle.closest(".daily-planner-lanes").getBoundingClientRect();
+    const originEl = handle.closest(".daily-planner-lanes");
+    const origin = originEl.getBoundingClientRect();
+    const originRatio = (event.clientX - origin.left) / Math.max(1, origin.width);
     const x = event.clientX, y = event.clientY;
     const start = activityDate(item.source.start), end = activityDate(item.source.end);
     let moved = false, next = null, targetDayForMove = day, overArchive = false, lastClientX = x, lastClientY = y, latestViolation = null, autoScrollRaf = null;
-    const scroller = handle.closest(".week-spine-days");
-    const computeScrollDelta = (clientY, rect) => {
+    const verticalScroller = handle.closest(".week-spine-days");
+    const horizontalScroller = handle.closest(".daily-planner-scroll");
+    const speedFor = (penetration, edgeZone) => {
+      const t = Math.min(1.25, penetration / edgeZone);
+      if (t < 0.32) return Math.round(4 + (t / 0.32) * 5);
+      if (t < 0.64) return Math.round(12 + ((t - 0.32) / 0.32) * 14);
+      if (t < 0.88) return Math.round(30 + ((t - 0.64) / 0.24) * 22);
+      return Math.round(58 + ((t - 0.88) / 0.37) * 32);
+    };
+    const computeScrollDeltaY = (clientY, rect) => {
       const edgeZone = 120;
       const visibleTop = Math.max(rect.top, 0);
       const visibleBottom = Math.min(rect.bottom, window.innerHeight);
-      const speedFor = (penetration) => {
-        const t = Math.min(1.25, penetration / edgeZone);
-        if (t < 0.32) return Math.round(4 + (t / 0.32) * 5);
-        if (t < 0.64) return Math.round(12 + ((t - 0.32) / 0.32) * 14);
-        if (t < 0.88) return Math.round(30 + ((t - 0.64) / 0.24) * 22);
-        return Math.round(58 + ((t - 0.88) / 0.37) * 32);
-      };
       if (clientY < visibleTop + edgeZone) {
         const penetration = visibleTop + edgeZone - clientY;
-        return penetration > 0 ? -speedFor(penetration) : 0;
+        return penetration > 0 ? -speedFor(penetration, edgeZone) : 0;
       }
       if (clientY > visibleBottom - edgeZone) {
         const penetration = clientY - (visibleBottom - edgeZone);
-        return penetration > 0 ? speedFor(penetration) : 0;
+        return penetration > 0 ? speedFor(penetration, edgeZone) : 0;
       }
       return 0;
     };
-    const runAutoScroll = () => {
-      autoScrollRaf = null;
-      if (!moved || overArchive || !scroller) return;
-      const rect = scroller.getBoundingClientRect();
-      const delta = computeScrollDelta(lastClientY, rect);
-      if (delta !== 0) {
-        if (typeof scroller.scrollTo === "function") {
-          scroller.scrollTo({ top: scroller.scrollTop + delta, behavior: "instant" });
-        } else {
-          scroller.scrollTop += delta;
-        }
-        autoScrollRaf = window.requestAnimationFrame(runAutoScroll);
+    const computeScrollDeltaX = (clientX, rect) => {
+      const edgeZone = 96;
+      const visibleLeft = Math.max(rect.left, 0);
+      const visibleRight = Math.min(rect.right, window.innerWidth);
+      if (clientX < visibleLeft + edgeZone) {
+        const penetration = visibleLeft + edgeZone - clientX;
+        return penetration > 0 ? -speedFor(penetration, edgeZone) : 0;
       }
+      if (clientX > visibleRight - edgeZone) {
+        const penetration = clientX - (visibleRight - edgeZone);
+        return penetration > 0 ? speedFor(penetration, edgeZone) : 0;
+      }
+      return 0;
     };
-    const ensureAutoScroll = () => {
-      if (autoScrollRaf !== null || !moved || overArchive || !scroller) return;
-      const rect = scroller.getBoundingClientRect();
-      if (computeScrollDelta(lastClientY, rect) !== 0) {
-        autoScrollRaf = window.requestAnimationFrame(runAutoScroll);
-      }
-    };
-    const move = e => {
-      if (Math.hypot(e.clientX - x, e.clientY - y) < 5 && !moved) return;
-      moved = true;
-      suppressClick.current = true;
-      lastClientX = e.clientX;
-      lastClientY = e.clientY;
-      setGhost({ title: item.title, color: item.color.border, x: e.clientX, y: e.clientY });
-
-      if (edge === "move" && onArchiveActivity) {
-        const archiveEl = document.getElementById("week-spine-archive-panel");
-        const archiveRect = archiveEl?.getBoundingClientRect?.();
-        const isInsideArchive = Boolean(
-          archiveRect &&
-          archiveRect.width > 0 &&
-          archiveRect.height > 0 &&
-          e.clientX >= archiveRect.left &&
-          e.clientX <= archiveRect.right &&
-          e.clientY >= archiveRect.top &&
-          e.clientY <= archiveRect.bottom
-        );
-        if (isInsideArchive) {
-          overArchive = true;
-          next = null;
-          changes.setDragPreview(null);
-          onArchiveHover?.({ activity: item, clientX: e.clientX, clientY: e.clientY });
-          setPreview(`${item.title}: ปล่อยเพื่อเก็บเข้าคลังกิจกรรม · ลากออกเพื่อยกเลิก`);
-          return;
-        }
-        if (overArchive) {
-          overArchive = false;
-          onArchiveHover?.(null);
-        }
-      }
-
+    const updatePosition = (clientX, clientY) => {
       // Choose the nearest open day even over its heading/footer or outside the axis.
       // This keeps the snapped layout visible continuously, before pointerup.
       const targets = [...document.querySelectorAll(".daily-planner-lanes[data-day]")];
       const distance = el => {
         const r = el.closest(".daily-planner").getBoundingClientRect();
-        return Math.max(r.top - e.clientY, e.clientY - r.bottom, 0);
+        return Math.max(r.top - clientY, clientY - r.bottom, 0);
       };
-      const target = edge === "move" ? targets.sort((a, b) => distance(a) - distance(b))[0] : handle;
+      const target = edge === "move" ? targets.sort((a, b) => distance(a) - distance(b))[0] : originEl;
       if (!target) return;
       const targetDay = edge === "move" ? new Date(target.dataset.day) : day;
       targetDayForMove = targetDay;
-      const rect = edge === "move" ? target.getBoundingClientRect() : origin;
-      const rawDelta = ((e.clientX - rect.left) / rect.width - (x - origin.left) / origin.width) * 1440;
+      const rect = target.getBoundingClientRect();
+      if (!rect.width) return;
+      const rawDelta = ((clientX - rect.left) / rect.width - originRatio) * 1440;
       const dayShift = targetDay.getTime() - day.getTime();
       const snapTime = date => {
         const snapped = new Date(date);
@@ -162,6 +126,87 @@ export function usePlannerDrag({ day, activities = [], changes, onArchiveActivit
           ? " · ⚠ ซ้อนกันเกิน 2 กิจกรรม"
           : "";
       setPreview(`${item.title}: ${format(newStart)} – ${format(newEnd)} (${deltaLabel})${violationHint} · ปล่อยเพื่อใช้ฉบับร่าง · Esc ยกเลิก`);
+    };
+    const runAutoScroll = () => {
+      autoScrollRaf = null;
+      if (!moved || overArchive) return;
+      let scrolled = false;
+      if (verticalScroller) {
+        const deltaY = computeScrollDeltaY(lastClientY, verticalScroller.getBoundingClientRect());
+        if (deltaY !== 0) {
+          const beforeTop = verticalScroller.scrollTop;
+          if (typeof verticalScroller.scrollTo === "function") {
+            verticalScroller.scrollTo({ top: beforeTop + deltaY, behavior: "instant" });
+          } else {
+            verticalScroller.scrollTop = beforeTop + deltaY;
+          }
+          if (verticalScroller.scrollTop !== beforeTop) scrolled = true;
+        }
+      }
+      if (horizontalScroller && horizontalScroller.scrollWidth > horizontalScroller.clientWidth) {
+        const deltaX = computeScrollDeltaX(lastClientX, horizontalScroller.getBoundingClientRect());
+        if (deltaX !== 0) {
+          const beforeLeft = horizontalScroller.scrollLeft;
+          if (typeof horizontalScroller.scrollTo === "function") {
+            horizontalScroller.scrollTo({ left: beforeLeft + deltaX, behavior: "instant" });
+          } else {
+            horizontalScroller.scrollLeft = beforeLeft + deltaX;
+          }
+          if (horizontalScroller.scrollLeft !== beforeLeft) scrolled = true;
+        }
+      }
+      if (scrolled) {
+        updatePosition(lastClientX, lastClientY);
+        autoScrollRaf = window.requestAnimationFrame(runAutoScroll);
+      }
+    };
+    const ensureAutoScroll = () => {
+      if (autoScrollRaf !== null || !moved || overArchive) return;
+      const needsY = Boolean(verticalScroller && computeScrollDeltaY(lastClientY, verticalScroller.getBoundingClientRect()) !== 0);
+      const needsX = Boolean(
+        horizontalScroller &&
+        horizontalScroller.scrollWidth > horizontalScroller.clientWidth &&
+        computeScrollDeltaX(lastClientX, horizontalScroller.getBoundingClientRect()) !== 0
+      );
+      if (needsY || needsX) {
+        autoScrollRaf = window.requestAnimationFrame(runAutoScroll);
+      }
+    };
+    const move = e => {
+      if (Math.hypot(e.clientX - x, e.clientY - y) < 5 && !moved) return;
+      moved = true;
+      suppressClick.current = true;
+      lastClientX = e.clientX;
+      lastClientY = e.clientY;
+      setGhost({ title: item.title, color: item.color.border, x: e.clientX, y: e.clientY });
+
+      if (edge === "move" && onArchiveActivity) {
+        const archiveEl = document.getElementById("week-spine-archive-panel");
+        const archiveRect = archiveEl?.getBoundingClientRect?.();
+        const isInsideArchive = Boolean(
+          archiveRect &&
+          archiveRect.width > 0 &&
+          archiveRect.height > 0 &&
+          e.clientX >= archiveRect.left &&
+          e.clientX <= archiveRect.right &&
+          e.clientY >= archiveRect.top &&
+          e.clientY <= archiveRect.bottom
+        );
+        if (isInsideArchive) {
+          overArchive = true;
+          next = null;
+          changes.setDragPreview(null);
+          onArchiveHover?.({ activity: item, clientX: e.clientX, clientY: e.clientY });
+          setPreview(`${item.title}: ปล่อยเพื่อเก็บเข้าคลังกิจกรรม · ลากออกเพื่อยกเลิก`);
+          return;
+        }
+        if (overArchive) {
+          overArchive = false;
+          onArchiveHover?.(null);
+        }
+      }
+
+      updatePosition(e.clientX, e.clientY);
       ensureAutoScroll();
     };
     const finish = e => {

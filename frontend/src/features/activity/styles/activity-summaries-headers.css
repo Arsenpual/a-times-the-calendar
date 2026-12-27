@@ -1,0 +1,822 @@
+/* Month & Lonth Month header bar — White, Black, Gray, Dark Cream & Light Cream (Light & Dark) */
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) {
+  background: #ffffff;
+  border-bottom-color: #dfd3be;
+  color: #181715;
+}
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-heading {
+  border-left-color: #e6dcc9;
+}
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-date-badge {
+  background: #faf6ee;
+  border-color: #dfd3be;
+  color: #181715;
+}
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-date-badge.is-today {
+  background: #181715;
+  border-color: #181715;
+  color: #ffffff;
+}
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-date-meta h2 {
+  color: #181715;
+}
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-date-meta p,
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-count {
+  color: #5c574f;
+}
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-today-pill {
+  background: #faf6ee;
+  border-color: #dfd3be;
+  color: #5c574f;
+}
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-today-pill:hover {
+  background: #ebe1ce;
+  border-color: #c9b99c;
+  color: #181715;
+}
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-today-pill.is-today {
+  background: #ebe1ce;
+  border-color: #c9b99c;
+  color: #181715;
+}
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-add-btn {
+  background: #181715;
+  border-color: #181715;
+  color: #ffffff;
+}
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-add-btn:hover {
+  background: #2e2c28;
+  border-color: #2e2c28;
+  filter: none;
+}
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-step-group button {
+  background: #ffffff;
+  border-color: #dfd3be;
+  color: #181715;
+}
+.activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-step-group button:hover {
+  background: #f5efe2;
+  border-color: #c9b99c;
+  color: #181715;
+}
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) {
+  background: #1c1b18;
+  border-bottom-color: #36322b;
+  color: #f5efe2;
+}
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-heading {
+  border-left-color: #36322b;
+}
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-date-badge:not(.is-today) {
+  background: #25221c;
+  border-color: #3c372f;
+  color: #f5efe2;
+}
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-date-badge.is-today {
+  background: #f5efe2;
+  border-color: #f5efe2;
+  color: #161512;
+}
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-date-meta h2 {
+  color: #f5efe2;
+}
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-date-meta p,
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-count {
+  color: #a8a296;
+}
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-today-pill {
+  background: #25221c;
+  border-color: #3c372f;
+  color: #a8a296;
+}
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-today-pill:hover,
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-today-pill.is-today {
+  background: #332e26;
+  border-color: #544d41;
+  color: #f5efe2;
+}
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-step-group button {
+  background: #25221c;
+  border-color: #3c372f;
+  color: #f5efe2;
+}
+html[data-theme="dark"] .activity-dashboard:is([data-view="month"], [data-view="four-weeks"]) .lonth-nav-bar:is(.month-nav-bar, .lonth-view-header) .week-spine-view-step-group button:hover {
+  background: #332e26;
+  border-color: #544d41;
+  color: #ffffff;
+}
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header {
+  --bg: #181917;
+  --bg-muted: #20221f;
+  --text-primary: #f2f1ed;
+  --text-secondary: #a6a69e;
+  --border: #3c403a;
+  --hover: #2a2d28;
+  --header-control: #2a2d28;
+  --header-selected: #f2f1ed;
+  background: #20221f;
+  border-bottom-color: #2e312c;
+  color: #f2f1ed;
+}
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .header-reminder-theme-toggle {
+  background: #2a2d28;
+  border-color: #3c403a;
+  color: #f2f1ed;
+}
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .reminder-date-picker,
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .timeline-toggle-btn {
+  background: #2a2d28;
+  border-color: #3c403a;
+  color: #a6a69e;
+}
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .reminder-date-picker:hover,
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .timeline-toggle-btn:hover {
+  background: #353932;
+  border-color: #f2f1ed;
+  color: #f2f1ed;
+}
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .reminder-date-picker.is-active,
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .timeline-toggle-btn.is-active {
+  background: #f2f1ed;
+  border-color: #f2f1ed;
+  color: #1e201d;
+}
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .week-spine-view-step-group button:not(.activity-day-view-theme-toggle) {
+  background: #2a2d28;
+  border-color: #3c403a;
+  color: #f2f1ed;
+}
+html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header .week-spine-view-step-group button:not(.activity-day-view-theme-toggle):hover {
+  background: #353932;
+  border-color: #f2f1ed;
+}
+@media (max-width: 1040px) {
+  .week-spine-view-header,
+  .lonth-nav-bar.month-nav-bar,
+  .lonth-nav-bar.lonth-view-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    row-gap: 8px;
+  }
+  .week-spine-view-header > .unified-header-center,
+  .lonth-nav-bar.month-nav-bar > .unified-header-center,
+  .lonth-nav-bar.lonth-view-header > .unified-header-center {
+    margin-inline: auto;
+  }
+}
+@media (max-width: 760px) {
+  .week-spine-view-header,
+  .lonth-nav-bar.month-nav-bar,
+  .lonth-nav-bar.lonth-view-header {
+    gap: 10px;
+    padding: 10px 14px;
+  }
+  .week-spine-view-header > .unified-header-left,
+  .lonth-nav-bar.month-nav-bar > .unified-header-left,
+  .lonth-nav-bar.lonth-view-header > .unified-header-left {
+    gap: 10px;
+  }
+  .week-spine-view-header .brand-wordmark.app-logo,
+  .lonth-nav-bar.month-nav-bar .brand-wordmark.app-logo,
+  .lonth-nav-bar.lonth-view-header .brand-wordmark.app-logo {
+    width: 72px;
+  }
+  .week-spine-view-header .week-spine-view-heading,
+  .lonth-nav-bar.month-nav-bar .week-spine-view-heading,
+  .lonth-nav-bar.lonth-view-header .week-spine-view-heading {
+    padding-left: 10px;
+  }
+}
+.week-spine-timeline-surface .week-spine-edge-nav { position: absolute; z-index: 12; top: 5px; right: 8px; display: flex; gap: 4px; margin: 0; opacity: 0; pointer-events: none; transition: opacity 150ms ease; }
+.week-spine-timeline-surface .week-spine-edge-nav.is-near, .week-spine-timeline-surface .week-spine-edge-nav:focus-within { opacity: 1; pointer-events: auto; }
+.week-spine-timeline-surface .week-spine-edge-nav button { position: static; width: 30px; height: 30px; opacity: 1; pointer-events: auto; transform: none; border: 1px solid #c6d1e3; border-radius: 7px; background: #fffffff2; color: var(--today, #16a34a); box-shadow: 0 2px 8px #152c5826; cursor: pointer; font-size: 18px; }
+.week-spine-timeline-surface .week-spine-edge-nav button:focus-visible { outline: 2px solid var(--today, #16a34a); outline-offset: 2px; }
+.week-spine-timeline-surface:fullscreen { box-sizing: border-box; width: 100%; height: 100%; overflow: auto; padding: 0; background: #fff; }
+.week-spine-timeline-surface:fullscreen .week-spine-grid-wrap { width: 100%; min-width: 0; min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0; }
+.week-spine-timeline-surface:fullscreen .week-spine-days { min-height: 100%; grid-auto-rows: minmax(80px, 1fr); }
+@media (hover: none) { .week-spine-timeline-surface .week-spine-edge-nav { opacity: 1; pointer-events: auto; } }
+
+.weekly-overview { flex: 1 1 360px; max-width: 575px; min-width: 0; padding: 12px; border: 1px solid #394966; border-radius: 10px; background: #0b1424; color: #f2f5fb; }
+.weekly-overview-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.activity-summary-hero .weekly-overview-heading h3 { color: #f2f5fb; font-size: 12px; font-weight: 700; }
+.weekly-overview-heading > span { padding: 2px 5px; border-radius: 4px; background: #172542; color: #ff7ab8; font-size: 9px; }
+.weekly-overview-total { display: grid; gap: 5px; padding: 12px 0; border-bottom: 1px solid #26334f; }
+.weekly-overview strong { color: #f2f5fb; font-size: 18px; font-variant-numeric: tabular-nums; }
+.weekly-overview-total span, .weekly-overview-grid span { color: #bac4d8; font-size: 11px; }
+.weekly-overview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; padding-top: 12px; }
+.weekly-overview-grid > div { display: grid; gap: 5px; }
+@media (max-width: 640px) { .weekly-overview { max-width: none; } }
+
+.weekly-overview-content { display: grid; grid-template-columns: minmax(110px, .8fr) minmax(0, 1.5fr); gap: 16px; align-items: start; margin-top: 12px; }
+.weekly-overview-total { padding: 0 12px 0 0; border-bottom: 0; border-right: 1px solid #26334f; }
+.weekly-overview-grid { padding-top: 0; gap: 8px 12px; }
+@media (max-width: 400px) { .weekly-overview-content { grid-template-columns: minmax(90px, .8fr) minmax(0, 1.5fr); gap: 8px; } }
+
+/* Keep the overview's original spacing while using the available header width. */
+.activity-summary-hero-main .weekly-overview { flex: 1 1 500px; max-width: none; }
+.weekly-overview-content { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: stretch; }
+.weekly-overview-total { padding: 12px 24px 12px 0; }
+.weekly-overview-grid { padding: 12px 0; gap: 12px 20px; }
+@media (max-width: 400px) { .weekly-overview-content { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; } }
+
+.activity-summary-hero-main .weekly-overview { flex: 0 1 560px; max-width: 560px; padding: 8px 12px; }
+.weekly-overview-content { margin-top: 6px; gap: 16px; }
+.weekly-overview-total { padding: 2px 12px 2px 0; }
+.weekly-overview-grid { padding: 0; gap: 4px 12px; }
+.weekly-overview-grid > div, .weekly-overview-total { gap: 2px; }
+.weekly-overview strong { font-size: 16px; }
+@media (max-width: 640px) { .activity-summary-hero-main .weekly-overview { flex-basis: 100%; max-width: 100%; } }
+
+/* A low horizontal overview that fills the space available in the header. */
+.activity-summary-hero-main .weekly-overview { flex: 1 1 600px; max-width: none; padding: 8px 12px; }
+.weekly-overview-content { grid-template-columns: minmax(130px, 1.15fr) minmax(0, 4fr); gap: 16px; align-items: center; margin-top: 7px; }
+.weekly-overview-total { padding: 2px 14px 2px 0; }
+.weekly-overview-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; }
+.weekly-overview-grid span, .weekly-overview-total span { line-height: 1.3; }
+@media (max-width: 700px) {
+  .weekly-overview-content { grid-template-columns: minmax(100px, 1fr) minmax(0, 2fr); gap: 10px; }
+  .weekly-overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 10px; }
+}
+
+.activity-summary-hero-main .weekly-overview { padding: 0; border: 0; border-radius: 0; background: transparent; }
+
+.activity-summary-hero-header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+.activity-summary-hero .activity-summary-hero-header .app-header { flex: 1 1 720px; width: auto; min-width: 0; }
+.activity-summary-week-info { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 10px; min-width: 0; }
+.activity-summary-week-info h2 { font-size: 13px; }
+.activity-summary-week-info p { color: #aeb9d0; font-size: 11px; }
+.activity-summary-hero .activity-summary-week-info .week-spine-week-glance-demo { margin: 0; }
+
+.activity-summary-hero { gap: 0; }
+.activity-summary-hero-header { padding-bottom: 0; border-bottom: 0; }
+
+.activity-summary-hero-main > .activity-summary-week-info { margin-left: auto; justify-content: flex-end; }
+.activity-summary-hero .activity-summary-week-info .week-spine-week-glance-demo { margin: 0; }
+
+.activity-summary-hero-header { position: relative; }
+.activity-summary-hero-header > .activity-summary-week-info { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; }
+@media (max-width: 1100px) { .activity-summary-hero-header > .activity-summary-week-info { position: static; transform: none; flex: 1 1 100%; justify-content: center; } }
+
+/* Week view uses a warm orange palette; Cycle retains its own header styling. */
+.activity-dashboard.has-summary-hero .activity-summary-hero { background: #48281c; border-color: #48281c; color: #fff6ef; }
+.activity-dashboard.has-summary-hero .activity-summary-hero-header { border-color: #855037; }
+.activity-dashboard.has-summary-hero .activity-summary-hero-header .app-header { --bg: #48281c; --bg-muted: #623925; --text-primary: #fff6ef; --text-secondary: #f0c8ae; --border: #a26848; --hover: #70432e; --blue-dark: #ffd2ad; --blue-tint: #844a2b; --header-control: #623925; --header-selected: #a94f20; --today: #f18a43; color: #fff6ef; }
+.activity-dashboard.has-summary-hero .app-header .header-week-spine-view-switch { border: 0; background: transparent; padding: 0; }
+.activity-dashboard.has-summary-hero .app-header .header-week-spine-view-switch button.is-active,
+.activity-dashboard.has-summary-hero .app-header .header-mode-nav .header-mode-nav-btn.is-active { background: #d76b29; color: #fff; }
+.activity-dashboard.has-summary-hero .app-header .app-title-week-name { background: transparent; border-color: transparent; color: #fff6ef; }
+.activity-dashboard.has-summary-hero .app-header .app-title-week-name:hover,
+.activity-dashboard.has-summary-hero .app-header .app-title-week-name:focus-visible,
+.activity-dashboard.has-summary-hero .app-header .app-title-week-name.is-editing { background: #623925; border-color: #ffc595; color: #fff; outline-color: #ffc595; }
+.activity-dashboard.has-summary-hero .activity-summary-hero .week-spine-week-name { background: #623925; border-color: #a26848; color: #fff1e4; }
+.activity-dashboard.has-summary-hero .activity-summary-hero .week-spine-week-name:hover,
+.activity-dashboard.has-summary-hero .activity-summary-hero .week-spine-week-name:focus-visible,
+.activity-dashboard.has-summary-hero .activity-summary-hero .week-spine-week-name.is-editing { border-color: #ffc595; outline-color: #ffc595; }
+.activity-dashboard.has-summary-hero .weekly-overview-total { border-color: #855037; }
+.activity-dashboard.has-summary-hero .weekly-overview-total span,
+.activity-dashboard.has-summary-hero .weekly-overview-grid span { color: #f0c8ae; }
+
+/* 3 & 4. Month & Lonth Month view — White, Black, Gray, Dark Cream & Light Cream palette */
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-month,
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-lonth,
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-cycle { grid-column: 1 / -1; border-radius: 0; background: #1c1b18; border-color: #1c1b18; color: #f5efe2; }
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-month .activity-summary-hero-header,
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-lonth .activity-summary-hero-header,
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-cycle .activity-summary-hero-header { padding-bottom: 0; border-bottom: 0; border-color: #3a352d; }
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-month .activity-summary-hero-header .app-header,
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-lonth .activity-summary-hero-header .app-header,
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-cycle .activity-summary-hero-header .app-header { --bg: #1c1b18; --bg-muted: #282520; --text-primary: #f5efe2; --text-secondary: #b8b0a2; --border: #4a443a; --hover: #343028; --blue-dark: #ebe1ce; --blue-tint: #343028; --header-control: #282520; --header-selected: #f5efe2; --today: #f5efe2; color: #f5efe2; }
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-month .app-header .header-week-spine-view-switch,
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-lonth .app-header .header-week-spine-view-switch,
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-cycle .app-header .header-week-spine-view-switch { background: transparent; border: 0; padding: 0; }
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-month .app-header .header-week-spine-view-switch button.is-active,
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-month .app-header .header-mode-nav .header-mode-nav-btn.is-active,
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-lonth .app-header .header-week-spine-view-switch button.is-active,
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-cycle .app-header .header-week-spine-view-switch button.is-active,
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-lonth .app-header .header-mode-nav .header-mode-nav-btn.is-active,
+.activity-dashboard.has-summary-hero .activity-summary-hero.is-cycle .app-header .header-mode-nav .header-mode-nav-btn.is-active { background: #f5efe2; color: #181715; font-weight: 700; }
+
+/* 1. Day view — Green palette (shared with Reminder Mode hero header) */
+:is(.activity-dashboard.has-summary-hero, .app--reminder) .activity-summary-hero.is-day { grid-column: 1 / -1; border-radius: 0; background: #143522; border-color: #143522; color: #f2fbf5; }
+:is(.activity-dashboard.has-summary-hero, .app--reminder) .activity-summary-hero.is-day .activity-summary-hero-header { padding-bottom: 0; border-bottom: 0; border-color: #2c6142; }
+:is(.activity-dashboard.has-summary-hero, .app--reminder) .activity-summary-hero.is-day .activity-summary-hero-header .app-header { --bg: #143522; --bg-muted: #1d4d31; --text-primary: #f2fbf5; --text-secondary: #b8e0c7; --border: #3c7a55; --hover: #245e3c; --blue-dark: #bbf7d0; --blue-tint: #1f5c39; --header-control: #1d4d31; --header-selected: #16a34a; --today: #4ade80; color: #f2fbf5; }
+:is(.activity-dashboard.has-summary-hero, .app--reminder) .activity-summary-hero.is-day .app-header .header-week-spine-view-switch { background: transparent; border: 0; padding: 0; }
+:is(.activity-dashboard.has-summary-hero, .app--reminder) .activity-summary-hero.is-day .app-header .header-week-spine-view-switch button.is-active,
+:is(.activity-dashboard.has-summary-hero, .app--reminder) .activity-summary-hero.is-day .app-header .header-mode-nav .header-mode-nav-btn.is-active { background: #16a34a; color: #fff; }
+
+/* Fit Week view cleanly to full viewport height at all times — whether 0, 1,
+   or all 7 days have Daily Planners open. */
+.activity-dashboard.has-summary-hero[data-view="week"] {
+  --bg: #fbfaf7;
+  --bg-muted: #fbfaf7;
+  --dv-bg: #fbfaf7;
+  --dv-surface: #ffffff;
+  --dv-surface-subtle: #f5f3ed;
+  --dv-hover: #f1efe8;
+  --dv-active-bg: #1c1b18;
+  --dv-active-text: #ffffff;
+  --border: #ece9e1;
+  --dv-border: #ece9e1;
+  --dv-border-strong: #dcd8cd;
+  --hover: #f1efe8;
+  --text-primary: #1c1b18;
+  --text-secondary: #706c64;
+  --dv-text-muted: #8c887e;
+  --today: #1c1b18;
+  --archive-accent: #1c1b18;
+  --archive-accent-strong: #1c1b18;
+  --archive-accent-soft: #f3f1eb;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: stretch;
+  gap: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--dv-bg);
+  color: var(--text-primary);
+}
+.activity-dashboard.has-summary-hero[data-view="week"]:not(:has(.activity-summary-hero)) {
+  grid-template-rows: minmax(0, 1fr);
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-main {
+  background: var(--dv-bg);
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar {
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .week-spine-tabs-left {
+  border-right: 0;
+  background: transparent;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .week-spine-tabs-right {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 0;
+  background: #e6e4de;
+  min-width: 0;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-view-header {
+  background: var(--dv-surface);
+  border-bottom-color: var(--dv-border);
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-view-date-badge.is-today,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-view-add-btn {
+  background: var(--dv-active-bg);
+  border-color: var(--dv-active-bg);
+  color: var(--dv-active-text);
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-view-today-pill.is-today,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-view-archive-toggle.is-active {
+  background: var(--dv-surface-subtle);
+  border-color: var(--dv-border-strong);
+  color: var(--text-primary);
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-view-archive-toggle span {
+  background: var(--dv-hover);
+  color: var(--text-primary);
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-day {
+  background: var(--dv-surface);
+  border-bottom-color: var(--dv-border);
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-day.is-weekend {
+  background: var(--dv-bg);
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-days .week-spine-day.is-today {
+  background: var(--dv-bg);
+  border-bottom-color: var(--dv-border);
+  box-shadow: none;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-days .week-spine-day.is-today .week-spine-track,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-days .week-spine-day.is-today .daily-planner {
+  background-color: var(--dv-bg);
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .activity-summary-hero .app-header .app-header-left {
+  color: #1c1b18;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .activity-summary-hero .app-header .app-header-left .header-week-spine-view-switch {
+  background: #ffffff;
+  border: 1px solid #e5e5e5;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .activity-summary-hero .app-header .app-header-left .header-week-spine-view-switch button {
+  color: #1c1b18;
+  background: transparent;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .activity-summary-hero .app-header .app-header-left .header-week-spine-view-switch button:hover:not(.is-active) {
+  background: #f5f5f5;
+  color: #1c1b18;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .activity-summary-hero .app-header .app-header-left .header-week-spine-view-switch button.is-active {
+  background: #1c1b18;
+  color: #ffffff;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .activity-summary-hero .app-header .app-header-left .btn-icon,
+.activity-dashboard.has-summary-hero[data-view="week"] .activity-summary-hero .app-header .app-header-left .btn-outline {
+  background: #ffffff;
+  border-color: #d4d4d4;
+  color: #1c1b18;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-day .week-spine-track {
+  border-left-color: var(--dv-border);
+  border-bottom-color: var(--dv-border);
+  background-color: transparent;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-archive-panel {
+  --archive-accent: #1c1b18;
+  --archive-accent-strong: #1c1b18;
+  --archive-accent-soft: #f3f1eb;
+  border-left-color: var(--dv-border);
+  background: var(--dv-bg);
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .daily-planner {
+  border-left-color: var(--dv-border);
+  background: var(--dv-surface);
+  color: var(--text-primary);
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .activity-day-view-tab {
+  flex: 0 1 auto;
+  min-width: 48px;
+  max-width: 210px;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .activity-day-view-tab.is-editing-name {
+  min-width: 140px;
+  max-width: 240px;
+  padding-left: 6px;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .activity-day-view-tab-btn.is-size-lg,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .activity-day-view-tab-label.is-size-lg,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .activity-day-view-tab-name-input.is-size-lg {
+  font-size: 13px;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .activity-day-view-tab-btn.is-size-md,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .activity-day-view-tab-label.is-size-md,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .activity-day-view-tab-name-input.is-size-md {
+  font-size: 11.5px;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .activity-day-view-tab-btn.is-size-sm,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .activity-day-view-tab-label.is-size-sm,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .activity-day-view-tab-name-input.is-size-sm {
+  font-size: 9.5px;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .activity-day-view-tab-name-input {
+  flex: 1 1 0%;
+  min-width: 0;
+  height: 22px;
+  margin: 3.5px 4px 3.5px 0;
+  padding: 0 6px;
+  border: 1px solid var(--dv-border-strong);
+  border-radius: 5px;
+  background: var(--dv-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-weight: 600;
+  line-height: 1;
+  outline: 0;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .activity-day-view-tab-dot {
+  background: var(--text-primary);
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .activity-day-view-tab-add.is-open,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .activity-day-view-tab-add:hover,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .activity-day-view-tab-sort:hover {
+  border-color: var(--dv-border-strong);
+  background: var(--dv-hover);
+  color: var(--text-primary);
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .activity-day-view-tab-popover.week-tab-year-popover {
+  background: #1c1b18;
+  border-color: #3d3a33;
+  color: #f2efe9;
+  box-shadow: 0 16px 36px rgb(0 0 0 / 32%);
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-popover .week-tab-year-heading strong {
+  color: #f2efe9;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-popover .week-tab-year-heading span {
+  color: #a8a398;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-popover .activity-day-view-tab-popover-nav {
+  background: #24221e;
+  border-color: #3d3a33;
+  color: #f2efe9;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-popover .activity-day-view-tab-popover-nav:hover:not(:disabled) {
+  background: #2f2c27;
+  border-color: #5c574d;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-popover .week-tab-year-cell {
+  background: #23211d;
+  border-color: #3d3a33;
+  color: #f2efe9;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-popover .week-tab-year-cell:hover:not(.is-active),
+.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-popover .week-tab-year-cell.is-open-tab:not(.is-active) {
+  border-color: #5c574d;
+  background: #2f2c27;
+  color: #f2efe9;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-popover .week-tab-year-cell.is-today:not(.is-active) {
+  border-color: #ffffff;
+  color: #ffffff;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-tab-year-popover .week-tab-year-cell.is-active {
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #1c1b18;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .activity-summary-hero {
+  border-radius: 0;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 0;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-timeline-surface:not(.is-fullscreen) {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid > .week-spine-view-header {
+  flex: 0 0 auto;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar {
+  flex: 0 0 auto;
+  padding-inline: 0;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .week-spine-tabs-split {
+  display: grid;
+  grid-template-columns: var(--week-heading-width, 104px) minmax(0, 1fr) auto;
+  align-items: stretch;
+  width: 100%;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .week-spine-tabs-left {
+  min-width: 0;
+  border-right: 0;
+  background: transparent;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .week-spine-tabs-right {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 0;
+  background: #e6e4de;
+  min-width: 0;
+  overflow: visible;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .week-spine-schedule-bar-end {
+  padding: 0 6px;
+  border-left: 0;
+  background: transparent;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .week-tab-year-popover {
+  left: 0;
+  right: auto;
+}
+.week-tab-year-popover {
+  width: min(324px, calc(100vw - 24px));
+}
+.week-tab-year-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.2;
+}
+.week-tab-year-heading strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary, #0f1a2e);
+}
+.week-tab-year-heading span {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-secondary, #706c64);
+}
+.week-tab-year-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(154 167 186 / 55%) transparent;
+}
+.week-tab-year-grid::-webkit-scrollbar,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid .week-spine-days::-webkit-scrollbar,
+.week-spine-archive-panel > .activity-day-view-archive-list::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+.week-tab-year-grid::-webkit-scrollbar-track,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid .week-spine-days::-webkit-scrollbar-track,
+.week-spine-archive-panel > .activity-day-view-archive-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+.week-tab-year-grid::-webkit-scrollbar-thumb,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid .week-spine-days::-webkit-scrollbar-thumb,
+.week-spine-archive-panel > .activity-day-view-archive-list::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgb(154 167 186 / 55%);
+}
+.week-tab-year-grid::-webkit-scrollbar-thumb:hover,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid .week-spine-days::-webkit-scrollbar-thumb:hover,
+.week-spine-archive-panel > .activity-day-view-archive-list::-webkit-scrollbar-thumb:hover {
+  background: rgb(118 134 156 / 85%);
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid .week-spine-days,
+.week-spine-archive-panel > .activity-day-view-archive-list {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(154 167 186 / 55%) transparent;
+}
+.week-tab-year-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 2px;
+  border: 1px solid var(--border, #e3e8f0);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--text-primary, #0f1a2e);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.week-tab-year-cell:hover {
+  border-color: var(--dv-border-strong, #dcd8cd);
+  background: var(--dv-surface-subtle, #f5f3ed);
+}
+.week-tab-year-cell.is-open-tab:not(.is-active) {
+  border-color: var(--dv-border-strong, #dcd8cd);
+  background: var(--dv-surface-subtle, #f5f3ed);
+}
+.week-tab-year-cell.is-today:not(.is-active) {
+  border-color: var(--dv-active-bg, #1c1b18);
+  color: var(--text-primary, #1c1b18);
+}
+.week-tab-year-cell.is-active {
+  border-color: var(--dv-active-bg, #1c1b18);
+  background: var(--dv-active-bg, #1c1b18);
+  color: #fff;
+}
+.week-tab-year-num {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.week-spine-body {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+.week-spine-body.has-archive-open {
+  grid-template-columns: minmax(0, 1fr) var(--week-archive-width, 292px);
+  transition: grid-template-columns 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.week-spine-body.has-agenda-open {
+  grid-template-columns: var(--week-agenda-width, 260px) minmax(0, 1fr);
+}
+.week-spine-body.has-agenda-open.has-archive-open {
+  grid-template-columns: var(--week-agenda-width, 228px) minmax(260px, 1fr) var(--week-archive-width, 292px);
+  transition: grid-template-columns 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.week-spine-body.has-agenda-open > .week-spine-agenda {
+  grid-column: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.week-spine-body.has-agenda-open > .week-spine-agenda:has(.account-menu) {
+  overflow: visible;
+  z-index: 60;
+}
+.week-spine-body.has-agenda-open > .week-spine-main {
+  grid-column: 2;
+}
+.week-spine-body.has-agenda-open > .week-spine-archive-panel {
+  grid-column: 3;
+}
+.week-spine-body.is-resizing-archive {
+  transition: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: col-resize;
+}
+.week-spine-body.is-resizing-archive * {
+  cursor: col-resize !important;
+}
+.week-spine-body > .week-spine-main {
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.week-spine-days-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.week-spine-body > .week-spine-days {
+  grid-column: 1;
+  min-width: 0;
+}
+.activity-day-view-archive.is-closing-by-drag {
+  opacity: 0.45;
+  transition: opacity 120ms ease;
+}
+.week-spine-archive-panel {
+  grid-column: 2;
+  min-width: 0;
+  height: 0;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--dv-border, #ece9e1);
+}
+.week-spine-archive-panel > .activity-day-view-archive-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid .week-spine-days {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid .week-spine-day {
+  flex: 1 0 auto;
+  min-height: 0;
+}
+@media (max-width: 960px) {
+  .week-spine-body.has-archive-open,
+  .week-spine-body.has-agenda-open,
+  .week-spine-body.has-agenda-open.has-archive-open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .week-spine-body.has-agenda-open > .week-spine-agenda,
+  .week-spine-body.has-agenda-open > .week-spine-main,
+  .week-spine-body.has-agenda-open > .week-spine-archive-panel {
+    grid-column: 1;
+  }
+  .activity-day-view-archive.is-closing-by-drag {
+  opacity: 0.45;
+  transition: opacity 120ms ease;
+}
+.week-spine-archive-panel {
+    grid-column: 1;
+    border-left: 0;
+    border-top: 1px solid var(--border, #e3e8f0);
+  }
+}
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid .week-spine-day:last-child {
+  border-bottom: 0;
+}

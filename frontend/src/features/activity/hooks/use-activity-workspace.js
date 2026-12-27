@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { createCalendarDate, getMonthCycle, getYearCycle, getYearWeekRange } from "../../../shared/lib/date-utils.js";
 import { useActivityCollections } from "./use-activity-collections.js";
 import { useActivityError } from "./use-activity-error.js";
@@ -104,6 +104,15 @@ export function useActivityWorkspace({
   } = tagSearch;
 
   const activityModal = useActivityModal({ calendarAccessToken, lockedActivities, setError });
+  const [stagedReplacementDrafts, setStagedReplacementDrafts] = useState([]);
+  const onStageFailedReplacement = useCallback((draft) => {
+    if (!draft?.id) return;
+    setStagedReplacementDrafts((prev) => [...prev, draft]);
+  }, []);
+  const clearStagedReplacementDraft = useCallback((draftId) => {
+    if (!draftId) return;
+    setStagedReplacementDrafts((prev) => prev.filter((item) => item.id !== draftId));
+  }, []);
 
   const mutations = useActivityMutations({
     calendarAccessToken,
@@ -125,6 +134,7 @@ export function useActivityWorkspace({
     setCategories,
     loadActivities,
     refreshTagSearchIfActive,
+    onStageFailedReplacement,
     setError
   });
 
@@ -172,6 +182,8 @@ export function useActivityWorkspace({
     visibleActivities,
     displayedActivityCategoryMap,
     weekNamesState,
-    visibleHeaderWeekStart
+    visibleHeaderWeekStart,
+    stagedReplacementDrafts,
+    clearStagedReplacementDraft
   };
 }
