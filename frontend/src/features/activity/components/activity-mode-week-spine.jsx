@@ -187,23 +187,9 @@ function WeekSpineContent({
   const weekBodyRef = useRef(null);
   const [timelineFullscreen, setTimelineFullscreen] = useState(false);
   const [localActivityViewTheme, setLocalActivityViewTheme] = useState(readInitialActivityViewTheme);
-  const [showWeekAgendaPanel, setShowWeekAgendaPanel] = useState(() => {
-    if (sharedPreviewId) return true;
-    try {
-      return window.localStorage.getItem("times-activity-week-view-show-agenda") !== "0";
-    } catch {
-      return true;
-    }
-  });
-  useEffect(() => {
-    try {
-      window.localStorage.setItem("times-activity-week-view-show-agenda", showWeekAgendaPanel ? "1" : "0");
-    } catch {
-      // ignore storage errors
-    }
-  }, [showWeekAgendaPanel]);
-  // Always start in 7-day horizontal view on page reload.
-  const [isVerticalWeeklyTimeline, setIsVerticalWeeklyTimeline] = useState(false);
+  // Always start in 7-day vertical view with left column open and right column closed on page reload.
+  const [showWeekAgendaPanel, setShowWeekAgendaPanel] = useState(true);
+  const [isVerticalWeeklyTimeline, setIsVerticalWeeklyTimeline] = useState(true);
   const [showWeekReminderChips, setShowWeekReminderChips] = useState(() => {
     try {
       return window.localStorage.getItem("times-activity-week-view-show-reminder-chips") === "1";
@@ -236,10 +222,10 @@ function WeekSpineContent({
       return next;
     });
   };
-  const [isArchiveOpen, setIsArchiveOpen] = useState(() => !sharedPreviewId);
+  const [isArchiveOpen, setIsArchiveOpen] = useState(false);
   useEffect(() => {
     if (!sharedPreviewId) return;
-    setIsVerticalWeeklyTimeline(false);
+    setIsVerticalWeeklyTimeline(true);
     setShowWeekAgendaPanel(true);
     setIsArchiveOpen(false);
   }, [sharedPreviewId]);
