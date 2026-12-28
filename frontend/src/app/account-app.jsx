@@ -306,7 +306,8 @@ export default function AccountApp({ auth }) {
     sharedDetailOpen,
     setSharedDetailOpen,
     sharedEntryPromptOpen,
-    setSharedEntryPromptOpen,
+    sharedPreviewFocus,
+    handlePreviewSharedInApp,
     guestBannerDismissed,
     setGuestBannerDismissed,
     sharedImportedLocally,
@@ -698,6 +699,7 @@ export default function AccountApp({ auth }) {
             weekNamesState={weekNamesState}
             cursorDate={cursorDate}
             sharedActivityId={sharedActivityId}
+            sharedPreviewFocus={sharedPreviewFocus}
             sharedActivityStatus={sharedActivityStatus}
             handleSetActivitySheets={handleSetActivitySheets}
             guestLocal={guestLocal}
@@ -835,7 +837,7 @@ export default function AccountApp({ auth }) {
         sharedActivity={sharedActivity}
         sharedImportedLocally={sharedImportedLocally}
         onImportSharedToLocal={handleImportSharedToLocal}
-        onCloseEntryPrompt={() => setSharedEntryPromptOpen(false)}
+        onCloseEntryPrompt={handlePreviewSharedInApp}
         onCloseDetail={() => setSharedDetailOpen(false)}
       />
     </div>

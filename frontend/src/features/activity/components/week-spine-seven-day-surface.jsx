@@ -194,6 +194,7 @@ export default function WeekSpineSevenDaySurface({
   tagSearchBar,
   weekDays,
   visibleSelectedDay,
+  sharedPreviewFocus = null,
   setSelectedDay,
   timelineSegments,
   visibleAllDayActivities,
@@ -401,6 +402,7 @@ export default function WeekSpineSevenDaySurface({
             weekDays={weekDays}
             today={today}
             selectedDay={visibleSelectedDay}
+            focusTarget={sharedPreviewFocus}
             language={language}
             timelineSegments={timelineSegments}
             allDayActivities={visibleAllDayActivities}

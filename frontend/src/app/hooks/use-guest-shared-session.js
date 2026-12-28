@@ -44,6 +44,7 @@ export function useGuestSharedSession({
   const [sharedActivityError, setSharedActivityError] = useState("");
   const [sharedDetailOpen, setSharedDetailOpen] = useState(false);
   const [sharedEntryPromptOpen, setSharedEntryPromptOpen] = useState(false);
+  const [sharedPreviewFocus, setSharedPreviewFocus] = useState(null);
   const [guestBannerDismissed, setGuestBannerDismissed] = useState(false);
   const promptedShareIdRef = useRef(null);
   const [sharedImportedLocally, setSharedImportedLocally] = useState(false);
@@ -154,6 +155,28 @@ export function useGuestSharedSession({
     setMode(nextMode);
   }, [isGuestShareMode, notifyGuestLimitation, setMode]);
 
+  const focusSharedActivityPreview = useCallback((shareData) => {
+    if (!shareData) return;
+    const anchor = getSharedActivityAnchorDate(shareData);
+    let startMinutes = null;
+    if (!shareData.isAllDay && shareData.startDateTime) {
+      const startDt = new Date(shareData.startDateTime);
+      if (!Number.isNaN(startDt.getTime())) {
+        startMinutes = startDt.getHours() * 60 + startDt.getMinutes();
+      }
+    }
+    selectDayDate(anchor);
+    setWeekSpineView("week");
+    setSharedPreviewFocus({ date: anchor, startMinutes, nonce: Date.now() });
+  }, [selectDayDate, setWeekSpineView]);
+
+  const handlePreviewSharedInApp = useCallback(() => {
+    setSharedEntryPromptOpen(false);
+    if (sharedActivity) {
+      focusSharedActivityPreview(sharedActivity);
+    }
+  }, [sharedActivity, focusSharedActivityPreview]);
+
   const loadSharedActivity = useCallback(async (id, signal) => {
     if (!id) return;
     setSharedActivityStatus("loading");
@@ -163,15 +186,13 @@ export function useGuestSharedSession({
       if (signal?.aborted) return;
       setSharedActivity(data);
       setSharedActivityStatus("ready");
-      const anchor = getSharedActivityAnchorDate(data);
-      selectDayDate(anchor);
-      setWeekSpineView("week");
+      focusSharedActivityPreview(data);
     } catch (err) {
       if (signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) return;
       setSharedActivityError(err?.message || "ไม่สามารถโหลดข้อมูลกิจกรรมได้");
       setSharedActivityStatus(err?.status === 404 ? "not_found" : "error");
     }
-  }, [selectDayDate, setWeekSpineView, weekSpineViewMode]);
+  }, [focusSharedActivityPreview]);
 
   useEffect(() => {
     if (!sharedActivityId) return undefined;
@@ -325,6 +346,8 @@ export function useGuestSharedSession({
     setSharedDetailOpen,
     sharedEntryPromptOpen,
     setSharedEntryPromptOpen,
+    sharedPreviewFocus,
+    handlePreviewSharedInApp,
     guestBannerDismissed,
     setGuestBannerDismissed,
     sharedImportedLocally,

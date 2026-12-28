@@ -113,6 +113,7 @@ function WeekSpineContent({
   lockedAppModes = [],
   onRequireSaveSharedActivity = null,
   sharedPreviewId = null,
+  sharedPreviewFocus = null,
   cozyUnreadCount = 0,
   cycleData = { activities: [], loading: false, error: "" },
   weekNamesState = null,
@@ -224,11 +225,11 @@ function WeekSpineContent({
   };
   const [isArchiveOpen, setIsArchiveOpen] = useState(false);
   useEffect(() => {
-    if (!sharedPreviewId) return;
+    if (!sharedPreviewId && !sharedPreviewFocus?.nonce) return;
     setIsVerticalWeeklyTimeline(true);
     setShowWeekAgendaPanel(true);
     setIsArchiveOpen(false);
-  }, [sharedPreviewId]);
+  }, [sharedPreviewId, sharedPreviewFocus?.nonce]);
   const [archiveWidth, setArchiveWidth] = useState(() => readInitialArchiveWidth("times-day-view-archive-width"));
   const [archiveActiveTab, setArchiveActiveTab] = useState("activities");
   const [archiveSortMode, setArchiveSortMode] = useState("newest");
@@ -721,6 +722,7 @@ function WeekSpineContent({
             tagSearchBar={tagSearchBar}
             weekDays={weekDays}
             visibleSelectedDay={visibleSelectedDay}
+            sharedPreviewFocus={sharedPreviewFocus}
             setSelectedDay={setSelectedDay}
             timelineSegments={timelineSegments}
             visibleAllDayActivities={visibleAllDayActivities}

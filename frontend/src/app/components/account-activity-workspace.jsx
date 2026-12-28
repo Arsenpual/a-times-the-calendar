@@ -34,6 +34,7 @@ export default function AccountActivityWorkspace({
   isUnsavedSharedTarget,
   notifySaveSharedRequired,
   sharedActivityId = null,
+  sharedPreviewFocus = null,
   openEditActivity,
   headerRightUtilities,
   isActivityTagSearchVisible,
@@ -320,6 +321,7 @@ export default function AccountActivityWorkspace({
                     onFetchSeriesCount={firebaseUser ? handleFetchSeriesCount : guestLocal.fetchSeriesCount}
                     onRequireSaveSharedActivity={notifySaveSharedRequired}
                     sharedPreviewId={sharedActivityId}
+                    sharedPreviewFocus={sharedPreviewFocus}
                     onNavigateWeek={navigateWeek}
                     onNavigateDay={navigateDay}
                     onShiftDay={shiftDay}

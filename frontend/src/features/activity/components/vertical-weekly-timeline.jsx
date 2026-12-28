@@ -36,6 +36,7 @@ export default function VerticalWeeklyTimeline({
   weekDays = [],
   today,
   selectedDay,
+  focusTarget = null,
   language = "th",
   timelineSegments = [],
   allDayActivities = [],
@@ -66,6 +67,7 @@ export default function VerticalWeeklyTimeline({
   const hasAutoScrolledYRef = useRef(false);
   const userScrolledXRef = useRef(false);
   const lastProgrammaticScrollLeftRef = useRef(null);
+  const lastAppliedFocusNonceRef = useRef(null);
   const pendingZoomMinuteRef = useRef(null);
   const zoomToastTimerRef = useRef(null);
   const suppressClickRef = useRef(false);
@@ -140,11 +142,15 @@ export default function VerticalWeeklyTimeline({
     () => (today instanceof Date ? normalizedWeekDays.findIndex((d) => isSameDay(d, today)) : -1),
     [normalizedWeekDays, today]
   );
+  const focusColIndex = useMemo(
+    () => (focusTarget?.date instanceof Date ? normalizedWeekDays.findIndex((d) => isSameDay(d, focusTarget.date)) : -1),
+    [normalizedWeekDays, focusTarget?.date]
+  );
 
-  // Reset manual-scroll guard when switching to a different week
+  // Reset manual-scroll guard when switching to a different week or explicitly focusing a preview day
   useEffect(() => {
     userScrolledXRef.current = false;
-  }, [weekSignature]);
+  }, [weekSignature, focusTarget?.nonce]);
 
   // Track whether the user manually scrolled horizontally so we never fight their scroll
   useEffect(() => {
@@ -163,7 +169,10 @@ export default function VerticalWeeklyTimeline({
     return () => container.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Always align Today's column flush to the right of the 58px hours gutter on mount/week change/resize (unless user scrolled away)
+  // Align target column on mount/week change/preview focus (unless user scrolled away):
+  // - When a shared preview focus day is in this week, center that day column horizontally
+  //   (and scroll vertically to the activity start time if timed).
+  // - Otherwise align Today's column flush to the right of the 58px hours gutter.
   useEffect(() => {
     if (userScrolledXRef.current) return undefined;
     const container = scrollRef.current;
@@ -171,7 +180,33 @@ export default function VerticalWeeklyTimeline({
     const frameId = window.requestAnimationFrame(() => {
       if (userScrolledXRef.current) return;
       let nextScrollLeft = 0;
-      if (todayColIndex >= 0) {
+      if (focusColIndex >= 0) {
+        const focusColEl = colRefs.current.get(focusColIndex);
+        const visibleWidth = Math.max(0, container.clientWidth - HOURS_GUTTER_WIDTH);
+        const maxScrollLeft = Math.max(0, container.scrollWidth - container.clientWidth);
+        if (focusColEl) {
+          const containerRect = container.getBoundingClientRect();
+          const colRect = focusColEl.getBoundingClientRect();
+          const desiredLeft = containerRect.left + HOURS_GUTTER_WIDTH + (visibleWidth - colRect.width) / 2;
+          const delta = colRect.left - desiredLeft;
+          nextScrollLeft = Math.max(0, Math.min(maxScrollLeft, Math.round(container.scrollLeft + delta)));
+        } else {
+          const rawCenter = focusColIndex * colWidth - (visibleWidth - colWidth) / 2;
+          nextScrollLeft = Math.max(0, Math.min(maxScrollLeft, Math.round(rawCenter)));
+        }
+        if (
+          typeof focusTarget?.startMinutes === "number" &&
+          lastAppliedFocusNonceRef.current !== focusTarget?.nonce
+        ) {
+          lastAppliedFocusNonceRef.current = focusTarget?.nonce ?? null;
+          const targetTop = Math.max(
+            0,
+            Math.round((focusTarget.startMinutes / 60) * hourHeight - container.clientHeight * 0.25)
+          );
+          container.scrollTop = targetTop;
+          hasAutoScrolledYRef.current = true;
+        }
+      } else if (todayColIndex >= 0) {
         const todayColEl = colRefs.current.get(todayColIndex);
         if (todayColEl) {
           const containerRect = container.getBoundingClientRect();
@@ -187,7 +222,7 @@ export default function VerticalWeeklyTimeline({
       container.scrollLeft = nextScrollLeft;
     });
     return () => window.cancelAnimationFrame(frameId);
-  }, [weekSignature, todayColIndex, colWidth]);
+  }, [weekSignature, todayColIndex, focusColIndex, focusTarget?.nonce, focusTarget?.startMinutes, hourHeight, colWidth]);
 
   // Deduplicate source activities so pending cross-day moves appear in their target day column
   const effectiveSegments = useMemo(() => {
