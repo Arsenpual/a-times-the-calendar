@@ -70,6 +70,24 @@ function generateShareId() {
   return crypto.randomBytes(9).toString("base64url");
 }
 
+function generateRevokeToken() {
+  return crypto.randomBytes(24).toString("base64url");
+}
+
+function hashRevokeToken(token) {
+  return crypto.createHash("sha256").update(String(token || "")).digest("hex");
+}
+
+function verifyRevokeToken(providedToken, expectedHash) {
+  if (typeof providedToken !== "string" || !providedToken || typeof expectedHash !== "string" || !expectedHash) {
+    return false;
+  }
+  const actualBuf = Buffer.from(hashRevokeToken(providedToken), "utf8");
+  const expectedBuf = Buffer.from(expectedHash, "utf8");
+  if (actualBuf.length !== expectedBuf.length) return false;
+  return crypto.timingSafeEqual(actualBuf, expectedBuf);
+}
+
 function normalizeCleanString(value, maxLength) {
   if (typeof value !== "string") return "";
   return value.trim().slice(0, maxLength);
@@ -332,9 +350,114 @@ function createActivitySharesRouter({
 }
 
 function createPublicSharedActivityRouter({
-  publicColFn = sharedActivitiesCol
+  publicColFn = sharedActivitiesCol,
+  mutationMiddleware = null
 } = {}) {
   const router = express.Router();
+  const guardMutation = typeof mutationMiddleware === "function"
+    ? mutationMiddleware
+    : (_req, _res, next) => next();
+
+  // Create or update a guest share link without requiring Firebase Auth.
+  // Returns a one-time revokeToken whose SHA-256 hash is stored so the creator
+  // can update or revoke the link from the same browser.
+  router.post("/", guardMutation, async (req, res, next) => {
+    try {
+      const { data, error } = validateAndSanitizeShareInput(req.body);
+      if (error) {
+        return res.status(400).json({ error });
+      }
+
+      const nowIso = new Date().toISOString();
+      const requestedShareId = typeof req.body?.shareId === "string" ? req.body.shareId.trim() : "";
+      const providedToken = String(req.get("x-share-revoke-token") || "").trim();
+
+      let shareId = null;
+      let createdAt = nowIso;
+      let revokeToken = null;
+      let revokeTokenHash = null;
+
+      if (requestedShareId && SHARE_ID_RE.test(requestedShareId) && providedToken) {
+        const existingSnap = await publicColFn().doc(requestedShareId).get();
+        if (existingSnap.exists) {
+          const existingData = existingSnap.data();
+          if (
+            existingData?.ownerId === null &&
+            verifyRevokeToken(providedToken, existingData?.revokeTokenHash)
+          ) {
+            shareId = requestedShareId;
+            createdAt = existingData.createdAt || nowIso;
+            revokeToken = providedToken;
+            revokeTokenHash = existingData.revokeTokenHash;
+          }
+        }
+      }
+
+      if (!shareId) {
+        shareId = generateShareId();
+        revokeToken = generateRevokeToken();
+        revokeTokenHash = hashRevokeToken(revokeToken);
+      }
+
+      const docPayload = {
+        shareId,
+        ownerId: null,
+        isGuestShare: true,
+        revokeTokenHash,
+        activityId: null,
+        summary: data.summary,
+        description: data.description,
+        location: data.location,
+        isAllDay: data.isAllDay,
+        startDate: data.startDate,
+        endDate: data.endDate,
+        startDateTime: data.startDateTime,
+        endDateTime: data.endDateTime,
+        timeZone: data.timeZone,
+        recurrence: data.recurrence,
+        links: data.links,
+        category: data.category,
+        createdAt,
+        updatedAt: nowIso
+      };
+
+      await publicColFn().doc(shareId).set(docPayload);
+
+      res.set("Cache-Control", "no-store");
+      return res.status(200).json({
+        ok: true,
+        shareId,
+        revokeToken,
+        share: toPublicSharePayload(docPayload)
+      });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  // Revoke a guest-created share link using its matching x-share-revoke-token header.
+  router.delete("/:shareId", guardMutation, async (req, res, next) => {
+    try {
+      const shareId = String(req.params.shareId || "").trim();
+      if (!SHARE_ID_RE.test(shareId)) {
+        return res.status(400).json({ error: "รหัสลิงก์แชร์ไม่ถูกต้อง" });
+      }
+      const providedToken = String(req.get("x-share-revoke-token") || "").trim();
+      const shareRef = publicColFn().doc(shareId);
+      const shareSnap = await shareRef.get();
+      if (!shareSnap.exists) {
+        return res.status(404).json({ error: "ไม่พบลิงก์แชร์นี้หรือถูกยกเลิกไปแล้ว" });
+      }
+      const shareData = shareSnap.data();
+      if (shareData?.ownerId !== null || !verifyRevokeToken(providedToken, shareData?.revokeTokenHash)) {
+        return res.status(403).json({ error: "ไม่มีสิทธิ์ยกเลิกลิงก์แชร์นี้" });
+      }
+      await shareRef.delete();
+      return res.json({ ok: true, revoked: true, shareId });
+    } catch (err) {
+      return next(err);
+    }
+  });
 
   router.get("/:shareId", async (req, res, next) => {
     try {

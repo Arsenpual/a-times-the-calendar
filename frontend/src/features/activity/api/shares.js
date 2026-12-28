@@ -20,6 +20,27 @@ export async function revokeActivityShare(shareId) {
   return handleResponse(res, "activity-share-revoke");
 }
 
+export async function createOrUpdateGuestActivityShare(payload, { shareId = null, revokeToken = null } = {}) {
+  const headers = {};
+  if (revokeToken) {
+    headers["x-share-revoke-token"] = revokeToken;
+  }
+  const res = await publicApiRequest("/api/shared-activities", {
+    method: "POST",
+    headers,
+    body: JSON.stringify(shareId ? { ...payload, shareId } : payload)
+  });
+  return handleResponse(res, "guest-activity-share-create");
+}
+
+export async function revokeGuestActivityShare(shareId, revokeToken) {
+  const res = await publicApiRequest(`/api/shared-activities/${encodeURIComponent(shareId)}`, {
+    method: "DELETE",
+    headers: revokeToken ? { "x-share-revoke-token": revokeToken } : {}
+  });
+  return handleResponse(res, "guest-activity-share-revoke");
+}
+
 export async function fetchPublicSharedActivity(shareId, { signal } = {}) {
   const res = await publicApiRequest(`/api/shared-activities/${encodeURIComponent(shareId)}`, {
     method: "GET",

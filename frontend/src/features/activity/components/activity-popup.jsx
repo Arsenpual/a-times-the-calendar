@@ -14,7 +14,9 @@ import {
 } from "./activity-popup-sections.jsx";
 import {
   createOrUpdateActivityShare,
-  revokeActivityShare
+  createOrUpdateGuestActivityShare,
+  revokeActivityShare,
+  revokeGuestActivityShare
 } from "../api/shares.js";
 import {
   buildGoogleCalendarAddUrl,
@@ -31,6 +33,30 @@ function getShareLinkOrigin() {
   if (explicit && /^https?:\/\//i.test(explicit)) return explicit;
   if (API_BASE && /^https:\/\//i.test(API_BASE)) return API_BASE;
   return "";
+}
+
+const GUEST_SHARES_STORAGE_KEY = "times-guest-activity-shares:v1";
+
+function readGuestShareMap() {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(GUEST_SHARES_STORAGE_KEY) || "{}");
+    return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeGuestShareRecord(activityKey, record) {
+  if (typeof window === "undefined" || !activityKey) return;
+  try {
+    const map = readGuestShareMap();
+    if (record) map[activityKey] = record;
+    else delete map[activityKey];
+    window.localStorage.setItem(GUEST_SHARES_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 function computeCategoryMenuPos(triggerEl) {
@@ -481,6 +507,35 @@ export default function ActivityPopup({
     );
   };
 
+  const createShareLinkForCurrentActivity = async () => {
+    const payload = await buildCurrentSharePayload();
+    if (!auth.currentUser) {
+      const localKey = activity?.recurringEventId || activity?.id || "";
+      const existing = localKey ? readGuestShareMap()[localKey] : null;
+      const res = await createOrUpdateGuestActivityShare(payload, {
+        shareId: existing?.shareId || null,
+        revokeToken: existing?.revokeToken || null
+      });
+      const createdId = res?.shareId;
+      if (!createdId) {
+        throw new Error("ไม่สามารถสร้างลิงก์แชร์ได้ กรุณาลองใหม่");
+      }
+      if (localKey && res?.revokeToken) {
+        writeGuestShareRecord(localKey, { shareId: createdId, revokeToken: res.revokeToken });
+      }
+      setShareId(createdId);
+      setShareUrl(buildSharePageUrl(createdId, undefined, { shareOrigin: getShareLinkOrigin() }));
+      return;
+    }
+    const res = await createOrUpdateActivityShare(payload);
+    const createdId = res?.shareId;
+    if (!createdId) {
+      throw new Error("ไม่สามารถสร้างลิงก์แชร์ได้ กรุณาลองใหม่");
+    }
+    setShareId(createdId);
+    setShareUrl(buildSharePageUrl(createdId, undefined, { shareOrigin: getShareLinkOrigin() }));
+  };
+
   const handleToggleShare = async () => {
     if (shareOpen) {
       setShareOpen(false);
@@ -495,20 +550,7 @@ export default function ActivityPopup({
 
     setShareLoading(true);
     try {
-      const payload = await buildCurrentSharePayload();
-      if (!auth.currentUser) {
-        // Guest mode: generate a direct Google Calendar Add Event link without needing server auth
-        setShareId(null);
-        setShareUrl(buildGoogleCalendarAddUrl(payload));
-        return;
-      }
-      const res = await createOrUpdateActivityShare(payload);
-      const createdId = res?.shareId;
-      if (!createdId) {
-        throw new Error("ไม่สามารถสร้างลิงก์แชร์ได้ กรุณาลองใหม่");
-      }
-      setShareId(createdId);
-      setShareUrl(buildSharePageUrl(createdId, undefined, { shareOrigin: getShareLinkOrigin() }));
+      await createShareLinkForCurrentActivity();
     } catch (err) {
       setShareError(err?.message || "ไม่สามารถสร้างลิงก์แชร์ได้ กรุณาลองใหม่");
     } finally {
@@ -532,7 +574,14 @@ export default function ActivityPopup({
     setShareRevoking(true);
     setShareError(null);
     try {
-      await revokeActivityShare(shareId);
+      if (!auth.currentUser) {
+        const localKey = activity?.recurringEventId || activity?.id || "";
+        const existing = localKey ? readGuestShareMap()[localKey] : null;
+        await revokeGuestActivityShare(shareId, existing?.revokeToken || "");
+        if (localKey) writeGuestShareRecord(localKey, null);
+      } else {
+        await revokeActivityShare(shareId);
+      }
       setShareId(null);
       setShareUrl("");
       setShareCopied(false);
@@ -549,20 +598,7 @@ export default function ActivityPopup({
     setShareNotice(null);
     setShareLoading(true);
     try {
-      const payload = await buildCurrentSharePayload();
-      if (!auth.currentUser) {
-        // Guest mode: generate a direct Google Calendar Add Event link without needing server auth
-        setShareId(null);
-        setShareUrl(buildGoogleCalendarAddUrl(payload));
-        return;
-      }
-      const res = await createOrUpdateActivityShare(payload);
-      const createdId = res?.shareId;
-      if (!createdId) {
-        throw new Error("ไม่สามารถสร้างลิงก์แชร์ได้ กรุณาลองใหม่");
-      }
-      setShareId(createdId);
-      setShareUrl(buildSharePageUrl(createdId, undefined, { shareOrigin: getShareLinkOrigin() }));
+      await createShareLinkForCurrentActivity();
     } catch (err) {
       setShareError(err?.message || "ไม่สามารถสร้างลิงก์แชร์ได้ กรุณาลองใหม่");
     } finally {

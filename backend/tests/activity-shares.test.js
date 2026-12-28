@@ -225,6 +225,44 @@ test("Activity share validation rejects empty summary or invalid time range and 
     });
     assert.equal(humanRes.status, 302);
     assert.equal(humanRes.headers.get("location"), `https://timesapp.online/?share=${recData.shareId}`);
+
+    // Guest mode can create, update, and revoke its own share link using revokeToken
+    const guestCreateRes = await fetch(`${srv.baseUrl}/api/shared-activities`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        summary: "นัดกินข้าว (Guest)",
+        location: "สยาม",
+        category: { name: "ส่วนตัว", color: "#237b4b" },
+        isAllDay: false,
+        startDateTime: "2026-12-29T05:00:00.000Z",
+        endDateTime: "2026-12-29T06:00:00.000Z",
+        links: [{ url: "https://example.com/menu", title: "เมนูอาหาร" }]
+      })
+    });
+    assert.equal(guestCreateRes.status, 200);
+    const guestCreated = await guestCreateRes.json();
+    assert.ok(guestCreated.shareId);
+    assert.ok(guestCreated.revokeToken);
+    assert.equal(guestCreated.share.summary, "นัดกินข้าว (Guest)");
+    assert.deepEqual(guestCreated.share.category, { name: "ส่วนตัว", color: "#237b4b" });
+    assert.equal("revokeTokenHash" in guestCreated.share, false);
+
+    // Wrong revoke token is rejected with 403
+    const badRevokeRes = await fetch(`${srv.baseUrl}/api/shared-activities/${guestCreated.shareId}`, {
+      method: "DELETE",
+      headers: { "x-share-revoke-token": "wrong-token" }
+    });
+    assert.equal(badRevokeRes.status, 403);
+
+    // Matching revoke token revokes the guest share link
+    const goodRevokeRes = await fetch(`${srv.baseUrl}/api/shared-activities/${guestCreated.shareId}`, {
+      method: "DELETE",
+      headers: { "x-share-revoke-token": guestCreated.revokeToken }
+    });
+    assert.equal(goodRevokeRes.status, 200);
+    const afterGuestRevoke = await fetch(`${srv.baseUrl}/api/shared-activities/${guestCreated.shareId}`);
+    assert.equal(afterGuestRevoke.status, 404);
   } finally {
     await srv.close();
   }

@@ -170,8 +170,21 @@ const sharedActivityPublicLimiter = rateLimit({
   message: { error: "เปิดดูลิงก์แชร์กิจกรรมถี่เกินไป กรุณารอสักครู่แล้วลองใหม่" }
 });
 
-// ลิงก์แชร์กิจกรรมแบบสาธารณะ (เพื่อนไม่ต้องล็อกอิน — เปิดอ่านเฉพาะฟิลด์สาธารณะที่เจ้าของเลือกแชร์)
-app.use("/api/shared-activities", sharedActivityPublicLimiter, activitySharesRouter.createPublicSharedActivityRouter());
+const guestShareMutationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => isLocalhostRequest(req),
+  message: { error: "สร้างหรือยกเลิกลิงก์แชร์ถี่เกินไป กรุณารอสักครู่แล้วลองใหม่" }
+});
+
+// ลิงก์แชร์กิจกรรมแบบสาธารณะ (เพื่อนไม่ต้องล็อกอิน — เปิดอ่านเฉพาะฟิลด์สาธารณะที่เจ้าของเลือกแชร์ + รองรับ Guest สร้าง/ยกเลิกลิงก์แชร์)
+app.use(
+  "/api/shared-activities",
+  sharedActivityPublicLimiter,
+  activitySharesRouter.createPublicSharedActivityRouter({ mutationMiddleware: guestShareMutationLimiter })
+);
 // หน้าแชร์พร้อม Dynamic Open Graph tags สำหรับ Facebook/LINE/Discord crawler (คนจริง redirect เข้าหน้าเว็บทันที)
 app.use("/share", sharedActivityPublicLimiter, activitySharesRouter.createSharePreviewPageRouter());
 
