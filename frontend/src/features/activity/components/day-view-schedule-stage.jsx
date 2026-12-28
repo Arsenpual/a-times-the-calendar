@@ -24,6 +24,8 @@ export default function DayViewScheduleStage({
   handleCloseDayTab,
   handleAddDayTab,
   lockedAppModes,
+  onSelectAppMode,
+  cozyUnreadCount,
   showReminderChips,
   setShowReminderChips,
   showAgendaPanel,
@@ -173,6 +175,9 @@ export default function DayViewScheduleStage({
             onToggleTagSearch={onToggleTagSearch}
             viewMode={viewMode}
             onSelectViewMode={onSelectViewMode}
+            onSelectAppMode={onSelectAppMode}
+            lockedAppModes={lockedAppModes}
+            cozyUnreadCount={cozyUnreadCount}
           />
 
           {tagSearchBar && (
@@ -210,7 +215,9 @@ export default function DayViewScheduleStage({
                 {isToday && (
                   <div
                     className="activity-day-view-hours-now-line"
+                    data-now-indicator="true"
                     style={{ top: `${(nowMinutes / 60) * hourHeight}px` }}
+                    title="คลิกขวาเพื่อเปลี่ยนสีเส้นเวลาปัจจุบัน"
                     aria-hidden="true"
                   />
                 )}

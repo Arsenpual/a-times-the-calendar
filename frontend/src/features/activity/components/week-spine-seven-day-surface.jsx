@@ -36,7 +36,6 @@ import ActivityAgendaPanel from "./activity-agenda-panel.jsx";
 import WeekViewTabs, { reorderWeekTabKeys, toWeekTabKey } from "./week-view-tabs.jsx";
 import VerticalWeeklyTimeline from "./vertical-weekly-timeline.jsx";
 import { fromDayTabKey, toDayTabKey } from "./day-view-tabs.jsx";
-import ActivityAppModeSwitch from "./activity-app-mode-switch.jsx";
 import ActivityArchivePanel from "./activity-archive-panel.jsx";
 import {
   detectScheduleConstraintViolation,
@@ -318,14 +317,6 @@ export default function WeekSpineSevenDaySurface({
             className="week-spine-agenda"
             ariaLabel={isAgendaToday ? "รายการกิจกรรมของวันนี้" : "รายการกิจกรรมของวันที่เลือก"}
             topUtilities={headerUtilities}
-            topModeSwitch={
-              <ActivityAppModeSwitch
-                mode="activity"
-                onSelectMode={onSelectAppMode}
-                lockedModes={lockedAppModes}
-                unreadCount={cozyUnreadCount}
-              />
-            }
             heading="กำหนดการวันนี้"
             entries={agendaDaySegments}
             isToday={isAgendaToday}
@@ -334,7 +325,8 @@ export default function WeekSpineSevenDaySurface({
             getIsLocked={(entry) => Boolean(lockedActivities?.[entry.calendarId] || lockedActivities?.[entry.id])}
             onSelectEntry={(_event, entry) => handleEditActivityOrStaged(entry.source || entry.raw || entry)}
             emptyText={isAgendaToday ? "ยังไม่มีกิจกรรมในวันนี้" : "ยังไม่มีกิจกรรมในวันที่เลือก"}
-            calendarDate={anchorDate}
+            calendarDate={visibleSelectedDay || anchorDate}
+            highlightedWeekDays={weekDays}
             today={today}
             todayKey={toDayTabKey(today)}
             openTabKeys={openWeekTabKeys}
@@ -346,12 +338,14 @@ export default function WeekSpineSevenDaySurface({
             onPickCycleDate={(pickedDate) => {
               const targetWeekKey = toWeekTabKey(pickedDate);
               handleAddWeekTab(targetWeekKey);
+              setSelectedDay(pickedDate);
               onSelectDay?.(pickedDate);
             }}
             onPickStandardDateKey={(dateKey) => {
               const pickedDate = fromDayTabKey(dateKey);
               const targetWeekKey = toWeekTabKey(pickedDate);
               handleAddWeekTab(targetWeekKey);
+              setSelectedDay(pickedDate);
               onSelectDay?.(pickedDate);
             }}
           />
@@ -392,6 +386,9 @@ export default function WeekSpineSevenDaySurface({
           onToggleTagSearch={onToggleTagSearch}
           viewMode={viewMode}
           onSelectViewMode={onSelectViewMode}
+          onSelectAppMode={onSelectAppMode}
+          lockedAppModes={lockedAppModes}
+          cozyUnreadCount={cozyUnreadCount}
         />
         <div className="week-spine-days-wrap">
         {tagSearchBar && (
@@ -570,7 +567,7 @@ export default function WeekSpineSevenDaySurface({
                     <span className="week-spine-day-label"><span className="week-spine-day-label-full">{day.toLocaleDateString(language === "th" ? "th-TH" : "en-US", { weekday: "long" }).replace(/^วัน/, "")}</span><span className="week-spine-day-label-short">{labels[day.getDay()]}</span></span>
                     <strong><span>{day.getDate()}</span><small className="week-spine-day-month">{day.toLocaleDateString(language === "th" ? "th-TH" : "en-US", { month: "short" })}</small></strong>
                     {nowIndicator && (
-                      <span className="week-spine-now-badge" aria-label={`เวลาปัจจุบัน ${nowIndicator.label}`}>
+                      <span className="week-spine-now-badge" data-now-indicator="true" title="คลิกขวาเพื่อเปลี่ยนสีเส้นเวลาปัจจุบัน" aria-label={`เวลาปัจจุบัน ${nowIndicator.label}`}>
                         <span className="week-spine-now-dot" aria-hidden="true" />
                         {nowIndicator.label}
                       </span>
@@ -629,12 +626,13 @@ export default function WeekSpineSevenDaySurface({
                   <span className="week-spine-block-title">{activity.isLocked ? "🔒 " : ""}{activity.title}</span>
                 </button>;
                 })}
-                {!isOutsideVisibleYear && <button type="button" className="week-spine-planner-open" id={`week-spine-planner-${dayKey}`} title="วางแผนรายวัน" aria-label={`วางแผนรายวัน ${day.toLocaleDateString("th-TH", { day: "numeric", month: "long" })}`} aria-expanded={isPlannerVisible} aria-controls={`daily-drawer-${dayKey}`} onClick={() => togglePlanner(dayKey)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M7 2v4m10-4v4M3 9h18M7 13h5m-5 4h10" /></svg></button>}
+                {!isOutsideVisibleYear && <button type="button" className="week-spine-planner-open" id={`week-spine-planner-${dayKey}`} title="วางแผนรายวัน" aria-label={`วางแผนรายวัน ${day.toLocaleDateString("th-TH", { day: "numeric", month: "long" })}`} aria-expanded={isPlannerVisible} aria-controls={`daily-drawer-${dayKey}`} onClick={() => togglePlanner(dayKey)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{isPlannerVisible && <path d="M5 4h14a2 2 0 0 1 2 2v4H3V6a2 2 0 0 1 2-2Z" fill="currentColor" stroke="none" />}<rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 4v16" /></svg></button>}
                 {!isOutsideVisibleYear && dayActivities.length === 0 && <span className="week-spine-list-empty">ไม่มีกิจกรรม</span>}
                 {!isOutsideVisibleYear && (isExpanded || dayActivities.length < 6) && <button type="button" className="week-spine-list-add" style={{ gridColumn: dayActivities.length % 6 + 1, gridRow: Math.floor(dayActivities.length / 6) + 1 }} onClick={() => onAddActivity?.(day)} aria-label={`เพิ่มกิจกรรม ${day.toLocaleDateString("th-TH", { day: "numeric", month: "long" })}` } title="เพิ่มกิจกรรม">+</button>}
                 {!isOutsideVisibleYear && nowIndicator && (
                   <div
                     className="week-spine-now-progress"
+                    data-now-indicator="true"
                     aria-hidden="true"
                     title={`เวลาปัจจุบัน ${nowIndicator.label}`}
                   >

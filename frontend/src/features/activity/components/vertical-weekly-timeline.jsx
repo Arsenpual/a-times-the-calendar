@@ -592,7 +592,9 @@ export default function VerticalWeeklyTimeline({
               {nowTopPx !== null && (
                 <div
                   className="vertical-weekly-hours-now-line"
+                  data-now-indicator="true"
                   style={{ top: `${nowTopPx}px` }}
+                  title="คลิกขวาเพื่อเปลี่ยนสีเส้นเวลาปัจจุบัน"
                   aria-hidden="true"
                 />
               )}

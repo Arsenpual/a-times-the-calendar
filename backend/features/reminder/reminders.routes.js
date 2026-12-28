@@ -178,9 +178,11 @@ function sanitizeReminderFields(body) {
   if (body.snoozedUntil !== undefined && body.snoozedUntil !== null &&
     (typeof body.snoozedUntil !== "number" || !Number.isFinite(body.snoozedUntil))) return null;
 
-  // ไม่ขยาย runtime state ของ reminder ประเภทอื่นขึ้น Firestore ในรอบนี้.
+  // ไม่ขยาย runtime state ของ reminder ประเภทอื่นขึ้น Firestore ในรอบนี้
+  // ยกเว้น completionCount ของ Weekly Hybrid ที่ผูกกับ routineId.
+  const supportsCompletionCount = body.type === "routine" || (body.type === "weekly" && Boolean(body.routineId));
   if (body.completedAt !== undefined && body.type !== "routine") return null;
-  if (body.completionCount !== undefined && body.type !== "routine") return null;
+  if (body.completionCount !== undefined && !supportsCompletionCount) return null;
   if (body.completedAt !== undefined && body.completedAt !== null &&
     (typeof body.completedAt !== "number" || !Number.isFinite(body.completedAt))) return null;
   if (body.completionCount !== undefined &&

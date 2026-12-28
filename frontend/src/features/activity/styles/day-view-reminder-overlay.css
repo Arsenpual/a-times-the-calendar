@@ -111,7 +111,17 @@
   right: 0;
   z-index: 3;
   border-top: 2px solid var(--app-now-indicator-color, #ea4335);
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: context-menu;
+}
+
+.activity-day-view-hours-now-line::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -7px;
+  height: 14px;
 }
 
 .activity-day-view-now-line {

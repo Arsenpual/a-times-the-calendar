@@ -47,6 +47,7 @@ export default function ActivityAgendaPanel({
   emptyActionLabel = "",
   onEmptyAction = null,
   calendarDate,
+  highlightedWeekDays = null,
   today,
   todayKey,
   openTabKeys = [],
@@ -367,6 +368,7 @@ export default function ActivityAgendaPanel({
               <CycleYearDatePicker
                 inline
                 selectedDate={calendarDate}
+                highlightedWeekDays={highlightedWeekDays}
                 today={today}
                 language={language}
                 onPickDate={(pickedDate) => {
@@ -379,6 +381,7 @@ export default function ActivityAgendaPanel({
               <DayTabDatePicker
                 inline
                 initialDate={calendarDate}
+                highlightedWeekDays={highlightedWeekDays}
                 todayKey={todayKey}
                 openTabKeys={openTabKeys}
                 language={language}

@@ -132,6 +132,8 @@ html[data-theme="dark"] .daily-planner-zoom-overlay {
   line-height: 1.3;
   white-space: nowrap;
   box-shadow: 0 1px 3px color-mix(in srgb, var(--app-now-indicator-color, #ea4335) 35%, transparent);
+  pointer-events: auto;
+  cursor: context-menu;
 }
 .daily-planner-now-line.is-edge-start .daily-planner-now-pill {
   transform: translateX(-4px);

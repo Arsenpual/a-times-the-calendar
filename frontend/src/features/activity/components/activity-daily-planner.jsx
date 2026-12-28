@@ -279,10 +279,11 @@ export default function ActivityDailyPlanner({ id, embedded = false, timeChanges
           {nowIndicator && (
             <div
               className={`daily-planner-now-line${nowIndicator.edge === "start" ? " is-edge-start" : nowIndicator.edge === "end" ? " is-edge-end" : ""}`}
+              data-now-indicator-line="true"
               style={{ left: `${nowIndicator.percent}%` }}
               aria-label={`เวลาปัจจุบัน ${nowIndicator.label}`}
             >
-              <span className="daily-planner-now-pill">{nowIndicator.label}</span>
+              <span className="daily-planner-now-pill" data-now-indicator="true" title="คลิกขวาเพื่อเปลี่ยนสีเส้นเวลาปัจจุบัน">{nowIndicator.label}</span>
             </div>
           )}
           {matchedMinutes.map(value => <span key={value} className="planner-alignment-guide" data-minute={value} style={{ left: `${value / 1440 * 100}%` }} aria-hidden="true" />)}
@@ -344,7 +345,7 @@ export default function ActivityDailyPlanner({ id, embedded = false, timeChanges
       <button type="button" onClick={() => onAddActivity?.(day)}>+ เพิ่มกิจกรรม</button>
       <PlannerTimeActions changes={timeChanges} />
       {!embedded && (
-        <button type="button" className="daily-planner-normal-view" onClick={onClose} aria-label={`กลับสู่มุมมองปกติ ${dateLabel}`} title="กลับสู่มุมมองปกติ"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M7 9h10M7 12h10M7 15h7" /></svg></button>
+        <button type="button" className="daily-planner-normal-view" onClick={onClose} aria-label={`กลับสู่มุมมองปกติ ${dateLabel}`} title="กลับสู่มุมมองปกติ"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v4H3V6a2 2 0 0 1 2-2Z" fill="currentColor" stroke="none" /><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 4v16" /></svg></button>
       )}
     </footer>
   </section>;

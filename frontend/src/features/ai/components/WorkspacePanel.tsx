@@ -359,11 +359,11 @@ export function WorkspacePanel({
         <div className="czd__head">
           <div className="czd__avatar">
             {!portraitFailed ? (
-              <img src={ASSETS.minaPortrait} alt="MR. Zettascale ผู้ช่วยทำงาน AI" referrerPolicy="no-referrer" onError={() => setPortraitFailed(true)} className="pixelated h-full w-full object-cover" />
+              <img src={ASSETS.minaPortrait} alt="MR. Zettascale ผู้ช่วยทำงาน AI" referrerPolicy="no-referrer" onError={() => setPortraitFailed(true)} className="h-full w-full object-cover" />
             ) : 'Z'}
           </div>
           <div className="czd__name">
-            <div>MR. Zettascale</div>
+            <div title="MR. Zettascale">MRZ</div>
             {screenContext && (
               <button
                 type="button"

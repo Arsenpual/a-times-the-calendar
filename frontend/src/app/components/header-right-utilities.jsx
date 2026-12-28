@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
 import "../styles/header-right-utilities.css";
 
-const MINA_AVATAR_URL = `${import.meta.env.BASE_URL}cozy-desk/images/pixel_assistant_mina_1795272162729.jpg`;
+const MINA_AVATAR_URL = `${import.meta.env.BASE_URL}cozy-desk/images/mr-zettascale-avatar.svg`;
 
 export function TagSearchBar({
   tagSearchTerms = [],

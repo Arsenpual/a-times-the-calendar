@@ -8,6 +8,7 @@ import ReminderMode from "../features/reminder/components/reminder-mode.jsx";
 import CozyDeskMode from "../features/cozy-desk/cozy-desk-mode.jsx";
 import AnnouncementTicker from "../features/announcements/components/announcement-ticker.jsx";
 import SettingsDrawer from "../features/settings/components/settings-drawer.jsx";
+import NowIndicatorColorMenu from "../shared/ui/now-indicator-color-menu.jsx";
 import { useActivityWorkspace } from "../features/activity/hooks/use-activity-workspace.js";
 import { useCozyActivityBridge } from "../features/ai/hooks/use-cozy-activity-bridge.js";
 import { useActivityRoomSession } from "../features/ai/hooks/use-activity-room-session.js";
@@ -793,6 +794,11 @@ export default function AccountApp({ auth }) {
         onClose={closeModal}
       />
 
+
+      <NowIndicatorColorMenu
+        currentColor={reminderTimelineColors?.nowIndicator}
+        onChangeColor={(color) => setReminderTimelineColors({ nowIndicator: color })}
+      />
 
       <SettingsDrawer
         open={settingsOpen}

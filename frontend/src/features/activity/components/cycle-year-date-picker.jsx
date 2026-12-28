@@ -20,6 +20,7 @@ function getYearPageStart(year) {
 
 export default function CycleYearDatePicker({
   selectedDate,
+  highlightedWeekDays = null,
   today = new Date(),
   language = "th",
   ignoreOutsideSelector = ".cycle-year-picker-trigger",
@@ -32,6 +33,24 @@ export default function CycleYearDatePicker({
   const safeSelected = selectedDate instanceof Date && !Number.isNaN(selectedDate.getTime()) ? selectedDate : new Date();
   const selectedInfo = useMemo(() => getCycleYearFromDate(safeSelected), [safeSelected]);
   const todayInfo = useMemo(() => getCycleYearFromDate(today), [today]);
+  const { highlightedDayIndexSet, minWeekDayIndex, maxWeekDayIndex } = useMemo(() => {
+    if (!Array.isArray(highlightedWeekDays) || highlightedWeekDays.length === 0) {
+      return { highlightedDayIndexSet: null, minWeekDayIndex: -1, maxWeekDayIndex: -1 };
+    }
+    const indices = highlightedWeekDays
+      .filter((d) => d instanceof Date && !Number.isNaN(d.getTime()))
+      .map((d) => getCycleYearFromDate(d).dayIndex)
+      .filter((idx) => Number.isFinite(idx))
+      .sort((a, b) => a - b);
+    if (indices.length === 0) {
+      return { highlightedDayIndexSet: null, minWeekDayIndex: -1, maxWeekDayIndex: -1 };
+    }
+    return {
+      highlightedDayIndexSet: new Set(indices),
+      minWeekDayIndex: indices[0],
+      maxWeekDayIndex: indices[indices.length - 1]
+    };
+  }, [highlightedWeekDays]);
 
   const [viewCursor, setViewCursor] = useState(() => ({
     cycleYear: selectedInfo.cycleYear,
@@ -318,12 +337,15 @@ export default function CycleYearDatePicker({
               week.days.map((cell) => {
                 const isToday = cell.dayIndex === todayInfo.dayIndex;
                 const isSelected = cell.dayIndex === selectedInfo.dayIndex;
+                const isInWeek = Boolean(highlightedDayIndexSet?.has(cell.dayIndex));
+                const isWeekStart = isInWeek && cell.dayIndex === minWeekDayIndex;
+                const isWeekEnd = isInWeek && cell.dayIndex === maxWeekDayIndex;
                 return (
                   <button
                     key={cell.dayIndex}
                     type="button"
                     disabled={cell.locked}
-                    className={`activity-day-view-tab-popover-day${isToday ? " is-today" : ""}${isSelected ? " is-active" : ""}${cell.locked ? " is-locked" : ""}`}
+                    className={`activity-day-view-tab-popover-day${isInWeek ? " is-in-week" : ""}${isWeekStart ? " is-week-start" : ""}${isWeekEnd ? " is-week-end" : ""}${isToday ? " is-today" : ""}${isSelected ? " is-active" : ""}${cell.locked ? " is-locked" : ""}`}
                     onClick={() => handlePickCell(cell)}
                     title={
                       cell.locked

@@ -142,7 +142,7 @@ export default function ReminderTimelinePanel({
           {zoomMultiplier}
         </div>
       )}
-      <div hidden={!isToday} className="now-indicator" aria-label={`เวลาปัจจุบัน ${formatDigitalClock(nowTick)}`}><span className="now-indicator-clock">{formatDigitalClock(nowTick)}</span></div>
+      <div hidden={!isToday} className="now-indicator" data-now-indicator-line="true" aria-label={`เวลาปัจจุบัน ${formatDigitalClock(nowTick)}`}><span className="now-indicator-clock" data-now-indicator="true" title="คลิกขวาเพื่อเปลี่ยนสีเส้นเวลาปัจจุบัน">{formatDigitalClock(nowTick)}</span></div>
       <div className="tape-scroll-container" ref={tapeScrollRef} onScroll={onTapeScroll || onUserInteraction} onWheel={(event) => { if (event.ctrlKey || event.metaKey) return; onUserInteraction?.(event); }} onTouchMove={onUserInteraction} onPointerDown={onUserInteraction}>
         <div className="tape-track-wrapper" style={{ minWidth: `max(100%, ${timelineTrackMinWidth}px)` }}>
           <div className="tape-spacer tape-spacer-top" style={{ height: `${spacerHeight}px` }}>

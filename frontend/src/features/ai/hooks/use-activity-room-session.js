@@ -15,7 +15,7 @@ import {
 import { createSmartHomeBridge } from "../../../domains/smart-home/smart-home-bridge.js";
 import { API_BASE } from "../../../shared/api/client.js";
 
-const MINA_AVATAR_URL = `${import.meta.env.BASE_URL}cozy-desk/images/pixel_assistant_mina_1795272162729.jpg`;
+const MINA_AVATAR_URL = `${import.meta.env.BASE_URL}cozy-desk/images/mr-zettascale-avatar.svg`;
 const MINA_INVITED_STORAGE_KEY = "times.activity-room.mina-invited";
 const CHAT_OPEN_STORAGE_KEY = "times.activity-room.chat-open";
 const VOICE_TTS_STORAGE_KEY = "times.activity-room.voice-tts";

@@ -214,7 +214,7 @@ export interface AssistantPrivateNote {
 const BASE_URL = import.meta.env.BASE_URL || '/';
 
 export const ASSETS = {
-  minaPortrait: `${BASE_URL}cozy-desk/images/pixel_assistant_mina_1795272162729.jpg`,
+  minaPortrait: `${BASE_URL}cozy-desk/images/mr-zettascale-avatar.svg`,
   playerPortrait: `${BASE_URL}cozy-desk/images/pixel_player_avatar_1795272163275.jpg`,
   homeBanner: `${BASE_URL}cozy-desk/images/pixel_home_title_banner_1795272163110.jpg`,
 } as const;

@@ -3,6 +3,7 @@ import { buildMonthGrid, createCalendarDate, isSameDay, toDateInputValue, weekda
 
 export default function DayTabDatePicker({
   initialDate,
+  highlightedWeekDays = null,
   hasSelectedDate = true,
   todayKey,
   openTabKeys = [],
@@ -33,6 +34,21 @@ export default function DayTabDatePicker({
   const weekdayLabels = weekdayShortLabels(language);
   const locale = language === "th" ? "th-TH-u-ca-gregory" : "en-US";
   const openSet = useMemo(() => new Set(openTabKeys), [openTabKeys]);
+  const { highlightedWeekSet, weekStartKey, weekEndKey } = useMemo(() => {
+    if (!Array.isArray(highlightedWeekDays) || highlightedWeekDays.length === 0) {
+      return { highlightedWeekSet: null, weekStartKey: "", weekEndKey: "" };
+    }
+    const keys = highlightedWeekDays
+      .filter((d) => d instanceof Date && !Number.isNaN(d.getTime()))
+      .map((d) => toDateInputValue(d))
+      .sort();
+    if (keys.length === 0) return { highlightedWeekSet: null, weekStartKey: "", weekEndKey: "" };
+    return {
+      highlightedWeekSet: new Set(keys),
+      weekStartKey: keys[0],
+      weekEndKey: keys[keys.length - 1]
+    };
+  }, [highlightedWeekDays]);
   const openMonthSet = useMemo(
     () => new Set(openTabKeys.map((key) => String(key).slice(0, 7))),
     [openTabKeys]
@@ -187,6 +203,9 @@ export default function DayTabDatePicker({
               const isToday = key === todayKey;
               const isAlreadyOpen = openSet.has(key);
               const isSelected = hasSelectedDate && isSameDay(cellDate, safeInitial);
+              const isInWeek = Boolean(highlightedWeekSet?.has(key));
+              const isWeekStart = isInWeek && key === weekStartKey;
+              const isWeekEnd = isInWeek && key === weekEndKey;
 
               if (!isCurrentMonth) {
                 return <span key={key} className="activity-day-view-tab-popover-blank" aria-hidden="true" />;
@@ -196,7 +215,7 @@ export default function DayTabDatePicker({
                 <button
                   key={key}
                   type="button"
-                  className={`activity-day-view-tab-popover-day${isToday ? " is-today" : ""}${isAlreadyOpen ? " is-open-tab" : ""}${isSelected ? " is-active" : ""}`}
+                  className={`activity-day-view-tab-popover-day${isInWeek ? " is-in-week" : ""}${isWeekStart ? " is-week-start" : ""}${isWeekEnd ? " is-week-end" : ""}${isToday ? " is-today" : ""}${isAlreadyOpen ? " is-open-tab" : ""}${isSelected ? " is-active" : ""}`}
                   onClick={() => onPickDate?.(key)}
                   title={cellDate.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
                 >

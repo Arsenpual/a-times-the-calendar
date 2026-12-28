@@ -264,6 +264,8 @@
           background: var(--g-surface);
           border: 1px solid color-mix(in srgb, var(--timeline-now-color) 48%, var(--g-outline-variant));
           color: var(--timeline-now-color);
+          pointer-events: auto;
+          cursor: context-menu;
           font-family: 'Roboto Mono', monospace;
           font-size: 10px;
           font-weight: 700;

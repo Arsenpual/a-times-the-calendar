@@ -341,7 +341,17 @@
   height: 2px;
   background: var(--app-now-indicator-color, #ea4335);
   z-index: 3;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: context-menu;
+}
+
+.vertical-weekly-hours-now-line::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -6px;
+  height: 14px;
 }
 
 .vertical-weekly-now-line {

@@ -19,7 +19,94 @@
   position: relative;
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   z-index: 30;
+}
+
+.activity-view-mode-brand-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.activity-view-mode-brand-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.activity-view-mode-brand-btn:hover {
+  transform: scale(1.06);
+}
+
+.activity-view-mode-brand-btn.is-open,
+.activity-view-mode-brand-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dv-active-bg, #1c1b18) 38%, transparent);
+}
+
+.activity-view-mode-brand-unread {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d85a30;
+  box-shadow: 0 0 0 1.5px var(--dv-surface, #ffffff);
+}
+
+.activity-view-mode-brand-logo {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  flex-shrink: 0;
+  display: block;
+  object-fit: contain;
+}
+
+.activity-view-mode-menu.is-app-mode-menu {
+  left: 0;
+  transform: none;
+  min-width: 164px;
+}
+
+.activity-view-mode-option-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.activity-view-mode-option-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.activity-view-mode-option.is-locked {
+  opacity: 0.45;
+}
+
+.activity-view-mode-option-unread {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #d85a30;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .activity-view-mode-trigger {

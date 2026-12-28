@@ -18,7 +18,6 @@ import DayViewScheduleStage from "./day-view-schedule-stage.jsx";
 import { DayViewFloatingOverlays, DayViewTrashZoneOverlay } from "./day-view-floating-overlays.jsx";
 import ActivityAgendaPanel, { readInitialAgendaWidth } from "./activity-agenda-panel.jsx";
 import ActivityArchivePanel, { DEFAULT_ARCHIVE_WIDTH } from "./activity-archive-panel.jsx";
-import ActivityAppModeSwitch from "./activity-app-mode-switch.jsx";
 import "../styles/activity-day-view.css";
 
 const DAY_VIEW_THEME_STORAGE_KEY = "times-activity-day-view-theme";
@@ -660,14 +659,6 @@ export default function ActivityDayView({
           className={`${scheduleDrag.activeDrag?.isInTrashZone ? "is-trash-armed" : ""}${scheduleDrag.activeDrag?.isOverTrash ? " is-trash-active" : ""}`.trim()}
           ariaLabel="รายการกิจกรรมของวันนี้"
           topUtilities={headerUtilities}
-          topModeSwitch={
-            <ActivityAppModeSwitch
-              mode="activity"
-              onSelectMode={onSelectAppMode}
-              lockedModes={lockedAppModes}
-              unreadCount={cozyUnreadCount}
-            />
-          }
           overlay={
             <DayViewTrashZoneOverlay
               scheduleDrag={scheduleDrag}
@@ -719,6 +710,8 @@ export default function ActivityDayView({
           handleCloseDayTab={handleCloseDayTab}
           handleAddDayTab={handleAddDayTab}
           lockedAppModes={lockedAppModes}
+          onSelectAppMode={onSelectAppMode}
+          cozyUnreadCount={cozyUnreadCount}
           showReminderChips={showReminderChips}
           setShowReminderChips={setShowReminderChips}
           showAgendaPanel={showAgendaPanel}
