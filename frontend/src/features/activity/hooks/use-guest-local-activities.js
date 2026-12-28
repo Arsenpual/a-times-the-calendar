@@ -752,6 +752,28 @@ export function useGuestLocalActivities() {
     return savedList;
   }, [categories]);
 
+  const restoreBackup = useCallback((backup) => {
+    if (!backup || !Array.isArray(backup.activities)) return;
+    setActivities(backup.activities);
+    if (Array.isArray(backup.categories) && backup.categories.length > 0) {
+      setCategories(backup.categories);
+    }
+    setActivityCategoryMap(backup.activityCategoryMap || {});
+    setActivityTagMap(backup.activityTagMap || {});
+    setActivitySheetMap(backup.activitySheetMap || {});
+    setActivityBufferMap(backup.activityBufferMap || {});
+    setLockedActivities(backup.lockedActivities || {});
+  }, []);
+
+  const clearAllGuestData = useCallback(() => {
+    setActivities([]);
+    setActivityCategoryMap({});
+    setActivityTagMap({});
+    setActivitySheetMap({});
+    setActivityBufferMap({});
+    setLockedActivities({});
+  }, []);
+
   return {
     activities,
     categories,
@@ -778,6 +800,8 @@ export function useGuestLocalActivities() {
     createCategory,
     updateCategoryColor,
     deleteCategory,
-    importSharedActivity
+    importSharedActivity,
+    restoreBackup,
+    clearAllGuestData
   };
 }

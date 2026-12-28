@@ -165,6 +165,18 @@ export default function ActivityPopup({
   const effectiveStart = optimisticTime?.start ?? start;
   const effectiveEnd = optimisticTime?.end ?? end;
   const hasSafeGoogleLink = isSafeHttpsUrl(activity.htmlLink);
+  const guestGoogleAddUrl = !hasSafeGoogleLink && !auth.currentUser
+    ? buildGoogleCalendarAddUrl(
+        extractSharePayloadFromActivity(
+          { ...activity, summary: effectiveTitle },
+          effectiveStart,
+          effectiveEnd,
+          { links: mergeActivitySheets(sheets, activity?.attachments) }
+        )
+      )
+    : "";
+  const effectiveGoogleLink = hasSafeGoogleLink ? activity.htmlLink : guestGoogleAddUrl;
+  const effectiveHasGoogleLink = Boolean(effectiveGoogleLink);
 
   useEffect(() => () => {
     window.clearTimeout(lockFeedbackTimerRef.current);
@@ -711,8 +723,9 @@ export default function ActivityPopup({
         busy={busyAction !== null}
         lockFeedback={lockFeedback}
         isRecurring={isRecurring}
-        hasSafeGoogleLink={hasSafeGoogleLink}
-        googleLink={activity.htmlLink}
+        hasSafeGoogleLink={effectiveHasGoogleLink}
+        googleLink={effectiveGoogleLink}
+        googleLinkLabel={!hasSafeGoogleLink && Boolean(guestGoogleAddUrl) ? "เพิ่มใน GCal" : "เปิดใน GCal"}
         shareOpen={shareOpen}
         shareLoading={shareLoading}
         shareRevoking={shareRevoking}

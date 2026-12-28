@@ -768,4 +768,5 @@ function createActivityCategoriesRouter({
 const defaultRouter = createActivityCategoriesRouter();
 defaultRouter.createActivityCategoriesRouter = createActivityCategoriesRouter;
 defaultRouter.extractGoogleSheetTitleFromHtml = extractGoogleSheetTitleFromHtml;
+defaultRouter.resolveGoogleSheetTitle = defaultResolveGoogleSheetTitle;
 module.exports = defaultRouter;

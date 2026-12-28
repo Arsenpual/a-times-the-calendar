@@ -1,5 +1,5 @@
 import { GoogleAuthProvider, signInWithPopup } from "firebase/auth";
-import { apiRequest, handleResponse } from "../../../shared/api/client.js";
+import { apiRequest, handleResponse, publicApiRequest } from "../../../shared/api/client.js";
 import { auth } from "../../../shared/config/firebase-auth.js";
 import { extractSpreadsheetId } from "../lib/google-sheet-links.js";
 
@@ -102,6 +102,13 @@ export async function fetchSheetTitleFromDrive(url, explicitToken = null) {
  * @returns {Promise<{ url: string, title: string | null, resolved: boolean, needsDrivePermission?: boolean }>}
  */
 export async function resolveGoogleSheetTitle(url) {
+  if (!auth.currentUser) {
+    const res = await publicApiRequest("/api/shared-activities/resolve-title", {
+      method: "POST",
+      body: JSON.stringify({ url })
+    });
+    return handleResponse(res, "POST /api/shared-activities/resolve-title");
+  }
   const driveTitle = await fetchSheetTitleFromDrive(url);
   if (driveTitle) {
     return { url, title: driveTitle, resolved: true, needsDrivePermission: false };

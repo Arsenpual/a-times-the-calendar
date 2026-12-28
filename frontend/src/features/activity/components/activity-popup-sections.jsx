@@ -459,6 +459,7 @@ export function ActivityPopupManagementTier({
   isRecurring,
   hasSafeGoogleLink,
   googleLink,
+  googleLinkLabel = "เปิดใน GCal",
   shareOpen = false,
   shareLoading = false,
   shareRevoking = false,
@@ -546,10 +547,10 @@ export function ActivityPopupManagementTier({
             rel="noopener noreferrer"
             className="aap-act aap-act--link"
             data-nav=""
-            title="เปิดกิจกรรมนี้ใน Google Calendar"
+            title={googleLinkLabel === "เพิ่มใน GCal" ? "ส่งกิจกรรมนี้ไปเพิ่มใน Google Calendar" : "เปิดกิจกรรมนี้ใน Google Calendar"}
           >
             <span className="aap-act-icon">↗</span>
-            <span>เปิดใน GCal</span>
+            <span>{googleLinkLabel}</span>
           </a>
         ) : (
           <button

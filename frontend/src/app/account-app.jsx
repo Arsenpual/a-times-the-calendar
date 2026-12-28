@@ -29,10 +29,8 @@ import { useGuestSharedSession } from "./hooks/use-guest-shared-session.js";
 import { PopupLayerItem } from "../shared/ui/popup-layer.jsx";
 import { setFirestoreQuotaStatus, useFirestoreQuotaStatus } from "../shared/api/firestore-quota-status.js";
 import { isReminderModeSuggestedError } from "../domains/schedule/timeline-layout.js";
-import {
-  SharedActivityDetailModal,
-  SharedActivityEntryModal
-} from "../features/activity/components/shared-activity-overlay.jsx";
+import { SharedAndGuestModals } from "../features/activity/components/shared-activity-overlay.jsx";
+import { useGuestBackupAndMigration } from "./hooks/use-guest-backup-and-migration.js";
 
 
 const PRIVACY_POLICY_URL = `${import.meta.env.BASE_URL}privacy.html`;
@@ -479,6 +477,10 @@ export default function AccountApp({ auth }) {
     />
   ) : null;
 
+  const guestBackup = useGuestBackupAndMigration({
+    firebaseUser, guestLocal, categories, handleCreateCategory, handleSaveActivity, setError
+  });
+
   const headerRightUtilities = (
     <HeaderRightUtilities
       firebaseUser={firebaseUser}
@@ -486,6 +488,9 @@ export default function AccountApp({ auth }) {
       onLogin={handleLogin}
       onEnterGuestMode={handleEnterGuestModeFromAccount}
       onExitGuestMode={exitGuestMode}
+      onExportGuestIcs={!firebaseUser ? guestBackup.handleExportGuestIcs : null}
+      onExportGuestBackup={!firebaseUser ? guestBackup.handleExportGuestBackup : null}
+      onImportGuestBackup={!firebaseUser ? guestBackup.handleImportGuestBackup : null}
       tagSearchTerms={tagSearchTerms}
       setTagSearchTerms={setTagSearchTerms}
       tagSearchDraft={tagSearchDraft}
@@ -820,23 +825,19 @@ export default function AccountApp({ auth }) {
         }}
       />
 
-      {sharedEntryPromptOpen && isGuestShareMode && sharedActivity && (
-        <SharedActivityEntryModal
-          share={sharedActivity}
-          onPreviewInApp={() => setSharedEntryPromptOpen(false)}
-          onSaveToGoogleCalendar={() => setSharedEntryPromptOpen(false)}
-        />
-      )}
-
-      {sharedDetailOpen && sharedActivity && (
-        <SharedActivityDetailModal
-          share={sharedActivity}
-          isGuest={isGuestShareMode}
-          sharedImportedLocally={sharedImportedLocally}
-          onImportToLocal={handleImportSharedToLocal}
-          onClose={() => setSharedDetailOpen(false)}
-        />
-      )}
+      <SharedAndGuestModals
+        showMigration={Boolean(firebaseUser && calendarConnectionState === "connected" && !guestBackup.guestMigrationDismissed && guestBackup.guestMigratableCount > 0)}
+        guestBackup={guestBackup}
+        onClearGuestData={() => { guestLocal.clearAllGuestData(); guestBackup.setGuestMigrationDismissed(true); }}
+        sharedEntryPromptOpen={sharedEntryPromptOpen}
+        sharedDetailOpen={sharedDetailOpen}
+        isGuestShareMode={isGuestShareMode}
+        sharedActivity={sharedActivity}
+        sharedImportedLocally={sharedImportedLocally}
+        onImportSharedToLocal={handleImportSharedToLocal}
+        onCloseEntryPrompt={() => setSharedEntryPromptOpen(false)}
+        onCloseDetail={() => setSharedDetailOpen(false)}
+      />
     </div>
   );
 }

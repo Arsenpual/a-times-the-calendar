@@ -11,6 +11,7 @@ const {
   defaultAttachmentTitleForUrl
 } = require("./attachment-links.js");
 const { renderShareCardPng } = require("./share-card-renderer.js");
+const { resolveGoogleSheetTitle: defaultResolvePublicTitle } = require("./activity-categories.routes.js");
 
 const SHARE_ID_RE = /^[A-Za-z0-9_-]{8,32}$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -351,12 +352,36 @@ function createActivitySharesRouter({
 
 function createPublicSharedActivityRouter({
   publicColFn = sharedActivitiesCol,
-  mutationMiddleware = null
+  mutationMiddleware = null,
+  resolvePublicTitle = defaultResolvePublicTitle
 } = {}) {
   const router = express.Router();
   const guardMutation = typeof mutationMiddleware === "function"
     ? mutationMiddleware
     : (_req, _res, next) => next();
+
+  // Public rate-limited link title resolver for Guest Mode (YouTube / TikTok / public Google Sheets).
+  router.post("/resolve-title", guardMutation, async (req, res, next) => {
+    try {
+      const normalizedUrl = normalizeAttachmentUrl(req.body?.url);
+      if (!normalizedUrl) {
+        return res.status(400).json({ error: "ลิงก์ไม่ถูกต้อง" });
+      }
+      const result = await resolvePublicTitle(normalizedUrl, {
+        userId: null,
+        getFreshAccessToken: null
+      });
+      const resolvedTitle = typeof result === "string" ? result : (result?.title || null);
+      res.json({
+        url: normalizedUrl,
+        title: resolvedTitle,
+        resolved: Boolean(resolvedTitle),
+        needsDrivePermission: false
+      });
+    } catch (err) {
+      return next(err);
+    }
+  });
 
   // Create or update a guest share link without requiring Firebase Auth.
   // Returns a one-time revokeToken whose SHA-256 hash is stored so the creator

@@ -513,3 +513,148 @@ export function SharedActivityEntryModal({
     </div>
   );
 }
+
+export function GuestMigrationModal({
+  activityCount = 0,
+  migrating = false,
+  progress = null,
+  error = "",
+  onConfirmMigrate,
+  onClearGuestData,
+  onSkip
+}) {
+  if (!activityCount) return null;
+
+  return (
+    <div
+      className="ashare-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="นำเข้าข้อมูลจากโหมดผู้เยี่ยมชม"
+      onClick={(event) => {
+        if (!migrating && event.target === event.currentTarget) onSkip?.();
+      }}
+    >
+      <div className="ashare-modal-card">
+        <div className="ashare-modal-head">
+          <div>
+            <div className="ashare-kicker">พบข้อมูลในโหมดผู้เยี่ยมชม</div>
+            <h2 className="ashare-title">นำเข้า {activityCount} กิจกรรมเข้าบัญชีของคุณไหม?</h2>
+          </div>
+          {!migrating && (
+            <button
+              type="button"
+              className="ashare-modal-close"
+              onClick={onSkip}
+              aria-label="ปิดหน้าต่าง"
+            >
+              ✕
+            </button>
+          )}
+        </div>
+
+        <p className="ashare-description" style={{ margin: 0 }}>
+          ระบบพบกิจกรรมที่สร้างไว้บนเบราว์เซอร์เครื่องนี้ในโหมดผู้เยี่ยมชม คุณสามารถโอนกิจกรรม หมวดหมู่ แท็ก และลิงก์แนบทั้งหมดเข้าสู่บัญชี Google Calendar ของคุณได้ทันที
+        </p>
+
+        {error && (
+          <div
+            role="alert"
+            style={{
+              padding: "9px 12px",
+              borderRadius: "10px",
+              background: "#fdecea",
+              color: "#c0392b",
+              fontSize: "13px"
+            }}
+          >
+            {error}
+          </div>
+        )}
+
+        <div className="ashare-actions">
+          <button
+            type="button"
+            className="ashare-btn ashare-btn--primary"
+            disabled={migrating}
+            onClick={onConfirmMigrate}
+          >
+            <span aria-hidden="true">☁️</span>
+            <span>
+              {migrating
+                ? `กำลังนำเข้า (${progress?.done || 0}/${progress?.total || activityCount})…`
+                : "นำเข้าบัญชีและ Google Calendar"}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className="ashare-btn ashare-btn--secondary"
+            disabled={migrating}
+            onClick={onSkip}
+          >
+            ข้ามไว้ก่อน
+          </button>
+
+          {onClearGuestData && (
+            <button
+              type="button"
+              className="ashare-btn ashare-btn--secondary"
+              style={{ color: "#c0392b" }}
+              disabled={migrating}
+              onClick={onClearGuestData}
+            >
+              ล้างข้อมูลโหมดผู้เยี่ยมชมบนเครื่องนี้
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function SharedAndGuestModals({
+  showMigration,
+  guestBackup,
+  onClearGuestData,
+  sharedEntryPromptOpen,
+  sharedDetailOpen,
+  isGuestShareMode,
+  sharedActivity,
+  sharedImportedLocally,
+  onImportSharedToLocal,
+  onCloseEntryPrompt,
+  onCloseDetail
+}) {
+  return (
+    <>
+      {showMigration && (
+        <GuestMigrationModal
+          activityCount={guestBackup.guestMigratableCount}
+          migrating={guestBackup.guestMigrating}
+          progress={guestBackup.guestMigrationProgress}
+          error={guestBackup.guestMigrationError}
+          onConfirmMigrate={guestBackup.handleMigrateGuestToAccount}
+          onClearGuestData={onClearGuestData}
+          onSkip={() => guestBackup.setGuestMigrationDismissed(true)}
+        />
+      )}
+      {sharedEntryPromptOpen && isGuestShareMode && sharedActivity && (
+        <SharedActivityEntryModal
+          share={sharedActivity}
+          onPreviewInApp={onCloseEntryPrompt}
+          onSaveToGoogleCalendar={onCloseEntryPrompt}
+        />
+      )}
+      {sharedDetailOpen && sharedActivity && (
+        <SharedActivityDetailModal
+          share={sharedActivity}
+          isGuest={isGuestShareMode}
+          sharedImportedLocally={sharedImportedLocally}
+          onImportToLocal={onImportSharedToLocal}
+          onClose={onCloseDetail}
+        />
+      )}
+    </>
+  );
+}

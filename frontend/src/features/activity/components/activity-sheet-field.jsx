@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { auth } from "../../../shared/config/firebase-auth.js";
 import {
   fetchSheetTitleFromDrive,
   requestDriveMetadataAccess,
@@ -77,7 +78,7 @@ export default function ActivitySheetField({
         resolvedCacheRef.current.set(normalizedUrl, autoTitle);
         if (!titleEditedByUserRef.current) setSheetTitleDraft(autoTitle);
         setResolveState("resolved");
-      } else if (linkType === "sheet" && result?.needsDrivePermission) {
+      } else if (linkType === "sheet" && result?.needsDrivePermission && auth.currentUser) {
         setResolveState("needs-drive");
       } else {
         resolvedCacheRef.current.set(normalizedUrl, "");
@@ -85,7 +86,7 @@ export default function ActivitySheetField({
       }
     } catch {
       if (seq !== resolveSeqRef.current) return;
-      setResolveState(linkType === "sheet" ? "needs-drive" : "unavailable");
+      setResolveState(linkType === "sheet" && auth.currentUser ? "needs-drive" : "unavailable");
     }
   };
 

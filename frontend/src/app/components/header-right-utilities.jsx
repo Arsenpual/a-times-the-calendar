@@ -119,6 +119,9 @@ export default function HeaderRightUtilities({
   onLogin = null,
   onEnterGuestMode = null,
   onExitGuestMode = null,
+  onExportGuestIcs = null,
+  onExportGuestBackup = null,
+  onImportGuestBackup = null,
   tagSearchTerms = [],
   setTagSearchTerms,
   tagSearchDraft = "",
@@ -133,6 +136,7 @@ export default function HeaderRightUtilities({
   minaChatOpen = false,
   activityRoom = null,
 }) {
+  const backupFileInputRef = useRef(null);
   if (!firebaseUser && !isGuest) return null;
 
   const userInitial = firebaseUser
@@ -277,6 +281,21 @@ export default function HeaderRightUtilities({
                 </>
               ) : (
                 <>
+                  {onExportGuestIcs && (
+                    <button type="button" role="menuitem" onClick={() => { setAccountMenuOpen(false); onExportGuestIcs(); }}>
+                      ส่งออกปฏิทิน (.ics)
+                    </button>
+                  )}
+                  {onExportGuestBackup && (
+                    <button type="button" role="menuitem" onClick={() => { setAccountMenuOpen(false); onExportGuestBackup(); }}>
+                      สำรองข้อมูล (.json)
+                    </button>
+                  )}
+                  {onImportGuestBackup && (
+                    <button type="button" role="menuitem" onClick={() => { backupFileInputRef.current?.click(); }}>
+                      นำเข้าไฟล์สำรอง (.json)
+                    </button>
+                  )}
                   {onLogin && (
                     <button type="button" role="menuitem" onClick={() => { setAccountMenuOpen(false); onLogin(); }}>
                       เข้าสู่ระบบด้วย Google
@@ -293,6 +312,21 @@ export default function HeaderRightUtilities({
           </div>
         )}
       </div>
+      {!firebaseUser && onImportGuestBackup && (
+        <input
+          ref={backupFileInputRef}
+          type="file"
+          accept=".json,application/json"
+          style={{ display: "none" }}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (!file) return;
+            setAccountMenuOpen(false);
+            onImportGuestBackup(file);
+          }}
+        />
+      )}
     </div>
   );
 }
