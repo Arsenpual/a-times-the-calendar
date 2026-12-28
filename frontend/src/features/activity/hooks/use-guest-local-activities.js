@@ -664,17 +664,27 @@ export function useGuestLocalActivities() {
     return true;
   }, []);
 
-  const createCategory = useCallback(async ({ name, color }) => {
-    const trimmed = String(name || "").trim();
-    if (!trimmed) return null;
+  const createCategory = useCallback(async (nameOrPayload, colorArg) => {
+    const rawName = typeof nameOrPayload === "string" ? nameOrPayload : nameOrPayload?.name;
+    const rawColor = typeof nameOrPayload === "string" ? colorArg : nameOrPayload?.color;
+    const trimmed = String(rawName || "").trim();
+    if (!trimmed) {
+      throw new Error("กรุณาตั้งชื่อหมวดหมู่");
+    }
+    const duplicate = categories.find(
+      (cat) => cat.name.trim().toLowerCase() === trimmed.toLowerCase()
+    );
+    if (duplicate) {
+      throw new Error(`มีหมวดหมู่ "${duplicate.name}" อยู่แล้ว`);
+    }
     const created = {
       id: generateLocalId("cat"),
       name: trimmed,
-      color: color || "#2f5bd8"
+      color: rawColor || "#2f5bd8"
     };
     setCategories((prev) => [...prev, created]);
     return created;
-  }, []);
+  }, [categories]);
 
   const updateCategoryColor = useCallback(async (categoryId, color) => {
     setCategories((prev) =>
@@ -719,8 +729,28 @@ export function useGuestLocalActivities() {
         [normKey]: sharedLinks.map((item) => ({ url: item.url, title: item.title || item.url }))
       }));
     }
+    const sharedCatName = typeof share?.category?.name === "string" ? share.category.name.trim() : "";
+    if (sharedCatName) {
+      const sharedCatColor = /^#[0-9a-fA-F]{6}$/.test(String(share?.category?.color || ""))
+        ? share.category.color
+        : "#2f5bd8";
+      const existingCat = categories.find(
+        (cat) => cat.name.trim().toLowerCase() === sharedCatName.toLowerCase()
+      );
+      const targetCatId = existingCat ? existingCat.id : generateLocalId("cat");
+      if (!existingCat) {
+        setCategories((prev) => {
+          if (prev.some((cat) => cat.name.trim().toLowerCase() === sharedCatName.toLowerCase())) {
+            return prev;
+          }
+          return [...prev, { id: targetCatId, name: sharedCatName, color: sharedCatColor }];
+        });
+      }
+      const normKey = normalizeActivityId(batchPrefix);
+      setActivityCategoryMap((prev) => ({ ...prev, [normKey]: targetCatId }));
+    }
     return savedList;
-  }, []);
+  }, [categories]);
 
   return {
     activities,

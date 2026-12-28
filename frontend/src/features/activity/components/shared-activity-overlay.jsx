@@ -216,6 +216,12 @@ export function SharedActivityDetailModal({
           <div>
             <div className="ashare-kicker">รายละเอียดกิจกรรมที่แชร์</div>
             <h2 className="ashare-title">{share.summary}</h2>
+            {share.category?.name && (
+              <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", marginTop: "6px", padding: "3px 10px", borderRadius: "999px", background: "var(--as-subtle)", border: "1px solid var(--as-border-strong)", fontSize: "12px", fontWeight: 600, color: "var(--as-ink)" }}>
+                <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: share.category.color || "#2f5bd8", flexShrink: 0 }} aria-hidden="true" />
+                <span>{share.category.name}</span>
+              </div>
+            )}
           </div>
           <button
             type="button"
@@ -395,6 +401,12 @@ export function SharedActivityEntryModal({
           <div>
             <div className="ashare-kicker">มีคนแชร์กิจกรรมให้คุณ</div>
             <h2 className="ashare-title">{share.summary}</h2>
+            {share.category?.name && (
+              <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", marginTop: "6px", padding: "3px 10px", borderRadius: "999px", background: "var(--as-subtle)", border: "1px solid var(--as-border-strong)", fontSize: "12px", fontWeight: 600, color: "var(--as-ink)" }}>
+                <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: share.category.color || "#2f5bd8", flexShrink: 0 }} aria-hidden="true" />
+                <span>{share.category.name}</span>
+              </div>
+            )}
           </div>
           <button
             type="button"

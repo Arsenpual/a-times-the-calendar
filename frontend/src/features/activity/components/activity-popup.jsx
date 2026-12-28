@@ -442,6 +442,9 @@ export default function ActivityPopup({
 
   const buildCurrentSharePayload = async () => {
     const mergedLinks = mergeActivitySheets(sheets, activity?.attachments);
+    const shareCategory = selectedCategory
+      ? { name: selectedCategory.name, color: selectedCategory.color }
+      : null;
     if (isRecurring && activity?.recurringEventId) {
       try {
         const master = await getActivity(null, activity.recurringEventId);
@@ -461,7 +464,8 @@ export default function ActivityPopup({
             {
               activityId: activity.recurringEventId,
               recurrence: master.recurrence,
-              links: masterMergedLinks
+              links: masterMergedLinks,
+              category: shareCategory
             }
           );
         }
@@ -473,7 +477,7 @@ export default function ActivityPopup({
       { ...activity, summary: effectiveTitle },
       effectiveStart,
       effectiveEnd,
-      { links: mergedLinks }
+      { links: mergedLinks, category: shareCategory }
     );
   };
 

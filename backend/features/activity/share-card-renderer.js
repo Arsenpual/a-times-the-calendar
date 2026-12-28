@@ -172,6 +172,10 @@ function buildShareCardSvg(share) {
   const titleLines = wrapTextLines(rawTitle, maxTitleChars, 2);
 
   const scheduleLine = formatScheduleLine(share);
+  const categoryName = wrapTextLines(share?.category?.name || "", 18, 1)[0] || "";
+  const categoryColor = /^#[0-9a-fA-F]{6}$/.test(String(share?.category?.color || ""))
+    ? share.category.color
+    : "#2f5bd8";
   const hasRecurrence = Array.isArray(share?.recurrence) && share.recurrence.length > 0;
   const hasLinks = Array.isArray(share?.links) && share.links.length > 0;
   const hasLocation = Boolean(typeof share?.location === "string" && share.location.trim());
@@ -183,7 +187,7 @@ function buildShareCardSvg(share) {
 
   const scheduleY = afterTitleY + 62;
   const metaRowY = scheduleY + 48;
-  const hasMetaRow = Boolean(hasRecurrence || hasLinks || hasLocation);
+  const hasMetaRow = Boolean(categoryName || hasRecurrence || hasLinks || hasLocation);
   const descY = hasMetaRow ? metaRowY + 42 : scheduleY + 46;
 
   const titleSvg = titleLines
@@ -206,6 +210,15 @@ function buildShareCardSvg(share) {
 
   let metaSvg = "";
   let metaCursorX = 108;
+  if (categoryName) {
+    const catVisualLen = categoryName.replace(/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g, "").length;
+    const catWidth = Math.max(96, Math.min(240, catVisualLen * 11 + 52));
+    metaSvg += `
+  <rect x="${metaCursorX}" y="${metaRowY - 26}" width="${catWidth}" height="34" rx="17" fill="rgba(255, 255, 255, 0.08)" stroke="${escapeXml(categoryColor)}" stroke-width="1.5"/>
+  <circle cx="${metaCursorX + 18}" cy="${metaRowY - 9}" r="5.5" fill="${escapeXml(categoryColor)}"/>
+  <text x="${metaCursorX + 32}" y="${metaRowY - 3}" font-family="Sarabun" font-size="18" font-weight="700" fill="#F2F1EC">${escapeXml(categoryName)}</text>`;
+    metaCursorX += catWidth + 14;
+  }
   if (hasRecurrence) {
     metaSvg += `
   <rect x="${metaCursorX}" y="${metaRowY - 26}" width="128" height="34" rx="17" fill="rgba(47, 91, 216, 0.22)" stroke="rgba(138, 180, 248, 0.45)" stroke-width="1.2"/>

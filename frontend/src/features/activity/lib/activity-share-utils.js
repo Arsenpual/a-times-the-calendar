@@ -116,6 +116,15 @@ function localDateToIsoDate(date) {
   return `${yyyy}-${mm}-${dd}`;
 }
 
+function sanitizePublicShareCategory(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const name = typeof raw.name === "string" ? raw.name.trim().slice(0, 60) : "";
+  if (!name) return null;
+  const rawColor = typeof raw.color === "string" ? raw.color.trim() : "";
+  const color = /^#[0-9a-fA-F]{6}$/.test(rawColor) ? rawColor : "#2f5bd8";
+  return { name, color };
+}
+
 function sanitizePublicShareLinks(raw) {
   if (!Array.isArray(raw)) return [];
   const out = [];
@@ -177,6 +186,7 @@ export function extractSharePayloadFromActivity(activity, start, end, options = 
           ? activity.sheets
           : [];
   const links = sanitizePublicShareLinks(rawLinks);
+  const category = sanitizePublicShareCategory(options.category ?? activity?.category ?? null);
 
   if (isAllDay) {
     const startDate =
@@ -200,7 +210,8 @@ export function extractSharePayloadFromActivity(activity, start, end, options = 
       endDateTime: null,
       timeZone,
       recurrence,
-      links
+      links,
+      category
     };
   }
 
@@ -224,7 +235,8 @@ export function extractSharePayloadFromActivity(activity, start, end, options = 
     endDateTime: safeEnd.toISOString(),
     timeZone,
     recurrence,
-    links
+    links,
+    category
   };
 }
 

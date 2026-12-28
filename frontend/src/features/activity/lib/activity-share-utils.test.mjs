@@ -66,13 +66,15 @@ test("extractSharePayloadFromActivity includes sanitized public links and locati
       end: { dateTime: "2026-12-25T11:30:00+07:00", timeZone: "Asia/Bangkok" }
     },
     new Date("2026-12-25T03:00:00.000Z"),
-    new Date("2026-12-25T04:30:00.000Z")
+    new Date("2026-12-25T04:30:00.000Z"),
+    { category: { name: "ท่องเที่ยว", color: "#d84315" } }
   );
 
   assert.equal(payload.summary, "ประชุมวางแผนทริป");
   assert.equal(payload.location, "ร้านกาแฟอารีย์");
   assert.equal(payload.description, "เตรียมแผนที่และงบประมาณ");
   assert.equal(payload.isAllDay, false);
+  assert.deepEqual(payload.category, { name: "ท่องเที่ยว", color: "#d84315" });
   assert.deepEqual(payload.links, [
     { url: "https://docs.google.com/spreadsheets/d/trip-budget", title: "งบประมาณทริป" }
   ]);

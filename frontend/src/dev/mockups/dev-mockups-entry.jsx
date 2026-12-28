@@ -3,6 +3,7 @@ import ActivityModeMockupPreview from "./activity-mode-mockup-preview.jsx";
 import "./activity-mode-mockup-support.css";
 
 const MOCKUP_LABELS = {
+  "dashboard-mode-bento-mockup": "Dashboard · Bento Overview (Mode 4)",
   "login-concept-2-cozy-desk-mockup": "Login · Concept 2 (Cozy Desk)",
   "login-concept-5-bento-mockup": "Login · Concept 5 (Bento Gateway)",
   "activity-mode-activity-popup-mockup": "Activity · Popup Menu",
@@ -17,6 +18,7 @@ const MOCKUP_LABELS = {
 
 const ACTIVITY_MODE_MOCKUPS = Object.entries(
   import.meta.glob([
+    "./**/dashboard-mode-*-mockup.jsx",
     "./**/activity-mode-*-mockup.jsx",
     "./**/login-*-mockup.jsx",
     "./**/cozy-desk-*-mockup.jsx",
@@ -30,7 +32,7 @@ const ACTIVITY_MODE_MOCKUPS = Object.entries(
       label:
         MOCKUP_LABELS[id]
         || id.replace(/^activity-mode-/, "").replace(/-mockup$/, "").replace(/-/g, " "),
-      fullBleed: id.startsWith("login-"),
+      fullBleed: id.startsWith("login-") || id.startsWith("dashboard-mode-"),
       Component: lazy(loadModule),
     };
   })
@@ -71,6 +73,17 @@ export function useDevMockupShortcut() {
         }
         window.location.assign(url.toString());
       };
+
+      if (event.code === "KeyD") {
+        event.preventDefault();
+        const currentMockup = new URLSearchParams(window.location.search).get("mockup");
+        if (isDevMockupRequest() && currentMockup === "dashboard-mode-bento-mockup") {
+          navigateInTab(null);
+        } else {
+          navigateInTab("dashboard-mode-bento-mockup");
+        }
+        return;
+      }
 
       if (event.code === "KeyL") {
         event.preventDefault();

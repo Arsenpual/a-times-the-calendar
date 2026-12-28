@@ -22,6 +22,17 @@ const MAX_TIMEZONE_LENGTH = 80;
 const MAX_RECURRENCE_LINES = 4;
 const MAX_RECURRENCE_LINE_LENGTH = 1000;
 const MAX_SHARE_LINKS = 10;
+const MAX_CATEGORY_NAME_LENGTH = 60;
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+function sanitizeShareCategory(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const name = normalizeCleanString(raw.name, MAX_CATEGORY_NAME_LENGTH);
+  if (!name) return null;
+  const rawColor = typeof raw.color === "string" ? raw.color.trim() : "";
+  const color = HEX_COLOR_RE.test(rawColor) ? rawColor : "#2f5bd8";
+  return { name, color };
+}
 
 function sanitizeShareLinks(raw) {
   if (!Array.isArray(raw)) return [];
@@ -97,6 +108,7 @@ function validateAndSanitizeShareInput(body) {
   const timeZone = rawTz && isValidTimeZone(rawTz) ? rawTz : "Asia/Bangkok";
   const recurrence = sanitizeRecurrenceLines(body.recurrence);
   const links = sanitizeShareLinks(Array.isArray(body.links) ? body.links : body.sheets);
+  const category = sanitizeShareCategory(body.category);
 
   let activityId = null;
   if (body.activityId !== undefined && body.activityId !== null && String(body.activityId).trim() !== "") {
@@ -132,7 +144,8 @@ function validateAndSanitizeShareInput(body) {
         endDateTime: null,
         timeZone,
         recurrence,
-        links
+        links,
+        category
       }
     };
   }
@@ -159,7 +172,8 @@ function validateAndSanitizeShareInput(body) {
       endDateTime: new Date(endDateTime).toISOString(),
       timeZone,
       recurrence,
-      links
+      links,
+      category
     }
   };
 }
@@ -179,6 +193,7 @@ function toPublicSharePayload(docData) {
     timeZone: docData.timeZone || "Asia/Bangkok",
     recurrence: Array.isArray(docData.recurrence) ? docData.recurrence : [],
     links: sanitizeShareLinks(Array.isArray(docData.links) ? docData.links : docData.sheets),
+    category: sanitizeShareCategory(docData.category),
     createdAt: docData.createdAt || null
   };
 }
@@ -261,6 +276,7 @@ function createActivitySharesRouter({
         timeZone: data.timeZone,
         recurrence: data.recurrence,
         links: data.links,
+        category: data.category,
         createdAt,
         updatedAt: nowIso
       };
@@ -405,6 +421,9 @@ function formatSharePreviewDescription(share) {
     }
   }
 
+  if (share.category?.name) {
+    parts.push(`🏷️ ${share.category.name}`);
+  }
   if (Array.isArray(share.recurrence) && share.recurrence.length > 0) {
     parts.push("🔁 ทำซ้ำ");
   }

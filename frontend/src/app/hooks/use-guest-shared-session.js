@@ -165,9 +165,7 @@ export function useGuestSharedSession({
       setSharedActivityStatus("ready");
       const anchor = getSharedActivityAnchorDate(data);
       selectDayDate(anchor);
-      if (weekSpineViewMode !== "day" && weekSpineViewMode !== "week") {
-        setWeekSpineView("day");
-      }
+      setWeekSpineView("week");
     } catch (err) {
       if (signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) return;
       setSharedActivityError(err?.message || "ไม่สามารถโหลดข้อมูลกิจกรรมได้");
@@ -243,13 +241,22 @@ export function useGuestSharedSession({
     return additions.length > 0 ? [...additions, ...base] : base;
   }, [isGuestShareMode, guestLocal.activities, guestSharedEvents, visibleActivities]);
 
+  const effectiveSharedCategory = useMemo(() => {
+    const name = typeof sharedActivity?.category?.name === "string" ? sharedActivity.category.name.trim() : "";
+    if (!name) return GUEST_SHARE_CATEGORY;
+    const color = /^#[0-9a-fA-F]{6}$/.test(String(sharedActivity?.category?.color || ""))
+      ? sharedActivity.category.color
+      : GUEST_SHARE_CATEGORY.color;
+    return { id: GUEST_SHARE_CATEGORY.id, name, color };
+  }, [sharedActivity?.category]);
+
   const effectiveTimelineCategories = useMemo(() => {
     const base = isGuestShareMode ? guestLocal.categories : categories;
-    if (guestSharedEvents.length > 0 && !base.some((c) => c.id === GUEST_SHARE_CATEGORY.id)) {
-      return [...base, GUEST_SHARE_CATEGORY];
+    if (guestSharedEvents.length > 0 && !base.some((c) => c.id === effectiveSharedCategory.id)) {
+      return [...base, effectiveSharedCategory];
     }
     return base;
-  }, [isGuestShareMode, guestLocal.categories, guestSharedEvents, categories]);
+  }, [isGuestShareMode, guestLocal.categories, guestSharedEvents, categories, effectiveSharedCategory]);
 
   const effectiveTimelineCategoryMap = useMemo(() => {
     const base = isGuestShareMode ? guestLocal.activityCategoryMap : displayedActivityCategoryMap;

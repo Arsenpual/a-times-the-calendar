@@ -692,6 +692,7 @@ export default function AccountApp({ auth }) {
             reminderTimelineBridge={reminderTimelineBridge}
             weekNamesState={weekNamesState}
             cursorDate={cursorDate}
+            sharedActivityId={sharedActivityId}
             sharedActivityStatus={sharedActivityStatus}
             handleSetActivitySheets={handleSetActivitySheets}
             guestLocal={guestLocal}

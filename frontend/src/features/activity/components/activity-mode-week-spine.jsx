@@ -112,6 +112,7 @@ function WeekSpineContent({
   onSelectAppMode = null,
   lockedAppModes = [],
   onRequireSaveSharedActivity = null,
+  sharedPreviewId = null,
   cozyUnreadCount = 0,
   cycleData = { activities: [], loading: false, error: "" },
   weekNamesState = null,
@@ -187,6 +188,7 @@ function WeekSpineContent({
   const [timelineFullscreen, setTimelineFullscreen] = useState(false);
   const [localActivityViewTheme, setLocalActivityViewTheme] = useState(readInitialActivityViewTheme);
   const [showWeekAgendaPanel, setShowWeekAgendaPanel] = useState(() => {
+    if (sharedPreviewId) return true;
     try {
       return window.localStorage.getItem("times-activity-week-view-show-agenda") !== "0";
     } catch {
@@ -200,22 +202,8 @@ function WeekSpineContent({
       // ignore storage errors
     }
   }, [showWeekAgendaPanel]);
-  const [isVerticalWeeklyTimeline, setIsVerticalWeeklyTimeline] = useState(() => {
-    try {
-      const saved = window.localStorage.getItem("times-activity-vertical-weekly-timeline");
-      if (saved !== null) return saved === "1";
-      return window.localStorage.getItem("times-activity-week-horizontal-view") === "1";
-    } catch {
-      return false;
-    }
-  });
-  useEffect(() => {
-    try {
-      window.localStorage.setItem("times-activity-vertical-weekly-timeline", isVerticalWeeklyTimeline ? "1" : "0");
-    } catch {
-      // ignore storage errors
-    }
-  }, [isVerticalWeeklyTimeline]);
+  // Always start in 7-day horizontal view on page reload.
+  const [isVerticalWeeklyTimeline, setIsVerticalWeeklyTimeline] = useState(false);
   const [showWeekReminderChips, setShowWeekReminderChips] = useState(() => {
     try {
       return window.localStorage.getItem("times-activity-week-view-show-reminder-chips") === "1";
@@ -248,7 +236,13 @@ function WeekSpineContent({
       return next;
     });
   };
-  const [isArchiveOpen, setIsArchiveOpen] = useState(true);
+  const [isArchiveOpen, setIsArchiveOpen] = useState(() => !sharedPreviewId);
+  useEffect(() => {
+    if (!sharedPreviewId) return;
+    setIsVerticalWeeklyTimeline(false);
+    setShowWeekAgendaPanel(true);
+    setIsArchiveOpen(false);
+  }, [sharedPreviewId]);
   const [archiveWidth, setArchiveWidth] = useState(() => readInitialArchiveWidth("times-day-view-archive-width"));
   const [archiveActiveTab, setArchiveActiveTab] = useState("activities");
   const [archiveSortMode, setArchiveSortMode] = useState("newest");
