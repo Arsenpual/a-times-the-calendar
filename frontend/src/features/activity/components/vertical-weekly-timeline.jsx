@@ -242,7 +242,10 @@ export default function VerticalWeeklyTimeline({
           const isStaged = Boolean(segment.source?.isStagedDuplicate || isStagedDuplicateId(segment.calendarId));
           const isLocked = Boolean(!isStaged && (lockedActivities?.[normalizedId] || lockedActivities?.[segment.calendarId]));
           const tags = Array.isArray(activityTagMap?.[normalizedId]) ? activityTagMap[normalizedId] : [];
-          const sheets = mergeActivitySheets(activitySheetMap?.[segment.calendarId] || [], segment.source);
+          const sheets = mergeActivitySheets(
+            activitySheetMap?.[segment.calendarId] ?? activitySheetMap?.[normalizedId] ?? [],
+            segment.source
+          );
           const location = typeof segment.source?.location === "string" ? segment.source.location : "";
           return {
             ...segment,

@@ -220,7 +220,13 @@ export function useGuestLocalActivities() {
   }) => {
     const summary = String(activityBody?.summary || "").trim() || "(ไม่มีชื่อกิจกรรม)";
     const description = typeof activityBody?.description === "string" ? activityBody.description : "";
-    const location = typeof activityBody?.location === "string" ? activityBody.location : "";
+    const hasExplicitLocation = typeof activityBody?.location === "string";
+    const existingItem = existingId
+      ? activities.find((item) => item.id === existingId || item.recurringEventId === existingId)
+      : null;
+    const location = hasExplicitLocation
+      ? activityBody.location
+      : (typeof existingItem?.location === "string" ? existingItem.location : "");
     const recurrence = Array.isArray(activityBody?.recurrence)
       ? activityBody.recurrence.filter((line) => typeof line === "string" && line.trim())
       : [];
@@ -641,9 +647,15 @@ export function useGuestLocalActivities() {
     setActivityTagMap((prev) => ({ ...prev, [normalizedId]: Array.isArray(tags) ? tags : [] }));
   }, []);
 
-  const setSheets = useCallback(async (normalizedId, sheets) => {
-    if (!normalizedId) return;
-    setActivitySheetMap((prev) => ({ ...prev, [normalizedId]: Array.isArray(sheets) ? sheets : [] }));
+  const setSheets = useCallback(async (activityId, sheets) => {
+    if (!activityId) return;
+    const cleanSheets = Array.isArray(sheets) ? sheets : [];
+    const normalizedId = normalizeActivityId(activityId);
+    setActivitySheetMap((prev) => ({
+      ...prev,
+      [activityId]: cleanSheets,
+      ...(normalizedId && normalizedId !== activityId ? { [normalizedId]: cleanSheets } : {})
+    }));
   }, []);
 
   const setLocation = useCallback(async (activity, nextLocation) => {

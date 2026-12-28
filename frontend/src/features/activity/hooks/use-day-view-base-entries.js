@@ -23,7 +23,10 @@ export function useDayViewBaseTimedEntries({
         const categoryId = activityCategoryMap[normalizedId] || segment.source?.categoryId || null;
         const category = categoryId ? categoryById.get(categoryId) : null;
         const tags = activityTagMap?.[normalizedId] || [];
-        const sheets = mergeActivitySheets(activitySheetMap?.[segment.calendarId], segment.source);
+        const sheets = mergeActivitySheets(
+        activitySheetMap?.[segment.calendarId] ?? activitySheetMap?.[normalizedId],
+        segment.source
+      );
         return {
           ...segment,
           id: segment.segmentId,
