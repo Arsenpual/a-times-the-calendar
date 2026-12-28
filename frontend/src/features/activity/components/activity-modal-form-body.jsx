@@ -128,18 +128,18 @@ export default function ActivityModalFormBody({
           role="alert"
           style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap" }}
         >
-          <span>💾 กิจกรรมที่แชร์นี้ยังไม่ได้บันทึกลงอุปกรณ์ — กรุณากดบันทึกลงอุปกรณ์นี้ก่อน เพื่อแก้ไขกิจกรรมต่อ</span>
+          <span>💾 กิจกรรมที่แชร์นี้ยังไม่ได้บันทึกลงอุปกรณ์ — กรุณากดบันทึกลงไทม์ไลน์ก่อน เพื่อแก้ไขกิจกรรมต่อ</span>
           {onImportSharedToLocal && (
             <button
               type="button"
               className="aah-primary"
               style={{ padding: "5px 10px", fontSize: "12px", minHeight: "unset" }}
-              onClick={() => {
-                onImportSharedToLocal();
-                onClose();
+              onClick={async () => {
+                const saved = await onImportSharedToLocal();
+                if (saved !== false) onClose();
               }}
             >
-              บันทึกลงอุปกรณ์นี้
+              บันทึกลงไทม์ไลน์
             </button>
           )}
         </div>

@@ -369,22 +369,30 @@ export default function AccountActivityWorkspace({
 }
 
 export function SharedActivityTopBanners({
-  sharedActivityId,
-  isGuestShareMode,
-  guestBannerDismissed,
-  setGuestBannerDismissed,
-  sharedActivityStatus,
-  sharedActivity,
-  sharedActivityError,
-  sharedImportedLocally,
-  handleImportSharedToLocal,
-  loadSharedActivity,
-  setSharedDetailOpen,
-  handleLogin,
-  dismissSharedActivity,
-  guestFeatureToast,
-  sharedSaveToast
+  sharedSession,
+  handleLogin
 }) {
+  const {
+    sharedActivityId,
+    isGuestShareMode,
+    guestBannerDismissed,
+    setGuestBannerDismissed,
+    sharedActivityStatus,
+    sharedActivity,
+    sharedActivityError,
+    sharedPreviewActive,
+    sharedImportedLocally,
+    sharedImporting,
+    sharedImportError,
+    handlePreviewSharedInApp,
+    handleImportSharedToLocal,
+    loadSharedActivity,
+    setSharedDetailOpen,
+    dismissSharedActivity,
+    guestFeatureToast,
+    sharedSaveToast
+  } = sharedSession;
+
   return (
     <>
       {(sharedActivityId || isGuestShareMode) && !guestBannerDismissed && (
@@ -394,7 +402,10 @@ export function SharedActivityTopBanners({
           status={sharedActivityStatus}
           share={sharedActivity}
           errorMessage={sharedActivityError}
+          sharedPreviewActive={sharedPreviewActive}
           sharedImportedLocally={sharedImportedLocally}
+          sharedImporting={sharedImporting}
+          onPreviewInApp={handlePreviewSharedInApp}
           onImportToLocal={handleImportSharedToLocal}
           onRetry={() => void loadSharedActivity(sharedActivityId)}
           onOpenDetail={() => setSharedDetailOpen(true)}
@@ -418,15 +429,15 @@ export function SharedActivityTopBanners({
       )}
       {sharedSaveToast && (
         <div className="ashare-guest-toast" role="alert" aria-live="assertive">
-          <span>💾 {sharedSaveToast}</span>
-          {isGuestShareMode && sharedActivity && !sharedImportedLocally && (
+          <span>{sharedImportError ? "⚠️" : "💾"} {sharedSaveToast}</span>
+          {!sharedImportError && sharedActivity && !sharedImportedLocally && (
             <button
               type="button"
               className="ashare-guest-toast-link"
               style={{ background: "transparent", border: 0, cursor: "pointer", padding: 0, fontFamily: "inherit" }}
               onClick={handleImportSharedToLocal}
             >
-              บันทึกลงอุปกรณ์นี้
+              {isGuestShareMode ? "บันทึกลงอุปกรณ์นี้" : "บันทึกลงไทม์ไลน์"}
             </button>
           )}
         </div>

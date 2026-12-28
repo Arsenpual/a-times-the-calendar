@@ -4,7 +4,9 @@ import { fetchPublicSharedActivity } from "../../features/activity/api/shares.js
 import {
   expandSharedActivityEvents,
   getSharedActivityAnchorDate,
-  parseShareIdFromLocation
+  parseShareIdFromLocation,
+  shareToGuestCalendarEvent,
+  validateSharedActivityForTimeline
 } from "../../features/activity/lib/activity-share-utils.js";
 import {
   persistGuestModeEnabled,
@@ -32,7 +34,9 @@ export function useGuestSharedSession({
   lockedActivities,
   tagSearchTerms,
   archivedActivityIds,
-  openEditActivity
+  openEditActivity,
+  handleCreateCategory = null,
+  handleSaveActivity = null
 }) {
   const guestLocal = useGuestLocalActivities();
   const [guestModeEnabled, setGuestModeEnabled] = useState(() => readInitialGuestModeEnabled());
@@ -44,10 +48,13 @@ export function useGuestSharedSession({
   const [sharedActivityError, setSharedActivityError] = useState("");
   const [sharedDetailOpen, setSharedDetailOpen] = useState(false);
   const [sharedEntryPromptOpen, setSharedEntryPromptOpen] = useState(false);
+  const [sharedPreviewActive, setSharedPreviewActive] = useState(false);
   const [sharedPreviewFocus, setSharedPreviewFocus] = useState(null);
   const [guestBannerDismissed, setGuestBannerDismissed] = useState(false);
   const promptedShareIdRef = useRef(null);
   const [sharedImportedLocally, setSharedImportedLocally] = useState(false);
+  const [sharedImporting, setSharedImporting] = useState(false);
+  const [sharedImportError, setSharedImportError] = useState("");
   const [guestFeatureToast, setGuestFeatureToast] = useState("");
   const guestToastTimerRef = useRef(null);
   const [sharedSaveToast, setSharedSaveToast] = useState("");
@@ -95,7 +102,6 @@ export function useGuestSharedSession({
 
   useEffect(() => {
     if (
-      isGuestShareMode &&
       sharedActivityId &&
       sharedActivityStatus === "ready" &&
       sharedActivity &&
@@ -104,7 +110,7 @@ export function useGuestSharedSession({
       promptedShareIdRef.current = sharedActivityId;
       setSharedEntryPromptOpen(true);
     }
-  }, [isGuestShareMode, sharedActivityId, sharedActivityStatus, sharedActivity]);
+  }, [sharedActivityId, sharedActivityStatus, sharedActivity]);
 
   const exitGuestMode = useCallback(() => {
     setGuestModeEnabled(false);
@@ -114,6 +120,8 @@ export function useGuestSharedSession({
     setSharedActivityId(null);
     setSharedActivity(null);
     setSharedActivityStatus("idle");
+    setSharedPreviewActive(false);
+    setSharedImportError("");
     if (typeof window !== "undefined") {
       try {
         const url = new URL(window.location.href);
@@ -139,8 +147,9 @@ export function useGuestSharedSession({
   }, []);
 
   const notifySaveSharedRequired = useCallback((actionLabel = "แก้ไข") => {
+    setSharedImportError("");
     setSharedSaveToast(
-      `กิจกรรมที่แชร์นี้ยังไม่ได้บันทึกลงอุปกรณ์ — กรุณากดบันทึกลงอุปกรณ์นี้ก่อน เพื่อ${actionLabel}กิจกรรมต่อ`
+      `กิจกรรมที่แชร์นี้ยังไม่ได้บันทึกลงไทม์ไลน์ — กรุณากดบันทึกลงไทม์ไลน์ก่อน เพื่อ${actionLabel}กิจกรรมต่อ`
     );
     window.clearTimeout(sharedSaveToastTimerRef.current);
     sharedSaveToastTimerRef.current = window.setTimeout(() => setSharedSaveToast(""), 5200);
@@ -172,27 +181,35 @@ export function useGuestSharedSession({
 
   const handlePreviewSharedInApp = useCallback(() => {
     setSharedEntryPromptOpen(false);
+    setSharedPreviewActive(true);
+    setSharedImportError("");
     if (sharedActivity) {
       focusSharedActivityPreview(sharedActivity);
     }
   }, [sharedActivity, focusSharedActivityPreview]);
 
+  const handleDismissEntryPrompt = useCallback(() => {
+    setSharedEntryPromptOpen(false);
+  }, []);
+
   const loadSharedActivity = useCallback(async (id, signal) => {
     if (!id) return;
     setSharedActivityStatus("loading");
     setSharedActivityError("");
+    setSharedPreviewActive(false);
+    setSharedImportedLocally(false);
+    setSharedImportError("");
     try {
       const data = await fetchPublicSharedActivity(id, { signal });
       if (signal?.aborted) return;
       setSharedActivity(data);
       setSharedActivityStatus("ready");
-      focusSharedActivityPreview(data);
     } catch (err) {
       if (signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) return;
       setSharedActivityError(err?.message || "ไม่สามารถโหลดข้อมูลกิจกรรมได้");
       setSharedActivityStatus(err?.status === 404 ? "not_found" : "error");
     }
-  }, [focusSharedActivityPreview]);
+  }, []);
 
   useEffect(() => {
     if (!sharedActivityId) return undefined;
@@ -206,6 +223,10 @@ export function useGuestSharedSession({
     setSharedActivity(null);
     setSharedActivityStatus("idle");
     setSharedDetailOpen(false);
+    setSharedEntryPromptOpen(false);
+    setSharedPreviewActive(false);
+    setSharedImportError("");
+    setSharedSaveToast("");
     if (typeof window !== "undefined") {
       try {
         const url = new URL(window.location.href);
@@ -218,10 +239,10 @@ export function useGuestSharedSession({
   }, []);
 
   const guestSharedEvents = useMemo(
-    () => (sharedActivity && !sharedImportedLocally
+    () => (sharedPreviewActive && sharedActivity && !sharedImportedLocally
       ? expandSharedActivityEvents(sharedActivity).map((ev) => ({ ...ev, isSharedPreview: true }))
       : []),
-    [sharedActivity, sharedImportedLocally]
+    [sharedPreviewActive, sharedActivity, sharedImportedLocally]
   );
 
   const guestSharedEventIdSet = useMemo(
@@ -246,13 +267,99 @@ export function useGuestSharedSession({
     );
   }, [guestSharedEvents, guestSharedEventIdSet]);
 
-  const handleImportSharedToLocal = useCallback(() => {
-    if (!sharedActivity || sharedImportedLocally) return;
-    guestLocal.importSharedActivity(sharedActivity);
-    setSharedImportedLocally(true);
-    setSharedDetailOpen(false);
-    setSharedSaveToast("");
-  }, [sharedActivity, sharedImportedLocally, guestLocal]);
+  const handleImportSharedToLocal = useCallback(async () => {
+    if (!sharedActivity || sharedImportedLocally || sharedImporting) return false;
+    const existingTimelineActivities = isGuestShareMode ? guestLocal.activities : visibleActivities;
+    const validation = validateSharedActivityForTimeline(sharedActivity, existingTimelineActivities);
+    if (!validation.ok) {
+      setSharedImportError(validation.errorMessage);
+      setSharedSaveToast(validation.errorMessage);
+      window.clearTimeout(sharedSaveToastTimerRef.current);
+      sharedSaveToastTimerRef.current = window.setTimeout(() => setSharedSaveToast(""), 7500);
+      return false;
+    }
+
+    if (isGuestShareMode) {
+      guestLocal.importSharedActivity(sharedActivity);
+      setSharedImportedLocally(true);
+      setSharedPreviewActive(true);
+      setSharedDetailOpen(false);
+      setSharedSaveToast("");
+      setSharedImportError("");
+      return true;
+    }
+
+    if (!handleSaveActivity) return false;
+    setSharedImporting(true);
+    setSharedImportError("");
+    try {
+      let targetCategoryId = null;
+      const shareCatName = typeof sharedActivity?.category?.name === "string"
+        ? sharedActivity.category.name.trim()
+        : "";
+      if (shareCatName) {
+        const existingCat = (categories || []).find(
+          (c) => String(c?.name || "").trim().toLowerCase() === shareCatName.toLowerCase()
+        );
+        if (existingCat?.id) {
+          targetCategoryId = existingCat.id;
+        } else if (handleCreateCategory) {
+          const created = await handleCreateCategory(
+            shareCatName,
+            sharedActivity.category?.color || "#2f5bd8"
+          );
+          if (created?.id) targetCategoryId = created.id;
+        }
+      }
+
+      const eventShape = shareToGuestCalendarEvent(sharedActivity);
+      const activityBody = {
+        summary: eventShape.summary,
+        start: eventShape.start,
+        end: eventShape.end
+      };
+      if (eventShape.description) activityBody.description = eventShape.description;
+      if (eventShape.location) activityBody.location = eventShape.location;
+      if (Array.isArray(eventShape.recurrence) && eventShape.recurrence.length > 0) {
+        activityBody.recurrence = eventShape.recurrence;
+      }
+
+      const saved = await handleSaveActivity({
+        activityBody,
+        categoryId: targetCategoryId,
+        tags: [],
+        sheets: Array.isArray(sharedActivity.links) ? sharedActivity.links : []
+      });
+      if (saved === false) {
+        return false;
+      }
+      setSharedImportedLocally(true);
+      setSharedPreviewActive(true);
+      setSharedDetailOpen(false);
+      setSharedSaveToast("");
+      setSharedImportError("");
+      return true;
+    } catch (err) {
+      const msg = err?.message || "ไม่สามารถบันทึกลง Timeline ได้ กรุณาลองใหม่";
+      setSharedImportError(msg);
+      setSharedSaveToast(msg);
+      window.clearTimeout(sharedSaveToastTimerRef.current);
+      sharedSaveToastTimerRef.current = window.setTimeout(() => setSharedSaveToast(""), 7500);
+      return false;
+    } finally {
+      setSharedImporting(false);
+    }
+  }, [
+    sharedActivity,
+    sharedImportedLocally,
+    sharedImporting,
+    isGuestShareMode,
+    guestLocal,
+    visibleActivities,
+    categories,
+    handleCreateCategory,
+    handleSaveActivity
+  ]);
 
   const effectiveTimelineActivities = useMemo(() => {
     const base = isGuestShareMode ? guestLocal.activities : visibleActivities;
@@ -346,11 +453,15 @@ export function useGuestSharedSession({
     setSharedDetailOpen,
     sharedEntryPromptOpen,
     setSharedEntryPromptOpen,
+    sharedPreviewActive,
     sharedPreviewFocus,
     handlePreviewSharedInApp,
+    handleDismissEntryPrompt,
     guestBannerDismissed,
     setGuestBannerDismissed,
     sharedImportedLocally,
+    sharedImporting,
+    sharedImportError,
     guestFeatureToast,
     sharedSaveToast,
     enterGuestMode,

@@ -10,7 +10,8 @@ import {
   formatSharedActivitySchedule,
   getSharedActivityAnchorDate,
   parseShareIdFromLocation,
-  shareToGuestCalendarEvent
+  shareToGuestCalendarEvent,
+  validateSharedActivityForTimeline
 } from "./activity-share-utils.js";
 
 test("parseShareIdFromLocation supports both ?share= query and /share/ path", () => {
@@ -210,4 +211,69 @@ test("Recurring shared activities expand across all days and emit recur param in
 
   const ics = buildIcsFileContent(recurringShare);
   assert.match(ics, /RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=6/);
+});
+
+test("validateSharedActivityForTimeline blocks overlap > 2 layers and same-start collisions while ignoring preview copies", () => {
+  const share = {
+    shareId: "Val123456789",
+    summary: "ประชุมใหม่",
+    isAllDay: false,
+    startDateTime: "2026-12-25T02:00:00.000Z", // 09:00+07
+    endDateTime: "2026-12-25T03:00:00.000Z",
+    timeZone: "Asia/Bangkok"
+  };
+
+  // Same-start collision
+  const sameStartExisting = [
+    {
+      id: "existing_1",
+      summary: "ประชุมเดิม",
+      start: { dateTime: "2026-12-25T02:00:00.000Z" },
+      end: { dateTime: "2026-12-25T02:45:00.000Z" }
+    }
+  ];
+  const sameStartRes = validateSharedActivityForTimeline(share, sameStartExisting);
+  assert.equal(sameStartRes.ok, false);
+  assert.equal(sameStartRes.violation?.rule, "same-start-time");
+  assert.match(sameStartRes.errorMessage, /เคลียร์กิจกรรมในวันที่เกี่ยวข้องออกก่อน/);
+
+  // Overlap > 2 layers (different start times, all active at 02:30Z)
+  const twoLayerExisting = [
+    {
+      id: "existing_a",
+      summary: "งาน A",
+      start: { dateTime: "2026-12-25T01:30:00.000Z" },
+      end: { dateTime: "2026-12-25T03:00:00.000Z" }
+    },
+    {
+      id: "existing_b",
+      summary: "งาน B",
+      start: { dateTime: "2026-12-25T01:45:00.000Z" },
+      end: { dateTime: "2026-12-25T03:15:00.000Z" }
+    }
+  ];
+  const overlapRes = validateSharedActivityForTimeline(share, twoLayerExisting);
+  assert.equal(overlapRes.ok, false);
+  assert.equal(overlapRes.violation?.rule, "overlap-limit");
+  assert.match(overlapRes.errorMessage, /เคลียร์กิจกรรมในวันที่เกี่ยวข้องออกก่อน/);
+
+  // Only 1 overlapping event with different start time + an isSharedPreview copy -> allowed
+  const validExisting = [
+    {
+      id: "existing_ok",
+      summary: "งานเดี่ยว",
+      start: { dateTime: "2026-12-25T01:30:00.000Z" },
+      end: { dateTime: "2026-12-25T03:00:00.000Z" }
+    },
+    {
+      id: "shared_Val123456789",
+      isSharedPreview: true,
+      summary: "ประชุมใหม่",
+      start: { dateTime: "2026-12-25T02:00:00.000Z" },
+      end: { dateTime: "2026-12-25T03:00:00.000Z" }
+    }
+  ];
+  const validRes = validateSharedActivityForTimeline(share, validExisting);
+  assert.equal(validRes.ok, true);
+  assert.equal(validRes.violation, null);
 });

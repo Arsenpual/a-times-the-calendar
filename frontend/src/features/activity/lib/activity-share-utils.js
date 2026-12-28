@@ -1,4 +1,9 @@
+import { activityDate } from "../../../shared/lib/date-utils.js";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
+import {
+  MAX_OVERLAP_STACKS,
+  detectScheduleConstraintDetail
+} from "../../../domains/schedule/timeline-layout.js";
 import {
   defaultAttachmentLinkTitle,
   normalizeAttachmentUrl
@@ -772,4 +777,49 @@ export function formatSharedRecurrenceSummary(share) {
   } catch {
     return "ทำซ้ำ";
   }
+}
+
+function toScheduleEntries(items) {
+  return (Array.isArray(items) ? items : []).map((activity) => ({
+    id: activity?.id,
+    title: activity?.summary || activity?.title || "",
+    start: activityDate(activity?.start),
+    end: activityDate(activity?.end),
+    isAllDay: Boolean(activity?.start?.date && !activity?.start?.dateTime)
+  }));
+}
+
+/**
+ * Validates whether saving a shared activity onto the user's existing timeline
+ * (both Guest Mode and signed-in Google Calendar) violates Activity Mode rules:
+ *  - Overlapping more than `MAX_OVERLAP_STACKS` (2) concurrent layers
+ *  - Sharing the exact same start minute with an existing timed activity
+ * Ignores unsaved `isSharedPreview` items so the preview doesn't conflict with itself.
+ */
+export function validateSharedActivityForTimeline(share, existingActivities = [], limit = MAX_OVERLAP_STACKS) {
+  if (!share || typeof share !== "object" || share.isAllDay) return { ok: true, violation: null, errorMessage: "" };
+  const candidateEvents = expandSharedActivityEvents(share);
+  if (candidateEvents.length === 0) return { ok: true, violation: null, errorMessage: "" };
+
+  const existingReal = (Array.isArray(existingActivities) ? existingActivities : []).filter((item) => !item?.isSharedPreview);
+  const existingEntries = toScheduleEntries(existingReal);
+  const candidateEntries = toScheduleEntries(candidateEvents);
+  const detail = detectScheduleConstraintDetail(existingEntries, [...existingEntries, ...candidateEntries], limit);
+  if (!detail) return { ok: true, violation: null, errorMessage: "" };
+
+  let whenText = "";
+  if (detail.at instanceof Date && Number.isFinite(detail.at.getTime())) {
+    const dateLabel = detail.at.toLocaleDateString("th-TH-u-ca-gregory", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    const timeLabel = detail.at.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", hour12: false });
+    whenText = ` ใน${dateLabel} เวลา ${timeLabel}`;
+  }
+  const conflictText = detail.conflictingTitles?.length ? ` (ชนกับ: ${detail.conflictingTitles.join(", ")})` : "";
+  const reason = detail.rule === "same-start-time"
+    ? `เวลาเริ่มกิจกรรมซ้อนกับกิจกรรมที่มีอยู่แล้วบน Timeline${whenText}${conflictText}`
+    : `กิจกรรมซ้อนทับเกิน ${limit} ชั้น${whenText}${conflictText}`;
+  return {
+    ok: false,
+    violation: detail,
+    errorMessage: `ไม่สามารถบันทึกลง Timeline ได้: ${reason} — กรุณาเคลียร์กิจกรรมในวันที่เกี่ยวข้องออกก่อนแล้วลองบันทึกใหม่`
+  };
 }

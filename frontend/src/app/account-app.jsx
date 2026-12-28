@@ -295,44 +295,7 @@ export default function AccountApp({ auth }) {
   const [reminderTagSearchTerms, setReminderTagSearchTerms] = useState([]);
   const [reminderTagSearchDraft, setReminderTagSearchDraft] = useState("");
 
-  const {
-    guestLocal,
-    isGuestShareMode,
-    effectiveMode,
-    sharedActivityId,
-    sharedActivityStatus,
-    sharedActivity,
-    sharedActivityError,
-    sharedDetailOpen,
-    setSharedDetailOpen,
-    sharedEntryPromptOpen,
-    sharedPreviewFocus,
-    handlePreviewSharedInApp,
-    guestBannerDismissed,
-    setGuestBannerDismissed,
-    sharedImportedLocally,
-    guestFeatureToast,
-    sharedSaveToast,
-    enterGuestMode,
-    handleEnterGuestModeFromAccount,
-    exitGuestMode,
-    notifyGuestLimitation,
-    notifySaveSharedRequired,
-    handleSelectAppMode,
-    loadSharedActivity,
-    dismissSharedActivity,
-    guestSharedEventIdSet,
-    isUnsavedSharedTarget,
-    handleImportSharedToLocal,
-    effectiveTimelineActivities,
-    effectiveTimelineCategories,
-    effectiveTimelineCategoryMap,
-    effectiveTimelineTagMap,
-    effectiveTimelineSheetMap,
-    guestTagFilteredActivities,
-    effectiveLockedActivities,
-    handleGuestEditSeries
-  } = useGuestSharedSession({
+  const sharedSession = useGuestSharedSession({
     firebaseUser,
     mode,
     setMode,
@@ -350,8 +313,44 @@ export default function AccountApp({ auth }) {
     lockedActivities,
     tagSearchTerms,
     archivedActivityIds,
-    openEditActivity
+    openEditActivity,
+    handleCreateCategory,
+    handleSaveActivity
   });
+  const {
+    guestLocal,
+    isGuestShareMode,
+    effectiveMode,
+    sharedActivityId,
+    sharedActivityStatus,
+    sharedActivity,
+    sharedDetailOpen,
+    setSharedDetailOpen,
+    sharedEntryPromptOpen,
+    sharedPreviewFocus,
+    handlePreviewSharedInApp,
+    handleDismissEntryPrompt,
+    sharedImportedLocally,
+    sharedImporting,
+    sharedImportError,
+    enterGuestMode,
+    handleEnterGuestModeFromAccount,
+    exitGuestMode,
+    notifyGuestLimitation,
+    notifySaveSharedRequired,
+    handleSelectAppMode,
+    guestSharedEventIdSet,
+    isUnsavedSharedTarget,
+    handleImportSharedToLocal,
+    effectiveTimelineActivities,
+    effectiveTimelineCategories,
+    effectiveTimelineCategoryMap,
+    effectiveTimelineTagMap,
+    effectiveTimelineSheetMap,
+    guestTagFilteredActivities,
+    effectiveLockedActivities,
+    handleGuestEditSeries
+  } = sharedSession;
 
   const {
     reminderTimelineBridge,
@@ -540,21 +539,8 @@ export default function AccountApp({ auth }) {
       )}
 
       <SharedActivityTopBanners
-        sharedActivityId={sharedActivityId}
-        isGuestShareMode={isGuestShareMode}
-        guestBannerDismissed={guestBannerDismissed}
-        setGuestBannerDismissed={setGuestBannerDismissed}
-        sharedActivityStatus={sharedActivityStatus}
-        sharedActivity={sharedActivity}
-        sharedActivityError={sharedActivityError}
-        sharedImportedLocally={sharedImportedLocally}
-        handleImportSharedToLocal={handleImportSharedToLocal}
-        loadSharedActivity={loadSharedActivity}
-        setSharedDetailOpen={setSharedDetailOpen}
+        sharedSession={sharedSession}
         handleLogin={handleLogin}
-        dismissSharedActivity={dismissSharedActivity}
-        guestFeatureToast={guestFeatureToast}
-        sharedSaveToast={sharedSaveToast}
       />
 
       {firebaseUser && <AnnouncementTicker message={announcement.message} config={announcement.config} />}
@@ -798,7 +784,7 @@ export default function AccountApp({ auth }) {
         onSyncGoogleCalendar={firebaseUser ? handleManualCalendarSync : () => notifyGuestLimitation("ซิงก์ Google Calendar อัตโนมัติ")}
         googleCalendarSyncing={firebaseUser ? loading : false}
         isGuest={isGuestShareMode}
-        onImportSharedToLocal={isGuestShareMode && sharedActivity && !sharedImportedLocally ? handleImportSharedToLocal : null}
+        onImportSharedToLocal={sharedActivity && !sharedImportedLocally ? handleImportSharedToLocal : null}
         onClose={closeModal}
       />
 
@@ -836,8 +822,11 @@ export default function AccountApp({ auth }) {
         isGuestShareMode={isGuestShareMode}
         sharedActivity={sharedActivity}
         sharedImportedLocally={sharedImportedLocally}
+        sharedImporting={sharedImporting}
+        sharedImportError={sharedImportError}
         onImportSharedToLocal={handleImportSharedToLocal}
-        onCloseEntryPrompt={handlePreviewSharedInApp}
+        onPreviewEntryPrompt={handlePreviewSharedInApp}
+        onCloseEntryPrompt={handleDismissEntryPrompt}
         onCloseDetail={() => setSharedDetailOpen(false)}
       />
     </div>

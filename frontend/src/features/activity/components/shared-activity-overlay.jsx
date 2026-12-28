@@ -18,7 +18,10 @@ export function SharedActivityBanner({
   status,
   share,
   errorMessage,
+  sharedPreviewActive = false,
   sharedImportedLocally = false,
+  sharedImporting = false,
+  onPreviewInApp = null,
   onImportToLocal = null,
   onRetry,
   onOpenDetail,
@@ -91,6 +94,15 @@ export function SharedActivityBanner({
           )}
           {hasShareLink && status === "ready" && share && (
             <>
+              {!sharedPreviewActive && !sharedImportedLocally && onPreviewInApp && (
+                <button
+                  type="button"
+                  className="ashare-bar-btn ashare-bar-btn--ghost"
+                  onClick={onPreviewInApp}
+                >
+                  👀 ดูพรีวิวบนไทม์ไลน์
+                </button>
+              )}
               <button
                 type="button"
                 className="ashare-bar-btn ashare-bar-btn--ghost"
@@ -98,14 +110,18 @@ export function SharedActivityBanner({
               >
                 รายละเอียด
               </button>
-              {isGuest && onImportToLocal && (
+              {onImportToLocal && (
                 <button
                   type="button"
                   className="ashare-bar-btn ashare-bar-btn--ghost"
-                  disabled={sharedImportedLocally}
+                  disabled={sharedImportedLocally || sharedImporting}
                   onClick={onImportToLocal}
                 >
-                  {sharedImportedLocally ? "บันทึกบนเครื่องแล้ว ✓" : "+ บันทึกลงตารางเครื่องนี้"}
+                  {sharedImportedLocally
+                    ? (isGuest ? "บันทึกบนเครื่องแล้ว ✓" : "บันทึกลงไทม์ไลน์แล้ว ✓")
+                    : sharedImporting
+                      ? "กำลังบันทึก…"
+                      : (isGuest ? "+ บันทึกลงตารางเครื่องนี้" : "+ บันทึกลงไทม์ไลน์")}
                 </button>
               )}
               <a
@@ -206,6 +222,8 @@ export function SharedActivityDetailModal({
   share,
   isGuest = false,
   sharedImportedLocally = false,
+  sharedImporting = false,
+  importError = "",
   onImportToLocal = null,
   onClose
 }) {
@@ -343,6 +361,23 @@ export function SharedActivityDetailModal({
           )}
         </div>
 
+        {importError && (
+          <div
+            role="alert"
+            style={{
+              padding: "10px 12px",
+              borderRadius: "10px",
+              background: "#fdecea",
+              border: "1px solid #f5c2c0",
+              color: "#b42318",
+              fontSize: "13px",
+              lineHeight: 1.5
+            }}
+          >
+            ⚠️ {importError}
+          </div>
+        )}
+
         <div className="ashare-actions">
           <a
             href={gcalUrl}
@@ -354,18 +389,22 @@ export function SharedActivityDetailModal({
             <span>เพิ่มลง Google Calendar</span>
           </a>
 
-          {isGuest && onImportToLocal && (
+          {onImportToLocal && (
             <button
               type="button"
               className="ashare-btn ashare-btn--secondary"
-              disabled={sharedImportedLocally}
+              disabled={sharedImportedLocally || sharedImporting}
               onClick={onImportToLocal}
             >
               <span aria-hidden="true">💾</span>
               <span>
                 {sharedImportedLocally
-                  ? "บันทึกลงตารางบนเครื่องนี้แล้ว ✓"
-                  : "บันทึกลงตารางบนเครื่องนี้ (แก้ไขต่อได้)"}
+                  ? (isGuest ? "บันทึกลงตารางบนเครื่องนี้แล้ว ✓" : "บันทึกลง Timeline แล้ว ✓")
+                  : sharedImporting
+                    ? "กำลังบันทึกลง Timeline…"
+                    : (isGuest
+                        ? "บันทึกลงตารางบนเครื่องนี้ (แก้ไขต่อได้)"
+                        : "บันทึกลง Timeline ของคุณ")}
               </span>
             </button>
           )}
@@ -390,7 +429,9 @@ export function SharedActivityDetailModal({
 
 export function SharedActivityEntryModal({
   share,
+  isGuest = true,
   onPreviewInApp,
+  onDismiss = null,
   onSaveToGoogleCalendar
 }) {
   const schedule = useMemo(() => formatSharedActivitySchedule(share), [share]);
@@ -405,16 +446,18 @@ export function SharedActivityEntryModal({
     [share?.links]
   );
 
+  const handleDismiss = onDismiss || onPreviewInApp;
+
   useEffect(() => {
     const handleKeyDown = (event) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        onPreviewInApp?.();
+        handleDismiss?.();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onPreviewInApp]);
+  }, [handleDismiss]);
 
   if (!share) return null;
 
@@ -425,7 +468,7 @@ export function SharedActivityEntryModal({
       aria-modal="true"
       aria-label={`เลือกวิธีเปิดกิจกรรม ${share.summary}`}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onPreviewInApp?.();
+        if (event.target === event.currentTarget) handleDismiss?.();
       }}
     >
       <div className="ashare-modal-card">
@@ -438,8 +481,8 @@ export function SharedActivityEntryModal({
           <button
             type="button"
             className="ashare-modal-close"
-            onClick={onPreviewInApp}
-            aria-label="ปิดและดูพรีวิวบนแอพ"
+            onClick={handleDismiss}
+            aria-label="ปิดหน้าต่าง"
           >
             ✕
           </button>
@@ -525,8 +568,14 @@ export function SharedActivityEntryModal({
           >
             <span className="ashare-choice-icon" aria-hidden="true">👀</span>
             <span className="ashare-choice-copy">
-              <span className="ashare-choice-title">ดูพรีวิวบนแอพ แบบไม่ระบุตัวตน</span>
-              <span className="ashare-choice-sub">เปิดดูกิจกรรมบนไทม์ไลน์ในโหมดผู้เยี่ยมชมโดยไม่ต้องเข้าสู่ระบบ</span>
+              <span className="ashare-choice-title">
+                {isGuest ? "ดูพรีวิวบนแอพ แบบไม่ระบุตัวตน" : "ดูพรีวิวบนแอพ"}
+              </span>
+              <span className="ashare-choice-sub">
+                {isGuest
+                  ? "เปิดดูกิจกรรมบนไทม์ไลน์ในโหมดผู้เยี่ยมชมโดยไม่ต้องเข้าสู่ระบบ"
+                  : "เปิดดูกิจกรรมบนไทม์ไลน์ 7 วันแนวตั้งเพื่อตรวจสอบก่อนบันทึก"}
+              </span>
             </span>
             <span className="ashare-choice-arrow" aria-hidden="true">→</span>
           </button>
@@ -659,7 +708,10 @@ export function SharedAndGuestModals({
   isGuestShareMode,
   sharedActivity,
   sharedImportedLocally,
+  sharedImporting = false,
+  sharedImportError = "",
   onImportSharedToLocal,
+  onPreviewEntryPrompt,
   onCloseEntryPrompt,
   onCloseDetail
 }) {
@@ -676,10 +728,12 @@ export function SharedAndGuestModals({
           onSkip={() => guestBackup.setGuestMigrationDismissed(true)}
         />
       )}
-      {sharedEntryPromptOpen && isGuestShareMode && sharedActivity && (
+      {sharedEntryPromptOpen && sharedActivity && (
         <SharedActivityEntryModal
           share={sharedActivity}
-          onPreviewInApp={onCloseEntryPrompt}
+          isGuest={isGuestShareMode}
+          onPreviewInApp={onPreviewEntryPrompt}
+          onDismiss={onCloseEntryPrompt}
           onSaveToGoogleCalendar={onCloseEntryPrompt}
         />
       )}
@@ -688,6 +742,8 @@ export function SharedAndGuestModals({
           share={sharedActivity}
           isGuest={isGuestShareMode}
           sharedImportedLocally={sharedImportedLocally}
+          sharedImporting={sharedImporting}
+          importError={sharedImportError}
           onImportToLocal={onImportSharedToLocal}
           onClose={onCloseDetail}
         />
