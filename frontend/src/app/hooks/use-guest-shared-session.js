@@ -168,15 +168,20 @@ export function useGuestSharedSession({
     if (!shareData) return;
     const anchor = getSharedActivityAnchorDate(shareData);
     let startMinutes = null;
+    let durationMinutes = 60;
     if (!shareData.isAllDay && shareData.startDateTime) {
       const startDt = new Date(shareData.startDateTime);
       if (!Number.isNaN(startDt.getTime())) {
         startMinutes = startDt.getHours() * 60 + startDt.getMinutes();
+        const endDt = shareData.endDateTime ? new Date(shareData.endDateTime) : null;
+        if (endDt && !Number.isNaN(endDt.getTime()) && endDt.getTime() > startDt.getTime()) {
+          durationMinutes = Math.max(15, Math.round((endDt.getTime() - startDt.getTime()) / 60000));
+        }
       }
     }
     selectDayDate(anchor);
     setWeekSpineView("week");
-    setSharedPreviewFocus({ date: anchor, startMinutes, nonce: Date.now() });
+    setSharedPreviewFocus({ date: anchor, startMinutes, durationMinutes, nonce: Date.now() });
   }, [selectDayDate, setWeekSpineView]);
 
   const handlePreviewSharedInApp = useCallback(() => {

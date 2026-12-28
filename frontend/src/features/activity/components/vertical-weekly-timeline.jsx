@@ -63,6 +63,8 @@ export default function VerticalWeeklyTimeline({
   onDropArchiveOnDay = null
 }) {
   const scrollRef = useRef(null);
+  const headerRef = useRef(null);
+  const gridRef = useRef(null);
   const colRefs = useRef(new Map());
   const hasAutoScrolledYRef = useRef(false);
   const userScrolledXRef = useRef(false);
@@ -147,10 +149,10 @@ export default function VerticalWeeklyTimeline({
     [normalizedWeekDays, focusTarget?.date]
   );
 
-  // Reset manual-scroll guard when switching to a different week or explicitly focusing a preview day
+  // Reset manual-scroll guard when switching to a different week
   useEffect(() => {
     userScrolledXRef.current = false;
-  }, [weekSignature, focusTarget?.nonce]);
+  }, [weekSignature]);
 
   // Track whether the user manually scrolled horizontally so we never fight their scroll
   useEffect(() => {
@@ -169,44 +171,78 @@ export default function VerticalWeeklyTimeline({
     return () => container.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Align target column on mount/week change/preview focus (unless user scrolled away):
-  // - When a shared preview focus day is in this week, center that day column horizontally
-  //   (and scroll vertically to the activity start time if timed).
-  // - Otherwise align Today's column flush to the right of the 58px hours gutter.
+  // Dedicated auto-scroll for explicit shared preview focus:
+  // Centers the start day column horizontally AND scrolls vertically so the activity card
+  // is immediately visible in the middle of the timeline viewport.
   useEffect(() => {
-    if (userScrolledXRef.current) return undefined;
+    if (!focusTarget?.nonce || focusColIndex < 0) return undefined;
+    if (lastAppliedFocusNonceRef.current === focusTarget.nonce) return undefined;
+    const container = scrollRef.current;
+    if (!container) return undefined;
+
+    let frame1 = 0;
+    let frame2 = 0;
+    frame1 = window.requestAnimationFrame(() => {
+      frame2 = window.requestAnimationFrame(() => {
+        const el = scrollRef.current;
+        if (!el) return;
+        lastAppliedFocusNonceRef.current = focusTarget.nonce;
+        hasAutoScrolledYRef.current = true;
+        userScrolledXRef.current = true;
+
+        const containerRect = el.getBoundingClientRect();
+        const visibleWidth = Math.max(0, el.clientWidth - HOURS_GUTTER_WIDTH);
+        const maxScrollLeft = Math.max(0, el.scrollWidth - el.clientWidth);
+        const focusColEl = colRefs.current.get(focusColIndex);
+        let nextScrollLeft = 0;
+        if (focusColEl) {
+          const colRect = focusColEl.getBoundingClientRect();
+          const desiredLeft = containerRect.left + HOURS_GUTTER_WIDTH + (visibleWidth - colRect.width) / 2;
+          const delta = colRect.left - desiredLeft;
+          nextScrollLeft = Math.max(0, Math.min(maxScrollLeft, Math.round(el.scrollLeft + delta)));
+        } else {
+          const rawCenter = focusColIndex * colWidth - (visibleWidth - colWidth) / 2;
+          nextScrollLeft = Math.max(0, Math.min(maxScrollLeft, Math.round(rawCenter)));
+        }
+
+        let nextScrollTop = 0;
+        if (typeof focusTarget.startMinutes === "number") {
+          const headerHeight = headerRef.current ? headerRef.current.getBoundingClientRect().height : 44;
+          const visibleGridHeight = Math.max(120, el.clientHeight - headerHeight);
+          const gridTopInScroll = gridRef.current
+            ? gridRef.current.getBoundingClientRect().top - containerRect.top + el.scrollTop
+            : headerHeight;
+          const durationMinutes = typeof focusTarget.durationMinutes === "number" ? focusTarget.durationMinutes : 60;
+          const cardCenterY =
+            gridTopInScroll +
+            ((focusTarget.startMinutes + Math.min(durationMinutes, 180) / 2) / 60) * hourHeight;
+          const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight);
+          nextScrollTop = Math.max(
+            0,
+            Math.min(maxScrollTop, Math.round(cardCenterY - headerHeight - visibleGridHeight / 2))
+          );
+        }
+
+        lastProgrammaticScrollLeftRef.current = nextScrollLeft;
+        el.scrollTo({ left: nextScrollLeft, top: nextScrollTop, behavior: "smooth" });
+      });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(frame1);
+      window.cancelAnimationFrame(frame2);
+    };
+  }, [focusTarget?.nonce, focusColIndex, focusTarget?.startMinutes, focusTarget?.durationMinutes, hourHeight, colWidth]);
+
+  // Align Today's column flush to the right of the 58px hours gutter on mount/week change (unless user scrolled away or preview focus owns scroll)
+  useEffect(() => {
+    if (userScrolledXRef.current || focusColIndex >= 0) return undefined;
     const container = scrollRef.current;
     if (!container) return undefined;
     const frameId = window.requestAnimationFrame(() => {
       if (userScrolledXRef.current) return;
       let nextScrollLeft = 0;
-      if (focusColIndex >= 0) {
-        const focusColEl = colRefs.current.get(focusColIndex);
-        const visibleWidth = Math.max(0, container.clientWidth - HOURS_GUTTER_WIDTH);
-        const maxScrollLeft = Math.max(0, container.scrollWidth - container.clientWidth);
-        if (focusColEl) {
-          const containerRect = container.getBoundingClientRect();
-          const colRect = focusColEl.getBoundingClientRect();
-          const desiredLeft = containerRect.left + HOURS_GUTTER_WIDTH + (visibleWidth - colRect.width) / 2;
-          const delta = colRect.left - desiredLeft;
-          nextScrollLeft = Math.max(0, Math.min(maxScrollLeft, Math.round(container.scrollLeft + delta)));
-        } else {
-          const rawCenter = focusColIndex * colWidth - (visibleWidth - colWidth) / 2;
-          nextScrollLeft = Math.max(0, Math.min(maxScrollLeft, Math.round(rawCenter)));
-        }
-        if (
-          typeof focusTarget?.startMinutes === "number" &&
-          lastAppliedFocusNonceRef.current !== focusTarget?.nonce
-        ) {
-          lastAppliedFocusNonceRef.current = focusTarget?.nonce ?? null;
-          const targetTop = Math.max(
-            0,
-            Math.round((focusTarget.startMinutes / 60) * hourHeight - container.clientHeight * 0.25)
-          );
-          container.scrollTop = targetTop;
-          hasAutoScrolledYRef.current = true;
-        }
-      } else if (todayColIndex >= 0) {
+      if (todayColIndex >= 0) {
         const todayColEl = colRefs.current.get(todayColIndex);
         if (todayColEl) {
           const containerRect = container.getBoundingClientRect();
@@ -222,7 +258,7 @@ export default function VerticalWeeklyTimeline({
       container.scrollLeft = nextScrollLeft;
     });
     return () => window.cancelAnimationFrame(frameId);
-  }, [weekSignature, todayColIndex, focusColIndex, focusTarget?.nonce, focusTarget?.startMinutes, hourHeight, colWidth]);
+  }, [weekSignature, todayColIndex, focusColIndex, colWidth]);
 
   // Deduplicate source activities so pending cross-day moves appear in their target day column
   const effectiveSegments = useMemo(() => {
@@ -563,7 +599,7 @@ export default function VerticalWeeklyTimeline({
           }}
         >
           {/* Sticky top header row */}
-          <div className="vertical-weekly-header-row">
+          <div ref={headerRef} className="vertical-weekly-header-row">
             <div className="vertical-weekly-corner" aria-hidden="true">เวลา</div>
             {dayColumns.map((col) => (
               <button
@@ -612,7 +648,7 @@ export default function VerticalWeeklyTimeline({
           )}
 
           {/* Main 24-hour vertical grid */}
-          <div className="vertical-weekly-grid" style={{ height: `${gridHeight}px` }}>
+          <div ref={gridRef} className="vertical-weekly-grid" style={{ height: `${gridHeight}px` }}>
             {/* Sticky left hours gutter */}
             <div className="vertical-weekly-hours" aria-hidden="true">
               {timeSlots.map((slotMinute) => {
