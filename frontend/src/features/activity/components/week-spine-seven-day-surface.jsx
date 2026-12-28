@@ -87,7 +87,7 @@ export function WeekSpineContextPopup({
       categories={categories}
       categoryId={effectiveCategoryMap[liveContextNormalizedId] || null}
       tags={effectiveTagMap?.[liveContextNormalizedId] || []}
-      sheets={activitySheetMap?.[liveContextSegment.calendarId] || []}
+      sheets={activitySheetMap?.[liveContextSegment.calendarId] ?? activitySheetMap?.[liveContextNormalizedId] ?? []}
       displayColor={liveContextSegment.color.border}
       onClose={() => setContextMenu(null)}
       onAssignCategory={isDupOrRestricted ? null : (categoryId) => onAssignCategory?.(liveContextNormalizedId, categoryId)}

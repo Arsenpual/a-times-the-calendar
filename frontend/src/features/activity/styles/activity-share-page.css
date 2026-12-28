@@ -147,6 +147,52 @@
   color: var(--as-ink);
 }
 
+.ashare-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ashare-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  background: var(--as-subtle);
+  border: 1px solid var(--as-border-strong);
+  color: var(--as-ink);
+}
+
+.ashare-pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ashare-pill--repeat {
+  background: rgba(47, 91, 216, 0.1);
+  border-color: rgba(47, 91, 216, 0.32);
+  color: #2f5bd8;
+}
+
+.ashare-pill--link {
+  background: rgba(216, 90, 48, 0.11);
+  border-color: rgba(216, 90, 48, 0.34);
+  color: #c24b22;
+}
+
+.ashare-pill--loc {
+  background: rgba(35, 123, 75, 0.11);
+  border-color: rgba(35, 123, 75, 0.32);
+  color: #1f6f43;
+}
+
 /* ── Floating Guest Limitation Toast ── */
 .ashare-guest-toast {
   position: fixed;

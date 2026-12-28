@@ -138,6 +138,8 @@ export default function ActivityPopup({
   const [shareRevoking, setShareRevoking] = useState(false);
   const [shareId, setShareId] = useState(null);
   const [shareUrl, setShareUrl] = useState("");
+  const [sharePreviewData, setSharePreviewData] = useState(null);
+  const [sharePreviewVersion, setSharePreviewVersion] = useState(0);
   const [shareCopied, setShareCopied] = useState(false);
   const [shareNotice, setShareNotice] = useState(null);
   const [shareError, setShareError] = useState(null);
@@ -182,16 +184,19 @@ export default function ActivityPopup({
     window.clearTimeout(lockFeedbackTimerRef.current);
   }, []);
 
+  const shareInputFingerprint = `${activity.location || ""}|${categoryId || ""}|${(Array.isArray(sheets) ? sheets : []).map((s) => s?.url || "").join(",")}|${activity.description || ""}`;
+
   useEffect(() => {
     setOptimisticTitle(null);
     setDraftTitle(activity.summary || "");
     setShareOpen(false);
     setShareId(null);
     setShareUrl("");
+    setSharePreviewData(null);
     setShareCopied(false);
     setShareNotice(null);
     setShareError(null);
-  }, [activity.id, activity.summary]);
+  }, [activity.id, activity.summary, shareInputFingerprint]);
 
   useEffect(() => {
     setOptimisticTime(null);
@@ -537,6 +542,8 @@ export default function ActivityPopup({
       }
       setShareId(createdId);
       setShareUrl(buildSharePageUrl(createdId, undefined, { shareOrigin: getShareLinkOrigin() }));
+      setSharePreviewData(res?.share || payload);
+      setSharePreviewVersion(Date.now());
       return;
     }
     const res = await createOrUpdateActivityShare(payload);
@@ -546,6 +553,8 @@ export default function ActivityPopup({
     }
     setShareId(createdId);
     setShareUrl(buildSharePageUrl(createdId, undefined, { shareOrigin: getShareLinkOrigin() }));
+    setSharePreviewData(res?.share || payload);
+    setSharePreviewVersion(Date.now());
   };
 
   const handleToggleShare = async () => {
@@ -596,6 +605,7 @@ export default function ActivityPopup({
       }
       setShareId(null);
       setShareUrl("");
+      setSharePreviewData(null);
       setShareCopied(false);
       setShareNotice("ยกเลิกการแชร์ลิงก์นี้แล้ว เพื่อนจะไม่สามารถเปิดดูได้อีก");
     } catch (err) {
@@ -730,6 +740,8 @@ export default function ActivityPopup({
         shareLoading={shareLoading}
         shareRevoking={shareRevoking}
         shareUrl={shareUrl}
+        sharePreviewData={sharePreviewData}
+        sharePreviewVersion={sharePreviewVersion}
         shareCopied={shareCopied}
         shareNotice={shareNotice}
         shareError={shareError}

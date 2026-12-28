@@ -615,6 +615,7 @@ function buildShareOgHtml({ title, description, shareUrl, appUrl, imageUrl }) {
     <meta property="og:description" content="${safeDesc}" />
     <meta property="og:url" content="${safeShareUrl}" />
     <meta property="og:image" content="${safeImageUrl}" />
+    <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="${safeTitle}" />

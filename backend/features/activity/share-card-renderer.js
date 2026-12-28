@@ -177,7 +177,8 @@ function buildShareCardSvg(share) {
     ? share.category.color
     : "#2f5bd8";
   const hasRecurrence = Array.isArray(share?.recurrence) && share.recurrence.length > 0;
-  const hasLinks = Array.isArray(share?.links) && share.links.length > 0;
+  const rawLinks = Array.isArray(share?.links) ? share.links : share?.sheets;
+  const hasLinks = Array.isArray(rawLinks) && rawLinks.length > 0;
   const hasLocation = Boolean(typeof share?.location === "string" && share.location.trim());
   const descLine = wrapTextLines(share?.description || "", 58, 1)[0] || "";
 
@@ -253,7 +254,25 @@ function buildShareCardSvg(share) {
 }
 
 function renderShareCardPng(share) {
-  const cacheKey = `${share?.shareId || "anon"}:${share?.updatedAt || share?.createdAt || ""}:${share?.summary || ""}:${share?.startDateTime || share?.startDate || ""}`;
+  const linkCount = Array.isArray(share?.links)
+    ? share.links.length
+    : Array.isArray(share?.sheets)
+      ? share.sheets.length
+      : 0;
+  const recCount = Array.isArray(share?.recurrence) ? share.recurrence.length : 0;
+  const cacheKey = [
+    share?.shareId || "anon",
+    share?.updatedAt || share?.createdAt || "",
+    share?.summary || "",
+    share?.startDateTime || share?.startDate || "",
+    share?.endDateTime || share?.endDate || "",
+    share?.location || "",
+    String(linkCount),
+    String(recCount),
+    share?.category?.name || "",
+    share?.category?.color || "",
+    share?.description || ""
+  ].join("|");
   if (pngCache.has(cacheKey)) {
     return pngCache.get(cacheKey);
   }

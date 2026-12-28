@@ -6,6 +6,7 @@ import {
   formatActivityTimeLabel,
   shouldWarnBeforeSeriesAction
 } from "../lib/activity-popup-logic.js";
+import { formatSharedActivitySchedule } from "../lib/activity-share-utils.js";
 
 const THAI_WEEKDAYS = ["จ", "อ", "พ", "พฤ", "ศ", "ส", "อา"];
 const THAI_MONTHS_SHORT = [
@@ -464,6 +465,8 @@ export function ActivityPopupManagementTier({
   shareLoading = false,
   shareRevoking = false,
   shareUrl = "",
+  sharePreviewData = null,
+  sharePreviewVersion = 0,
   shareCopied = false,
   shareNotice = null,
   shareError = null,
@@ -475,6 +478,27 @@ export function ActivityPopupManagementTier({
   onArchive,
   onSelectSeriesDrag
 }) {
+  const [previewImgFailed, setPreviewImgFailed] = useState(false);
+
+  useEffect(() => {
+    setPreviewImgFailed(false);
+  }, [shareUrl, sharePreviewVersion]);
+
+  const previewOgImageUrl = useMemo(() => {
+    if (!shareUrl || !/\/share\/[A-Za-z0-9_-]{8,32}$/.test(shareUrl)) return "";
+    return `${shareUrl}/og.png${sharePreviewVersion ? `?v=${encodeURIComponent(String(sharePreviewVersion))}` : ""}`;
+  }, [shareUrl, sharePreviewVersion]);
+
+  const previewSchedule = useMemo(
+    () => (sharePreviewData ? formatSharedActivitySchedule(sharePreviewData) : null),
+    [sharePreviewData]
+  );
+
+  const previewHasRecurrence = Array.isArray(sharePreviewData?.recurrence) && sharePreviewData.recurrence.length > 0;
+  const previewLinkCount = Array.isArray(sharePreviewData?.links) ? sharePreviewData.links.length : 0;
+  const previewHasLocation = Boolean(typeof sharePreviewData?.location === "string" && sharePreviewData.location.trim());
+  const previewCategory = sharePreviewData?.category?.name ? sharePreviewData.category : null;
+  const hasPreviewBadges = Boolean(previewCategory || previewHasRecurrence || previewLinkCount > 0 || previewHasLocation);
   if (restrictedToLock) {
     return (
       <div className="aap-tier">
@@ -600,6 +624,63 @@ export function ActivityPopupManagementTier({
             </div>
           ) : shareUrl ? (
             <>
+              {sharePreviewData && (
+                <div className="aap-share-preview-card">
+                  {previewOgImageUrl && !previewImgFailed ? (
+                    <img
+                      src={previewOgImageUrl}
+                      alt={`พรีวิวการ์ดแชร์ ${sharePreviewData.summary || ""}`}
+                      className="aap-share-preview-img"
+                      loading="lazy"
+                      onError={() => setPreviewImgFailed(true)}
+                    />
+                  ) : (
+                    <div className="aap-share-preview-fallback">
+                      <div className="aap-share-preview-kicker">T.i.M.E.S. · SHARED ACTIVITY</div>
+                      <div className="aap-share-preview-title">
+                        {sharePreviewData.summary || "กิจกรรมที่แชร์"}
+                      </div>
+                      {previewSchedule?.dateText && (
+                        <div className="aap-share-preview-time">
+                          📅 {previewSchedule.dateText}
+                          {previewSchedule.timeText ? ` · ${previewSchedule.timeText}` : ""}
+                        </div>
+                      )}
+                      {sharePreviewData.description && (
+                        <div className="aap-share-preview-desc">{sharePreviewData.description}</div>
+                      )}
+                    </div>
+                  )}
+                  {hasPreviewBadges && (
+                    <div className="aap-share-badges" aria-label="ป้ายข้อมูลที่แชร์">
+                      {previewCategory && (
+                        <span
+                          className="aap-share-badge aap-share-badge--cat"
+                          style={{ borderColor: previewCategory.color || "#2f5bd8" }}
+                        >
+                          <span
+                            className="aap-share-badge-dot"
+                            style={{ background: previewCategory.color || "#2f5bd8" }}
+                            aria-hidden="true"
+                          />
+                          <span>{previewCategory.name}</span>
+                        </span>
+                      )}
+                      {previewHasRecurrence && (
+                        <span className="aap-share-badge aap-share-badge--repeat">กิจกรรมทำซ้ำ</span>
+                      )}
+                      {previewLinkCount > 0 && (
+                        <span className="aap-share-badge aap-share-badge--link">
+                          แนบลิ้งค์{previewLinkCount > 1 ? ` (${previewLinkCount})` : ""}
+                        </span>
+                      )}
+                      {previewHasLocation && (
+                        <span className="aap-share-badge aap-share-badge--loc">แนบโลเคชั่น</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="aap-share-row">
                 <input
                   type="text"
@@ -638,7 +719,7 @@ export function ActivityPopupManagementTier({
                 )}
               </div>
               <div className="aap-share-hint">
-                เพื่อนเปิดลิงก์แล้วเพิ่มลง Google Calendar ได้ทันทีโดยไม่ต้องสมัครสมาชิก (แชร์เฉพาะชื่อ วัน-เวลา สถานที่ และรายละเอียด)
+                เพื่อนเปิดลิงก์แล้วเพิ่มลง Google Calendar ได้ทันทีโดยไม่ต้องสมัครสมาชิก (แชร์ชื่อ วัน-เวลา หมวดหมู่ สถานที่ ลิ้งค์แนบ และรายละเอียด)
               </div>
             </>
           ) : (

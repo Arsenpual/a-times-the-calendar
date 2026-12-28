@@ -165,6 +165,43 @@ export function SharedActivityBanner({
   );
 }
 
+function SharedActivityBadgeRow({ share, safeLinks = [] }) {
+  const hasCategory = Boolean(share?.category?.name);
+  const hasRecurrence = Array.isArray(share?.recurrence) && share.recurrence.length > 0;
+  const hasLinks = safeLinks.length > 0;
+  const hasLocation = Boolean(typeof share?.location === "string" && share.location.trim());
+  if (!hasCategory && !hasRecurrence && !hasLinks && !hasLocation) return null;
+
+  return (
+    <div className="ashare-badge-row" aria-label="ป้ายข้อมูลกิจกรรม">
+      {hasCategory && (
+        <span
+          className="ashare-pill ashare-pill--cat"
+          style={{ borderColor: share.category.color || "#2f5bd8" }}
+        >
+          <span
+            className="ashare-pill-dot"
+            style={{ background: share.category.color || "#2f5bd8" }}
+            aria-hidden="true"
+          />
+          <span>{share.category.name}</span>
+        </span>
+      )}
+      {hasRecurrence && (
+        <span className="ashare-pill ashare-pill--repeat">กิจกรรมทำซ้ำ</span>
+      )}
+      {hasLinks && (
+        <span className="ashare-pill ashare-pill--link">
+          แนบลิ้งค์{safeLinks.length > 1 ? ` (${safeLinks.length})` : ""}
+        </span>
+      )}
+      {hasLocation && (
+        <span className="ashare-pill ashare-pill--loc">แนบโลเคชั่น</span>
+      )}
+    </div>
+  );
+}
+
 export function SharedActivityDetailModal({
   share,
   isGuest = false,
@@ -216,12 +253,7 @@ export function SharedActivityDetailModal({
           <div>
             <div className="ashare-kicker">รายละเอียดกิจกรรมที่แชร์</div>
             <h2 className="ashare-title">{share.summary}</h2>
-            {share.category?.name && (
-              <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", marginTop: "6px", padding: "3px 10px", borderRadius: "999px", background: "var(--as-subtle)", border: "1px solid var(--as-border-strong)", fontSize: "12px", fontWeight: 600, color: "var(--as-ink)" }}>
-                <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: share.category.color || "#2f5bd8", flexShrink: 0 }} aria-hidden="true" />
-                <span>{share.category.name}</span>
-              </div>
-            )}
+            <SharedActivityBadgeRow share={share} safeLinks={safeLinks} />
           </div>
           <button
             type="button"
@@ -401,12 +433,7 @@ export function SharedActivityEntryModal({
           <div>
             <div className="ashare-kicker">มีคนแชร์กิจกรรมให้คุณ</div>
             <h2 className="ashare-title">{share.summary}</h2>
-            {share.category?.name && (
-              <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", marginTop: "6px", padding: "3px 10px", borderRadius: "999px", background: "var(--as-subtle)", border: "1px solid var(--as-border-strong)", fontSize: "12px", fontWeight: 600, color: "var(--as-ink)" }}>
-                <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: share.category.color || "#2f5bd8", flexShrink: 0 }} aria-hidden="true" />
-                <span>{share.category.name}</span>
-              </div>
-            )}
+            <SharedActivityBadgeRow share={share} safeLinks={entrySafeLinks} />
           </div>
           <button
             type="button"
@@ -475,6 +502,16 @@ export function SharedActivityEntryModal({
                     {link.title || link.url} ↗
                   </a>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {share.description && (
+            <div className="ashare-meta-row">
+              <span className="ashare-meta-icon" aria-hidden="true">📝</span>
+              <div className="ashare-meta-body">
+                <div className="ashare-meta-label">รายละเอียด</div>
+                <p className="ashare-description">{share.description}</p>
               </div>
             </div>
           )}
