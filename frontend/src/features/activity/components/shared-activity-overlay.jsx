@@ -430,7 +430,10 @@ export function SharedActivityDetailModal({
 export function SharedActivityEntryModal({
   share,
   isGuest = true,
+  sharedImporting = false,
+  importError = "",
   onPreviewInApp,
+  onSaveToDevice = null,
   onDismiss = null,
   onSaveToGoogleCalendar
 }) {
@@ -560,10 +563,28 @@ export function SharedActivityEntryModal({
           )}
         </div>
 
+        {importError && (
+          <div
+            role="alert"
+            style={{
+              padding: "10px 12px",
+              borderRadius: "10px",
+              background: "#fdecea",
+              border: "1px solid #f5c2c0",
+              color: "#b42318",
+              fontSize: "13px",
+              lineHeight: 1.5
+            }}
+          >
+            ⚠️ {importError}
+          </div>
+        )}
+
         <div className="ashare-choice-list">
           <button
             type="button"
             className="ashare-choice-btn ashare-choice-btn--preview"
+            disabled={sharedImporting}
             onClick={onPreviewInApp}
           >
             <span className="ashare-choice-icon" aria-hidden="true">👀</span>
@@ -579,6 +600,30 @@ export function SharedActivityEntryModal({
             </span>
             <span className="ashare-choice-arrow" aria-hidden="true">→</span>
           </button>
+
+          {onSaveToDevice && (
+            <button
+              type="button"
+              className="ashare-choice-btn ashare-choice-btn--local"
+              disabled={sharedImporting}
+              onClick={onSaveToDevice}
+            >
+              <span className="ashare-choice-icon" aria-hidden="true">💾</span>
+              <span className="ashare-choice-copy">
+                <span className="ashare-choice-title">
+                  {sharedImporting
+                    ? "กำลังบันทึก…"
+                    : (isGuest ? "บันทึกลงอุปกรณ์นี้ทันที" : "บันทึกลงไทม์ไลน์ทันที")}
+                </span>
+                <span className="ashare-choice-sub">
+                  {isGuest
+                    ? "เพิ่มกิจกรรมนี้ลงตารางบนอุปกรณ์นี้ทันที และแก้ไขต่อได้เลย"
+                    : "เพิ่มกิจกรรมนี้ลงไทม์ไลน์ของคุณทันที"}
+                </span>
+              </span>
+              <span className="ashare-choice-arrow" aria-hidden="true">→</span>
+            </button>
+          )}
 
           <a
             href={gcalUrl}
@@ -732,7 +777,10 @@ export function SharedAndGuestModals({
         <SharedActivityEntryModal
           share={sharedActivity}
           isGuest={isGuestShareMode}
+          sharedImporting={sharedImporting}
+          importError={sharedImportError}
           onPreviewInApp={onPreviewEntryPrompt}
+          onSaveToDevice={onImportSharedToLocal}
           onDismiss={onCloseEntryPrompt}
           onSaveToGoogleCalendar={onCloseEntryPrompt}
         />

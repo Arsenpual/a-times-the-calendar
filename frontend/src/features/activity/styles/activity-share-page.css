@@ -525,6 +525,22 @@
   border-color: var(--as-ink);
 }
 
+.ashare-choice-btn--local {
+  background: #1f6f43;
+  color: #ffffff;
+  border: 1.5px solid #1f6f43;
+}
+
+.ashare-choice-btn--local:hover:not(:disabled) {
+  background: #185835;
+  border-color: #185835;
+}
+
+.ashare-choice-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 .ashare-choice-btn--gcal {
   background: var(--as-accent);
   color: #ffffff;

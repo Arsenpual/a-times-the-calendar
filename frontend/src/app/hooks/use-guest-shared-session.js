@@ -283,9 +283,11 @@ export function useGuestSharedSession({
       guestLocal.importSharedActivity(sharedActivity);
       setSharedImportedLocally(true);
       setSharedPreviewActive(true);
+      setSharedEntryPromptOpen(false);
       setSharedDetailOpen(false);
       setSharedSaveToast("");
       setSharedImportError("");
+      focusSharedActivityPreview(sharedActivity);
       return true;
     }
 
@@ -335,9 +337,11 @@ export function useGuestSharedSession({
       }
       setSharedImportedLocally(true);
       setSharedPreviewActive(true);
+      setSharedEntryPromptOpen(false);
       setSharedDetailOpen(false);
       setSharedSaveToast("");
       setSharedImportError("");
+      focusSharedActivityPreview(sharedActivity);
       return true;
     } catch (err) {
       const msg = err?.message || "ไม่สามารถบันทึกลง Timeline ได้ กรุณาลองใหม่";
@@ -358,7 +362,8 @@ export function useGuestSharedSession({
     visibleActivities,
     categories,
     handleCreateCategory,
-    handleSaveActivity
+    handleSaveActivity,
+    focusSharedActivityPreview
   ]);
 
   const effectiveTimelineActivities = useMemo(() => {
