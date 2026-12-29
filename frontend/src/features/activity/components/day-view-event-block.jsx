@@ -409,7 +409,10 @@ export default function DayViewEventBlock({
             </button>
           </span>
         ) : (canAttachLocation || canAttachSheet) ? (
-          <span className="activity-day-view-event-time-actions">
+          <span
+            className="activity-day-view-event-time-actions"
+            onContextMenu={(event) => event.stopPropagation()}
+          >
             {canAttachLocation && (
               <button
                 type="button"

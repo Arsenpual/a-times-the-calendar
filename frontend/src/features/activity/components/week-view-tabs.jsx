@@ -108,7 +108,7 @@ export default function WeekViewTabs({
   const canReorder = tabKeys.length > 1;
 
   return (
-    <div className="activity-day-view-schedule-bar week-spine-schedule-bar" aria-live="polite">
+    <div className="activity-day-view-tab-strip week-spine-tab-strip" aria-live="polite">
       <div className="activity-day-view-tabs-row week-spine-tabs-split">
         <div className="activity-day-view-tabs-left-spacer week-spine-tabs-left">
           <ActivityViewModeSwitch
@@ -123,6 +123,48 @@ export default function WeekViewTabs({
             lockedAppModes={lockedAppModes}
             cozyUnreadCount={cozyUnreadCount}
           />
+          {(onToggleAgendaPanel || onToggleArchivePanel) && (
+            <div className="week-spine-panel-toggles" role="group" aria-label="การจัดวางหน้าจอ">
+              {onToggleAgendaPanel && (
+                <button
+                  type="button"
+                  className={`activity-day-view-tab-strip-icon-btn${showAgendaPanel ? " is-active" : ""}`}
+                  onClick={() => onToggleAgendaPanel()}
+                  aria-pressed={showAgendaPanel}
+                  aria-label={showAgendaPanel ? "ซ่อนคอลัมน์กำหนดการซ้าย" : "แสดงคอลัมน์กำหนดการซ้าย"}
+                  title={showAgendaPanel ? "ซ่อนคอลัมน์กำหนดการซ้าย" : "แสดงคอลัมน์กำหนดการซ้าย"}
+                >
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    {showAgendaPanel && (
+                      <path d="M5 4h4v16H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" fill="currentColor" stroke="none" />
+                    )}
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <path d="M9 4v16" />
+                  </svg>
+                </button>
+              )}
+              {onToggleArchivePanel && (
+                <button
+                  type="button"
+                  className={`activity-day-view-tab-strip-icon-btn${showArchivePanel ? " is-active" : ""}`}
+                  onClick={() => onToggleArchivePanel()}
+                  aria-pressed={showArchivePanel}
+                  aria-label={showArchivePanel ? "ซ่อนคอลัมน์คลังขวา" : "แสดงคอลัมน์คลังขวา"}
+                  title={typeof archiveCount === "number"
+                    ? `${showArchivePanel ? "ซ่อน" : "แสดง"}คลัง (${archiveCount})`
+                    : (showArchivePanel ? "ซ่อนคอลัมน์คลังขวา" : "แสดงคอลัมน์คลังขวา")}
+                >
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    {showArchivePanel && (
+                      <path d="M15 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4V4Z" fill="currentColor" stroke="none" />
+                    )}
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <path d="M15 4v16" />
+                  </svg>
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="week-spine-tabs-right">
@@ -301,11 +343,11 @@ export default function WeekViewTabs({
           </div>
         </div>
 
-        <div className="activity-day-view-schedule-bar-end week-spine-schedule-bar-end">
-            <div ref={moreMenuRef} className="activity-day-view-schedule-bar-more-wrap">
+        <div className="activity-day-view-tab-strip-end week-spine-tab-strip-end">
+            <div ref={moreMenuRef} className="activity-day-view-tab-strip-more-wrap">
               <button
                 type="button"
-                className={`activity-day-view-schedule-bar-more${moreMenuOpen ? " is-open" : ""}${(!verticalWeeklyTimeline && allPlannersOpen) || verticalWeeklyTimeline || (verticalWeeklyTimeline && !reminderChipsDisabled && showReminderChips) || tagSearchOpen ? " has-active" : ""}`}
+                className={`activity-day-view-tab-strip-more${moreMenuOpen ? " is-open" : ""}${(!verticalWeeklyTimeline && allPlannersOpen) || verticalWeeklyTimeline || (verticalWeeklyTimeline && !reminderChipsDisabled && showReminderChips) || tagSearchOpen ? " has-active" : ""}`}
                 onClick={() => {
                   setMoreMenuOpen((prev) => !prev);
                   onOpenMoreMenu?.();
@@ -322,50 +364,12 @@ export default function WeekViewTabs({
                 </svg>
               </button>
               {moreMenuOpen && (
-                <div className="activity-day-view-schedule-bar-menu" role="menu" aria-label="ตัวเลือกมุมมองสัปดาห์">
-                  <div className="activity-day-view-schedule-bar-menu-icons" role="group" aria-label="การจัดวางหน้าจอ">
-                    {onToggleAgendaPanel && (
-                      <button
-                        type="button"
-                        className={`activity-day-view-schedule-bar-icon-btn${showAgendaPanel ? " is-active" : ""}`}
-                        onClick={() => onToggleAgendaPanel()}
-                        aria-pressed={showAgendaPanel}
-                        aria-label={showAgendaPanel ? "ซ่อนคอลัมน์กำหนดการซ้าย" : "แสดงคอลัมน์กำหนดการซ้าย"}
-                        title={showAgendaPanel ? "ซ่อนคอลัมน์กำหนดการซ้าย" : "แสดงคอลัมน์กำหนดการซ้าย"}
-                      >
-                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          {showAgendaPanel && (
-                            <path d="M5 4h4v16H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" fill="currentColor" stroke="none" />
-                          )}
-                          <rect x="3" y="4" width="18" height="16" rx="2" />
-                          <path d="M9 4v16" />
-                        </svg>
-                      </button>
-                    )}
-                    {onToggleArchivePanel && (
-                      <button
-                        type="button"
-                        className={`activity-day-view-schedule-bar-icon-btn${showArchivePanel ? " is-active" : ""}`}
-                        onClick={() => onToggleArchivePanel()}
-                        aria-pressed={showArchivePanel}
-                        aria-label={showArchivePanel ? "ซ่อนคอลัมน์คลังขวา" : "แสดงคอลัมน์คลังขวา"}
-                        title={typeof archiveCount === "number"
-                          ? `${showArchivePanel ? "ซ่อน" : "แสดง"}คลัง (${archiveCount})`
-                          : (showArchivePanel ? "ซ่อนคอลัมน์คลังขวา" : "แสดงคอลัมน์คลังขวา")}
-                      >
-                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          {showArchivePanel && (
-                            <path d="M15 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4V4Z" fill="currentColor" stroke="none" />
-                          )}
-                          <rect x="3" y="4" width="18" height="16" rx="2" />
-                          <path d="M15 4v16" />
-                        </svg>
-                      </button>
-                    )}
+                <div className="activity-day-view-tab-strip-menu" role="menu" aria-label="ตัวเลือกมุมมองสัปดาห์">
+                  <div className="activity-day-view-tab-strip-menu-icons is-secondary week-spine-menu-icons" role="group" aria-label="เครื่องมือเพิ่มเติม">
                     {onToggleTagSearch && (
                       <button
                         type="button"
-                        className={`activity-day-view-schedule-bar-icon-btn${tagSearchOpen ? " is-active" : ""}`}
+                        className={`activity-day-view-tab-strip-icon-btn${tagSearchOpen ? " is-active" : ""}`}
                         aria-pressed={tagSearchOpen}
                         aria-label="ค้นหาด้วย tag"
                         title="ค้นหาด้วย tag"
@@ -380,12 +384,10 @@ export default function WeekViewTabs({
                         </svg>
                       </button>
                     )}
-                  </div>
-                  <div className="activity-day-view-schedule-bar-menu-icons is-secondary" role="group" aria-label="เครื่องมือเพิ่มเติม">
                     {onToggleVerticalWeeklyTimeline && (
                       <button
                         type="button"
-                        className={`activity-day-view-schedule-bar-icon-btn${verticalWeeklyTimeline ? " is-active" : ""}`}
+                        className={`activity-day-view-tab-strip-icon-btn${verticalWeeklyTimeline ? " is-active" : ""}`}
                         onClick={() => onToggleVerticalWeeklyTimeline()}
                         aria-pressed={verticalWeeklyTimeline}
                         aria-label="Vertical Weekly Timeline"
@@ -415,7 +417,7 @@ export default function WeekViewTabs({
                           aria-pressed={isReminderActive}
                           aria-label="แสดง Reminder บน Timeline"
                           title={disabledTitle}
-                          className={`activity-day-view-schedule-bar-icon-btn${isReminderActive ? " is-active" : ""}${isReminderDisabled ? " is-muted" : ""}`}
+                          className={`activity-day-view-tab-strip-icon-btn${isReminderActive ? " is-active" : ""}${isReminderDisabled ? " is-muted" : ""}`}
                           onClick={isReminderDisabled ? undefined : () => onToggleReminderChips()}
                         >
                           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -432,7 +434,7 @@ export default function WeekViewTabs({
                       aria-pressed={verticalWeeklyTimeline ? false : allPlannersOpen}
                       aria-label="เปิด Planner ทั้งสัปดาห์"
                       title={verticalWeeklyTimeline ? "เปิด Planner ทั้งสัปดาห์ (ใช้งานได้เฉพาะใน Horizontal Weekly Timeline)" : "เปิด Planner ทั้งสัปดาห์"}
-                      className={`activity-day-view-schedule-bar-icon-btn${!verticalWeeklyTimeline && allPlannersOpen ? " is-active" : ""}${verticalWeeklyTimeline ? " is-muted" : ""}`}
+                      className={`activity-day-view-tab-strip-icon-btn${!verticalWeeklyTimeline && allPlannersOpen ? " is-active" : ""}${verticalWeeklyTimeline ? " is-muted" : ""}`}
                       onClick={verticalWeeklyTimeline ? undefined : () => onToggleAllPlanners?.()}
                     >
                       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

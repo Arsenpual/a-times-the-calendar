@@ -114,36 +114,36 @@
 }
 
 /* Week Tabs Bar & Year/Week Picker Popover */
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-schedule-bar {
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-tab-strip {
   background: none;
   border: 0;
 }
 
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-schedule-bar .week-spine-tabs-split,
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-schedule-bar .week-spine-tabs-right {
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-tab-strip .week-spine-tabs-split,
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-tab-strip .week-spine-tabs-right {
   background: #23211d;
   border: 0;
 }
 
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-schedule-bar .activity-day-view-tab {
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-tab-strip .activity-day-view-tab {
   background: transparent;
   border-color: transparent;
   color: var(--text-secondary);
 }
 
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-schedule-bar .activity-day-view-tab:hover {
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-tab-strip .activity-day-view-tab:hover {
   background: var(--dv-hover);
   color: var(--text-primary);
 }
 
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-schedule-bar .activity-day-view-tab.is-active {
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-tab-strip .activity-day-view-tab.is-active {
   background: var(--dv-surface);
   border-color: var(--dv-border);
   color: var(--text-primary);
   box-shadow: none;
 }
 
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-schedule-bar .activity-day-view-tab-close:hover {
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-tab-strip .activity-day-view-tab-close:hover {
   background: rgb(242 239 233 / 12%);
   color: var(--text-primary);
 }
@@ -483,17 +483,17 @@
   color: var(--text-primary);
 }
 
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .activity-day-view-schedule-bar-menu {
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .activity-day-view-tab-strip-menu {
   background: var(--dv-surface-elevated, #23211d);
   border-color: var(--dv-border-strong, #3d3a33);
   box-shadow: 0 14px 32px rgb(0 0 0 / 52%);
 }
 
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .activity-day-view-schedule-bar-switch.is-on {
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .activity-day-view-tab-strip-switch.is-on {
   background: #f0ede6;
 }
 
-.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .activity-day-view-schedule-bar-switch.is-on::after {
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .activity-day-view-tab-strip-switch.is-on::after {
   background: #1c1b18;
 }
 

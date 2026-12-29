@@ -25,7 +25,7 @@ export function reorderDayTabKeys(keys, sourceKey, targetKey, position = "before
 }
 
 export default function DayViewTabs({
-  barRef = null,
+  tabStripRef = null,
   tabKeys,
   activeKey,
   todayKey,
@@ -114,7 +114,7 @@ export default function DayViewTabs({
   const canReorder = tabKeys.length > 1;
 
   return (
-    <div ref={barRef} className="activity-day-view-schedule-bar" aria-live="polite">
+    <div ref={tabStripRef} className="activity-day-view-tab-strip" aria-live="polite">
       <div className="activity-day-view-tabs-row activity-day-view-tabs-split">
         <div className="activity-day-view-tabs-left-spacer">
           <ActivityViewModeSwitch
@@ -129,6 +129,48 @@ export default function DayViewTabs({
             lockedAppModes={lockedAppModes}
             cozyUnreadCount={cozyUnreadCount}
           />
+          {(onToggleAgendaPanel || onToggleArchivePanel) && (
+            <div className="activity-day-view-panel-toggles" role="group" aria-label="การจัดวางหน้าจอ">
+              {onToggleAgendaPanel && (
+                <button
+                  type="button"
+                  className={`activity-day-view-tab-strip-icon-btn${showAgendaPanel ? " is-active" : ""}`}
+                  onClick={() => onToggleAgendaPanel()}
+                  aria-pressed={showAgendaPanel}
+                  aria-label={showAgendaPanel ? "ซ่อนคอลัมน์กำหนดการซ้าย" : "แสดงคอลัมน์กำหนดการซ้าย"}
+                  title={showAgendaPanel ? "ซ่อนคอลัมน์กำหนดการซ้าย" : "แสดงคอลัมน์กำหนดการซ้าย"}
+                >
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    {showAgendaPanel && (
+                      <path d="M5 4h4v16H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" fill="currentColor" stroke="none" />
+                    )}
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <path d="M9 4v16" />
+                  </svg>
+                </button>
+              )}
+              {onToggleArchivePanel && (
+                <button
+                  type="button"
+                  className={`activity-day-view-tab-strip-icon-btn${showArchivePanel ? " is-active" : ""}`}
+                  onClick={() => onToggleArchivePanel()}
+                  aria-pressed={showArchivePanel}
+                  aria-label={showArchivePanel ? "ซ่อนคอลัมน์คลังขวา" : "แสดงคอลัมน์คลังขวา"}
+                  title={typeof archiveCount === "number"
+                    ? `${showArchivePanel ? "ซ่อน" : "แสดง"}คลัง (${archiveCount})`
+                    : (showArchivePanel ? "ซ่อนคอลัมน์คลังขวา" : "แสดงคอลัมน์คลังขวา")}
+                >
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    {showArchivePanel && (
+                      <path d="M15 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4V4Z" fill="currentColor" stroke="none" />
+                    )}
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <path d="M15 4v16" />
+                  </svg>
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="activity-day-view-tabs-right">
@@ -287,16 +329,16 @@ export default function DayViewTabs({
           </div>
         </div>
 
-        <div className="activity-day-view-schedule-bar-end">
+        <div className="activity-day-view-tab-strip-end">
         {showZoomIndicator && (
           <span className="activity-day-view-zoom-indicator" role="status">
             {zoomLabel}
           </span>
         )}
-        <div ref={moreMenuRef} className="activity-day-view-schedule-bar-more-wrap">
+        <div ref={moreMenuRef} className="activity-day-view-tab-strip-more-wrap">
           <button
             type="button"
-            className={`activity-day-view-schedule-bar-more${moreMenuOpen ? " is-open" : ""}${showReminderChips || tagSearchOpen ? " has-active" : ""}`}
+            className={`activity-day-view-tab-strip-more${moreMenuOpen ? " is-open" : ""}${showReminderChips || tagSearchOpen ? " has-active" : ""}`}
             onClick={() => {
               setMoreMenuOpen((prev) => !prev);
               onOpenMoreMenu?.();
@@ -313,50 +355,12 @@ export default function DayViewTabs({
             </svg>
           </button>
           {moreMenuOpen && (
-            <div className="activity-day-view-schedule-bar-menu" role="menu" aria-label="ตัวเลือก Timeline">
-              <div className="activity-day-view-schedule-bar-menu-icons" role="group" aria-label="การจัดวางหน้าจอ">
-                {onToggleAgendaPanel && (
-                  <button
-                    type="button"
-                    className={`activity-day-view-schedule-bar-icon-btn${showAgendaPanel ? " is-active" : ""}`}
-                    onClick={() => onToggleAgendaPanel()}
-                    aria-pressed={showAgendaPanel}
-                    aria-label={showAgendaPanel ? "ซ่อนคอลัมน์กำหนดการซ้าย" : "แสดงคอลัมน์กำหนดการซ้าย"}
-                    title={showAgendaPanel ? "ซ่อนคอลัมน์กำหนดการซ้าย" : "แสดงคอลัมน์กำหนดการซ้าย"}
-                  >
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      {showAgendaPanel && (
-                        <path d="M5 4h4v16H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" fill="currentColor" stroke="none" />
-                      )}
-                      <rect x="3" y="4" width="18" height="16" rx="2" />
-                      <path d="M9 4v16" />
-                    </svg>
-                  </button>
-                )}
-                {onToggleArchivePanel && (
-                  <button
-                    type="button"
-                    className={`activity-day-view-schedule-bar-icon-btn${showArchivePanel ? " is-active" : ""}`}
-                    onClick={() => onToggleArchivePanel()}
-                    aria-pressed={showArchivePanel}
-                    aria-label={showArchivePanel ? "ซ่อนคอลัมน์คลังขวา" : "แสดงคอลัมน์คลังขวา"}
-                    title={typeof archiveCount === "number"
-                      ? `${showArchivePanel ? "ซ่อน" : "แสดง"}คลัง (${archiveCount})`
-                      : (showArchivePanel ? "ซ่อนคอลัมน์คลังขวา" : "แสดงคอลัมน์คลังขวา")}
-                  >
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      {showArchivePanel && (
-                        <path d="M15 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4V4Z" fill="currentColor" stroke="none" />
-                      )}
-                      <rect x="3" y="4" width="18" height="16" rx="2" />
-                      <path d="M15 4v16" />
-                    </svg>
-                  </button>
-                )}
+            <div className="activity-day-view-tab-strip-menu" role="menu" aria-label="ตัวเลือก Timeline">
+              <div className="activity-day-view-tab-strip-menu-icons is-secondary is-auto-cols" role="group" aria-label="เครื่องมือเพิ่มเติม">
                 {onToggleTagSearch && (
                   <button
                     type="button"
-                    className={`activity-day-view-schedule-bar-icon-btn${tagSearchOpen ? " is-active" : ""}`}
+                    className={`activity-day-view-tab-strip-icon-btn${tagSearchOpen ? " is-active" : ""}`}
                     aria-pressed={tagSearchOpen}
                     aria-label="ค้นหาด้วย tag"
                     title="ค้นหาด้วย tag"
@@ -371,11 +375,9 @@ export default function DayViewTabs({
                     </svg>
                   </button>
                 )}
-              </div>
-              <div className="activity-day-view-schedule-bar-menu-icons is-secondary" role="group" aria-label="เครื่องมือเพิ่มเติม">
                 <button
                   type="button"
-                  className="activity-day-view-schedule-bar-icon-btn is-muted"
+                  className="activity-day-view-tab-strip-icon-btn is-muted"
                   disabled
                   aria-disabled="true"
                   aria-label="Vertical Weekly Timeline (ใช้งานได้เฉพาะในมุมมอง 7 วัน)"
@@ -393,7 +395,7 @@ export default function DayViewTabs({
                   aria-pressed={reminderChipsDisabled ? false : showReminderChips}
                   aria-label="แสดง Reminder บน Timeline"
                   title={reminderChipsDisabled ? "ต้องเข้าสู่ระบบเพื่อใช้งาน Reminder Mode" : "แสดง Reminder บน Timeline"}
-                  className={`activity-day-view-schedule-bar-icon-btn${!reminderChipsDisabled && showReminderChips ? " is-active" : ""}${reminderChipsDisabled ? " is-muted" : ""}`}
+                  className={`activity-day-view-tab-strip-icon-btn${!reminderChipsDisabled && showReminderChips ? " is-active" : ""}${reminderChipsDisabled ? " is-muted" : ""}`}
                   onClick={() => {
                     if (reminderChipsDisabled) return;
                     onToggleReminderChips?.();
@@ -410,7 +412,7 @@ export default function DayViewTabs({
                   aria-disabled="true"
                   aria-label="เปิด Planner ทั้งสัปดาห์ (ใช้งานได้เฉพาะในมุมมอง 7 วัน)"
                   title="เปิด Planner ทั้งสัปดาห์ (ใช้งานได้เฉพาะในมุมมอง 7 วัน)"
-                  className="activity-day-view-schedule-bar-icon-btn is-muted"
+                  className="activity-day-view-tab-strip-icon-btn is-muted"
                 >
                   <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <rect x="3" y="4" width="18" height="16" rx="2" />

@@ -325,7 +325,10 @@ export default function VerticalWeeklyEventCard({
         {isEditingTime ? null : isPending ? (
           <span className="vertical-weekly-event-badge">รอบันทึก</span>
         ) : (canAttachLocation || canAttachSheet) ? (
-          <span className="activity-day-view-event-time-actions">
+          <span
+            className="activity-day-view-event-time-actions"
+            onContextMenu={(event) => event.stopPropagation()}
+          >
             {canAttachLocation && (
               <button
                 type="button"

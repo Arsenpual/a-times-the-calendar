@@ -640,7 +640,7 @@ export default function ActivityPopup({
       tabIndex={-1}
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
-      onContextMenu={(event) => event.preventDefault()}
+      onContextMenu={(event) => event.stopPropagation()}
     >
       <ActivityPopupHeader
         effectiveTitle={effectiveTitle}

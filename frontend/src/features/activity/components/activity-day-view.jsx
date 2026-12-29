@@ -92,7 +92,7 @@ export default function ActivityDayView({
 }) {
   const gridScrollRef = useRef(null);
   const canvasRef = useRef(null);
-  const scheduleBarRef = useRef(null);
+  const tabStripRef = useRef(null);
   const dayTimedEntriesRef = useRef([]);
   const bodyRef = useRef(null);
   const agendaRef = useRef(null);
@@ -224,7 +224,7 @@ export default function ActivityDayView({
     snapMinutes: activeZoom.minutes <= 15 ? 5 : 15,
     gridScrollRef,
     canvasRef,
-    scheduleBarRef,
+    tabStripRef,
     archivePanelRef,
     categoryById,
     dayTimedEntriesRef,
@@ -703,7 +703,7 @@ export default function ActivityDayView({
           pendingQuickMove={pendingQuickMove}
           language={language}
           locale={locale}
-          scheduleBarRef={scheduleBarRef}
+          tabStripRef={tabStripRef}
           openTabKeys={openTabKeys}
           setOpenTabKeys={setOpenTabKeys}
           activeTabKey={activeTabKey}

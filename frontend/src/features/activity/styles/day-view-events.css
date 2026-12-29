@@ -1,10 +1,10 @@
-.activity-day-view-schedule-bar-menu-label {
+.activity-day-view-tab-strip-menu-label {
   display: inline-flex;
   align-items: center;
   gap: 8px;
 }
 
-.activity-day-view-schedule-bar-switch {
+.activity-day-view-tab-strip-switch {
   position: relative;
   width: 30px;
   height: 17px;
@@ -14,7 +14,7 @@
   transition: background-color 140ms ease;
 }
 
-.activity-day-view-schedule-bar-switch::after {
+.activity-day-view-tab-strip-switch::after {
   content: "";
   position: absolute;
   top: 2px;
@@ -27,21 +27,21 @@
   transition: transform 140ms ease;
 }
 
-.activity-day-view-schedule-bar-switch.is-on {
+.activity-day-view-tab-strip-switch.is-on {
   background: #1c1b18;
 }
 
-.activity-day-view.is-dark .activity-day-view-schedule-bar-switch.is-on,
-.week-spine-list-grid.is-dark .activity-day-view-schedule-bar-switch.is-on {
+.activity-day-view.is-dark .activity-day-view-tab-strip-switch.is-on,
+.week-spine-list-grid.is-dark .activity-day-view-tab-strip-switch.is-on {
   background: #f0ede6;
 }
 
-.activity-day-view.is-dark .activity-day-view-schedule-bar-switch.is-on::after,
-.week-spine-list-grid.is-dark .activity-day-view-schedule-bar-switch.is-on::after {
+.activity-day-view.is-dark .activity-day-view-tab-strip-switch.is-on::after,
+.week-spine-list-grid.is-dark .activity-day-view-tab-strip-switch.is-on::after {
   background: #1c1b18;
 }
 
-.activity-day-view-schedule-bar-switch.is-on::after {
+.activity-day-view-tab-strip-switch.is-on::after {
   transform: translateX(13px);
 }
 

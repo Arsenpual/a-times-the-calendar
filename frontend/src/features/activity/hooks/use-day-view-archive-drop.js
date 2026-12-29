@@ -114,7 +114,7 @@ export function useDayViewArchiveDrop({
   snapMinutes = 15,
   gridScrollRef = null,
   canvasRef = null,
-  scheduleBarRef = null,
+  tabStripRef = null,
   archivePanelRef = null,
   categoryById = null,
   dayTimedEntriesRef = null,

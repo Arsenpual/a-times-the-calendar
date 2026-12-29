@@ -21,8 +21,8 @@
   --activity-z-surface-control: 25;
 
   /* Tier 1: Sticky bars & cross-panel guides */
-  --activity-z-schedule-bar: 120;
-  --activity-z-schedule-bar-menu: 200;
+  --activity-z-tab-strip: 120;
+  --activity-z-tab-strip-menu: 200;
   --activity-z-planner-guide-bridge: 250;
 
   /* Tier 2: Floating popovers & inline pickers (above canvas, below app header) */

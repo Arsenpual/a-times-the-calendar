@@ -259,7 +259,7 @@
 }
 
 /* Schedule Bar, Day Tabs & Date Picker Popover */
-.activity-day-view.is-dark .activity-day-view-schedule-bar {
+.activity-day-view.is-dark .activity-day-view-tab-strip {
   background: var(--dv-bg);
   border: 0;
 }

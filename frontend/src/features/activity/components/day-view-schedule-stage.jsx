@@ -13,7 +13,7 @@ export default function DayViewScheduleStage({
   pendingQuickMove,
   language,
   locale,
-  scheduleBarRef,
+  tabStripRef,
   openTabKeys,
   setOpenTabKeys,
   activeTabKey,
@@ -154,7 +154,7 @@ export default function DayViewScheduleStage({
             </div>
           )}
           <DayViewTabs
-            barRef={scheduleBarRef}
+            tabStripRef={tabStripRef}
             tabKeys={openTabKeys}
             activeKey={activeTabKey}
             todayKey={todayTabKey}

@@ -292,10 +292,7 @@ export default function ActivityAgendaPanel({
                         {isOngoing && showOngoingSuffix && " · กำลังทำอยู่"}
                       </small>
                     </span>
-                    <strong>
-                      {isLocked ? "🔒 " : ""}
-                      {entry.title}
-                    </strong>
+                    <strong>{entry.title}</strong>
                   </span>
                 </button>
               </li>

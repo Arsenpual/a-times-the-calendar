@@ -786,8 +786,8 @@
 }
 
 /* Reminder overlay layer inside each horizontal day column */
-.vertical-weekly-reminder-layer {
-  z-index: 1600;
+.activity-day-view-reminder-layer.vertical-weekly-reminder-layer {
+  z-index: 2000;
 }
 
 .week-spine-list-grid.is-dark .vertical-weekly-reminder-layer {
