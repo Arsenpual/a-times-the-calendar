@@ -1,49 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
-import type {
-  DailySleepRecord,
-  GoogleDriveFile,
-} from '../types/game';
+import type { DailySleepRecord, GoogleDriveFile } from '../types/game';
 import {
-  DRIVE_FOLDER_MIME,
-  type DriveImagePickerViewMode,
-  downloadDriveImageAsFile,
-  fetchDriveImagePickerItems,
-  GoogleDriveApiError,
+  DRIVE_FOLDER_MIME, type DriveImagePickerViewMode,
+  downloadDriveImageAsFile, fetchDriveImagePickerItems, GoogleDriveApiError,
 } from '../api/driveApi';
 import {
-  buildRawSleepInfographic,
-  calculateSleepWindowMinutes,
-  countStandardHuaweiFields,
-  extractSleepRecordFromImage,
-  formatMinutesToThaiDuration,
-  formatThaiFullDuration,
-  getLocalIsoDate,
-  isRawSleepInfographicShape,
-  isValidSleepRecordShape,
-  loadSleepScanBackups,
-  normalizeSleepDraftBeforeSave,
-  parseRawSleepInfographicToRecord,
-  prepareImageForSleepExtraction,
-  saveSleepScanBackup,
-  STANDARD_HUAWEI_FIELDS_TOTAL,
-  validateManualSleepDraft,
-  type SleepScanBackupEntry,
-  type SleepSyncResult,
+  buildRawSleepInfographic, calculateSleepWindowMinutes, countStandardHuaweiFields,
+  extractSleepRecordFromImage, formatMinutesToThaiDuration, formatThaiFullDuration,
+  getLocalIsoDate, isRawSleepInfographicShape, isValidSleepRecordShape,
+  loadSleepScanBackups, normalizeSleepDraftBeforeSave, parseRawSleepInfographicToRecord,
+  prepareImageForSleepExtraction, saveSleepScanBackup, STANDARD_HUAWEI_FIELDS_TOTAL,
+  validateManualSleepDraft, type SleepScanBackupEntry, type SleepSyncResult,
 } from '../api/sleepLogsApi';
+import { clearGoogleDriveWriteAccessToken, getGoogleDriveWriteAccessToken } from '../api/youtubeAuth';
 import { soundEngine } from '../lib/sound';
 import {
-  createEmptyManualSleepDraft,
-  type DriveBreadcrumbItem,
-  parseOptionalNum,
-  SleepDriveImagePicker,
-  SleepQuestModalHeader,
-  SleepUploadPreviewCard,
+  createEmptyManualSleepDraft, type DriveBreadcrumbItem, parseOptionalNum,
+  SleepDriveImagePicker, SleepQuestModalHeader, SleepUploadPreviewCard,
 } from './SleepDriveImagePicker';
-import {
-  SleepDraftEditorColumn,
-  SleepHistoryArchiveSection,
-} from './SleepQuestSubsections';
+import { SleepDraftEditorColumn, SleepHistoryArchiveSection } from './SleepQuestSubsections';
 
 type SleepModalTab = 'upload' | 'history';
 
@@ -56,6 +32,7 @@ interface SleepQuestModalProps {
   isSigningIn?: boolean;
   authError?: string | null;
   onGoogleSignIn?: () => void;
+  onRequestDriveWriteAccess?: () => Promise<boolean>;
   onTokenExpired?: () => void;
   onAskMinaAnalyzeSleep?: () => void;
   onSaveLog: (record: DailySleepRecord) => Promise<SleepSyncResult | void>;
@@ -69,18 +46,29 @@ export function SleepQuestModal({
   hasLoggedToday,
   todaySleepLabel = null,
   googleUser = null,
-  accessToken = null,
   isSigningIn = false,
   authError = null,
   onGoogleSignIn,
-  onTokenExpired,
+  onRequestDriveWriteAccess,
   onAskMinaAnalyzeSleep,
   onSaveLog,
   onSaveLogsBatch,
   onDeleteLog,
   onClose,
 }: SleepQuestModalProps) {
-  const isAuthenticated = Boolean(googleUser && accessToken);
+  const [, setDriveTokenTick] = useState(0);
+  const driveAccessToken = getGoogleDriveWriteAccessToken(googleUser?.uid);
+  const isAuthenticated = Boolean(driveAccessToken);
+
+  const handleConnectDriveForSleep = useCallback(() => {
+    if (onRequestDriveWriteAccess) {
+      void onRequestDriveWriteAccess().then((ok) => {
+        if (ok) setDriveTokenTick((v) => v + 1);
+      });
+      return;
+    }
+    onGoogleSignIn?.();
+  }, [onGoogleSignIn, onRequestDriveWriteAccess]);
 
   const [activeTab, setActiveTab] = useState<SleepModalTab>(
     logs.length > 0 && hasLoggedToday ? 'history' : 'upload'
@@ -343,11 +331,11 @@ export function SleepQuestModal({
   const currentDriveFolder = driveBreadcrumbs[driveBreadcrumbs.length - 1];
 
   const loadDrivePickerItems = useCallback(async () => {
-    if (!accessToken) return;
+    if (!driveAccessToken) return;
     setIsLoadingDrive(true);
     setDriveError(null);
     try {
-      const items = await fetchDriveImagePickerItems(accessToken, {
+      const items = await fetchDriveImagePickerItems(driveAccessToken, {
         viewMode: driveViewMode,
         folderId: driveViewMode === 'folders' ? currentDriveFolder.id : null,
         searchQuery: driveActiveSearch,
@@ -356,7 +344,8 @@ export function SleepQuestModal({
     } catch (err) {
       if (err instanceof GoogleDriveApiError) {
         if (err.status === 401 || err.status === 403) {
-          onTokenExpired?.();
+          clearGoogleDriveWriteAccessToken();
+          setDriveTokenTick((v) => v + 1);
         }
         setDriveError(err.message);
       } else {
@@ -365,7 +354,7 @@ export function SleepQuestModal({
     } finally {
       setIsLoadingDrive(false);
     }
-  }, [accessToken, currentDriveFolder.id, driveActiveSearch, driveViewMode, onTokenExpired]);
+  }, [currentDriveFolder.id, driveAccessToken, driveActiveSearch, driveViewMode]);
 
   useEffect(() => {
     if (showDrivePicker && isAuthenticated) {
@@ -385,19 +374,20 @@ export function SleepQuestModal({
       return;
     }
 
-    if (!accessToken || downloadingDriveFileId || isExtracting) return;
+    if (!driveAccessToken || downloadingDriveFileId || isExtracting) return;
     setDownloadingDriveFileId(item.id);
     setDriveError(null);
     setExtractError(null);
     try {
-      const imageFile = await downloadDriveImageAsFile(accessToken, item);
+      const imageFile = await downloadDriveImageAsFile(driveAccessToken, item);
       setSelectedSourceLabel(`Google Drive: ${item.name}`);
       setShowDrivePicker(false);
       await runExtraction(imageFile);
     } catch (err) {
       if (err instanceof GoogleDriveApiError) {
         if (err.status === 401 || err.status === 403) {
-          onTokenExpired?.();
+          clearGoogleDriveWriteAccessToken();
+          setDriveTokenTick((v) => v + 1);
         }
         setDriveError(err.message);
       } else {
@@ -724,7 +714,7 @@ export function SleepQuestModal({
                   authError={authError}
                   driveError={driveError}
                   setDriveError={setDriveError}
-                  onGoogleSignIn={onGoogleSignIn}
+                  onGoogleSignIn={handleConnectDriveForSleep}
                   isSigningIn={isSigningIn}
                   driveViewMode={driveViewMode}
                   setDriveViewMode={setDriveViewMode}

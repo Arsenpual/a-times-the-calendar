@@ -1,4 +1,5 @@
 import React from "react";
+import { isCozyDeskLocalhostAllowed } from "../../shared/lib/cozy-availability.js";
 
 function TaskbarIcon({ name }) {
   const paths = {
@@ -25,19 +26,21 @@ export default function AppTaskbar({ mode, expanded, onClose, onSelectMode, unre
             <span className="taskbar-icon"><TaskbarIcon name={id} /></span><span>{label}</span>
           </button>
         )}
-        <button
-          type="button"
-          className={`taskbar-item${mode === "cozy" ? " is-active" : ""}`}
-          aria-current={mode === "cozy" ? "page" : undefined}
-          aria-label={`Cozy Desk${unreadCount > 0 ? ` มี ${unreadCount} ข้อความที่ยังไม่อ่าน` : ""}`}
-          onClick={() => { onSelectMode("cozy"); document.getElementById("app-navigation-toggle")?.focus(); }}
-        >
-          <span className="taskbar-icon">
-            <TaskbarIcon name="cozy" />
-            {unreadCount > 0 && <span className="taskbar-unread" aria-hidden="true">{unreadCount > 99 ? "99+" : unreadCount}</span>}
-          </span>
-          <span>Cozy Desk</span>
-        </button>
+        {isCozyDeskLocalhostAllowed() && (
+          <button
+            type="button"
+            className={`taskbar-item${mode === "cozy" ? " is-active" : ""}`}
+            aria-current={mode === "cozy" ? "page" : undefined}
+            aria-label={`Cozy Desk${unreadCount > 0 ? ` มี ${unreadCount} ข้อความที่ยังไม่อ่าน` : ""}`}
+            onClick={() => { onSelectMode("cozy"); document.getElementById("app-navigation-toggle")?.focus(); }}
+          >
+            <span className="taskbar-icon">
+              <TaskbarIcon name="cozy" />
+              {unreadCount > 0 && <span className="taskbar-unread" aria-hidden="true">{unreadCount > 99 ? "99+" : unreadCount}</span>}
+            </span>
+            <span>Cozy Desk</span>
+          </button>
+        )}
       </div>
     )}
     {onSyncGoogleCalendar && (

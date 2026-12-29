@@ -13,12 +13,8 @@ const COZY_GOOGLE_SCOPES = [
   "openid",
   "email",
   "profile",
-  "https://www.googleapis.com/auth/calendar.events",
-  "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
-  "https://www.googleapis.com/auth/youtube",
+  "https://www.googleapis.com/auth/youtube.readonly",
   "https://www.googleapis.com/auth/tasks",
-  "https://www.googleapis.com/auth/drive",
-  "https://www.googleapis.com/auth/gmail.readonly",
 ].join(" ");
 
 const STATE_TTL_MS = 10 * 60 * 1000;

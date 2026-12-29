@@ -555,48 +555,58 @@ html[data-theme="dark"] .bento-auth-col {
   gap: 14px;
 }
 
+/* Official Google Identity Sign-In Branding Guidelines (Light & Dark compliant) */
 .google-signin-btn.bento-google-btn {
-  min-height: 50px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
   margin-top: 0;
-  padding: 10px 18px;
-  border-radius: var(--portal-control-radius);
-  border: 1px solid color-mix(in srgb, var(--auth-month-blue) 65%, var(--auth-day-green));
-  background: linear-gradient(100deg, #174ea6 0%, #15803d 58%, #16a34a 100%);
-  color: #ffffff;
-  font-family: inherit;
+  padding: 10px 16px;
+  border-radius: 8px;
+  border: 1px solid #747775;
+  background-color: #ffffff;
+  color: #1f1f1f;
+  font-family: "Roboto", "Noto Sans Thai", Arial, sans-serif;
   font-size: 14.5px;
-  font-weight: 600;
+  font-weight: 500;
+  letter-spacing: 0.01em;
   white-space: nowrap;
-  box-shadow:
-    0 10px 24px rgb(23 78 166 / 28%),
-    0 4px 12px rgb(22 163 74 / 22%);
-  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1),
-    filter 150ms ease;
+  box-shadow: 0 1px 2px rgb(60 64 67 / 16%);
+  transition: background-color 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
 }
 
 .google-signin-btn.bento-google-btn .google-signin-icon {
-  width: 28px;
-  height: 28px;
-  padding: 5px;
-  box-sizing: border-box;
-  border-radius: 999px;
-  background: #ffffff;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  flex-shrink: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .google-signin-btn.bento-google-btn:hover {
-  border-color: var(--auth-day-green);
-  background: linear-gradient(100deg, #1d5bc0 0%, #15803d 52%, #16a34a 100%);
-  filter: brightness(1.04);
-  transform: translateY(-1px);
-  box-shadow:
-    0 14px 28px rgb(23 78 166 / 34%),
-    0 6px 16px rgb(22 163 74 / 26%);
+  border-color: #5f6368;
+  background-color: #f8fafe;
+  box-shadow: 0 2px 6px rgb(60 64 67 / 22%);
 }
 
 .google-signin-btn.bento-google-btn:active {
-  transform: translateY(0);
+  background-color: #eef3fc;
+}
+
+[data-theme="dark"] .google-signin-btn.bento-google-btn,
+.dark-mode .google-signin-btn.bento-google-btn {
+  border-color: #8e918f;
+  background-color: #131314;
+  color: #e3e3e3;
+}
+
+[data-theme="dark"] .google-signin-btn.bento-google-btn:hover,
+.dark-mode .google-signin-btn.bento-google-btn:hover {
+  background-color: #1e1f20;
 }
 
 .bento-privacy-note {
@@ -606,7 +616,18 @@ html[data-theme="dark"] .bento-auth-col {
   line-height: 1.65;
 }
 
-.bento-privacy-note a {
+.bento-legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.bento-privacy-note a,
+.bento-legal-links a {
   color: var(--auth-month-blue);
   font-weight: 600;
   text-decoration: underline;

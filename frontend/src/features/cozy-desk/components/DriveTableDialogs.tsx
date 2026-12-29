@@ -165,9 +165,9 @@ export function DriveWelcomeScreen({
         <div className="mx-auto flex h-14 w-14 items-center justify-center">
           <GoogleDriveMark className="h-14 w-14" />
         </div>
-        <h3 className="gdrive-welcome-title">เชื่อมต่อ Google Drive</h3>
+        <h3 className="gdrive-welcome-title">เชื่อมต่อ Google Drive (เฉพาะไฟล์ของแอป)</h3>
         <p className="gdrive-welcome-desc">
-          ลงชื่อเข้าใช้ด้วยบัญชี Google เพื่อเข้าถึงไดรฟ์ของฉัน โฟลเดอร์ ไฟล์ที่แชร์ รายการติดดาว อัปโหลดไฟล์ และเปิดอ่านเอกสารได้โดยตรง
+          อนุญาตสิทธิ์แบบจำกัดเฉพาะไฟล์ของแอป (drive.file) เพื่อสร้างโฟลเดอร์ อัปโหลดไฟล์ และเปิดอ่านเอกสารที่สร้างหรืออัปโหลดผ่าน T.i.M.E.S. โดยแอปไม่ขอสิทธิ์เข้าถึงไฟล์ส่วนตัวอื่นใน Google Drive ของคุณ
         </p>
         <GoogleSignInButton onClick={onGoogleSignIn} disabled={isSigningIn} />
       </div>

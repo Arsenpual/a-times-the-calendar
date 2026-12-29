@@ -492,10 +492,10 @@ export function SleepDriveImagePicker({
                         </div>
                         <div className="space-y-1">
                           <p className="text-xs font-semibold text-[#FAF6F0]">
-                            เชื่อมต่อบัญชี Google เพื่อเลือกรูปภาพจาก Drive
+                            อนุญาตสิทธิ์ Google Drive (drive.file) เพื่อเลือกรูปภาพที่อัปโหลดผ่านแอป
                           </p>
                           <p className="text-[11px] leading-relaxed text-[#A89C90]">
-                            เปิดดูรูปภาพหน้าจอสถิติการนอนที่ซิงก์ไว้ใน Google Drive ของคุณ แล้วนำมาสกัดเป็นไฟล์ .json ได้ทันที
+                            แสดงเฉพาะรูปภาพที่อัปโหลดไว้ผ่าน T.i.M.E.S. เท่านั้น (หากรูปอยู่ในเครื่อง สามารถกดปุ่ม &quot;เลือกรูปภาพจากเครื่อง&quot; ด้านบนได้ทันที)
                           </p>
                         </div>
                         {onGoogleSignIn ? (

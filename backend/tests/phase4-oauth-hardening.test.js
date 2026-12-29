@@ -3,7 +3,13 @@ const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
-const { createCalendarOAuthService, CalendarReauthRequiredError } = require("../features/calendar/calendar-oauth.js");
+const {
+  CALENDAR_SCOPE,
+  createCalendarOAuthService,
+  CalendarReauthRequiredError
+} = require("../features/calendar/calendar-oauth.js");
+const { COZY_GOOGLE_SCOPES } = require("../features/cozy-desk/cozy-google-oauth.js");
+const { createCozyDeskRouter } = require("../features/cozy-desk/cozy-desk.routes.js");
 const { createCalendarAuthHandlers, parseValidFrontendUrl } = require("../features/calendar/calendar-auth.routes.js");
 
 function makeTestEnv() {
@@ -256,4 +262,104 @@ test("Calendar OAuth authorization URL prompts account selection and includes lo
   const parsedNoHint = new URL(authUrlWithoutHint);
   assert.equal(parsedNoHint.searchParams.get("prompt"), "select_account consent");
   assert.equal(parsedNoHint.searchParams.get("login_hint"), null);
+});
+
+test("Google OAuth Verification Plan: production calendar OAuth requests only calendar.events and locks Cozy Desk to localhost", async () => {
+  const calendarScopes = CALENDAR_SCOPE.split(/\s+/).filter(Boolean);
+  assert.deepEqual(calendarScopes, [
+    "https://www.googleapis.com/auth/calendar.events"
+  ]);
+
+  const cozyScopes = COZY_GOOGLE_SCOPES.split(/\s+/).filter(Boolean);
+  assert.deepEqual(cozyScopes, [
+    "openid",
+    "email",
+    "profile",
+    "https://www.googleapis.com/auth/youtube.readonly",
+    "https://www.googleapis.com/auth/tasks"
+  ]);
+
+  for (const scope of [...calendarScopes, ...cozyScopes]) {
+    assert.equal(/gmail/i.test(scope), false, `must not request restricted Gmail scope: ${scope}`);
+    assert.equal(/\/auth\/drive(?:$|\.)/i.test(scope), false, `must not bundle Drive scope in base OAuth: ${scope}`);
+    assert.notEqual(scope, "https://www.googleapis.com/auth/youtube", "must use youtube.readonly instead of full youtube write scope");
+  }
+
+  // Unified 1-step login must stay disabled so initial sign-in only authenticates identity
+  const env = makeTestEnv();
+  const stores = makeOAuthStores();
+  const service = createCalendarOAuthService({
+    db: stores.db,
+    calendarAuthDoc: stores.calendarAuthDoc,
+    calendarOAuthStateDoc: stores.calendarOAuthStateDoc,
+    env
+  });
+  let calendarStored = 0;
+  let cozyStored = 0;
+  const authRouter = createCalendarAuthHandlers({
+    isConfigured: () => true,
+    isFirebaseAdminConfigured: true,
+    createAuthorizationUrl: service.createAuthorizationUrl,
+    consumeVerifiedState: service.consumeVerifiedState,
+    exchangeCode: async () => ({ refresh_token: "rt-1", access_token: "at-1", expires_in: 3600 }),
+    storeRefreshToken: async () => { calendarStored += 1; },
+    storeCozyRefreshToken: async () => { cozyStored += 1; },
+    env
+  });
+
+  let startPayload = null;
+  await authRouter.startUnifiedLogin({}, { json(body) { startPayload = body; } });
+  assert.deepEqual(startPayload, { configured: false });
+
+  // Calendar callback stores ONLY calendar refresh token; Cozy callback stores ONLY cozy refresh token on local dev
+  const calUrl = await service.createAuthorizationUrl("uid-1");
+  await authRouter.callback(
+    { query: { code: "c1", state: new URL(calUrl).searchParams.get("state") } },
+    { redirect() {} }
+  );
+  assert.equal(calendarStored, 1);
+  assert.equal(cozyStored, 0);
+
+  const cozyUrl = await service.createAuthorizationUrl("uid-1", { purpose: "cozy" });
+  await authRouter.callback(
+    { query: { code: "c2", state: new URL(cozyUrl).searchParams.get("state") } },
+    { redirect() {} }
+  );
+  assert.equal(calendarStored, 1);
+  assert.equal(cozyStored, 1);
+
+  // On Render production, Cozy OAuth callback and /api/cozy-desk/google-auth/* must be blocked
+  const prodAuthRouter = createCalendarAuthHandlers({
+    isConfigured: () => true,
+    isFirebaseAdminConfigured: true,
+    createAuthorizationUrl: service.createAuthorizationUrl,
+    consumeVerifiedState: service.consumeVerifiedState,
+    exchangeCode: async () => ({ refresh_token: "rt-prod", access_token: "at-prod", expires_in: 3600 }),
+    storeRefreshToken: async () => { calendarStored += 1; },
+    storeCozyRefreshToken: async () => { cozyStored += 1; },
+    env: { ...env, RENDER: "true" }
+  });
+  const prodCozyUrl = await service.createAuthorizationUrl("uid-prod", { purpose: "cozy" });
+  let prodRedirect = "";
+  await prodAuthRouter.callback(
+    { query: { code: "c3", state: new URL(prodCozyUrl).searchParams.get("state") } },
+    { redirect(url) { prodRedirect = url; } }
+  );
+  assert.equal(cozyStored, 1, "must not store Cozy OAuth token on Render production");
+  assert.equal(prodRedirect, "https://timesapp.online/?cozy-google-connected=0");
+
+  const express = require("express");
+  const app = express();
+  app.use((req, _res, next) => { req.userId = "uid-prod"; next(); });
+  app.use("/api/cozy-desk", createCozyDeskRouter({ env: { RENDER: "true" } }));
+  const srv = await new Promise((resolve) => {
+    const s = app.listen(0, "127.0.0.1", () => resolve(s));
+  });
+  try {
+    const res = await fetch(`http://127.0.0.1:${srv.address().port}/api/cozy-desk/google-auth/status`);
+    assert.equal(res.status, 403);
+    assert.equal((await res.json()).code, "LOCAL_DEV_ONLY");
+  } finally {
+    await new Promise((resolve) => srv.close(resolve));
+  }
 });

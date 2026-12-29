@@ -8,14 +8,14 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' https://apis.google.com https://www.gstatic.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://*.googleusercontent.com https://i.ytimg.com https://ssl.gstatic.com https://www.gstatic.com https://tile.openstreetmap.org https://server.arcgisonline.com; media-src 'self' blob: data:; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.youtube-nocookie.com https://drive.google.com https://maps.google.com https://www.google.com; connect-src 'self' https://times-the-calendar-backend.onrender.com https://times-the-calendar-backend-us.onrender.com https://*.googleapis.com https://*.firebaseapp.com https://*.firebaseio.com https://www.google-analytics.com https://*.google-analytics.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; form-action 'self' https://accounts.google.com"
     />
-    <title>ปฏิทินของฉัน — สรุปชีวิตคุณรายสัปดาห์ พร้อม Google Calendar sync</title>
+    <title>T.i.M.E.S. — ปฏิทินสรุปเวลาชีวิตรายสัปดาห์ พร้อม Google Calendar Sync</title>
 
     <!-- SEO: คำอธิบายที่ขึ้นใต้ title ในผลการค้นหา Google — เขียนให้สื่อจุดขาย
          หลัก (สรุปรายสัปดาห์อัตโนมัติ) ไม่ใช่แค่ "ปฏิทิน" เฉยๆ ซึ่งจะไปแข่ง
          โดยตรงกับ Google Calendar เองอย่างเสียเปรียบ -->
     <meta
       name="description"
-      content="ปฏิทินที่สรุปชีวิตคุณให้อัตโนมัติทุกสัปดาห์ — เห็นสัดส่วนเวลาตามหมวดหมู่ชีวิต วันที่ยุ่งที่สุด พร้อม sync สองทางกับ Google Calendar โดยตรง"
+      content="T.i.M.E.S. เว็บแอปปฏิทินที่สรุปเวลาชีวิตคุณให้อัตโนมัติทุกสัปดาห์ เห็นสัดส่วนเวลาตามหมวดหมู่ชีวิต พร้อมซิงก์สองทางกับ Google Calendar และระบบแจ้งเตือน Reminder"
     />
 
     <!-- robots: อนุญาต crawl+index แบบชัดเจน (ค่าเริ่มต้นของ Google ก็คือ
@@ -28,10 +28,10 @@
          ฯลฯ — ไม่ได้ช่วย SEO ของ Google โดยตรง แต่ช่วยเพิ่มโอกาสให้คนกดลิงก์
          ต่อเมื่อถูกแชร์ (ซึ่งทางอ้อมก็ช่วยให้ Google เจอเว็บเร็วขึ้นเช่นกัน
          ผ่าน backlink ตามที่คุยกันไว้) -->
-    <meta property="og:title" content="ปฏิทินของฉัน — สรุปชีวิตคุณรายสัปดาห์" />
+    <meta property="og:title" content="T.i.M.E.S. — ปฏิทินสรุปเวลาชีวิตรายสัปดาห์" />
     <meta
       property="og:description"
-      content="ปฏิทินที่สรุปชีวิตคุณให้อัตโนมัติทุกสัปดาห์ พร้อม sync สองทางกับ Google Calendar"
+      content="T.i.M.E.S. ปฏิทินที่สรุปชีวิตคุณให้อัตโนมัติทุกสัปดาห์ พร้อมซิงก์สองทางกับ Google Calendar"
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://timesapp.online/" />
@@ -51,7 +51,25 @@
     />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main
+        style="max-width:680px;margin:72px auto;padding:24px;font-family:'Noto Sans Thai',sans-serif;color:#1c1b18;line-height:1.65;"
+      >
+        <h1 style="font-size:24px;margin:0 0 8px;">T.i.M.E.S. — Weekly Life Calendar</h1>
+        <p style="margin:0 0 16px;font-size:15px;color:#4a4842;">
+          เว็บแอปปฏิทินสรุปสัดส่วนเวลาชีวิตรายสัปดาห์ คลังกิจกรรม ระบบแจ้งเตือน Reminder และการซิงก์ข้อมูลสองทางกับ Google Calendar
+        </p>
+        <nav aria-label="นโยบายและข้อกำหนดของ T.i.M.E.S." style="font-size:14px;">
+          <a href="https://timesapp.online/privacy.html" style="color:#0b57d0;">
+            นโยบายความเป็นส่วนตัว (Privacy Policy)
+          </a>
+          <span aria-hidden="true"> · </span>
+          <a href="https://timesapp.online/terms.html" style="color:#0b57d0;">
+            ข้อกำหนดการใช้งาน (Terms of Service)
+          </a>
+        </nav>
+      </main>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

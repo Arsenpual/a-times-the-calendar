@@ -27,6 +27,7 @@ const loadJsxModule = (relativePath, replacements = []) => {
 };
 
 const dateUtilsUrl = new URL("../../src/shared/lib/date-utils.js", import.meta.url).href;
+const cozyAvailabilityUrl = new URL("../../src/shared/lib/cozy-availability.js", import.meta.url).href;
 const useWeekNamesUrl = loadJsxModule("../../src/features/activity/hooks/use-week-names.js", [
   ['from "../../../shared/lib/date-utils.js"', `from "${dateUtilsUrl}"`],
 ]);
@@ -40,6 +41,7 @@ const weekNavBarUrl = loadJsxModule("../../src/features/activity/components/week
 const appHeaderUrl = loadJsxModule("../../src/app/components/app-header.jsx", [
   ['import BrandWordmark from "../../shared/ui/brand-wordmark.jsx";', 'const BrandWordmark = () => React.createElement("div", { className: "app-logo" });'],
   ['from "../../features/activity/components/week-name-field.jsx"', `from "${weekNameFieldUrl}"`],
+  ['from "../../shared/lib/cozy-availability.js"', `from "${cozyAvailabilityUrl}"`],
 ]);
 
 const { useWeekNames } = await import(useWeekNamesUrl);

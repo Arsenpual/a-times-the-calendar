@@ -1,4 +1,5 @@
 import React from "react";
+import { isCozyDeskLocalhostAllowed } from "../../../shared/lib/cozy-availability.js";
 import "../styles/activity-view-mode-switch.css";
 
 const APP_MODES = [
@@ -31,13 +32,17 @@ export default function ActivityAppModeSwitch({
 }) {
   if (!onSelectMode) return null;
 
+  const visibleModes = isCozyDeskLocalhostAllowed()
+    ? APP_MODES
+    : APP_MODES.filter((option) => option.id !== "cozy");
+
   return (
     <div
       className={`activity-view-mode-switch activity-app-mode-switch${className ? ` ${className}` : ""}`}
       role="group"
       aria-label="สลับโหมดหลัก"
     >
-      {APP_MODES.map((option) => {
+      {visibleModes.map((option) => {
         const isActive = mode === option.id;
         const isLocked = lockedModes.includes(option.id);
         const hasUnread = !isLocked && option.id === "cozy" && unreadCount > 0;

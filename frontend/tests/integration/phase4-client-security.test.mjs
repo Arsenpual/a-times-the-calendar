@@ -22,6 +22,7 @@ import {
   isSafeTelegramUrl,
   sanitizeHttpsUrl
 } from "../../src/shared/lib/safe-url.js";
+import { isCozyDeskLocalhostAllowed } from "../../src/shared/lib/cozy-availability.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const frontendRoot = path.resolve(__dirname, "../..");
@@ -146,10 +147,21 @@ function makeMemoryStorage(initial = {}) {
 
   const ytAuthSrc = readFrontendFile("src/features/cozy-desk/api/youtubeAuth.ts");
   assert.match(ytAuthSrc, /https:\/\/www\.googleapis\.com\/auth\/drive\.file/);
+  assert.match(ytAuthSrc, /https:\/\/www\.googleapis\.com\/auth\/youtube\.readonly/);
   assert.equal(
-    /addScope\(['"]https:\/\/www\.googleapis\.com\/auth\/drive['"]\)/.test(ytAuthSrc),
+    /https:\/\/www\.googleapis\.com\/auth\/drive['"`\s,\]]/.test(ytAuthSrc),
     false,
-    "must not request full auth/drive scope"
+    "must not request full restricted auth/drive scope anywhere in youtubeAuth.ts"
+  );
+  assert.equal(
+    /gmail\.readonly/i.test(ytAuthSrc),
+    false,
+    "must not request restricted gmail.readonly scope in youtubeAuth.ts"
+  );
+  assert.equal(
+    /https:\/\/www\.googleapis\.com\/auth\/youtube['"`\s,\]]/.test(ytAuthSrc),
+    false,
+    "must request youtube.readonly instead of full youtube write scope"
   );
   const driveWriteFnStart = ytAuthSrc.indexOf("export const requestGoogleDriveWriteAccess");
   const driveWriteFnEnd = ytAuthSrc.indexOf("export const getGoogleDriveWriteAccessToken", driveWriteFnStart);
@@ -170,7 +182,11 @@ function makeMemoryStorage(initial = {}) {
   assert.equal(schedulerSrc.includes("gmailContext"), false, "must not send unused gmailContext");
   assert.equal(schedulerSrc.includes("fetchGmailMessages"), false, "must not fetch Gmail messages for backend execute-task");
 
+  const inboxSyncSrc = readFrontendFile("src/features/cozy-desk/hooks/useCozyInboxAndTasksSync.ts");
+  assert.equal(inboxSyncSrc.includes("fetchGmailUnreadStatus"), false, "must not poll Gmail API in production");
+
   const googleAuthSrc = readFrontendFile("src/features/auth/api/google-auth.js");
+  assert.equal(googleAuthSrc.includes("/oauth/google/login/start"), false, "main sign-in must not trigger unified multi-scope OAuth");
   assert.match(googleAuthSrc, /runSignOutCleanups\(/);
   assert.match(googleAuthSrc, /revokeGoogleAccessTokenBestEffort\(/);
 }
@@ -193,12 +209,62 @@ function makeMemoryStorage(initial = {}) {
   assert.match(telegramHookSrc, /telegramDesktopWindow\.opener\s*=\s*null/);
   assert.match(telegramHookSrc, /isSafeTelegramUrl\(/);
 
+  // Cozy Desk localhost-only availability gate
+  assert.equal(isCozyDeskLocalhostAllowed("timesapp.online"), false);
+  assert.equal(isCozyDeskLocalhostAllowed("arsenpual.github.io"), false);
+  assert.equal(isCozyDeskLocalhostAllowed("ais-dev-demo.run.app"), false);
+  assert.equal(isCozyDeskLocalhostAllowed(""), false);
+  assert.equal(isCozyDeskLocalhostAllowed("localhost"), true);
+  assert.equal(isCozyDeskLocalhostAllowed("127.0.0.1"), true);
+  assert.equal(isCozyDeskLocalhostAllowed("::1"), true);
+  assert.equal(isCozyDeskLocalhostAllowed("[::1]"), true);
+
   const indexHtml = readFrontendFile("index.html");
   assert.equal(indexHtml.includes("accounts.google.com/gsi/client"), false, "unused gsi/client script must be removed");
+  assert.match(indexHtml, /<title>T\.i\.M\.E\.S\./, "Homepage title must start with T.i.M.E.S. brand name");
+  assert.equal(indexHtml.includes("Cozy Desk"), false, "Public index.html meta must not advertise localhost-only Cozy Desk");
 
   const privacyHtml = readFrontendFile("public/privacy.html");
-  assert.match(privacyHtml, /drive\.file/);
-  assert.match(privacyHtml, /Cozy Desk/);
+  assert.match(privacyHtml, /calendar\.events/);
+  assert.match(privacyHtml, /Google API Services User Data Policy/);
+  assert.match(privacyHtml, /Limited Use/);
+  for (const forbidden of [
+    "gmail.readonly",
+    "drive.readonly",
+    "drive.file",
+    "youtube.readonly",
+    "calendarlist.readonly",
+    "Cozy Desk"
+  ]) {
+    assert.equal(privacyHtml.includes(forbidden), false, `public privacy.html must not mention ${forbidden}`);
+  }
+
+  assert.match(
+    indexHtml,
+    /href="https:\/\/timesapp\.online\/privacy\.html"/,
+    "index.html must include a visible pre-hydration link to https://timesapp.online/privacy.html for non-JS OAuth brand crawlers"
+  );
+  assert.match(
+    indexHtml,
+    /href="https:\/\/timesapp\.online\/terms\.html"/,
+    "index.html must include a visible pre-hydration link to https://timesapp.online/terms.html for non-JS OAuth brand crawlers"
+  );
+
+  const termsHtml = readFrontendFile("public/terms.html");
+  assert.match(termsHtml, /T\.i\.M\.E\.S\./);
+  assert.match(termsHtml, /calendar\.events/);
+  assert.equal(termsHtml.includes("Cozy Desk"), false, "public terms.html must not advertise localhost-only Cozy Desk");
+
+  const bentoCss = readFrontendFile("src/features/auth/styles/bento-login.css");
+  const googleBtnBlock = bentoCss.slice(
+    bentoCss.indexOf(".google-signin-btn.bento-google-btn"),
+    bentoCss.indexOf(".bento-privacy-note")
+  );
+  assert.equal(
+    googleBtnBlock.includes("linear-gradient"),
+    false,
+    "Google Sign-In button must not use custom gradient backgrounds per Google Identity Branding Guidelines"
+  );
 }
 
 console.log("PASS: Phase 4 client security — CSV formula neutralization, shared-device push cleanup, SW v12, Cozy OAuth minimization, and URL/DOM guards");

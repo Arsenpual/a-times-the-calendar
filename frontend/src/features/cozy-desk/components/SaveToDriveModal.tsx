@@ -134,14 +134,15 @@ export function SaveToDriveModal({
 
   useEffect(() => {
     if (!isOpen) return;
-    if (!accessToken) {
+    const writeToken = getGoogleDriveWriteAccessToken(googleUser?.uid);
+    if (!writeToken) {
       setFolders([]);
       setTargetFolder('cozy_folder');
       return;
     }
     let active = true;
     setIsLoadingFolders(true);
-    fetchDriveFolders(accessToken)
+    fetchDriveFolders(writeToken)
       .then((list) => {
         if (active) setFolders(list);
       })
@@ -154,7 +155,7 @@ export function SaveToDriveModal({
     return () => {
       active = false;
     };
-  }, [accessToken, isOpen]);
+  }, [googleUser?.uid, isOpen]);
 
   const sheetPreviewRows = useMemo(() => {
     if (format !== 'google_sheet') return [];

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { normalizeActivityId } from "../../shared/lib/id-utils.js";
+import { isCozyDeskLocalhostAllowed } from "../../shared/lib/cozy-availability.js";
 import { fetchPublicSharedActivity } from "../../features/activity/api/shares.js";
 import {
   expandSharedActivityEvents,
@@ -156,6 +157,9 @@ export function useGuestSharedSession({
   }, []);
 
   const handleSelectAppMode = useCallback((nextMode) => {
+    if (nextMode === "cozy" && !isCozyDeskLocalhostAllowed()) {
+      return;
+    }
     if (isGuestShareMode && nextMode !== "activity" && nextMode !== "dashboard") {
       const modeLabel = nextMode === "reminder" ? "Reminder Mode" : nextMode === "cozy" ? "Cozy Desk" : nextMode;
       notifyGuestLimitation(modeLabel);

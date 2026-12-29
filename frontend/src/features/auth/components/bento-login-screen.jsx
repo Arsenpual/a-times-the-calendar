@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import BrandWordmark from "../../../shared/ui/brand-wordmark.jsx";
+import { isCozyDeskLocalhostAllowed } from "../../../shared/lib/cozy-availability.js";
 import "../styles/bento-login.css";
 
 const BASE_COZY_IMG = `${import.meta.env.BASE_URL}cozy-desk/images/`;
 const DEFAULT_PRIVACY_URL = `${import.meta.env.BASE_URL}privacy.html`;
+const DEFAULT_TERMS_URL = `${import.meta.env.BASE_URL}terms.html`;
 
 const BENTO_WEEK = [
   { key: "mon", label: "จ", full: "วันจันทร์", hours: 6.5, focus: 4.5, other: 2.0 },
@@ -15,7 +17,13 @@ const BENTO_WEEK = [
   { key: "sun", label: "อา", full: "วันอาทิตย์", hours: 5.0, focus: 1.0, other: 4.0 },
 ];
 
-const INITIAL_REMINDERS = [
+const PUBLIC_INITIAL_REMINDERS = [
+  { id: "b1", time: "09:00", text: "เช็กตารางวันนี้จาก Google Calendar", done: true },
+  { id: "b2", time: "18:30", text: "ออกกำลังกาย 45 นาที", done: false },
+  { id: "b3", time: "21:30", text: "ทบทวนตารางพรุ่งนี้และจัดคลังกิจกรรม", done: false },
+];
+
+const LOCAL_COZY_REMINDERS = [
   { id: "b1", time: "09:00", text: "เช็กตารางวันนี้จาก Google Calendar", done: true },
   { id: "b2", time: "18:30", text: "ออกกำลังกาย 45 นาที", done: false },
   { id: "b3", time: "21:30", text: "สรุปวันและบันทึกการนอน", done: false },
@@ -38,12 +46,16 @@ const COZY_PREVIEWS = {
 
 export default function BentoLoginScreen({
   privacyPolicyUrl = DEFAULT_PRIVACY_URL,
+  termsOfServiceUrl = DEFAULT_TERMS_URL,
   handleLogin,
   onEnterGuestMode = null,
 }) {
+  const cozyAllowed = isCozyDeskLocalhostAllowed();
   const [now, setNow] = useState(() => new Date());
   const [selectedDayIdx, setSelectedDayIdx] = useState(2);
-  const [reminders, setReminders] = useState(INITIAL_REMINDERS);
+  const [reminders, setReminders] = useState(() =>
+    cozyAllowed ? LOCAL_COZY_REMINDERS : PUBLIC_INITIAL_REMINDERS
+  );
   const [cozyLighting, setCozyLighting] = useState(() => {
     const h = new Date().getHours();
     return h >= 6 && h < 18 ? "morning" : "night";
@@ -192,52 +204,76 @@ export default function BentoLoginScreen({
               </p>
             </article>
 
-            <article className="bento-tile bento-tile--cozy">
-              <div className="bento-cozy-media">
-                {!cozyImgError ? (
-                  <img
-                    src={cozyScene.src}
-                    alt={cozyScene.alt}
-                    referrerPolicy="no-referrer"
-                    className="bento-cozy-img"
-                    onError={() => setCozyImgError(true)}
-                  />
-                ) : (
-                  <div className="bento-cozy-fallback">Cozy Desk</div>
-                )}
-                <div className="bento-cozy-scrim" aria-hidden="true" />
-                <div className="bento-cozy-caption">
-                  <span>03 · Cozy Desk &amp; MR.Zettascale</span>
-                  <button
-                    type="button"
-                    className="bento-cozy-toggle"
-                    onClick={() =>
-                      setCozyLighting((prev) => (prev === "night" ? "morning" : "night"))
-                    }
-                  >
-                    {cozyScene.nextLabel}
-                  </button>
+            {cozyAllowed ? (
+              <article className="bento-tile bento-tile--cozy">
+                <div className="bento-cozy-media">
+                  {!cozyImgError ? (
+                    <img
+                      src={cozyScene.src}
+                      alt={cozyScene.alt}
+                      referrerPolicy="no-referrer"
+                      className="bento-cozy-img"
+                      onError={() => setCozyImgError(true)}
+                    />
+                  ) : (
+                    <div className="bento-cozy-fallback">Cozy Desk</div>
+                  )}
+                  <div className="bento-cozy-scrim" aria-hidden="true" />
+                  <div className="bento-cozy-caption">
+                    <span>03 · Cozy Desk &amp; MR.Zettascale</span>
+                    <button
+                      type="button"
+                      className="bento-cozy-toggle"
+                      onClick={() =>
+                        setCozyLighting((prev) => (prev === "night" ? "morning" : "night"))
+                      }
+                    >
+                      {cozyScene.nextLabel}
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              <div className="bento-cozy-body">
-                <h2>โต๊ะทำงาน 2D และผู้ช่วย AI</h2>
-                <p>
-                  ร่างกิจกรรมด้วยภาษาธรรมชาติ รอคุณตรวจสอบและกดยืนยันก่อนบันทึกลงปฏิทิน พร้อมบันทึกการนอนรายวัน
+                <div className="bento-cozy-body">
+                  <h2>โต๊ะทำงาน 2D และผู้ช่วย AI</h2>
+                  <p>
+                    ร่างกิจกรรมด้วยภาษาธรรมชาติ รอคุณตรวจสอบและกดยืนยันก่อนบันทึกลงปฏิทิน พร้อมบันทึกการนอนรายวัน
+                  </p>
+                </div>
+              </article>
+            ) : (
+              <article className="bento-tile bento-tile--reminder">
+                <div className="bento-tile-head bento-tile-head--compact">
+                  <div>
+                    <span className="bento-tile-meta">03 · Dashboard &amp; Activity Archive</span>
+                    <h2>คลังกิจกรรมและล็อกตารางสำคัญ</h2>
+                  </div>
+                  <span className="bento-reminder-counter">Day · Week · Month</span>
+                </div>
+
+                <div className="bento-cozy-body" style={{ paddingTop: "6px" }}>
+                  <p>
+                    เก็บกิจกรรมที่ใช้เป็นประจำไว้ในคลังเพื่อลากวางลงตารางได้ทันที ติด Tag ค้นหาย้อนหลัง แนบลิงก์เอกสารประกอบ และล็อกนัดหมายสำคัญป้องกันการเผลอเลื่อนหรือลบ
+                  </p>
+                </div>
+
+                <p className="bento-tile-foot-note">
+                  ดูภาพรวมสัดส่วนเวลาชีวิตได้ครบทั้งรายวัน รายสัปดาห์ รายเดือน และรอบปี
                 </p>
-              </div>
-            </article>
+              </article>
+            )}
           </section>
 
           <aside className="bento-auth-col" aria-labelledby="bento-auth-heading">
             <div className="bento-auth-panel">
               <div className="bento-auth-top">
-                <p className="bento-auth-kicker">เข้าสู่ระบบ T.i.M.E.S.</p>
+                <p className="bento-auth-kicker">T.i.M.E.S. · Weekly Life Calendar</p>
                 <h1 id="bento-auth-heading" className="bento-auth-title">
-                  รวมทุกจังหวะชีวิตไว้ในพื้นที่เดียว
+                  T.i.M.E.S. — รวมทุกจังหวะชีวิตไว้ในพื้นที่เดียว
                 </h1>
                 <p className="bento-auth-desc">
-                  จัดการปฏิทิน ดูสรุปเวลาชีวิตประจำสัปดาห์ ตั้ง Reminder และเปิดห้องทำงาน Cozy Desk ด้วยบัญชี Google เดียว
+                  {cozyAllowed
+                    ? "จัดการปฏิทิน ดูสรุปเวลาชีวิตประจำสัปดาห์ ตั้ง Reminder และเปิดห้องทำงาน Cozy Desk ด้วยบัญชี Google ของคุณ"
+                    : "จัดการปฏิทิน ดูสรุปเวลาชีวิตประจำสัปดาห์ จัดคลังกิจกรรม และตั้งแจ้งเตือน Reminder ด้วยบัญชี Google ของคุณ"}
                 </p>
               </div>
 
@@ -247,8 +283,17 @@ export default function BentoLoginScreen({
                   <span>ดู สร้าง แก้ไข และลบกิจกรรมได้ตรงจากหน้าปฏิทินเมื่อคุณเลือกเชื่อมต่อ</span>
                 </div>
                 <div className="bento-auth-fact">
-                  <strong>คุณควบคุมการบันทึกเสมอ</strong>
-                  <span>ผู้ช่วย AI จะสร้างเป็นร่างให้ตรวจสอบและกดยืนยันก่อนลงปฏิทินจริง</span>
+                  {cozyAllowed ? (
+                    <>
+                      <strong>คุณควบคุมการบันทึกเสมอ</strong>
+                      <span>ผู้ช่วย AI จะสร้างเป็นร่างให้ตรวจสอบและกดยืนยันก่อนลงปฏิทินจริง</span>
+                    </>
+                  ) : (
+                    <>
+                      <strong>คลังกิจกรรมและล็อกนัดหมายสำคัญ</strong>
+                      <span>เก็บกิจกรรมที่ใช้บ่อยไว้ดึงลงตารางได้ทันที พร้อมล็อกป้องกันการเผลอเลื่อนหรือลบ</span>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -303,11 +348,17 @@ export default function BentoLoginScreen({
                 )}
 
                 <p className="bento-privacy-note">
-                  การเข้าสู่ระบบใช้สำหรับระบุตัวตนเท่านั้น คุณจะเลือกเชื่อมต่อ Google Calendar ในขั้นตอนถัดไป{" "}
-                  <a href={privacyPolicyUrl} target="_blank" rel="noreferrer">
-                    อ่านนโยบายความเป็นส่วนตัว
-                  </a>
+                  การเข้าสู่ระบบใช้สำหรับระบุตัวตนเท่านั้น คุณจะเลือกเชื่อมต่อ Google Calendar ในขั้นตอนถัดไป
                 </p>
+                <nav className="bento-legal-links" aria-label="นโยบายและข้อกำหนดของ T.i.M.E.S.">
+                  <a href={privacyPolicyUrl} target="_blank" rel="noreferrer">
+                    นโยบายความเป็นส่วนตัว (Privacy Policy)
+                  </a>
+                  <span aria-hidden="true">·</span>
+                  <a href={termsOfServiceUrl} target="_blank" rel="noreferrer">
+                    ข้อกำหนดการใช้งาน (Terms of Service)
+                  </a>
+                </nav>
               </div>
             </div>
           </aside>

@@ -1,6 +1,4 @@
 import { useCallback, useEffect } from 'react';
-import { fetchGmailUnreadStatus, GmailApiError } from '../api/gmailApi';
-import { soundEngine } from '../lib/sound';
 import {
   fetchAllTaskListsWithTasks,
   GoogleTasksApiError,
@@ -35,76 +33,17 @@ export function useCozyInboxAndTasksSync(ctx: any) {
     isVisible = true,
   } = ctx;
 
+  // Plan A (Google OAuth Least-Privilege Compliance):
+  // T.i.M.E.S. does not request the restricted `gmail.readonly` scope in production.
+  // The roadside mailbox acts as a direct launcher to Gmail without polling inbox contents.
   const syncGmailUnreadStatus = useCallback(
-    async (tokenOverride?: string | null) => {
-      const token = tokenOverride ?? youtubeToken;
-      if (!token) {
-        setGmailUnreadTotal(0);
-        setGmailFreshArrival(false);
-        return;
-      }
-      try {
-        const status = await fetchGmailUnreadStatus(token);
-        setGmailScopeMissing(false);
-        setGmailUnreadTotal(status.unreadCount);
-        setSuppressedUnreadBaseline?.((prev: number | null) =>
-          prev !== null && status.unreadCount < prev ? status.unreadCount : prev
-        );
-
-        const prevKnown = knownGmailUnreadIdsRef.current;
-        const incomingNewIds = status.latestUnreadIds.filter((id) => !prevKnown.has(id));
-
-        if (hasPolledGmailOnceRef.current && incomingNewIds.length > 0) {
-          soundEngine.playMessageReceived();
-          setGmailFreshArrival(true);
-          if (freshArrivalTimerRef.current) {
-            window.clearTimeout(freshArrivalTimerRef.current);
-          }
-          freshArrivalTimerRef.current = window.setTimeout(() => {
-            setGmailFreshArrival(false);
-          }, 8000);
-          showToast(
-            `มีอีเมลใหม่เข้าที่ตู้ไปรษณีย์ริมถนน (${incomingNewIds.length} ฉบับ)! เดินไปกด E หรือคลิกที่ตู้ไปรษณีย์เพื่อเปิดอ่านได้เลย`,
-            'house'
-          );
-        }
-
-        hasPolledGmailOnceRef.current = true;
-        knownGmailUnreadIdsRef.current = new Set(status.latestUnreadIds);
-      } catch (err) {
-        if (err instanceof GmailApiError) {
-          if (err.status === 401) {
-            handleYouTubeTokenExpired();
-          } else if (err.status === 403 && err.isScopeError) {
-            setGmailScopeMissing(true);
-          }
-        }
-      }
+    async (_tokenOverride?: string | null) => {
+      setGmailUnreadTotal(0);
+      setGmailFreshArrival(false);
+      setGmailScopeMissing(false);
     },
-    [handleYouTubeTokenExpired, showToast, youtubeToken]
+    [setGmailFreshArrival, setGmailScopeMissing, setGmailUnreadTotal]
   );
-
-  // Poll Gmail unread inbox status every 30s only while Cozy Desk is visible and signed in
-  useEffect(() => {
-    if (!isVisible || !youtubeToken || gmailScopeMissing) {
-      if (!youtubeToken) {
-        setGmailUnreadTotal(0);
-        setGmailFreshArrival(false);
-        knownGmailUnreadIdsRef.current = new Set();
-        hasPolledGmailOnceRef.current = false;
-      }
-      return;
-    }
-
-    void syncGmailUnreadStatus(youtubeToken);
-    const interval = window.setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-        return;
-      }
-      void syncGmailUnreadStatus(youtubeToken);
-    }, 30_000);
-    return () => window.clearInterval(interval);
-  }, [gmailScopeMissing, isVisible, syncGmailUnreadStatus, youtubeToken]);
 
   const handleMarkMailRead = useCallback((messageId: string, wasUnread: boolean) => {
     setLocallyReadMailIds((prev: Set<string>) => {

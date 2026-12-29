@@ -1,6 +1,44 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { apiRequest } from "../../../shared/api/client.js";
 import { useLanguage } from "../../../shared/i18n/i18n.jsx";
+import { isCozyDeskLocalhostAllowed } from "../../../shared/lib/cozy-availability.js";
+import { revokeGoogleAccessTokenBestEffort } from "../../../shared/lib/session-cleanup.js";
+
+const COZY_GOOGLE_TOKEN_STORAGE_KEY = "cozy_desk_google_oauth_token_v1";
+const COZY_GOOGLE_DRIVE_WRITE_TOKEN_STORAGE_KEY = "cozy_desk_google_drive_write_token_v1";
+const PRIVACY_POLICY_URL = `${import.meta.env.BASE_URL}privacy.html`;
+const TERMS_OF_SERVICE_URL = `${import.meta.env.BASE_URL}terms.html`;
+
+function hasStoredSessionToken(storageKey) {
+  if (typeof window === "undefined") return false;
+  try {
+    const raw = window.sessionStorage?.getItem(storageKey);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw);
+    return Boolean(
+      parsed &&
+      typeof parsed.accessToken === "string" &&
+      parsed.accessToken &&
+      typeof parsed.expiresAt === "number" &&
+      parsed.expiresAt > Date.now()
+    );
+  } catch {
+    return false;
+  }
+}
+
+function readStoredSessionAccessToken(storageKey) {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage?.getItem(storageKey);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return typeof parsed?.accessToken === "string" && parsed.accessToken ? parsed.accessToken : null;
+  } catch {
+    return null;
+  }
+}
 
 function getFullscreenPortalTarget() {
   if (typeof document === "undefined") return null;
@@ -41,6 +79,7 @@ function getFullscreenPortalTarget() {
 export default function SettingsDrawer({
   open,
   onClose,
+  firebaseUser = null,
   calendarAccessToken,
   setCalendarTokenExpiresAtState,
   calendarTokenExpiresAtStorageKey,
@@ -54,7 +93,64 @@ export default function SettingsDrawer({
   onDisconnectCalendar
 }) {
   const { t } = useLanguage();
+  const cozyAllowed = isCozyDeskLocalhostAllowed();
   const [fullscreenTarget, setFullscreenTarget] = useState(getFullscreenPortalTarget);
+  const [cozyConnected, setCozyConnected] = useState(false);
+  const [cozyEmail, setCozyEmail] = useState(null);
+  const [cozyDisconnecting, setCozyDisconnecting] = useState(false);
+
+  useEffect(() => {
+    if (!open || !cozyAllowed) return undefined;
+    const localSessionConnected =
+      hasStoredSessionToken(COZY_GOOGLE_TOKEN_STORAGE_KEY) ||
+      hasStoredSessionToken(COZY_GOOGLE_DRIVE_WRITE_TOKEN_STORAGE_KEY);
+    setCozyConnected(localSessionConnected);
+    if (!firebaseUser) {
+      setCozyEmail(null);
+      return undefined;
+    }
+    let active = true;
+    apiRequest("/api/cozy-desk/google-auth/status")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        setCozyConnected(Boolean(data.connected) || localSessionConnected);
+        setCozyEmail(typeof data.email === "string" && data.email ? data.email : null);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [cozyAllowed, firebaseUser, open]);
+
+  const handleDisconnectCozyGoogle = async () => {
+    if (!window.confirm("ต้องการยกเลิกการเชื่อมต่อบริการ Google เสริมในโหมด Cozy Desk (Tasks, YouTube และ Drive) หรือไม่?")) {
+      return;
+    }
+    setCozyDisconnecting(true);
+    try {
+      const tok1 = readStoredSessionAccessToken(COZY_GOOGLE_TOKEN_STORAGE_KEY);
+      const tok2 = readStoredSessionAccessToken(COZY_GOOGLE_DRIVE_WRITE_TOKEN_STORAGE_KEY);
+      try {
+        window.sessionStorage?.removeItem(COZY_GOOGLE_TOKEN_STORAGE_KEY);
+        window.localStorage?.removeItem(COZY_GOOGLE_TOKEN_STORAGE_KEY);
+        window.sessionStorage?.removeItem(COZY_GOOGLE_DRIVE_WRITE_TOKEN_STORAGE_KEY);
+        window.localStorage?.removeItem(COZY_GOOGLE_DRIVE_WRITE_TOKEN_STORAGE_KEY);
+      } catch {
+        // Ignore storage errors
+      }
+      await Promise.allSettled([
+        firebaseUser ? apiRequest("/api/cozy-desk/google-auth/connection", { method: "DELETE" }) : Promise.resolve(),
+        tok1 ? revokeGoogleAccessTokenBestEffort(tok1) : Promise.resolve(),
+        tok2 && tok2 !== tok1 ? revokeGoogleAccessTokenBestEffort(tok2) : Promise.resolve()
+      ]);
+      setCozyConnected(false);
+      setCozyEmail(null);
+      window.location.reload();
+    } finally {
+      setCozyDisconnecting(false);
+    }
+  };
 
   useEffect(() => {
     if (typeof document === "undefined") return undefined;
@@ -180,6 +276,39 @@ export default function SettingsDrawer({
                 ยกเลิกการเชื่อมต่อ
               </button>
             )}
+          </section>
+
+          {cozyAllowed && (
+            <section className="settings-section settings-connection-section">
+              <h3 className="settings-section-title">การเชื่อมต่อ Google เสริม (Cozy Desk · Localhost)</h3>
+              <p className="settings-section-note">
+                {cozyConnected
+                  ? `เชื่อมต่ออยู่${cozyEmail ? ` (${cozyEmail})` : ""} — สำหรับ Google Tasks, YouTube และไฟล์ของแอปใน Drive (drive.file)`
+                  : "ยังไม่ได้เชื่อมต่อบริการ Google เสริมในโหมด Cozy Desk"}
+              </p>
+              {cozyConnected && (
+                <button
+                  type="button"
+                  className="settings-calendar-disconnect"
+                  disabled={cozyDisconnecting}
+                  onClick={handleDisconnectCozyGoogle}
+                >
+                  {cozyDisconnecting ? "กำลังยกเลิกการเชื่อมต่อ..." : "ยกเลิกการเชื่อมต่อ Cozy Desk"}
+                </button>
+              )}
+            </section>
+          )}
+
+          <section className="settings-section">
+            <h3 className="settings-section-title">นโยบายและข้อกำหนด</h3>
+            <p className="settings-section-note" style={{ display: "flex", flexWrap: "wrap", gap: "8px 14px" }}>
+              <a href={PRIVACY_POLICY_URL} target="_blank" rel="noreferrer">
+                นโยบายความเป็นส่วนตัว (Privacy Policy)
+              </a>
+              <a href={TERMS_OF_SERVICE_URL} target="_blank" rel="noreferrer">
+                ข้อกำหนดการใช้งาน (Terms of Service)
+              </a>
+            </p>
           </section>
         </div>
       </div>

@@ -1,41 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
-import {
-  Check,
-  ChevronRight,
-  FolderOpen,
-  Info,
-  LayoutGrid,
-  List,
-  Loader2,
-} from 'lucide-react';
+import { Check, ChevronRight, FolderOpen, Info, LayoutGrid, List, Loader2 } from 'lucide-react';
 import '../styles/google-drive.css';
 import '../styles/google-drive-views.css';
 import type { GoogleDriveFile } from '../types/game';
 import {
-  createDriveFolder,
-  deleteDriveFilePermanently,
-  DRIVE_FOLDER_MIME,
-  type DriveSidebarSection,
-  type DriveSortDirection,
-  type DriveSortField,
-  type DriveStorageQuota,
-  fetchDriveSectionFiles,
-  fetchDriveStorageQuota,
-  GoogleDriveApiError,
-  isPreviewableDriveFile,
-  previewDriveFileText,
-  updateDriveFileMetadata,
-  uploadRawFileToDrive,
+  createDriveFolder, deleteDriveFilePermanently, DRIVE_FOLDER_MIME,
+  type DriveSidebarSection, type DriveSortDirection, type DriveSortField, type DriveStorageQuota,
+  fetchDriveSectionFiles, fetchDriveStorageQuota, GoogleDriveApiError,
+  isPreviewableDriveFile, previewDriveFileText, updateDriveFileMetadata, uploadRawFileToDrive,
 } from '../api/driveApi';
+import { clearGoogleDriveWriteAccessToken, getGoogleDriveWriteAccessToken } from '../api/youtubeAuth';
 import { GoogleDriveSidebar } from './DriveTableSubsections';
 import { DriveFileGridView, DriveFileListTable } from './DriveTableViews';
 import {
-  DriveConfirmDialog,
-  DriveDetailsDrawer,
-  DriveNameDialog,
-  DriveTableHeader,
-  DriveWelcomeScreen,
+  DriveConfirmDialog, DriveDetailsDrawer, DriveNameDialog, DriveTableHeader, DriveWelcomeScreen,
 } from './DriveTableDialogs';
 
 interface DriveTableModalProps {
@@ -44,6 +23,7 @@ interface DriveTableModalProps {
   isSigningIn: boolean;
   authError: string | null;
   onGoogleSignIn: () => void;
+  onRequestDriveWriteAccess?: () => Promise<boolean>;
   onGoogleSignOut: () => void;
   onTokenExpired: () => void;
   onClose: () => void;
@@ -71,15 +51,30 @@ const SECTION_LABELS: Record<DriveSidebarSection, string> = {
 
 export function DriveTableModal({
   googleUser,
-  accessToken,
   isSigningIn,
   authError,
   onGoogleSignIn,
+  onRequestDriveWriteAccess,
   onGoogleSignOut,
-  onTokenExpired,
   onClose,
 }: DriveTableModalProps) {
-  const isAuthenticated = Boolean(googleUser && accessToken);
+  const [driveTokenVersion, setDriveTokenVersion] = useState(0);
+  const accessToken = getGoogleDriveWriteAccessToken(googleUser?.uid);
+  const isAuthenticated = Boolean(accessToken);
+
+  const handleConnectDriveFile = useCallback(async () => {
+    if (onRequestDriveWriteAccess) {
+      const ok = await onRequestDriveWriteAccess();
+      if (ok) setDriveTokenVersion((v) => v + 1);
+      return;
+    }
+    onGoogleSignIn();
+  }, [onGoogleSignIn, onRequestDriveWriteAccess]);
+
+  const handleExpireDriveToken = useCallback(() => {
+    clearGoogleDriveWriteAccessToken();
+    setDriveTokenVersion((v) => v + 1);
+  }, []);
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activeSection, setActiveSection] = useState<DriveSidebarSection>('my_drive');
@@ -120,9 +115,7 @@ export function DriveTableModal({
   const snackbarTimerRef = useRef<number | null>(null);
 
   const showSnackbar = useCallback((next: SnackbarState) => {
-    if (snackbarTimerRef.current) {
-      window.clearTimeout(snackbarTimerRef.current);
-    }
+    if (snackbarTimerRef.current) window.clearTimeout(snackbarTimerRef.current);
     setSnackbar(next);
     snackbarTimerRef.current = window.setTimeout(() => {
       setSnackbar(null);
@@ -130,12 +123,8 @@ export function DriveTableModal({
     }, 4200);
   }, []);
 
-  useEffect(() => {
-    return () => {
-      if (snackbarTimerRef.current) {
-        window.clearTimeout(snackbarTimerRef.current);
-      }
-    };
+  useEffect(() => () => {
+    if (snackbarTimerRef.current) window.clearTimeout(snackbarTimerRef.current);
   }, []);
 
   const currentFolder = breadcrumbs[breadcrumbs.length - 1];
@@ -144,14 +133,14 @@ export function DriveTableModal({
     (err: unknown) => {
       if (err instanceof GoogleDriveApiError) {
         if (err.status === 401 || err.status === 403) {
-          onTokenExpired();
+          handleExpireDriveToken();
         }
         setApiError(err.message);
       } else {
         setApiError('ไม่สามารถเชื่อมต่อกับ Google Drive ได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง');
       }
     },
-    [onTokenExpired]
+    [handleExpireDriveToken]
   );
 
   const loadFiles = useCallback(async () => {
@@ -243,7 +232,7 @@ export function DriveTableModal({
         setPreviewText(text);
       } catch (err) {
         if (err instanceof GoogleDriveApiError && err.status === 401) {
-          onTokenExpired();
+          handleExpireDriveToken();
         }
         setPreviewError(
           err instanceof Error ? err.message : 'ไม่สามารถโหลดตัวอย่างเนื้อหาไฟล์นี้ได้'
@@ -252,7 +241,7 @@ export function DriveTableModal({
         setIsLoadingPreview(false);
       }
     },
-    [accessToken, onTokenExpired]
+    [accessToken, handleExpireDriveToken]
   );
 
   const handleSelectFile = (file: GoogleDriveFile) => {
@@ -545,11 +534,11 @@ export function DriveTableModal({
 
         {/* Auth or API Error Banner */}
         {(authError || apiError) && (
-          <div role="alert" className="gdrive-error-bar">
+          <div role="alert" className="gdrive-error-bar" data-token-v={driveTokenVersion}>
             <span>{authError || apiError}</span>
             <button
               type="button"
-              onClick={isAuthenticated ? () => void loadFiles() : onGoogleSignIn}
+              onClick={isAuthenticated ? () => void loadFiles() : () => void handleConnectDriveFile()}
               className="gdrive-btn gdrive-btn--danger gdrive-btn--sm"
             >
               {isAuthenticated ? 'ลองใหม่' : 'Sign in with Google'}
@@ -559,7 +548,7 @@ export function DriveTableModal({
 
         {/* Unauthenticated Welcome Screen */}
         {!isAuthenticated ? (
-          <DriveWelcomeScreen isSigningIn={isSigningIn} onGoogleSignIn={onGoogleSignIn} />
+          <DriveWelcomeScreen isSigningIn={isSigningIn} onGoogleSignIn={() => void handleConnectDriveFile()} />
         ) : (
           <div className="gdrive-body">
             {/* Left Google Drive Sidebar */}
@@ -686,8 +675,8 @@ export function DriveTableModal({
                     </p>
                     <p className="gdrive-center-desc">
                       {activeSearch
-                        ? 'ลองตรวจสอบตัวสะกดหรือค้นหาด้วยคำอื่น'
-                        : 'ใช้ปุ่ม "+ ใหม่" ทางด้านซ้ายเพื่อสร้างโฟลเดอร์หรืออัปโหลดไฟล์ลง Google Drive'}
+                        ? 'ลองตรวจสอบตัวสะกดหรือค้นหาด้วยคำอื่น (แสดงเฉพาะไฟล์ที่สร้างหรืออัปโหลดผ่าน T.i.M.E.S.)'
+                        : 'เพื่อความเป็นส่วนตัว (สิทธิ์ drive.file) หน้านี้จะแสดงเฉพาะไฟล์และโฟลเดอร์ที่สร้างหรืออัปโหลดผ่าน T.i.M.E.S. เท่านั้น — ใช้ปุ่ม "+ ใหม่" ทางด้านซ้ายเพื่อเริ่มต้น'}
                     </p>
                   </div>
                 ) : viewMode === 'list' ? (

@@ -181,6 +181,16 @@ function createCozyDeskRouter({
 
   const isMinaAllowedRequest = (req) => isLocalDevRequest(req) || isAiStudioPreviewRequest(req);
 
+  const rejectOnProductionHost = (_req, res, next) => {
+    if (env.RENDER || env.FIREBASE_CONFIG) {
+      return res.status(403).json({
+        code: "LOCAL_DEV_ONLY",
+        error: "โหมด Cozy Desk เปิดให้ใช้งานเฉพาะบน localhost เท่านั้นครับ",
+      });
+    }
+    return next();
+  };
+
   const requireLocalDevOnly = (req, res, next) => {
     if (isLocalDevRequest(req)) return next();
     return res.status(403).json({
@@ -321,6 +331,8 @@ function createCozyDeskRouter({
       });
     },
   });
+
+  router.use("/google-auth", rejectOnProductionHost, requireLocalDevOnly);
 
   registerCozySleepRoutes(router, {
     sleepLogsCol,

@@ -3,17 +3,14 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
-  signInWithCustomToken,
-  signInWithCredential,
   onAuthStateChanged,
   signOut as firebaseSignOut
 } from "firebase/auth";
 import { auth } from "../../../shared/config/firebase-auth.js";
 import { revokeGoogleAccessTokenBestEffort, runSignOutCleanups } from "../../../shared/lib/session-cleanup.js";
 
-const API_BASE = import.meta.env?.VITE_API_BASE_URL || "http://localhost:4000";
 const COZY_GOOGLE_TOKEN_STORAGE_KEY = "cozy_desk_google_oauth_token_v1";
-let pendingUnifiedTicketPromise = null;
+const COZY_GOOGLE_DRIVE_WRITE_TOKEN_STORAGE_KEY = "cozy_desk_google_drive_write_token_v1";
 
 function readStoredCozyAccessToken() {
   if (typeof window === "undefined") return null;
@@ -52,92 +49,16 @@ function googleProviderForSignIn() {
   return provider;
 }
 
-function redeemPendingUnifiedLoginTicket() {
-  if (pendingUnifiedTicketPromise) return pendingUnifiedTicketPromise;
-  if (typeof window === "undefined" || !window.location?.search) return null;
-
-  let url;
-  try {
-    url = new URL(window.location.href);
-  } catch {
-    return null;
-  }
-
-  const ticket = url.searchParams.get("login-ticket");
-  const hasLoginError = url.searchParams.has("login-error");
-  if (hasLoginError) {
-    url.searchParams.delete("login-error");
-    try {
-      window.history.replaceState({}, "", url.toString());
-    } catch {
-      // Ignore history errors
-    }
-  }
-  if (!ticket) return null;
-
-  url.searchParams.delete("login-ticket");
-  try {
-    window.history.replaceState({}, "", url.toString());
-  } catch {
-    // Ignore history errors
-  }
-
-  pendingUnifiedTicketPromise = (async () => {
-    try {
-      const res = await fetch(`${API_BASE}/oauth/google/login/exchange`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ticket })
-      });
-      if (!res.ok) return false;
-      const data = await res.json();
-      if (data?.customToken) {
-        await signInWithCustomToken(auth, data.customToken);
-        return true;
-      }
-      if (data?.googleIdToken) {
-        await signInWithCredential(auth, GoogleAuthProvider.credential(data.googleIdToken));
-        return true;
-      }
-      return false;
-    } catch {
-      return false;
-    } finally {
-      pendingUnifiedTicketPromise = null;
-    }
-  })();
-
-  return pendingUnifiedTicketPromise;
-}
-
 /**
- * Starts the unified 1-step Google login + permissions OAuth flow when backend OAuth
- * is configured (1. click login -> 2. pick account -> 3. grant all permissions once).
- * Falls back to Firebase signInWithPopup when backend OAuth is unconfigured.
+ * Starts Firebase Google Sign-In for identity authentication (`openid email profile` only).
+ * Sensitive API permissions (Google Calendar, Google Tasks, YouTube, or Drive `drive.file`)
+ * are requested incrementally only when the user explicitly connects each feature.
  */
 export async function signInWithGoogle() {
   if (typeof auth?._signIn === "function") {
     const result = auth._signIn();
     const idToken = await result.user.getIdToken();
     return { idToken };
-  }
-
-  if (typeof window !== "undefined") {
-    try {
-      const startRes = await fetch(`${API_BASE}/oauth/google/login/start`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" }
-      });
-      if (startRes.ok) {
-        const data = await startRes.json();
-        if (data?.configured && data?.authorizationUrl) {
-          window.location.assign(data.authorizationUrl);
-          return new Promise(() => {});
-        }
-      }
-    } catch {
-      // Fall back to Firebase popup when backend unified login start is unreachable
-    }
   }
 
   try {
@@ -163,24 +84,7 @@ export function subscribeToAuthState(callback) {
   if (typeof auth?._subscribe === "function") {
     return auth._subscribe(callback);
   }
-  let ticketPromise = redeemPendingUnifiedLoginTicket();
-  if (ticketPromise) {
-    ticketPromise.finally(() => {
-      ticketPromise = null;
-    });
-  }
-  return onAuthStateChanged(auth, (user) => {
-    const activeTicketPromise = ticketPromise;
-    if (!user && activeTicketPromise) {
-      void activeTicketPromise.then((redeemed) => {
-        if (!redeemed && !auth.currentUser) {
-          callback(null);
-        }
-      });
-      return;
-    }
-    callback(user);
-  });
+  return onAuthStateChanged(auth, callback);
 }
 
 /** Signs out of Firebase entirely, revoking and clearing Cozy Desk OAuth tokens as well. */
@@ -193,6 +97,8 @@ export async function signOut() {
   try {
     window.localStorage.removeItem(COZY_GOOGLE_TOKEN_STORAGE_KEY);
     window.sessionStorage.removeItem(COZY_GOOGLE_TOKEN_STORAGE_KEY);
+    window.localStorage.removeItem(COZY_GOOGLE_DRIVE_WRITE_TOKEN_STORAGE_KEY);
+    window.sessionStorage.removeItem(COZY_GOOGLE_DRIVE_WRITE_TOKEN_STORAGE_KEY);
   } catch {
     // Ignore storage access errors
   }

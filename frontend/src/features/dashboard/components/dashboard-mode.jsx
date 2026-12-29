@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import BrandWordmark from "../../../shared/ui/brand-wordmark.jsx";
+import { isCozyDeskLocalhostAllowed } from "../../../shared/lib/cozy-availability.js";
 import { formatTime } from "../../../shared/lib/date-utils.js";
 import {
   buildActivityDashboardMetrics,
@@ -36,6 +37,7 @@ export default function DashboardMode({
   reminderBridge = null,
   isGuest = false
 }) {
+  const cozyAllowed = isCozyDeskLocalhostAllowed();
   const [now, setNow] = useState(() => new Date());
   const [selectedDayIndex, setSelectedDayIndex] = useState(() => new Date().getDay());
 
@@ -123,12 +125,12 @@ export default function DashboardMode({
           </div>
 
           <div className="db-masthead-right">
-            <nav className="db-mode-tabs" aria-label="สลับ 4 โหมดหลัก">
+            <nav className="db-mode-tabs" aria-label="สลับโหมดหลัก">
               {[
                 { id: "dashboard", label: "Dashboard" },
                 { id: "activity", label: "Activity" },
                 { id: "reminder", label: "Reminder" },
-                { id: "cozy", label: "Cozy Desk" }
+                ...(cozyAllowed ? [{ id: "cozy", label: "Cozy Desk" }] : [])
               ].map((item) => {
                 const isActive = item.id === "dashboard";
                 const isLocked = lockedModes.includes(item.id);
@@ -179,11 +181,13 @@ export default function DashboardMode({
             <strong className="db-kpi-value">{metrics.todayCount} รายการ</strong>
             <span className="db-kpi-sub">รวมเวลา {formatDurationCompact(metrics.todayHours)}</span>
           </div>
-          <div className="db-kpi-card">
-            <span className="db-kpi-label">การนอนล่าสุด (Cozy)</span>
-            <strong className="db-kpi-value">{isGuest ? "–" : formatSleepMinutesShort(latestSleepMinutes)}</strong>
-            <span className="db-kpi-sub">{unreadCount > 0 ? `ข้อความใหม่ ${unreadCount}` : "Cozy Desk"}</span>
-          </div>
+          {cozyAllowed && (
+            <div className="db-kpi-card">
+              <span className="db-kpi-label">การนอนล่าสุด (Cozy)</span>
+              <strong className="db-kpi-value">{isGuest ? "–" : formatSleepMinutesShort(latestSleepMinutes)}</strong>
+              <span className="db-kpi-sub">{unreadCount > 0 ? `ข้อความใหม่ ${unreadCount}` : "Cozy Desk"}</span>
+            </div>
+          )}
           <div className="db-kpi-card">
             <span className="db-kpi-label">Reminder เปิดอยู่</span>
             <strong className="db-kpi-value">{isGuest ? "–" : reminderSummary.active}</strong>
@@ -346,13 +350,15 @@ export default function DashboardMode({
           </div>
         </section>
 
-        {/* COZY DESK DASHBOARD SECTION */}
-        <DashboardCozyPanel
-          sleepLogs={sleepLogs}
-          unreadCount={unreadCount}
-          isGuest={isGuest}
-          onOpenCozyDesk={() => onSelectMode?.("cozy")}
-        />
+        {/* COZY DESK DASHBOARD SECTION (Localhost only) */}
+        {cozyAllowed && (
+          <DashboardCozyPanel
+            sleepLogs={sleepLogs}
+            unreadCount={unreadCount}
+            isGuest={isGuest}
+            onOpenCozyDesk={() => onSelectMode?.("cozy")}
+          />
+        )}
       </main>
     </div>
   );

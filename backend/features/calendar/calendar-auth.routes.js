@@ -79,19 +79,11 @@ function createCalendarAuthHandlers({
     try { res.json(await disconnectCalendar(req.userId)); } catch (error) { next(error); }
   });
 
-  async function startUnifiedLogin(req, res) {
-    try {
-      if (!isConfigured() || !isFirebaseAdminConfigured) {
-        return res.json({ configured: false });
-      }
-      const authorizationUrl = await createAuthorizationUrl("__pending__", {
-        purpose: "unified_login"
-      });
-      return res.json({ configured: true, authorizationUrl });
-    } catch (error) {
-      console.error("[calendar-oauth] startUnifiedLogin ล้มเหลว:", sanitizeLogToken(error.message, 240));
-      return res.json({ configured: false });
-    }
+  // Incremental Authorization (Google OAuth Verification compliance):
+  // Initial sign-in uses Firebase Auth (`openid email profile`) only; sensitive
+  // API scopes are requested separately when the user explicitly connects Calendar.
+  async function startUnifiedLogin(_req, res) {
+    return res.json({ configured: false });
   }
 
   async function exchangeLoginTicket(req, res) {
@@ -192,19 +184,12 @@ function createCalendarAuthHandlers({
 
       const { uid } = verifiedState;
       if (purpose === "cozy") {
-        await storeCozyRefreshToken(uid, tokenResponse);
-        try {
-          await storeRefreshToken(uid, tokenResponse);
-        } catch {
-          // Best-effort sync for Calendar when connecting from Cozy Desk
+        if (env.RENDER || env.FIREBASE_CONFIG) {
+          throw new Error("โหมด Cozy Desk ปิดใช้งานบนเว็บสาธารณะ");
         }
+        await storeCozyRefreshToken(uid, tokenResponse);
       } else {
         await storeRefreshToken(uid, tokenResponse);
-        try {
-          await storeCozyRefreshToken(uid, tokenResponse);
-        } catch {
-          // Best-effort sync for Cozy Desk when connecting from Calendar
-        }
       }
       return redirectWithStatus(true, purpose);
     } catch (error) {

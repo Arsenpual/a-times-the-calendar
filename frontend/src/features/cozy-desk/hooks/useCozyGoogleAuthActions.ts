@@ -70,7 +70,7 @@ export function useCozyGoogleAuthActions(ctx: any) {
       setYoutubeToken(accessToken);
       soundEngine.playInteract();
       showToast(
-        `เชื่อมต่อบัญชี Google (${user.displayName || user.email || 'Google'}) สำหรับ Gmail, Drive, Tasks และ YouTube เรียบร้อยแล้วครับ`,
+        `เชื่อมต่อบัญชี Google (${user.displayName || user.email || 'Google'}) สำหรับ Google Tasks และ YouTube เรียบร้อยแล้วครับ`,
         'house'
       );
     } catch (err) {

@@ -32,7 +32,7 @@ import { setFirestoreQuotaStatus, useFirestoreQuotaStatus } from "../shared/api/
 import { isReminderModeSuggestedError } from "../domains/schedule/timeline-layout.js";
 import { SharedAndGuestModals } from "../features/activity/components/shared-activity-overlay.jsx";
 import { useGuestBackupAndMigration } from "./hooks/use-guest-backup-and-migration.js";
-
+import { isCozyDeskLocalhostAllowed } from "../shared/lib/cozy-availability.js";
 
 const PRIVACY_POLICY_URL = `${import.meta.env.BASE_URL}privacy.html`;
 const loadCozyAiFeature = () => import("../features/ai/index.ts");
@@ -40,21 +40,16 @@ const loadCozyAiFeature = () => import("../features/ai/index.ts");
 // Reset all feature state and effect subscriptions when the Firebase identity
 // changes. Mode switches keep this boundary mounted so reminder timers continue.
 export default function AccountApp({ auth }) {
+  const cozyAllowed = isCozyDeskLocalhostAllowed();
   const [cozyTelegramOpenNonce, setCozyTelegramOpenNonce] = useState(0);
   const [cozyReminderBridge, setCozyReminderBridge] = useState(null);
   const firestoreQuota = useFirestoreQuotaStatus();
   const handleTestFirestoreQuota = useCallback(() => {
-    if (firestoreQuota) {
-      setFirestoreQuotaStatus(null);
-      return;
-    }
+    if (firestoreQuota) { setFirestoreQuotaStatus(null); return; }
     setFirestoreQuotaStatus({
-      metric: "documentReads",
-      remaining: 0,
-      dailyLimit: 50_000,
+      metric: "documentReads", remaining: 0, dailyLimit: 50_000,
       resetsAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
-      resetTimeZone: "America/Los_Angeles",
-      simulated: true
+      resetTimeZone: "America/Los_Angeles", simulated: true
     });
   }, [firestoreQuota]);
   const {
@@ -502,9 +497,9 @@ export default function AccountApp({ auth }) {
       setAccountMenuOpen={setAccountMenuOpen}
       setSettingsOpen={setSettingsOpen}
       handleLogout={handleLogout}
-      onToggleMinaChat={firebaseUser ? activityRoom.toggleMinaInvitation : () => notifyGuestLimitation("เชิญMR. Zettascaleเข้าห้องทำงาน")}
-      minaChatOpen={activityRoom.isMinaInvited}
-      activityRoom={activityRoom}
+      onToggleMinaChat={cozyAllowed ? (firebaseUser ? activityRoom.toggleMinaInvitation : () => notifyGuestLimitation("เชิญMR. Zettascaleเข้าห้องทำงาน")) : null}
+      minaChatOpen={cozyAllowed ? activityRoom.isMinaInvited : false}
+      activityRoom={cozyAllowed ? activityRoom : null}
     />
   );
 
@@ -617,7 +612,7 @@ export default function AccountApp({ auth }) {
           </div>
         )}
 
-        {firebaseUser && (
+        {cozyAllowed && firebaseUser && (
           <CozyDeskMode
             loadAiModule={loadCozyAiFeature}
             isVisible={effectiveMode === "cozy"}
@@ -810,6 +805,7 @@ export default function AccountApp({ auth }) {
 
       <SettingsDrawer
         open={settingsOpen}
+        firebaseUser={firebaseUser}
         calendarAccessToken={calendarAccessToken}
         setCalendarTokenExpiresAtState={setCalendarTokenExpiresAtState}
         calendarTokenExpiresAtStorageKey={CALENDAR_TOKEN_EXPIRES_AT_STORAGE_KEY}

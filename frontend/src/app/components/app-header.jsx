@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import BrandWordmark from "../../shared/ui/brand-wordmark.jsx";
 import WeekNameField from "../../features/activity/components/week-name-field.jsx";
+import { isCozyDeskLocalhostAllowed } from "../../shared/lib/cozy-availability.js";
 
-const HEADER_MODES = [
+const ALL_HEADER_MODES = [
   { id: "dashboard", label: "Dashboard" },
   { id: "activity", label: "Activity" },
   { id: "reminder", label: "Reminder" },
@@ -91,8 +92,12 @@ export default function AppHeader({
     setModeMenuOpen(false);
   }, [mode]);
 
+  const cozyAllowed = isCozyDeskLocalhostAllowed();
+  const visibleHeaderModes = cozyAllowed
+    ? ALL_HEADER_MODES
+    : ALL_HEADER_MODES.filter((item) => item.id !== "cozy");
   const isCompactCalendarHeader = mode === "activity" && weekSpineViewMode === "cycle-zero";
-  const activeModeOption = HEADER_MODES.find((item) => item.id === mode) || HEADER_MODES[0];
+  const activeModeOption = visibleHeaderModes.find((item) => item.id === mode) || visibleHeaderModes[0];
   return (
     <>
 {(firebaseUser || isGuest) && (
@@ -118,12 +123,12 @@ export default function AppHeader({
                 className="header-mode-dropdown-trigger"
                 aria-haspopup="listbox"
                 aria-expanded={modeMenuOpen}
-                aria-label={`สลับโหมดหลัก: ${activeModeOption.label}${unreadCount > 0 ? ` (Cozy Desk มี ${unreadCount} ข้อความที่ยังไม่อ่าน)` : ""}`}
+                aria-label={`สลับโหมดหลัก: ${activeModeOption.label}${cozyAllowed && unreadCount > 0 ? ` (Cozy Desk มี ${unreadCount} ข้อความที่ยังไม่อ่าน)` : ""}`}
                 onClick={() => setModeMenuOpen((open) => !open)}
               >
                 <span className="header-mode-nav-icon"><ModeNavIcon name={activeModeOption.id} /></span>
                 <span>{activeModeOption.label}</span>
-                {unreadCount > 0 && (
+                {cozyAllowed && unreadCount > 0 && (
                   <span className="header-mode-nav-unread" aria-hidden="true">
                     {unreadCount > 99 ? "99+" : unreadCount}
                   </span>
@@ -138,7 +143,7 @@ export default function AppHeader({
                   role="listbox"
                   aria-label="สลับโหมดหลัก"
                 >
-                  {HEADER_MODES.map((option) => {
+                  {visibleHeaderModes.map((option) => {
                     const isActive = mode === option.id;
                     return (
                       <button
@@ -204,21 +209,23 @@ export default function AppHeader({
                 <span className="header-mode-nav-icon"><ModeNavIcon name="reminder" /></span>
                 <span>Reminder</span>
               </button>
-              <button
-                type="button"
-                className={`header-mode-nav-btn${mode === "cozy" ? " is-active" : ""}`}
-                aria-current={mode === "cozy" ? "page" : undefined}
-                aria-label={`Cozy Desk${unreadCount > 0 ? ` มี ${unreadCount} ข้อความที่ยังไม่อ่าน` : ""}`}
-                onClick={() => onSelectMode("cozy")}
-              >
-                <span className="header-mode-nav-icon"><ModeNavIcon name="cozy" /></span>
-                <span>Cozy Desk</span>
-                {unreadCount > 0 && (
-                  <span className="header-mode-nav-unread" aria-hidden="true">
-                    {unreadCount > 99 ? "99+" : unreadCount}
-                  </span>
-                )}
-              </button>
+              {cozyAllowed && (
+                <button
+                  type="button"
+                  className={`header-mode-nav-btn${mode === "cozy" ? " is-active" : ""}`}
+                  aria-current={mode === "cozy" ? "page" : undefined}
+                  aria-label={`Cozy Desk${unreadCount > 0 ? ` มี ${unreadCount} ข้อความที่ยังไม่อ่าน` : ""}`}
+                  onClick={() => onSelectMode("cozy")}
+                >
+                  <span className="header-mode-nav-icon"><ModeNavIcon name="cozy" /></span>
+                  <span>Cozy Desk</span>
+                  {unreadCount > 0 && (
+                    <span className="header-mode-nav-unread" aria-hidden="true">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  )}
+                </button>
+              )}
             </nav>
           )}
 

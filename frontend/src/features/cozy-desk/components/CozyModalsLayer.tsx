@@ -312,6 +312,7 @@ export function CozyModalsLayer({
           isSigningIn={isSigningInGoogle}
           authError={googleAuthError}
           onGoogleSignIn={() => void handleGoogleSignIn()}
+          onRequestDriveWriteAccess={handleRequestDriveWriteAccess}
           onGoogleSignOut={() => void handleGoogleSignOut()}
           onTokenExpired={handleYouTubeTokenExpired}
           onClose={() => {
@@ -352,6 +353,7 @@ export function CozyModalsLayer({
           isSigningIn={isSigningInGoogle}
           authError={googleAuthError}
           onGoogleSignIn={() => void handleGoogleSignIn()}
+          onRequestDriveWriteAccess={handleRequestDriveWriteAccess}
           onTokenExpired={handleYouTubeTokenExpired}
           onAskMinaAnalyzeSleep={() => void handleAskMinaAnalyzeSleep()}
           onSaveLog={handleSaveSleepLog}
