@@ -4,6 +4,7 @@ import { useAppShellUi } from "./hooks/use-app-shell-ui.js";
 import { useDisplayPreferences } from "../features/settings/hooks/use-display-preferences.js";
 import ActivityPopup from "../features/activity/components/activity-popup.jsx";
 import ActivityModal from "../features/activity/components/activity-modal.jsx";
+import AccountDashboardWorkspace from "./components/account-dashboard-workspace.jsx";
 import ReminderMode from "../features/reminder/components/reminder-mode.jsx";
 import CozyDeskMode from "../features/cozy-desk/cozy-desk-mode.jsx";
 import AnnouncementTicker from "../features/announcements/components/announcement-ticker.jsx";
@@ -509,7 +510,7 @@ export default function AccountApp({ auth }) {
 
   return (
     <div className={`app app--${effectiveMode}${isActivityReading ? " is-reading" : ""}`}>
-      {!effectiveHeaderInSummary && effectiveMode !== "cozy" && (
+      {!effectiveHeaderInSummary && effectiveMode !== "cozy" && effectiveMode !== "dashboard" && (
         effectiveMode === "reminder" ? (
           firebaseUser && (
             <ReminderUnifiedHeader
@@ -543,7 +544,7 @@ export default function AccountApp({ auth }) {
         handleLogin={handleLogin}
       />
 
-      {firebaseUser && <AnnouncementTicker message={announcement.message} config={announcement.config} />}
+      {firebaseUser && effectiveMode !== "dashboard" && <AnnouncementTicker message={announcement.message} config={announcement.config} />}
 
       <CalendarConnectionOverlays
         firebaseUser={firebaseUser}
@@ -647,6 +648,19 @@ export default function AccountApp({ auth }) {
             activityRoomVoice={activityRoom.voice}
             activityRoomSmartHome={activityRoom.smartHome}
           />
+        )}
+        {effectiveMode === "dashboard" && (
+          <AccountDashboardWorkspace
+            firebaseUser={firebaseUser} isGuestShareMode={isGuestShareMode}
+            effectiveTimelineActivities={effectiveTimelineActivities} effectiveTimelineCategories={effectiveTimelineCategories}
+            effectiveTimelineCategoryMap={effectiveTimelineCategoryMap} effectiveLockedActivities={effectiveLockedActivities}
+            sharedActivityStatus={sharedActivityStatus} loading={loading} cursorDate={cursorDate}
+            navigateWeek={navigateWeek} goToday={goToday} openAddActivity={openAddActivity}
+            isUnsavedSharedTarget={isUnsavedSharedTarget} notifySaveSharedRequired={notifySaveSharedRequired}
+            openEditActivity={openEditActivity} selectDayDate={selectDayDate} setWeekSpineView={setWeekSpineView}
+            setMode={setMode} handleSelectAppMode={handleSelectAppMode} telegramChat={telegramChat}
+            darkMode={darkMode} toggleDarkMode={toggleDarkMode} handleManualCalendarSync={handleManualCalendarSync}
+            setSettingsOpen={setSettingsOpen} reminderBridge={cozyReminderBridge} />
         )}
         {effectiveMode === "activity" && (
           <AccountActivityWorkspace

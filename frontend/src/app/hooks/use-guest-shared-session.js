@@ -61,7 +61,7 @@ export function useGuestSharedSession({
   const sharedSaveToastTimerRef = useRef(null);
 
   const isGuestShareMode = !firebaseUser && (guestModeEnabled || Boolean(sharedActivityId));
-  const effectiveMode = isGuestShareMode ? "activity" : mode;
+  const effectiveMode = isGuestShareMode && mode !== "dashboard" ? "activity" : mode;
 
   const enterGuestMode = useCallback(() => {
     setMode("activity");
@@ -88,7 +88,7 @@ export function useGuestSharedSession({
   }, [setAccountMenuOpen, setSettingsOpen, firebaseUser, enterGuestMode, handleLogout]);
 
   useEffect(() => {
-    if (isGuestShareMode && mode !== "activity") {
+    if (isGuestShareMode && mode !== "activity" && mode !== "dashboard") {
       setMode("activity");
     }
   }, [isGuestShareMode, mode, setMode]);
@@ -156,7 +156,7 @@ export function useGuestSharedSession({
   }, []);
 
   const handleSelectAppMode = useCallback((nextMode) => {
-    if (isGuestShareMode && nextMode !== "activity") {
+    if (isGuestShareMode && nextMode !== "activity" && nextMode !== "dashboard") {
       const modeLabel = nextMode === "reminder" ? "Reminder Mode" : nextMode === "cozy" ? "Cozy Desk" : nextMode;
       notifyGuestLimitation(modeLabel);
       return;

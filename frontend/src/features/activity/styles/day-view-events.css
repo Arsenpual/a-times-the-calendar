@@ -60,7 +60,7 @@
 
 .activity-day-view-tabs-row.activity-day-view-tabs-split {
   display: grid;
-  grid-template-columns: var(--week-heading-width, 104px) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(var(--week-heading-width, 104px), max-content) minmax(0, 1fr) auto;
   align-items: stretch;
   width: 100%;
   gap: 0;

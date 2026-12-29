@@ -566,7 +566,7 @@ html[data-reminder-theme="dark"] .week-spine-view-header.reminder-unified-header
 }
 .activity-dashboard.has-summary-hero[data-view="week"] .week-spine-schedule-bar .week-spine-tabs-split {
   display: grid;
-  grid-template-columns: var(--week-heading-width, 104px) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(var(--week-heading-width, 104px), max-content) minmax(0, 1fr) auto;
   align-items: stretch;
   width: 100%;
   gap: 0;

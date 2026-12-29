@@ -3,6 +3,7 @@ import BrandWordmark from "../../shared/ui/brand-wordmark.jsx";
 import WeekNameField from "../../features/activity/components/week-name-field.jsx";
 
 const HEADER_MODES = [
+  { id: "dashboard", label: "Dashboard" },
   { id: "activity", label: "Activity" },
   { id: "reminder", label: "Reminder" },
   { id: "cozy", label: "Cozy Desk" },
@@ -10,6 +11,7 @@ const HEADER_MODES = [
 
 function ModeNavIcon({ name }) {
   const paths = {
+    dashboard: <><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="5" rx="2" /><rect x="13" y="10" width="8" height="11" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /></>,
     activity: <><rect x="4" y="5" width="16" height="16" rx="3" /><path d="M8 3v4m8-4v4M4 10h16m-12 4h3m2 3h3" /></>,
     reminder: <><path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9m4 12h4" /></>,
     cozy: <><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1z" /></>,
@@ -175,6 +177,15 @@ export default function AppHeader({
 
           {mode === "reminder" && onSelectMode && (
             <nav className="header-mode-nav" aria-label="สลับโหมดหลัก">
+              <button
+                type="button"
+                className={`header-mode-nav-btn${mode === "dashboard" ? " is-active" : ""}`}
+                aria-current={mode === "dashboard" ? "page" : undefined}
+                onClick={() => onSelectMode("dashboard")}
+              >
+                <span className="header-mode-nav-icon"><ModeNavIcon name="dashboard" /></span>
+                <span>Dashboard</span>
+              </button>
               <button
                 type="button"
                 className={`header-mode-nav-btn${mode === "activity" ? " is-active" : ""}`}

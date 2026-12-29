@@ -79,6 +79,7 @@ export default function VerticalWeeklyTimeline({
   const colWidth = DAY_COLUMN_WIDTH;
   const [sheetPopover, setSheetPopover] = useState(null);
   const [editingLocationCalendarId, setEditingLocationCalendarId] = useState(null);
+  const [lockedAllDayShimmer, setLockedAllDayShimmer] = useState(null);
   const activeZoom = DAY_VIEW_ZOOM_SCALES[zoomIndex] || DAY_VIEW_ZOOM_SCALES[0];
   const hourHeight = getHourHeightForZoom(zoomIndex);
   const gridHeight = 24 * hourHeight;
@@ -629,19 +630,25 @@ export default function VerticalWeeklyTimeline({
                   key={`allday-${col.dayKey}`}
                   className={`vertical-weekly-allday-cell${col.isToday ? " is-today" : ""}${col.isWeekend ? " is-weekend" : ""}`}
                 >
-                  {col.dayAllDay.map((activity) => (
-                    <button
-                      key={activity.segmentId || activity.calendarId}
-                      type="button"
-                      className="vertical-weekly-allday-chip"
-                      style={{ "--block-color": activity.color?.border || "#16a34a" }}
-                      onClick={() => onEditActivity?.(activity.source)}
-                      onContextMenu={(event) => onContextMenu?.(event, activity)}
-                      title={activity.title}
-                    >
-                      {activity.title}
-                    </button>
-                  ))}
+                  {col.dayAllDay.map((activity) => {
+                    const chipKey = activity.segmentId || activity.calendarId;
+                    const isAllDayLocked = Boolean(activity.isLocked || lockedActivities?.[normalizeActivityId(activity.calendarId)] || lockedActivities?.[activity.calendarId]);
+                    return (
+                      <button
+                        key={chipKey}
+                        type="button"
+                        className={`vertical-weekly-allday-chip${isAllDayLocked ? " is-locked" : ""}`}
+                        style={{ "--block-color": activity.color?.border || "#16a34a" }}
+                        onPointerDown={(e) => { if (isAllDayLocked && (e.button === 0 || e.pointerType !== "mouse")) setLockedAllDayShimmer((c) => ({ id: chipKey, key: (c?.key || 0) + 1 })); }}
+                        onClick={() => { if (!isAllDayLocked) onEditActivity?.(activity.source); }}
+                        onContextMenu={(event) => onContextMenu?.(event, activity)}
+                        title={activity.title}
+                      >
+                        {isAllDayLocked && lockedAllDayShimmer?.id === chipKey && <span key={lockedAllDayShimmer.key} className="activity-day-view-lock-shimmer" onAnimationEnd={() => setLockedAllDayShimmer(null)} aria-hidden="true" />}
+                        {isAllDayLocked ? "🔒 " : ""}{activity.title}
+                      </button>
+                    );
+                  })}
                 </div>
               ))}
             </div>

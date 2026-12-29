@@ -362,6 +362,37 @@
   box-shadow: 0 2px 6px rgb(0 0 0 / 34%);
 }
 
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .daily-planner .daily-planner-event.is-locked {
+  opacity: 0.68;
+  filter: saturate(0.45);
+  border-color: color-mix(in srgb, var(--event-color, #16a34a) 40%, #3f3f46);
+  border-left-color: color-mix(in srgb, var(--event-color, #16a34a) 55%, #3f3f46);
+  background: color-mix(in srgb, var(--event-color, #16a34a) 34%, #27272a);
+  color: rgb(255 255 255 / 78%);
+  box-shadow: none;
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .daily-planner .daily-planner-event.is-locked:hover {
+  opacity: 0.78;
+  filter: saturate(0.55);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 22%);
+}
+
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .daily-planner .daily-planner-event.is-locked .daily-planner-event-title {
+  color: rgb(255 255 255 / 78%);
+}
+
+.week-spine-list-grid.is-dark .activity-day-view-lock-shimmer::after {
+  background: linear-gradient(
+    90deg,
+    rgb(255 255 255 / 0%) 0%,
+    rgb(255 255 255 / 12%) 28%,
+    rgb(255 255 255 / 32%) 50%,
+    rgb(255 255 255 / 12%) 72%,
+    rgb(255 255 255 / 0%) 100%
+  );
+}
+
 .activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .daily-planner-event .daily-planner-event-duration {
   background: #ffffff;
   color: #1c1b18;

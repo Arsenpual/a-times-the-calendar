@@ -20,6 +20,10 @@ function PlannerEventBar({ item, isAligned, isConflicting, timeText, isDisabled,
   const durationMinutes = item.endMinute - item.startMinute;
   const durationText = durationLabel(durationMinutes);
   const [showDuration, setShowDuration] = useState(false);
+  const [shimmerKey, setShimmerKey] = useState(0);
+  const triggerLockShimmer = () => {
+    if (item.isLocked) setShimmerKey((current) => current + 1);
+  };
 
   useLayoutEffect(() => {
     if (durationMinutes < MIN_PLANNER_DURATION_LABEL_MINUTES) {
@@ -65,21 +69,39 @@ function PlannerEventBar({ item, isAligned, isConflicting, timeText, isDisabled,
     <button
       ref={buttonRef}
       type="button"
-      className={`daily-planner-event${isAligned ? " is-aligned" : ""}${showDuration ? "" : " is-duration-hidden"}${item.source?.isStagedDuplicate ? " is-staged-duplicate" : ""}${isConflicting ? " is-conflicting" : ""}`}
+      className={`daily-planner-event${isAligned ? " is-aligned" : ""}${showDuration ? "" : " is-duration-hidden"}${item.source?.isStagedDuplicate ? " is-staged-duplicate" : ""}${isConflicting ? " is-conflicting" : ""}${item.isLocked ? " is-locked" : ""}`}
       style={{
         left: `${item.startMinute / 1440 * 100}%`,
         width: `${(item.endMinute - item.startMinute) / 1440 * 100}%`,
         "--event-color": item.color.border,
       }}
       onContextMenu={event => onContextMenu?.(event, item)}
-      onPointerDown={event => onPointerDown(event, item)}
+      onPointerDown={event => {
+        if (item.isLocked && (event.button === 0 || event.pointerType !== "mouse")) {
+          triggerLockShimmer();
+        }
+        onPointerDown(event, item);
+      }}
+      onKeyDown={event => {
+        if (item.isLocked && (event.key === "Enter" || event.key === " ")) {
+          triggerLockShimmer();
+        }
+      }}
       onClick={() => onClick(item)}
       title={`${item.title} · ${timeText} (${durationText})`}
       aria-label={`${item.title} ${timeText} ${durationText}`}
       aria-disabled={isDisabled}
     >
+      {item.isLocked && shimmerKey > 0 && (
+        <span
+          key={shimmerKey}
+          className="activity-day-view-lock-shimmer"
+          onAnimationEnd={() => setShimmerKey(0)}
+          aria-hidden="true"
+        />
+      )}
       {!item.continuesFromPreviousDay && <span className="planner-resize start" aria-label="ปรับเวลาเริ่ม" onPointerDown={event => onPointerDown(event, item, "start")} />}
-      <span ref={titleRef} className="daily-planner-event-title">{item.title}</span>
+      <span ref={titleRef} className="daily-planner-event-title">{item.isLocked ? "🔒 " : ""}{item.title}</span>
       <span ref={durationRef} className="daily-planner-event-duration" aria-hidden="true">{durationText}</span>
       {!item.continuesIntoNextDay && <span className="planner-resize end" aria-label="ปรับเวลาสิ้นสุด" onPointerDown={event => onPointerDown(event, item, "end")} />}
     </button>

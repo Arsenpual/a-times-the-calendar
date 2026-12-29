@@ -153,6 +153,24 @@ html[data-theme="dark"] .daily-planner-zoom-overlay {
 .daily-planner .daily-planner-normal-view { justify-content: center; width: 34px; height: 30px; padding: 4px; border-color: color-mix(in srgb, var(--today, #16a34a) 45%, #fff); background: color-mix(in srgb, var(--today, #16a34a) 12%, #fff); color: #15803d; }
 
 .daily-planner .daily-planner-event[aria-disabled="true"] { opacity: .6; cursor: not-allowed; }
+.daily-planner .daily-planner-event.is-locked {
+  opacity: 0.68;
+  filter: saturate(0.45);
+  border-color: color-mix(in srgb, var(--event-color, #16a34a) 40%, #3f3f46);
+  border-left-color: color-mix(in srgb, var(--event-color, #16a34a) 55%, #3f3f46);
+  background: color-mix(in srgb, var(--event-color, #16a34a) 34%, #27272a);
+  color: rgb(255 255 255 / 78%);
+  box-shadow: none;
+  cursor: default;
+}
+.daily-planner .daily-planner-event.is-locked:hover {
+  opacity: 0.78;
+  filter: saturate(0.55);
+  box-shadow: 0 2px 6px rgb(15 26 46 / 8%);
+}
+.daily-planner .daily-planner-event.is-locked .daily-planner-event-title {
+  color: rgb(255 255 255 / 78%);
+}
 
 @keyframes plannerArchiveDropPulse {
   0%, 100% {

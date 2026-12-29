@@ -75,33 +75,51 @@ export default function ActivityViewModeSwitch({
   return (
     <div
       ref={containerRef}
-      className={`activity-view-mode-switch${open || appMenuOpen ? " is-open" : ""}${className ? ` ${className}` : ""}`}
+      className={`activity-view-mode-switch${open ? " is-open" : ""}${appMenuOpen ? " is-app-menu-open" : ""}${className ? ` ${className}` : ""}`}
     >
-      <div className="activity-view-mode-brand-wrap">
+      <div className={`activity-view-mode-brand-wrap${onSelectAppMode ? " is-split-pill" : ""}${appMenuOpen ? " is-open" : ""}`}>
         {onSelectAppMode ? (
-          <button
-            ref={brandTriggerRef}
-            type="button"
-            className={`activity-view-mode-brand-btn${appMenuOpen ? " is-open" : ""}`}
-            aria-haspopup="menu"
-            aria-expanded={appMenuOpen}
-            aria-label="สลับโหมดหลัก"
-            title="สลับโหมดหลัก (Activity · Reminder · Cozy Desk)"
-            onClick={() => {
-              setOpen(false);
-              setAppMenuOpen((prev) => !prev);
-            }}
-          >
-            <img
-              src={`${import.meta.env.BASE_URL}logo/capsule-favicon.svg`}
-              alt=""
-              className="activity-view-mode-brand-logo"
-              aria-hidden="true"
-            />
-            {hasUnreadCozy && (
-              <span className="activity-view-mode-brand-unread" aria-hidden="true" />
-            )}
-          </button>
+          <>
+            <button
+              type="button"
+              className={`activity-view-mode-brand-btn activity-view-mode-brand-home-btn${appMode === "dashboard" ? " is-active" : ""}`}
+              aria-label="ไปหน้าหลัก (Dashboard)"
+              title="หน้าหลัก · Dashboard"
+              onClick={() => {
+                setOpen(false);
+                setAppMenuOpen(false);
+                onSelectAppMode("dashboard");
+              }}
+            >
+              <img
+                src={`${import.meta.env.BASE_URL}logo/capsule-favicon.svg`}
+                alt=""
+                className="activity-view-mode-brand-logo"
+                aria-hidden="true"
+              />
+            </button>
+            <span className="activity-view-mode-brand-divider" aria-hidden="true" />
+            <button
+              ref={brandTriggerRef}
+              type="button"
+              className={`activity-view-mode-brand-menu-btn${appMenuOpen ? " is-open" : ""}`}
+              aria-haspopup="menu"
+              aria-expanded={appMenuOpen}
+              aria-label="สลับโหมดหลัก (Activity · Reminder · Cozy Desk)"
+              title="สลับโหมดหลัก (Activity · Reminder · Cozy Desk)"
+              onClick={() => {
+                setOpen(false);
+                setAppMenuOpen((prev) => !prev);
+              }}
+            >
+              <svg className="activity-view-mode-brand-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+              {hasUnreadCozy && (
+                <span className="activity-view-mode-brand-unread" aria-hidden="true" />
+              )}
+            </button>
+          </>
         ) : (
           <img
             src={`${import.meta.env.BASE_URL}logo/capsule-favicon.svg`}

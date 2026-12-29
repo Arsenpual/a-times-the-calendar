@@ -27,7 +27,21 @@
   position: relative;
   display: inline-flex;
   align-items: center;
+  gap: 2px;
   flex-shrink: 0;
+}
+
+.activity-view-mode-brand-wrap.is-split-pill {
+  height: 30px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+}
+
+.activity-view-mode-brand-wrap.is-split-pill.is-open {
+  border: 0;
+  box-shadow: none;
 }
 
 .activity-view-mode-brand-btn {
@@ -35,28 +49,71 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0;
+  height: 28px;
+  padding: 2px;
   border: 0;
   border-radius: 7px;
   background: transparent;
   cursor: pointer;
-  transition: transform 120ms ease, box-shadow 120ms ease;
+  transition: transform 120ms ease, background-color 140ms ease;
 }
 
 .activity-view-mode-brand-btn:hover {
   transform: scale(1.06);
+  background: transparent;
 }
 
-.activity-view-mode-brand-btn.is-open,
 .activity-view-mode-brand-btn:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--dv-active-bg, #1c1b18) 38%, transparent);
 }
 
+.activity-view-mode-brand-divider {
+  display: none;
+}
+
+.activity-view-mode-brand-menu-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary, #566174);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.activity-view-mode-brand-menu-btn:hover,
+.activity-view-mode-brand-menu-btn.is-open {
+  background: color-mix(in srgb, var(--text-primary, #0f1a2e) 8%, transparent);
+  color: var(--text-primary, #0f1a2e);
+}
+
+.activity-view-mode-brand-menu-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dv-active-bg, #1c1b18) 38%, transparent);
+}
+
+.activity-view-mode-brand-chevron {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  transition: transform 160ms ease;
+}
+
+.activity-view-mode-brand-menu-btn.is-open .activity-view-mode-brand-chevron {
+  transform: rotate(180deg);
+}
+
 .activity-view-mode-brand-unread {
   position: absolute;
-  top: -2px;
-  right: -2px;
+  top: 2px;
+  right: 2px;
   width: 7px;
   height: 7px;
   border-radius: 50%;

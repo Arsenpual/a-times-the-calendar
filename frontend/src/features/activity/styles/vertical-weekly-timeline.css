@@ -550,8 +550,49 @@
 }
 
 .vertical-weekly-event.is-locked {
-  cursor: not-allowed;
-  opacity: 0.9;
+  opacity: 0.68;
+  filter: saturate(0.45);
+  border-color: color-mix(in srgb, var(--block-color, #16a34a) 40%, #3f3f46);
+  border-left-color: color-mix(in srgb, var(--block-color, #16a34a) 55%, #3f3f46);
+  background: color-mix(in srgb, var(--block-color, #16a34a) 34%, #27272a);
+  box-shadow: none;
+  cursor: default;
+}
+
+.vertical-weekly-event.is-locked:hover {
+  opacity: 0.78;
+  filter: saturate(0.55);
+  box-shadow: 0 2px 6px rgb(15 26 46 / 8%);
+}
+
+.vertical-weekly-event.is-locked.is-compact {
+  background: color-mix(in srgb, var(--block-color, #16a34a) 38%, #27272a);
+}
+
+.vertical-weekly-event.is-locked .activity-day-view-event-time {
+  background: color-mix(in srgb, var(--block-color, #2d4fe8) 28%, #1e1e22);
+  border-bottom-color: rgb(255 255 255 / 16%);
+  color: rgb(255 255 255 / 72%);
+}
+
+.vertical-weekly-event.is-locked.is-compact .activity-day-view-event-time {
+  background: transparent;
+}
+
+.vertical-weekly-event.is-locked .vertical-weekly-event-title {
+  color: rgb(255 255 255 / 78%);
+}
+
+.vertical-weekly-allday-chip.is-locked {
+  position: relative;
+  overflow: hidden;
+  opacity: 0.65;
+  filter: saturate(0.5);
+  border-color: color-mix(in srgb, var(--block-color, #16a34a) 40%, #3f3f46);
+  border-left-color: color-mix(in srgb, var(--block-color, #16a34a) 55%, #3f3f46);
+  background: color-mix(in srgb, var(--block-color, #16a34a) 34%, #27272a);
+  color: rgb(255 255 255 / 78%);
+  cursor: default;
 }
 
 .vertical-weekly-event.is-location-editing {
@@ -676,8 +717,41 @@
   background: transparent;
 }
 
-.week-spine-list-grid.is-dark .vertical-weekly-event:not(.has-embedded-map):not(.is-location-editing):hover {
+.week-spine-list-grid.is-dark .vertical-weekly-event:not(.has-embedded-map):not(.is-location-editing):not(.is-locked):hover {
   filter: brightness(1.06);
+}
+
+.week-spine-list-grid.is-dark .vertical-weekly-event.is-locked {
+  opacity: 0.68;
+  filter: saturate(0.45);
+  border-color: color-mix(in srgb, var(--block-color, #16a34a) 40%, #3f3f46);
+  border-left-color: color-mix(in srgb, var(--block-color, #16a34a) 55%, #3f3f46);
+  background: color-mix(in srgb, var(--block-color, #16a34a) 34%, #27272a);
+  box-shadow: none;
+}
+
+.week-spine-list-grid.is-dark .vertical-weekly-event.is-locked:hover {
+  opacity: 0.78;
+  filter: saturate(0.55);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 22%);
+}
+
+.week-spine-list-grid.is-dark .vertical-weekly-event.is-locked.is-compact {
+  background: color-mix(in srgb, var(--block-color, #16a34a) 38%, #27272a);
+}
+
+.week-spine-list-grid.is-dark .vertical-weekly-event.is-locked .activity-day-view-event-time {
+  background: color-mix(in srgb, var(--block-color, #2d4fe8) 28%, #1e1e22);
+  border-bottom-color: rgb(255 255 255 / 16%);
+  color: rgb(255 255 255 / 72%);
+}
+
+.week-spine-list-grid.is-dark .vertical-weekly-event.is-locked.is-compact .activity-day-view-event-time {
+  background: transparent;
+}
+
+.week-spine-list-grid.is-dark .vertical-weekly-event.is-locked .vertical-weekly-event-title {
+  color: rgb(255 255 255 / 78%);
 }
 
 .week-spine-list-grid.is-dark .vertical-weekly-allday-row {
@@ -694,6 +768,15 @@
   border-left-color: var(--block-color, #16a34a);
   background: color-mix(in srgb, var(--block-color, #16a34a) 68%, #18181b);
   color: #ffffff;
+}
+
+.week-spine-list-grid.is-dark .vertical-weekly-allday-chip.is-locked {
+  opacity: 0.65;
+  filter: saturate(0.5);
+  border-color: color-mix(in srgb, var(--block-color, #16a34a) 40%, #3f3f46);
+  border-left-color: color-mix(in srgb, var(--block-color, #16a34a) 55%, #3f3f46);
+  background: color-mix(in srgb, var(--block-color, #16a34a) 34%, #27272a);
+  color: rgb(255 255 255 / 78%);
 }
 
 .week-spine-list-grid.is-dark .vertical-weekly-save-bar {

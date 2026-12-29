@@ -55,6 +55,7 @@ export default function VerticalWeeklyEventCard({
   canAttachLocation,
   canAttachSheet
 }) {
+  const [shimmerKey, setShimmerKey] = useState(0);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
   const [isRenaming, setIsRenaming] = useState(false);
@@ -63,6 +64,11 @@ export default function VerticalWeeklyEventCard({
   const [endTimeDraft, setEndTimeDraft] = useState("");
   const titleInputRef = useRef(null);
   const startTimeInputRef = useRef(null);
+  const triggerLockShimmer = () => {
+    if (entry.isLocked) {
+      setShimmerKey((current) => current + 1);
+    }
+  };
 
   useEffect(() => {
     if (isEditingTitle) {
@@ -111,6 +117,10 @@ export default function VerticalWeeklyEventCard({
 
   const openInlineTitleEditor = (event) => {
     event.stopPropagation();
+    if (entry.isLocked) {
+      triggerLockShimmer();
+      return;
+    }
     if (!canInlineRename || isRenaming) return;
     setIsEditingTime(false);
     setTitleDraft(entry.title || "");
@@ -135,6 +145,10 @@ export default function VerticalWeeklyEventCard({
 
   const openInlineTimeEditor = (event) => {
     event.stopPropagation();
+    if (entry.isLocked) {
+      triggerLockShimmer();
+      return;
+    }
     if (!canInlineEditTime) return;
     setIsEditingTitle(false);
     setStartTimeDraft(toTimeInputValue(entry.start, false));
@@ -174,6 +188,9 @@ export default function VerticalWeeklyEventCard({
         "--block-color": entry.color?.border || "#16a34a"
       }}
       onPointerDown={(event) => {
+        if (entry.isLocked && (event.button === 0 || event.pointerType !== "mouse")) {
+          triggerLockShimmer();
+        }
         if (isInlineEditing) return;
         onBeginInteraction?.(event, entry, col, "move");
       }}
@@ -195,7 +212,10 @@ export default function VerticalWeeklyEventCard({
         if (isInlineEditing) return;
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
-          if (entry.isLocked) return;
+          if (entry.isLocked) {
+            triggerLockShimmer();
+            return;
+          }
           onSelectDay?.(col.day);
           onEditActivity?.(entry.isStaged
             ? { ...entry.source, start: { dateTime: entry.start.toISOString() }, end: { dateTime: entry.end.toISOString() } }
@@ -210,6 +230,14 @@ export default function VerticalWeeklyEventCard({
       }}
       title={`${entry.title} (${formatTime(entry.start, language)}–${formatTime(entry.end, language)})`}
     >
+      {entry.isLocked && shimmerKey > 0 && (
+        <span
+          key={shimmerKey}
+          className="activity-day-view-lock-shimmer"
+          onAnimationEnd={() => setShimmerKey(0)}
+          aria-hidden="true"
+        />
+      )}
       {!entry.isLocked && !isInlineEditing && (
         <span
           className="vertical-weekly-event-resize-handle is-top"

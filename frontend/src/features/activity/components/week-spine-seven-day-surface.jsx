@@ -276,6 +276,7 @@ export default function WeekSpineSevenDaySurface({
   onSaveTimes,
   onSetActivityTags
 }) {
+  const [lockedBlockShimmer, setLockedBlockShimmer] = useState(null);
   return (
     <>
       <section ref={timelineRef} className={`week-spine-timeline-surface${timelineFullscreen ? " is-fullscreen" : ""}`} aria-label="ปฏิทิน 7 วัน" tabIndex={0}>
@@ -614,6 +615,12 @@ export default function WeekSpineSevenDaySurface({
                   title={`${activity.title}${activity.continuesFromPreviousDay ? " (ต่อเนื่องจากวันก่อน)" : ""}${activity.continuesIntoNextDay ? " (ต่อเนื่องวันถัดไป)" : ""}`}
                   className={`week-spine-block${activity.isAllDay ? " week-spine-all-day-track-block" : ""}${activity.isLocked ? " is-locked" : ""}${selectedActivityIds.has(activity.calendarId) ? " is-series-selected" : ""}${isNowActive ? " is-now-active" : ""}`}
                   style={{ "--block-color": activity.color.border, color: activity.color.border, gridColumn: activityIndex % 6 + 1, gridRow: Math.floor(activityIndex / 6) + 1 }}
+                  onPointerDown={(event) => {
+                    if (activity.isLocked && (event.button === 0 || event.pointerType !== "mouse")) {
+                      const blockKey = activity.segmentId || `all-day:${activity.calendarId}`;
+                      setLockedBlockShimmer((current) => ({ id: blockKey, key: (current?.key || 0) + 1 }));
+                    }
+                  }}
                   onClick={(event) => {
                     event.stopPropagation();
                     if (isSelectionMode || event.ctrlKey || event.metaKey) { toggleActivitySelection(activity.calendarId); return; }
@@ -621,6 +628,14 @@ export default function WeekSpineSevenDaySurface({
                     openSegmentEditor(activity);
                   }}
                 >
+                  {activity.isLocked && lockedBlockShimmer?.id === (activity.segmentId || `all-day:${activity.calendarId}`) && (
+                    <span
+                      key={lockedBlockShimmer.key}
+                      className="activity-day-view-lock-shimmer"
+                      onAnimationEnd={() => setLockedBlockShimmer(null)}
+                      aria-hidden="true"
+                    />
+                  )}
                   <span className="week-spine-block-time">
                     {isNowActive && <span className="week-spine-block-now-dot" aria-hidden="true" />}
                     {activity.isAllDay ? "ทั้งวัน" : `${activity.continuesFromPreviousDay ? "↳ " : ""}${formatTime(activity.start, language)}–${formatTime(activity.end, language)}${activity.continuesIntoNextDay ? " ↳" : ""}`}

@@ -1,0 +1,38 @@
+/* Native activity-day-view-agenda-calendar-body inside Dashboard Panel */
+.db-panel--calendar {
+  padding: 12px;
+  --dv-surface: var(--db-white);
+  --dv-surface-subtle: var(--db-cream-soft);
+  --dv-hover: var(--db-orange-tint);
+  --dv-border: var(--db-border);
+  --dv-border-strong: var(--db-border);
+  --dv-active-bg: var(--db-black-deep);
+  --dv-active-text: #FAF6EE;
+  --text-primary: var(--db-black-deep);
+  --text-secondary: var(--db-muted);
+  --today: var(--db-orange-dark);
+}
+
+html[data-theme="dark"] .db-panel--calendar,
+.dash-hybrid.is-dark .db-panel--calendar {
+  --dv-surface: #171614;
+  --dv-surface-subtle: #24221F;
+  --dv-hover: #3B2317;
+  --dv-border: #2F2C27;
+  --dv-border-strong: #403B34;
+  --dv-active-bg: #E4622D;
+  --dv-active-text: #141312;
+  --text-primary: #FAF6EE;
+  --text-secondary: #ABA396;
+  --today: #F9A678;
+}
+
+.db-panel--calendar .activity-day-view-agenda-calendar-body {
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.db-panel--calendar .activity-day-view-agenda-calendar-inner {
+  padding: 0;
+  gap: 8px;
+}

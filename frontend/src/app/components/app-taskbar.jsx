@@ -2,6 +2,7 @@ import React from "react";
 
 function TaskbarIcon({ name }) {
   const paths = {
+    dashboard: <><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="5" rx="2" /><rect x="13" y="10" width="8" height="11" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /></>,
     activity: <><rect x="4" y="5" width="16" height="16" rx="3" /><path d="M8 3v4m8-4v4M4 10h16m-12 4h3m2 3h3" /></>,
     reminder: <><path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9m4 12h4" /></>,
     cozy: <><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1z" /></>,
@@ -19,7 +20,7 @@ export default function AppTaskbar({ mode, expanded, onClose, onSelectMode, unre
   }}>
     {!hideModeSwitch && (
       <div className="taskbar-destinations">
-        {[{ id: "activity", label: "Activity" }, { id: "reminder", label: "Reminder" }].map(({ id, label }) =>
+        {[{ id: "dashboard", label: "Dashboard" }, { id: "activity", label: "Activity" }, { id: "reminder", label: "Reminder" }].map(({ id, label }) =>
           <button key={id} type="button" className={`taskbar-item${mode === id ? " is-active" : ""}`} aria-current={mode === id ? "page" : undefined} onClick={() => { onSelectMode(id); document.getElementById("app-navigation-toggle")?.focus(); }}>
             <span className="taskbar-icon"><TaskbarIcon name={id} /></span><span>{label}</span>
           </button>
