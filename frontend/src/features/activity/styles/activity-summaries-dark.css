@@ -119,6 +119,7 @@
   border: 0;
 }
 
+.activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-schedule-bar .week-spine-tabs-split,
 .activity-dashboard.has-summary-hero[data-view="week"] .week-spine-list-grid.is-dark .week-spine-schedule-bar .week-spine-tabs-right {
   background: #23211d;
   border: 0;

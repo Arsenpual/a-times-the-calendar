@@ -355,6 +355,21 @@ function WeekSpineContent({
       return allOpen ? new Set() : new Set(plannerEligibleDayKeys);
     });
   };
+  const handleSelectAllPlanners = () => {
+    clearSelection();
+    setContextMenu(null);
+    if (viewMode === "week" && !isVerticalWeeklyTimeline) {
+      setOpenPlannerDays((current) => {
+        const allOpen = plannerEligibleDayKeys.length > 0
+          && plannerEligibleDayKeys.every((dayKey) => current.has(dayKey));
+        return allOpen ? new Set() : new Set(plannerEligibleDayKeys);
+      });
+    } else {
+      setIsVerticalWeeklyTimeline(false);
+      setOpenPlannerDays(new Set(plannerEligibleDayKeys));
+      onSelectViewMode?.("week");
+    }
+  };
   const [expandedDays, setExpandedDays] = useState(() => new Set());
   useEffect(() => { setExpandedDays(new Set()); }, [weekDays, viewMode]);
   const toggleExpandedDay = (key) => setExpandedDays(current => {
@@ -581,6 +596,10 @@ function WeekSpineContent({
             weekDays={weekDays}
             viewMode={viewMode}
             onSelectViewMode={onSelectViewMode}
+            verticalWeeklyTimeline={isVerticalWeeklyTimeline}
+            onSelectWeeklyOrientation={setIsVerticalWeeklyTimeline}
+            allPlannersOpen={areAllPlannersOpen}
+            onSelectAllPlanners={handleSelectAllPlanners}
             pickCycleDate={pickCycleDate}
             onSelectAppMode={onSelectAppMode}
             lockedAppModes={lockedAppModes}
@@ -708,6 +727,7 @@ function WeekSpineContent({
             cancelWeekNameEdit={cancelWeekNameEdit}
             areAllPlannersOpen={areAllPlannersOpen}
             handleToggleAllPlanners={handleToggleAllPlanners}
+            handleSelectAllPlanners={handleSelectAllPlanners}
             isVerticalWeeklyTimeline={isVerticalWeeklyTimeline}
             setIsVerticalWeeklyTimeline={setIsVerticalWeeklyTimeline}
             isReminderModeLocked={isReminderModeLocked}

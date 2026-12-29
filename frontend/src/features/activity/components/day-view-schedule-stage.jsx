@@ -38,6 +38,10 @@ export default function DayViewScheduleStage({
   onToggleTagSearch,
   viewMode,
   onSelectViewMode,
+  verticalWeeklyTimeline = true,
+  onSelectWeeklyOrientation = null,
+  allPlannersOpen = false,
+  onSelectAllPlanners = null,
   tagSearchBar,
   showZoomIndicator,
   gridScrollRef,
@@ -175,6 +179,10 @@ export default function DayViewScheduleStage({
             onToggleTagSearch={onToggleTagSearch}
             viewMode={viewMode}
             onSelectViewMode={onSelectViewMode}
+            verticalWeeklyTimeline={verticalWeeklyTimeline}
+            onSelectWeeklyOrientation={onSelectWeeklyOrientation}
+            allPlannersOpen={allPlannersOpen}
+            onSelectAllPlanners={onSelectAllPlanners}
             onSelectAppMode={onSelectAppMode}
             lockedAppModes={lockedAppModes}
             cozyUnreadCount={cozyUnreadCount}

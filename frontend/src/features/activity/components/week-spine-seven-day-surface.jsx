@@ -180,6 +180,7 @@ export default function WeekSpineSevenDaySurface({
   cancelWeekNameEdit,
   areAllPlannersOpen,
   handleToggleAllPlanners,
+  handleSelectAllPlanners,
   isVerticalWeeklyTimeline,
   setIsVerticalWeeklyTimeline,
   isReminderModeLocked,
@@ -373,8 +374,10 @@ export default function WeekSpineSevenDaySurface({
           onCancelWeekNameEdit={cancelWeekNameEdit}
           allPlannersOpen={areAllPlannersOpen}
           onToggleAllPlanners={handleToggleAllPlanners}
+          onSelectAllPlanners={handleSelectAllPlanners}
           verticalWeeklyTimeline={isVerticalWeeklyTimeline}
           onToggleVerticalWeeklyTimeline={() => setIsVerticalWeeklyTimeline((prev) => !prev)}
+          onSelectWeeklyOrientation={setIsVerticalWeeklyTimeline}
           showReminderChips={isReminderModeLocked ? false : showWeekReminderChips}
           reminderChipsDisabled={isReminderModeLocked}
           reminderChipsDisabledReason={isReminderModeLocked ? "ต้องเข้าสู่ระบบเพื่อใช้งาน Reminder Mode" : ""}

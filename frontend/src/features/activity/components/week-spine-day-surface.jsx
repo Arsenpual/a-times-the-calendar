@@ -18,6 +18,10 @@ export default function WeekSpineDayViewSurface({
   weekDays,
   viewMode,
   onSelectViewMode,
+  verticalWeeklyTimeline = true,
+  onSelectWeeklyOrientation = null,
+  allPlannersOpen = false,
+  onSelectAllPlanners = null,
   pickCycleDate,
   onSelectAppMode,
   lockedAppModes,
@@ -125,6 +129,10 @@ export default function WeekSpineDayViewSurface({
             weekDays={weekDays}
             viewMode={viewMode}
             onSelectViewMode={onSelectViewMode}
+            verticalWeeklyTimeline={verticalWeeklyTimeline}
+            onSelectWeeklyOrientation={onSelectWeeklyOrientation}
+            allPlannersOpen={allPlannersOpen}
+            onSelectAllPlanners={onSelectAllPlanners}
             onPickCycleDate={pickCycleDate}
             onSelectAppMode={onSelectAppMode}
             lockedAppModes={lockedAppModes}

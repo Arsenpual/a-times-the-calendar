@@ -1,11 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import "../styles/activity-view-mode-switch.css";
 
-const VIEW_MODES = [
-  { id: "day", label: "วัน" },
-  { id: "week", label: "1 สัปดาห์" }
-];
-
 const APP_MODES = [
   { id: "activity", label: "Activity" },
   { id: "reminder", label: "Reminder" },
@@ -28,37 +23,51 @@ function AppModeIcon({ name }) {
 export default function ActivityViewModeSwitch({
   viewMode,
   onSelectViewMode,
+  verticalWeeklyTimeline = true,
+  onSelectWeeklyOrientation = null,
+  allPlannersOpen = false,
+  onSelectAllPlanners = null,
   appMode = "activity",
   onSelectAppMode = null,
   lockedAppModes = [],
   cozyUnreadCount = 0,
   className = ""
 }) {
-  const [open, setOpen] = useState(false);
   const [appMenuOpen, setAppMenuOpen] = useState(false);
+  const [activityBranchOpen, setActivityBranchOpen] = useState(false);
+  const [weekBranchOpen, setWeekBranchOpen] = useState(false);
+  const [horizontalBranchOpen, setHorizontalBranchOpen] = useState(false);
   const containerRef = useRef(null);
-  const triggerRef = useRef(null);
   const brandTriggerRef = useRef(null);
   const normalizedMode = viewMode === "day" ? "day" : "week";
   const hasUnreadCozy = !lockedAppModes.includes("cozy") && cozyUnreadCount > 0;
 
+  const closeAllMenus = () => {
+    setAppMenuOpen(false);
+    setActivityBranchOpen(false);
+    setWeekBranchOpen(false);
+    setHorizontalBranchOpen(false);
+  };
+
   useEffect(() => {
-    if (!open && !appMenuOpen) return undefined;
+    if (!appMenuOpen) {
+      setActivityBranchOpen(false);
+      setWeekBranchOpen(false);
+      setHorizontalBranchOpen(false);
+    }
+  }, [appMenuOpen]);
+
+  useEffect(() => {
+    if (!appMenuOpen) return undefined;
     const handlePointerDown = (event) => {
       if (containerRef.current && !containerRef.current.contains(event.target)) {
-        setOpen(false);
-        setAppMenuOpen(false);
+        closeAllMenus();
       }
     };
     const handleKeyDown = (event) => {
       if (event.key === "Escape") {
-        if (appMenuOpen) {
-          setAppMenuOpen(false);
-          brandTriggerRef.current?.focus();
-        } else if (open) {
-          setOpen(false);
-          triggerRef.current?.focus();
-        }
+        closeAllMenus();
+        brandTriggerRef.current?.focus();
       }
     };
     document.addEventListener("pointerdown", handlePointerDown);
@@ -67,15 +76,20 @@ export default function ActivityViewModeSwitch({
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [open, appMenuOpen]);
+  }, [appMenuOpen]);
 
-  if (!onSelectViewMode) return null;
-  const activeOption = VIEW_MODES.find((option) => option.id === normalizedMode) || VIEW_MODES[1];
+  if (!onSelectViewMode && !onSelectAppMode) return null;
+  const handleSelectActivityView = (nextViewMode, nextVertical = null) => {
+    if (appMode !== "activity") onSelectAppMode?.("activity");
+    if (typeof nextVertical === "boolean") onSelectWeeklyOrientation?.(nextVertical);
+    onSelectViewMode?.(nextViewMode);
+    closeAllMenus();
+  };
 
   return (
     <div
       ref={containerRef}
-      className={`activity-view-mode-switch${open ? " is-open" : ""}${appMenuOpen ? " is-app-menu-open" : ""}${className ? ` ${className}` : ""}`}
+      className={`activity-view-mode-switch${appMenuOpen ? " is-app-menu-open" : ""}${className ? ` ${className}` : ""}`}
     >
       <div className={`activity-view-mode-brand-wrap${onSelectAppMode ? " is-split-pill" : ""}${appMenuOpen ? " is-open" : ""}`}>
         {onSelectAppMode ? (
@@ -86,8 +100,7 @@ export default function ActivityViewModeSwitch({
               aria-label="ไปหน้าหลัก (Dashboard)"
               title="หน้าหลัก · Dashboard"
               onClick={() => {
-                setOpen(false);
-                setAppMenuOpen(false);
+                closeAllMenus();
                 onSelectAppMode("dashboard");
               }}
             >
@@ -108,7 +121,6 @@ export default function ActivityViewModeSwitch({
               aria-label="สลับโหมดหลัก (Activity · Reminder · Cozy Desk)"
               title="สลับโหมดหลัก (Activity · Reminder · Cozy Desk)"
               onClick={() => {
-                setOpen(false);
                 setAppMenuOpen((prev) => !prev);
               }}
             >
@@ -141,6 +153,198 @@ export default function ActivityViewModeSwitch({
               const labelText = isLocked
                 ? `${option.label} (ต้องเข้าสู่ระบบเพื่อใช้งาน)`
                 : option.label;
+              if (option.id === "activity") {
+                const isDayActive = isActive && normalizedMode === "day";
+                const isWeekActive = isActive && normalizedMode === "week";
+                const isVerticalActive = isWeekActive && verticalWeeklyTimeline;
+                const isHorizontalActive = isWeekActive && !verticalWeeklyTimeline;
+                const isAllPlannersActive = isHorizontalActive && allPlannersOpen;
+                return (
+                  <div
+                    key={option.id}
+                    className={`activity-view-mode-branch-item${activityBranchOpen ? " is-branch-open" : ""}`}
+                    onMouseEnter={() => setActivityBranchOpen(true)}
+                    onMouseLeave={() => {
+                      setActivityBranchOpen(false);
+                      setWeekBranchOpen(false);
+                      setHorizontalBranchOpen(false);
+                    }}
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      aria-haspopup="menu"
+                      aria-expanded={activityBranchOpen}
+                      aria-disabled={isLocked || undefined}
+                      title={labelText}
+                      className={`activity-view-mode-option${isActive ? " is-active" : ""}${isLocked ? " is-locked" : ""}`}
+                      onFocus={() => setActivityBranchOpen(true)}
+                      onClick={() => {
+                        if (isLocked) return;
+                        if (appMode !== "activity") {
+                          onSelectAppMode("activity");
+                          closeAllMenus();
+                        } else {
+                          setActivityBranchOpen((prev) => !prev);
+                          setWeekBranchOpen(false);
+                        }
+                      }}
+                    >
+                      <span className="activity-view-mode-option-left">
+                        <AppModeIcon name={option.id} />
+                        <span>{option.label}</span>
+                      </span>
+                      <span className="activity-view-mode-option-right">
+                        {isActive && (
+                          <svg className="activity-view-mode-option-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="m5 12 5 5L20 7" />
+                          </svg>
+                        )}
+                        <svg className="activity-view-mode-branch-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="m9 6 6 6-6 6" />
+                        </svg>
+                      </span>
+                    </button>
+                    {activityBranchOpen && (
+                      <div
+                        className="activity-view-mode-menu activity-view-mode-submenu"
+                        role="menu"
+                        aria-label="มุมมอง Activity Mode"
+                      >
+                          <button
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={isDayActive}
+                            className={`activity-view-mode-option${isDayActive ? " is-active" : ""}`}
+                            onMouseEnter={() => {
+                              setWeekBranchOpen(false);
+                              setHorizontalBranchOpen(false);
+                            }}
+                            onFocus={() => {
+                              setWeekBranchOpen(false);
+                              setHorizontalBranchOpen(false);
+                            }}
+                            onClick={() => handleSelectActivityView("day")}
+                          >
+                            <span>มุมมอง 1 วัน</span>
+                            {isDayActive && (
+                              <svg className="activity-view-mode-option-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="m5 12 5 5L20 7" />
+                              </svg>
+                            )}
+                          </button>
+                          <div
+                            className={`activity-view-mode-branch-item${weekBranchOpen ? " is-branch-open" : ""}`}
+                            onMouseEnter={() => setWeekBranchOpen(true)}
+                            onMouseLeave={() => {
+                              setWeekBranchOpen(false);
+                              setHorizontalBranchOpen(false);
+                            }}
+                          >
+                            <button
+                              type="button"
+                              role="menuitem"
+                              aria-haspopup="menu"
+                              aria-expanded={weekBranchOpen}
+                              className={`activity-view-mode-option${isWeekActive ? " is-active" : ""}`}
+                              onFocus={() => setWeekBranchOpen(true)}
+                              onClick={() => handleSelectActivityView("week")}
+                            >
+                              <span>มุมมอง 7 วัน</span>
+                              <span className="activity-view-mode-option-right">
+                                {isWeekActive && (
+                                  <svg className="activity-view-mode-option-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                    <path d="m5 12 5 5L20 7" />
+                                  </svg>
+                                )}
+                                <svg className="activity-view-mode-branch-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                  <path d="m9 6 6 6-6 6" />
+                                </svg>
+                              </span>
+                            </button>
+                            {weekBranchOpen && (
+                              <div
+                                className="activity-view-mode-menu activity-view-mode-submenu"
+                                role="menu"
+                                aria-label="รูปแบบมุมมอง 7 วัน"
+                              >
+                                <button
+                                  type="button"
+                                  role="menuitemradio"
+                                  aria-checked={isVerticalActive}
+                                  className={`activity-view-mode-option${isVerticalActive ? " is-active" : ""}`}
+                                  onMouseEnter={() => setHorizontalBranchOpen(false)}
+                                  onFocus={() => setHorizontalBranchOpen(false)}
+                                  onClick={() => handleSelectActivityView("week", true)}
+                                >
+                                  <span>แนวตั้ง</span>
+                                  {isVerticalActive && (
+                                    <svg className="activity-view-mode-option-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                      <path d="m5 12 5 5L20 7" />
+                                    </svg>
+                                  )}
+                                </button>
+                                <div
+                                  className={`activity-view-mode-branch-item${horizontalBranchOpen ? " is-branch-open" : ""}`}
+                                  onMouseEnter={() => setHorizontalBranchOpen(true)}
+                                  onMouseLeave={() => setHorizontalBranchOpen(false)}
+                                >
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    aria-haspopup="menu"
+                                    aria-expanded={horizontalBranchOpen}
+                                    className={`activity-view-mode-option${isHorizontalActive ? " is-active" : ""}`}
+                                    onFocus={() => setHorizontalBranchOpen(true)}
+                                    onClick={() => handleSelectActivityView("week", false)}
+                                  >
+                                    <span>แนวนอน</span>
+                                    <span className="activity-view-mode-option-right">
+                                      {isHorizontalActive && (
+                                        <svg className="activity-view-mode-option-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                          <path d="m5 12 5 5L20 7" />
+                                        </svg>
+                                      )}
+                                      <svg className="activity-view-mode-branch-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                        <path d="m9 6 6 6-6 6" />
+                                      </svg>
+                                    </span>
+                                  </button>
+                                  {horizontalBranchOpen && (
+                                    <div
+                                      className="activity-view-mode-menu activity-view-mode-submenu"
+                                      role="menu"
+                                      aria-label="ตัวเลือกมุมมอง 7 วันแนวนอน"
+                                    >
+                                      <button
+                                        type="button"
+                                        role="menuitemcheckbox"
+                                        aria-checked={isAllPlannersActive}
+                                        className={`activity-view-mode-option${isAllPlannersActive ? " is-active" : ""}`}
+                                        onClick={() => {
+                                          if (appMode !== "activity") onSelectAppMode?.("activity");
+                                          onSelectAllPlanners?.();
+                                          closeAllMenus();
+                                        }}
+                                      >
+                                        <span>Planner ทั้งหมด</span>
+                                        {isAllPlannersActive && (
+                                          <svg className="activity-view-mode-option-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                            <path d="m5 12 5 5L20 7" />
+                                          </svg>
+                                        )}
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              }
               return (
                 <button
                   key={option.id}
@@ -150,9 +354,13 @@ export default function ActivityViewModeSwitch({
                   aria-disabled={isLocked || undefined}
                   title={labelText}
                   className={`activity-view-mode-option${isActive ? " is-active" : ""}${isLocked ? " is-locked" : ""}`}
+                  onMouseEnter={() => {
+                    setActivityBranchOpen(false);
+                    setWeekBranchOpen(false);
+                  }}
                   onClick={() => {
                     onSelectAppMode(option.id);
-                    setAppMenuOpen(false);
+                    closeAllMenus();
                   }}
                 >
                   <span className="activity-view-mode-option-left">
@@ -174,58 +382,6 @@ export default function ActivityViewModeSwitch({
           </div>
         )}
       </div>
-      <button
-        ref={triggerRef}
-        type="button"
-        className="activity-view-mode-trigger"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={`มุมมอง Activity Mode: ${activeOption.label}`}
-        onClick={() => {
-          setAppMenuOpen(false);
-          setOpen((prev) => !prev);
-        }}
-      >
-        <svg className="activity-view-mode-trigger-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="3" y="4" width="18" height="17" rx="3" />
-          <path d="M8 2v4M16 2v4M3 10h18" />
-        </svg>
-        <span>{activeOption.label}</span>
-        <svg className="activity-view-mode-trigger-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="m6 9 6 6 6-6" />
-        </svg>
-      </button>
-      {open && (
-        <div
-          className="activity-view-mode-menu"
-          role="listbox"
-          aria-label="มุมมอง Activity Mode"
-        >
-          {VIEW_MODES.map((option) => {
-            const isActive = normalizedMode === option.id;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                role="option"
-                aria-selected={isActive}
-                className={`activity-view-mode-option${isActive ? " is-active" : ""}`}
-                onClick={() => {
-                  onSelectViewMode(option.id);
-                  setOpen(false);
-                }}
-              >
-                <span>{option.label}</span>
-                {isActive && (
-                  <svg className="activity-view-mode-option-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="m5 12 5 5L20 7" />
-                  </svg>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }

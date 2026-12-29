@@ -27,15 +27,15 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 0;
   flex-shrink: 0;
 }
 
 .activity-view-mode-brand-wrap.is-split-pill {
-  height: 30px;
+  height: 36px;
   box-sizing: border-box;
   border: 0;
-  border-radius: 8px;
+  border-radius: 9px;
   background: transparent;
 }
 
@@ -49,10 +49,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 28px;
-  padding: 2px;
+  height: 34px;
+  padding: 2px 0 2px 2px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 8px;
   background: transparent;
   cursor: pointer;
   transition: transform 120ms ease, background-color 140ms ease;
@@ -77,8 +77,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 26px;
+  width: 18px;
+  height: 32px;
+  margin-left: -1px;
   padding: 0;
   border: 0;
   border-radius: 6px;
@@ -100,8 +101,8 @@
 }
 
 .activity-view-mode-brand-chevron {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   flex-shrink: 0;
   transition: transform 160ms ease;
 }
@@ -113,18 +114,18 @@
 .activity-view-mode-brand-unread {
   position: absolute;
   top: 2px;
-  right: 2px;
-  width: 7px;
-  height: 7px;
+  right: 0;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: #d85a30;
   box-shadow: 0 0 0 1.5px var(--dv-surface, #ffffff);
 }
 
 .activity-view-mode-brand-logo {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
   flex-shrink: 0;
   display: block;
   object-fit: contain;
@@ -166,54 +167,11 @@
   justify-content: center;
 }
 
-.activity-view-mode-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 34px;
-  padding: 0 12px 0 13px;
-  box-sizing: border-box;
-  border: 1px solid var(--dv-border);
-  border-radius: 999px;
-  background: var(--dv-surface);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
-}
-
-.activity-view-mode-trigger:hover {
-  background: var(--dv-hover, color-mix(in srgb, var(--today, #2d4fe8) 10%, var(--bg-muted, #fff)));
-}
-
-.activity-view-mode-switch.is-open .activity-view-mode-trigger,
-.activity-view-mode-trigger:focus-visible {
-  outline: none;
-  border-color: var(--dv-active-bg, var(--today, #2d4fe8));
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dv-active-bg, var(--today, #2d4fe8)) 22%, transparent);
-}
-
 .activity-view-mode-trigger-icon {
   width: 14px;
   height: 14px;
   flex-shrink: 0;
   color: var(--dv-active-bg, var(--today, #2d4fe8));
-}
-
-.activity-view-mode-trigger-chevron {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-  color: var(--text-secondary, #566174);
-  transition: transform 160ms ease;
-}
-
-.activity-view-mode-switch.is-open .activity-view-mode-trigger-chevron {
-  transform: rotate(180deg);
 }
 
 .activity-view-mode-menu {
@@ -274,6 +232,52 @@
   width: 14px;
   height: 14px;
   flex-shrink: 0;
+}
+
+.activity-view-mode-option-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.activity-view-mode-branch-item {
+  position: relative;
+}
+
+.activity-view-mode-branch-arrow {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  color: var(--text-secondary, #5b677c);
+  opacity: 0.78;
+  transition: transform 140ms ease, opacity 140ms ease;
+}
+
+.activity-view-mode-branch-item.is-branch-open > .activity-view-mode-option {
+  background: var(--dv-hover, color-mix(in srgb, var(--today, #2d4fe8) 10%, var(--bg-muted, #fff)));
+}
+
+.activity-view-mode-branch-item.is-branch-open > .activity-view-mode-option .activity-view-mode-branch-arrow {
+  opacity: 1;
+  transform: translateX(1px);
+}
+
+.activity-view-mode-branch-item > .activity-view-mode-menu.activity-view-mode-submenu {
+  top: -6px;
+  left: calc(100% + 6px);
+  transform: none;
+  min-width: 144px;
+  z-index: 40;
+}
+
+.activity-view-mode-branch-item > .activity-view-mode-menu.activity-view-mode-submenu::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -10px;
+  width: 12px;
 }
 
 .activity-app-mode-option-main {

@@ -40,6 +40,10 @@ export default function ActivityDayView({
   weekDays = [],
   viewMode = "day",
   onSelectViewMode = null,
+  verticalWeeklyTimeline = true,
+  onSelectWeeklyOrientation = null,
+  allPlannersOpen = false,
+  onSelectAllPlanners = null,
   onPickCycleDate = null,
   onSelectAppMode = null,
   lockedAppModes = [],
@@ -724,6 +728,10 @@ export default function ActivityDayView({
           onToggleTagSearch={onToggleTagSearch}
           viewMode={viewMode}
           onSelectViewMode={onSelectViewMode}
+          verticalWeeklyTimeline={verticalWeeklyTimeline}
+          onSelectWeeklyOrientation={onSelectWeeklyOrientation}
+          allPlannersOpen={allPlannersOpen}
+          onSelectAllPlanners={onSelectAllPlanners}
           tagSearchBar={tagSearchBar}
           showZoomIndicator={showZoomIndicator}
           gridScrollRef={gridScrollRef}

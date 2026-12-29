@@ -52,8 +52,10 @@ export default function WeekViewTabs({
   onCancelWeekNameEdit = null,
   allPlannersOpen = false,
   onToggleAllPlanners = null,
+  onSelectAllPlanners = null,
   verticalWeeklyTimeline = false,
   onToggleVerticalWeeklyTimeline = null,
+  onSelectWeeklyOrientation = null,
   showReminderChips = false,
   reminderChipsDisabled = false,
   reminderChipsDisabledReason = "",
@@ -112,6 +114,10 @@ export default function WeekViewTabs({
           <ActivityViewModeSwitch
             viewMode={viewMode}
             onSelectViewMode={onSelectViewMode}
+            verticalWeeklyTimeline={verticalWeeklyTimeline}
+            onSelectWeeklyOrientation={onSelectWeeklyOrientation}
+            allPlannersOpen={allPlannersOpen}
+            onSelectAllPlanners={onSelectAllPlanners || onToggleAllPlanners}
             appMode="activity"
             onSelectAppMode={onSelectAppMode}
             lockedAppModes={lockedAppModes}

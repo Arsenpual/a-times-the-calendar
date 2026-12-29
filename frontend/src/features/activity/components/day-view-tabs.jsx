@@ -50,6 +50,10 @@ export default function DayViewTabs({
   onToggleTagSearch = null,
   viewMode = "day",
   onSelectViewMode = null,
+  verticalWeeklyTimeline = true,
+  onSelectWeeklyOrientation = null,
+  allPlannersOpen = false,
+  onSelectAllPlanners = null,
   onSelectAppMode = null,
   lockedAppModes = [],
   cozyUnreadCount = 0,
@@ -116,6 +120,10 @@ export default function DayViewTabs({
           <ActivityViewModeSwitch
             viewMode={viewMode}
             onSelectViewMode={onSelectViewMode}
+            verticalWeeklyTimeline={verticalWeeklyTimeline}
+            onSelectWeeklyOrientation={onSelectWeeklyOrientation}
+            allPlannersOpen={allPlannersOpen}
+            onSelectAllPlanners={onSelectAllPlanners}
             appMode="activity"
             onSelectAppMode={onSelectAppMode}
             lockedAppModes={lockedAppModes}
