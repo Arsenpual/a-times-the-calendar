@@ -321,7 +321,7 @@
   justify-content: space-between;
   gap: 8px;
   width: var(--day-archive-card-width, 216px);
-  height: var(--day-archive-card-height, 56px);
+  height: var(--day-archive-card-height, 84px);
   padding: 10px;
   border: 2px dashed var(--slot-color, var(--archive-accent, #16a34a));
   border-radius: 9px;
@@ -425,7 +425,7 @@
   justify-content: center;
   gap: 4px;
   width: var(--day-archive-card-width, 216px);
-  height: var(--day-archive-card-height, 56px);
+  height: var(--day-archive-card-height, 84px);
   padding: 8px 11px;
   border: 1.5px solid var(--archive-accent, #16a34a);
   border-radius: 10px;
@@ -497,7 +497,7 @@
 
 .activity-day-view-archive-list {
   --day-archive-card-width: 216px;
-  --day-archive-card-height: 56px;
+  --day-archive-card-height: 84px;
   display: grid;
   grid-template-columns: repeat(auto-fill, var(--day-archive-card-width));
   grid-auto-rows: var(--day-archive-card-height);
@@ -545,7 +545,7 @@
   justify-content: center;
   gap: 4px;
   width: var(--day-archive-card-width, 216px);
-  height: var(--day-archive-card-height, 56px);
+  height: var(--day-archive-card-height, 84px);
   padding: 8px 9px;
   border: 1px solid color-mix(in srgb, var(--dv-border) 72%, transparent);
   border-radius: 9px;
@@ -939,3 +939,24 @@
   align-items: baseline;
   gap: 8px;
 }
+
+/* Monochrome black-and-white date picker popover for Activity Archive */
+.activity-day-view-tab-popover.is-archive-date-popover { border: 1.5px solid #000 !important; background: #fff !important; color: #000 !important; box-shadow: 0 12px 28px rgb(0 0 0 / 18%) !important; }
+.activity-day-view-tab-popover.is-archive-date-popover .activity-day-view-tab-popover-nav,
+.activity-day-view-tab-popover.is-archive-date-popover .activity-day-view-tab-popover-title { border: 1px solid #000 !important; background: #fff !important; color: #000 !important; }
+.activity-day-view-tab-popover.is-archive-date-popover .activity-day-view-tab-popover-nav:hover,
+.activity-day-view-tab-popover.is-archive-date-popover .activity-day-view-tab-popover-title:hover,
+.activity-day-view-tab-popover.is-archive-date-popover .activity-day-view-tab-popover-title.is-open { background: #000 !important; color: #fff !important; }
+.activity-day-view-tab-popover.is-archive-date-popover .activity-day-view-tab-popover-weekdays { color: #000 !important; opacity: 0.65; }
+.activity-day-view-tab-popover.is-archive-date-popover .activity-day-view-tab-popover-day,
+.activity-day-view-tab-popover.is-archive-date-popover .activity-day-view-tab-popover-month { border: 1px solid transparent !important; background: #fff !important; color: #000 !important; }
+.activity-day-view-tab-popover.is-archive-date-popover .activity-day-view-tab-popover-day:hover,
+.activity-day-view-tab-popover.is-archive-date-popover .activity-day-view-tab-popover-month:hover { border-color: #000 !important; background: #fff !important; color: #000 !important; }
+.activity-day-view-tab-popover.is-archive-date-popover .activity-day-view-tab-popover-day.is-today,
+.activity-day-view-tab-popover.is-archive-date-popover .activity-day-view-tab-popover-month.is-today { border: 1.5px solid #000 !important; background: #fff !important; color: #000 !important; font-weight: 800; }
+.activity-day-view-tab-popover.is-archive-date-popover .activity-day-view-tab-popover-day.is-active,
+.activity-day-view-tab-popover.is-archive-date-popover .activity-day-view-tab-popover-month.is-active,
+.activity-day-view-tab-popover.is-archive-date-popover .activity-day-view-tab-popover-day.is-today.is-active { border-color: #000 !important; background: #000 !important; color: #fff !important; }
+.activity-day-view-tab-popover.is-archive-date-popover .activity-day-view-tab-popover-dot { background: #000 !important; }
+.activity-day-view-tab-popover.is-archive-date-popover .activity-day-view-tab-popover-day.is-active .activity-day-view-tab-popover-dot,
+.activity-day-view-tab-popover.is-archive-date-popover .activity-day-view-tab-popover-month.is-active .activity-day-view-tab-popover-dot { background: #fff !important; }

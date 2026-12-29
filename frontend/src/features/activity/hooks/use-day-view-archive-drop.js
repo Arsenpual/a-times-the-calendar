@@ -334,6 +334,18 @@ export function useDayViewArchiveDrop({
       return nextPreview;
     };
 
+    const autoOpenTargetDayIfNeeded = (item) => {
+      const targetStartDate = parseValidDate(item?.start);
+      if (!targetStartDate) return;
+      const targetKey = toDayTabKey(targetStartDate);
+      if (autoOpenedKeyRef.current !== targetKey) {
+        autoOpenedKeyRef.current = targetKey;
+        if (targetKey !== activeTabKey) {
+          onOpenTargetTab?.(targetKey);
+        }
+      }
+    };
+
     const handleWindowDragOver = (event) => {
       const item = draggingItemRef.current;
       if (!item) return;
@@ -353,6 +365,7 @@ export function useDayViewArchiveDrop({
       }
       event.preventDefault();
       if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+      autoOpenTargetDayIfNeeded(item);
       applyPreviewFromEvent(event, item);
     };
     window.addEventListener("dragover", handleWindowDragOver);
@@ -379,8 +392,9 @@ export function useDayViewArchiveDrop({
     setIsScheduleDropActive(true);
     setDropPreview(preview);
     startAutoScrollIfNeeded();
-    if (!preview.isLiveCanvas) {
-      const targetKey = toDayTabKey(preview.targetDate);
+    const targetStartDate = parseValidDate(item?.start);
+    if (targetStartDate) {
+      const targetKey = toDayTabKey(targetStartDate);
       if (autoOpenedKeyRef.current !== targetKey) {
         autoOpenedKeyRef.current = targetKey;
         if (targetKey !== activeTabKey) {

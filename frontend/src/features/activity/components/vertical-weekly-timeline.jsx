@@ -1,19 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { formatTime, isSameDay, weekdayShortLabels } from "../../../shared/lib/date-utils.js";
 import { normalizeActivityId } from "../../../shared/lib/id-utils.js";
-import {
-  MAX_OVERLAP_STACKS,
-  MAX_STAGING_OVERLAP_STACKS,
-  SNAP_MINUTES,
-  exceedsOverlapLimit,
-  layoutOverlaps
-} from "../../../domains/schedule/timeline-layout.js";
+import { MAX_OVERLAP_STACKS, MAX_STAGING_OVERLAP_STACKS, SNAP_MINUTES, exceedsOverlapLimit, layoutOverlaps } from "../../../domains/schedule/timeline-layout.js";
+import { isPointOverArchivePanel } from "../lib/archive-schedule-utils.js";
 import { minuteLabel } from "../lib/daily-planner-layout.js";
 import { mergeActivitySheets } from "../lib/google-sheet-links.js";
 import { isStagedDuplicateId } from "../hooks/use-week-spine-time-changes.js";
+import { useVerticalWeeklyArchiveScroll } from "../hooks/use-vertical-weekly-archive-scroll.js";
 import { DAY_VIEW_ZOOM_SCALES, buildTimeSlots, getHourHeightForZoom } from "./day-view-zoom-bar.jsx";
 import DayViewSheetPopover from "./day-view-sheet-popover.jsx";
 import VerticalWeeklyEventCard from "./vertical-weekly-event-card.jsx";
+import VerticalWeeklyArchivePreview, { buildArchiveColumnPreview } from "./vertical-weekly-archive-preview.jsx";
 import "../styles/vertical-weekly-timeline.css";
 
 const HOURS_GUTTER_WIDTH = 58;
@@ -60,7 +57,9 @@ export default function VerticalWeeklyTimeline({
   onQueueTimeChange = null,
   onSaveAllPending = null,
   onDiscardAllPending = null,
-  onDropArchiveOnDay = null
+  onDropArchiveOnDay = null,
+  onArchiveActivity = null,
+  onArchiveHover = null
 }) {
   const scrollRef = useRef(null);
   const headerRef = useRef(null);
@@ -74,6 +73,8 @@ export default function VerticalWeeklyTimeline({
   const zoomToastTimerRef = useRef(null);
   const suppressClickRef = useRef(false);
   const [activeDrag, setActiveDrag] = useState(null);
+  const [archiveHoverPreview, setArchiveHoverPreview] = useState(null);
+  useEffect(() => { if (!weekArchiveDrag) setArchiveHoverPreview(null); }, [weekArchiveDrag]);
   const [zoomIndex, setZoomIndex] = useState(0);
   const [showZoomIndicator, setShowZoomIndicator] = useState(false);
   const colWidth = DAY_COLUMN_WIDTH;
@@ -235,13 +236,13 @@ export default function VerticalWeeklyTimeline({
     };
   }, [focusTarget?.nonce, focusColIndex, focusTarget?.startMinutes, focusTarget?.durationMinutes, hourHeight, colWidth]);
 
-  // Align Today's column flush to the right of the 58px hours gutter on mount/week change (unless user scrolled away or preview focus owns scroll)
+  // Align Today's column flush to the right of the 58px hours gutter on mount/week change (unless user scrolled away, preview focus, or archive drag owns scroll)
   useEffect(() => {
-    if (userScrolledXRef.current || focusColIndex >= 0) return undefined;
+    if (userScrolledXRef.current || focusColIndex >= 0 || weekArchiveDrag?.start) return undefined;
     const container = scrollRef.current;
     if (!container) return undefined;
     const frameId = window.requestAnimationFrame(() => {
-      if (userScrolledXRef.current) return;
+      if (userScrolledXRef.current || weekArchiveDrag?.start) return;
       let nextScrollLeft = 0;
       if (todayColIndex >= 0) {
         const todayColEl = colRefs.current.get(todayColIndex);
@@ -452,17 +453,7 @@ export default function VerticalWeeklyTimeline({
     setSheetPopover((current) => (
       current?.calendarId === entry.calendarId
         ? null
-        : {
-            calendarId: entry.calendarId,
-            anchorRect: {
-              top: rect.top,
-              right: rect.right,
-              bottom: rect.bottom,
-              left: rect.left,
-              width: rect.width,
-              height: rect.height
-            }
-          }
+        : { calendarId: entry.calendarId, anchorRect: { top: rect.top, right: rect.right, bottom: rect.bottom, left: rect.left, width: rect.width, height: rect.height } }
     ));
   };
 
@@ -470,9 +461,7 @@ export default function VerticalWeeklyTimeline({
     event?.stopPropagation?.();
     if (!entry || !onSetActivityLocation) return;
     setSheetPopover(null);
-    setEditingLocationCalendarId((current) => (
-      current === entry.calendarId ? null : entry.calendarId
-    ));
+    setEditingLocationCalendarId((current) => (current === entry.calendarId ? null : entry.calendarId));
   };
 
   const handleRemoveSheet = (entry, sheetToRemove) => {
@@ -495,14 +484,23 @@ export default function VerticalWeeklyTimeline({
     const origEndMin = entry.endMin;
     const origDuration = Math.max(SNAP_MINUTES, origEndMin - origStartMin);
     const origColIndex = col.index;
-    let hasMoved = false;
-    let latestState = null;
+    let hasMoved = false, latestState = null, latestOverArchive = false, lastX = originX, lastY = originY;
 
     const handleMove = (moveEvent) => {
       const dx = moveEvent.clientX - originX;
       const dy = moveEvent.clientY - originY;
       if (!hasMoved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
       hasMoved = true;
+      lastX = moveEvent.clientX;
+      lastY = moveEvent.clientY;
+      const overArchive = mode === "move" && Boolean(onArchiveActivity) && isPointOverArchivePanel(lastX, lastY);
+      if (overArchive) {
+        latestOverArchive = true;
+        onArchiveHover?.({ activity: entry, clientX: lastX, clientY: lastY });
+      } else if (latestOverArchive) {
+        latestOverArchive = false;
+        onArchiveHover?.(null);
+      }
 
       const deltaMinutes = snapMinutes((dy / hourHeight) * 60);
       let nextColIndex = origColIndex;
@@ -539,21 +537,16 @@ export default function VerticalWeeklyTimeline({
       window.removeEventListener("pointerup", handleEnd);
       window.removeEventListener("pointercancel", handleEnd);
       setActiveDrag(null);
+      if (latestOverArchive) onArchiveHover?.(null);
       if (hasMoved) {
         suppressClickRef.current = true;
         window.setTimeout(() => { suppressClickRef.current = false; }, 120);
+        if (latestOverArchive && onArchiveActivity) { onArchiveActivity(entry, { clientX: lastX, clientY: lastY }); return; }
         if (latestState?.changed) {
           const destCol = dayColumns.find((c) => c.dayKey === latestState.targetDayKey);
-          const proposedColEntries = [
-            ...(destCol?.placed || []).filter((item) => item.calendarId !== latestState.calendarId),
-            { id: latestState.calendarId, start: latestState.start, end: latestState.end }
-          ];
+          const proposedColEntries = [...(destCol?.placed || []).filter((item) => item.calendarId !== latestState.calendarId), { id: latestState.calendarId, start: latestState.start, end: latestState.end }];
           if (!exceedsOverlapLimit(proposedColEntries, MAX_STAGING_OVERLAP_STACKS)) {
-            onQueueTimeChange?.(latestState.targetDayKey, {
-              id: latestState.calendarId,
-              start: latestState.start,
-              end: latestState.end
-            });
+            onQueueTimeChange?.(latestState.targetDayKey, { id: latestState.calendarId, start: latestState.start, end: latestState.end });
           }
         }
       }
@@ -567,12 +560,12 @@ export default function VerticalWeeklyTimeline({
   const handleColumnDrop = (event, col) => {
     if (col.outside || !weekArchiveDrag || !onDropArchiveOnDay) return;
     event.preventDefault();
-    const rect = event.currentTarget.getBoundingClientRect();
-    const offsetY = Math.max(0, Math.min(gridHeight - SNAP_MINUTES, event.clientY - rect.top));
-    const rawMinutes = Math.round((offsetY / hourHeight) * 60);
-    const startMinute = Math.max(0, Math.min(23 * 60 + 45, snapMinutes(rawMinutes)));
-    onDropArchiveOnDay(weekArchiveDrag, col.day, { dayKey: col.dayKey, startMinute });
+    const preview = archiveHoverPreview?.dayKey === col.dayKey ? archiveHoverPreview : buildArchiveColumnPreview({ event, col, weekArchiveDrag, gridHeight, hourHeight, snapStep: SNAP_MINUTES });
+    setArchiveHoverPreview(null);
+    onDropArchiveOnDay(weekArchiveDrag, col.day, preview);
   };
+
+  useVerticalWeeklyArchiveScroll({ weekArchiveDrag, dayColumns, hourHeight, colWidth, scrollRef, colRefs, userScrolledXRef, lastProgrammaticScrollLeftRef });
 
   return (
     <div className="vertical-weekly-shell">
@@ -695,9 +688,12 @@ export default function VerticalWeeklyTimeline({
                   if (col.outside || !weekArchiveDrag) return;
                   event.preventDefault();
                   event.dataTransfer.dropEffect = "move";
+                  const next = buildArchiveColumnPreview({ event, col, weekArchiveDrag, gridHeight, hourHeight, snapStep: SNAP_MINUTES });
+                  setArchiveHoverPreview((cur) => (cur?.dayKey === next.dayKey && cur.startMinute === next.startMinute && cur.endMinute === next.endMinute ? cur : next));
                 }}
                 onDrop={(event) => handleColumnDrop(event, col)}
               >
+                {archiveHoverPreview?.dayKey === col.dayKey && <VerticalWeeklyArchivePreview preview={archiveHoverPreview} hourHeight={hourHeight} language={language} />}
                 {/* Hourly / sub-hourly grid slots */}
                 {timeSlots.map((slotMinute) => {
                   const isSubhour = slotMinute % 60 !== 0;

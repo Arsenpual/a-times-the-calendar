@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { intersectRects, isPointInRect } from "../lib/day-view-drag-preview.js";
+import ArchiveCardFields, { formatArchiveStartDate } from "./archive-card-fields.jsx";
 import LinkVaultSection from "./link-vault-section.jsx";
 
 export const DEFAULT_ARCHIVE_WIDTH = 292;
@@ -7,7 +8,7 @@ export const MIN_ARCHIVE_WIDTH = 240;
 export const ARCHIVE_COLLAPSE_THRESHOLD = 140;
 export const MAX_ARCHIVE_WIDTH = 720;
 export const ARCHIVE_CARD_WIDTH = 216;
-export const ARCHIVE_CARD_HEIGHT = 56;
+export const ARCHIVE_CARD_HEIGHT = 84;
 
 const INTERACTIVE_DRAG_IGNORE = "button, select, textarea";
 const TRANSPARENT_DRAG_IMAGE = (() => {
@@ -20,6 +21,7 @@ const TRANSPARENT_DRAG_IMAGE = (() => {
 const SORT_OPTIONS = [
   { key: "manual", label: "จัดเอง" },
   { key: "newest", label: "ล่าสุด" },
+  { key: "date", label: "วันที่" },
   { key: "title", label: "ก-ฮ" }
 ];
 
@@ -689,6 +691,13 @@ export default function ActivityArchivePanel({
                     </button>
                   </div>
                 </div>
+
+                <ArchiveCardFields
+                  item={item}
+                  language={language}
+                  onUpdateSchedule={archive?.onUpdateSchedule}
+                  onUpdateItem={archive?.onUpdateItem}
+                />
               </li>
             );
           })}
@@ -702,6 +711,7 @@ export default function ActivityArchivePanel({
         const { item, x, y } = activeGhostCursor;
         const category = categoryById.get(item.categoryId);
         const accentColor = category?.color || item.color || ghostAccentFallback;
+        const ghostDateLabel = formatArchiveStartDate(item.start, language);
 
         let leftPx;
         let topPx;
@@ -710,10 +720,10 @@ export default function ActivityArchivePanel({
           const viewportW = typeof window !== "undefined" ? window.innerWidth : 1280;
           const viewportH = typeof window !== "undefined" ? window.innerHeight : 800;
           leftPx = Math.max(margin, Math.min(viewportW - ARCHIVE_CARD_WIDTH - margin, x - ARCHIVE_CARD_WIDTH / 2));
-          const belowTop = y + 22;
+          const belowTop = y + 40;
           topPx = belowTop + ARCHIVE_CARD_HEIGHT <= viewportH - margin
             ? belowTop
-            : Math.max(margin, y - ARCHIVE_CARD_HEIGHT - 18);
+            : Math.max(margin, y - ARCHIVE_CARD_HEIGHT - 40);
         } else {
           leftPx = x - ARCHIVE_CARD_WIDTH / 2;
           topPx = y - ARCHIVE_CARD_HEIGHT / 2;
@@ -732,6 +742,14 @@ export default function ActivityArchivePanel({
             <div className="activity-day-view-archive-drag-ghost-top">
               <strong className="activity-day-view-archive-drag-ghost-title">{item.title || "กิจกรรมใหม่"}</strong>
             </div>
+            {ghostDateLabel && (
+              <div className="activity-day-view-archive-drag-ghost-fields">
+                <div className="activity-day-view-archive-drag-ghost-row">
+                  <span>วันเริ่ม</span>
+                  <em>{ghostDateLabel}</em>
+                </div>
+              </div>
+            )}
           </div>
         );
       })()}

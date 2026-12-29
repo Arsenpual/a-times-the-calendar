@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 export function PlannerGuideBridges({ draft }) {
@@ -278,6 +278,34 @@ export default function WeekSpineSevenDaySurface({
   onSetActivityTags
 }) {
   const [lockedBlockShimmer, setLockedBlockShimmer] = useState(null);
+  const autoOpenedWeekKeyRef = useRef(null);
+
+  useEffect(() => {
+    if (!weekArchiveDrag) {
+      autoOpenedWeekKeyRef.current = null;
+      return;
+    }
+    if (!weekArchiveDrag.start) return;
+    const targetStartDate = new Date(weekArchiveDrag.start);
+    if (Number.isNaN(targetStartDate.getTime())) return;
+    const matchedDay = weekDays.find((d) => isSameDay(d, targetStartDate));
+    if (matchedDay) {
+      setSelectedDay?.(matchedDay);
+    }
+  }, [weekArchiveDrag, weekDays, setSelectedDay]);
+
+  const handleArchiveDragOverWeekTimeline = () => {
+    if (!weekArchiveDrag?.start) return;
+    const targetStartDate = new Date(weekArchiveDrag.start);
+    if (Number.isNaN(targetStartDate.getTime())) return;
+    const targetWeekKey = toWeekTabKey(targetStartDate);
+    if (autoOpenedWeekKeyRef.current === targetWeekKey) return;
+    autoOpenedWeekKeyRef.current = targetWeekKey;
+    if (targetWeekKey !== activeWeekTabKey) {
+      handleAddWeekTab?.(targetWeekKey);
+    }
+    setSelectedDay?.(targetStartDate);
+  };
   return (
     <>
       <section ref={timelineRef} className={`week-spine-timeline-surface${timelineFullscreen ? " is-fullscreen" : ""}`} aria-label="ปฏิทิน 7 วัน" tabIndex={0}>
@@ -395,7 +423,11 @@ export default function WeekSpineSevenDaySurface({
           lockedAppModes={lockedAppModes}
           cozyUnreadCount={cozyUnreadCount}
         />
-        <div className="week-spine-days-wrap">
+        <div
+          className="week-spine-days-wrap"
+          onDragEnter={handleArchiveDragOverWeekTimeline}
+          onDragOver={handleArchiveDragOverWeekTimeline}
+        >
         {tagSearchBar && (
           <div className="activity-timeline-search-float">
             {tagSearchBar}
@@ -453,6 +485,11 @@ export default function WeekSpineSevenDaySurface({
               setWeekArchiveDrag(null);
               setArchivePlannerPreview(null);
             }}
+            onArchiveActivity={(item, pos) => {
+              setPlannerArchiveHover(null);
+              handleArchiveFromWeek(item, pos);
+            }}
+            onArchiveHover={setPlannerArchiveHover}
           />
         ) : (
         <div className="week-spine-days">

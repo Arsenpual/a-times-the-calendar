@@ -41,15 +41,24 @@ export function useActivityArchiveEditor({ archiveState }) {
 
   const updateArchivedSchedule = (archiveId, { start, end }) => {
     pendingArchiveWritesRef.current.add(archiveId);
-    if (!start || !end) {
+    if (!start) {
       setActivityArchive((current) => current.map((item) => (
         item.archiveId === archiveId ? { ...item, start: null, end: null } : item
       )));
       return;
     }
     const startDate = new Date(start);
+    if (Number.isNaN(startDate.getTime())) return;
+    if (!end) {
+      setActivityArchive((current) => current.map((item) => (
+        item.archiveId === archiveId
+          ? { ...item, start: startDate.toISOString(), end: null }
+          : item
+      )));
+      return;
+    }
     const rawEndDate = new Date(end);
-    if (Number.isNaN(startDate.getTime()) || Number.isNaN(rawEndDate.getTime())) return;
+    if (Number.isNaN(rawEndDate.getTime())) return;
     const maxDurationMs = 24 * 60 * 60 * 1000;
     const clampedDurationMs = Math.max(60000, Math.min(maxDurationMs, rawEndDate.getTime() - startDate.getTime()));
     const endDate = new Date(startDate.getTime() + clampedDurationMs);

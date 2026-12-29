@@ -136,6 +136,12 @@ export function computeScheduleFromDurationChange(item, rawHours, rawMinutes, no
   };
 }
 
+export function isPointOverArchivePanel(clientX, clientY, panelId = "week-spine-archive-panel") {
+  if (typeof document === "undefined" || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return false;
+  const rect = document.getElementById(panelId)?.getBoundingClientRect?.();
+  return Boolean(rect && rect.width > 0 && clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom);
+}
+
 export function formatArchiveEndPreview(startValue, endValue) {
   const start = parseValidDate(startValue);
   const end = parseValidDate(endValue);
