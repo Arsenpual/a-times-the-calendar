@@ -7,6 +7,15 @@
  * @returns {boolean}
  */
 export function isCozyDeskLocalhostAllowed(rawHostname) {
+  if (
+    rawHostname === undefined &&
+    typeof import.meta !== "undefined" &&
+    import.meta.env &&
+    import.meta.env.PROD &&
+    import.meta.env.VITE_ENABLE_COZY_DESK !== "1"
+  ) {
+    return false;
+  }
   const host =
     typeof rawHostname === "string"
       ? rawHostname.trim().toLowerCase()

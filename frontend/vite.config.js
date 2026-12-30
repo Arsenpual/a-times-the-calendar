@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -17,6 +18,36 @@ function rejectDevMockupsInProduction() {
 
       if (leakedModules.length > 0) {
         this.error(`Production bundle contains development mockups:\n${leakedModules.join("\n")}`);
+      }
+    },
+  };
+}
+
+function excludeCozyDeskFromProduction(outDir) {
+  return {
+    name: "exclude-cozy-desk-from-production",
+    generateBundle(_options, bundle) {
+      const leakedModules = Object.values(bundle)
+        .filter((output) => output.type === "chunk")
+        .flatMap((chunk) => Object.keys(chunk.modules))
+        .filter((moduleId) => {
+          const normalized = moduleId.replaceAll("\\", "/");
+          return (
+            normalized.includes("/src/features/cozy-desk/") ||
+            normalized.includes("/src/features/ai/components/")
+          );
+        });
+
+      if (leakedModules.length > 0) {
+        this.error(`Production bundle contains localhost-only Cozy Desk modules:\n${leakedModules.join("\n")}`);
+      }
+    },
+    closeBundle() {
+      for (const relPath of ["cozy-desk", "mr_zettascale_avatar_profile.png"]) {
+        const target = path.resolve(outDir, relPath);
+        if (fs.existsSync(target)) {
+          fs.rmSync(target, { recursive: true, force: true });
+        }
       }
     },
   };
@@ -112,6 +143,9 @@ export default defineConfig(({ command, mode }) => {
 
   const includeDevMockups =
     command === "serve" || mergedEnv.VITE_ENABLE_DEV_MOCKUPS === "1";
+  const includeCozyDesk =
+    command === "serve" || mergedEnv.VITE_ENABLE_COZY_DESK === "1";
+  const distDir = path.resolve(frontendDir, "dist");
 
   return {
     base: mergedEnv.VITE_BASE_PATH || "/",
@@ -119,12 +153,17 @@ export default defineConfig(({ command, mode }) => {
       react(),
       adaptCspForEnvironment(command, mergedEnv.VITE_API_BASE_URL || ""),
       ...(command === "build" && !includeDevMockups ? [rejectDevMockupsInProduction()] : []),
+      ...(command === "build" && !includeCozyDesk ? [excludeCozyDeskFromProduction(distDir)] : []),
     ],
     resolve: {
       alias: {
         "#times-domain": fileURLToPath(new URL("./src/domains/reminder-core", import.meta.url)),
         "@dev-mockups": fileURLToPath(new URL(
           includeDevMockups ? "./src/dev/mockups/dev-mockups-entry.jsx" : "./src/app/dev-mockups.production.jsx",
+          import.meta.url,
+        )),
+        "@cozy-desk": fileURLToPath(new URL(
+          includeCozyDesk ? "./src/app/cozy-desk.dev.jsx" : "./src/app/cozy-desk.production.jsx",
           import.meta.url,
         )),
       },

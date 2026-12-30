@@ -18,11 +18,11 @@ const controls = (
               aria-label={telegramConnection.isConnected ? "เมนู Telegram" : t("reminder.connectTelegram")}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21.4 3.2 2.9 10.3c-1.26.5-1.25 1.2-.23 1.51l4.75 1.48 1.84 5.64c.22.61.11.85.76.85.5 0 .72-.23 1-.5l2.3-2.24 4.78 3.53c.88.49 1.52.24 1.74-.82l3.15-14.85c.33-1.3-.5-1.89-1.57-1.42ZM8.4 12.8l10.72-6.77c.54-.33 1.03-.15.62.22l-9.19 8.3-.36 3.87-1.79-5.62Z" /></svg>
-              {unreadTelegramMessages > 0 && <span className="topbar-telegram-unread">{unreadTelegramMessages > 99 ? "99+" : unreadTelegramMessages}</span>}
+              {openTelegramChat && unreadTelegramMessages > 0 && <span className="topbar-telegram-unread">{unreadTelegramMessages > 99 ? "99+" : unreadTelegramMessages}</span>}
             </button>
             {telegramMenuOpen && <div className="topbar-telegram-menu" role="menu">
               <button type="button" role="menuitem" onClick={() => { setTelegramMenuOpen(false); handleTelegramAlertToggle(); }}>{areTelegramAlertsEnabled ? "ปิดการแจ้งเตือน" : "เปิดการแจ้งเตือน"}</button>
-              <button type="button" role="menuitem" onClick={() => { setTelegramMenuOpen(false); openTelegramChat?.(); }}>เปิดแชต</button>
+              {openTelegramChat && <button type="button" role="menuitem" onClick={() => { setTelegramMenuOpen(false); openTelegramChat(); }}>เปิดแชต</button>}
             </div>}
           </div>
           {/* เก็บปุ่ม Push เดิมไว้เพื่อรักษา layout แต่หยุดการทำงานชั่วคราว:

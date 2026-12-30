@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MAX_ROUTINE_STEPS, getCozyReminderRoom } from "../lib/reminder-config.js";
+import { isCozyDeskLocalhostAllowed } from "../../../shared/lib/cozy-availability.js";
 import { getUpcomingDueAt } from "../lib/reminder-upcoming-time.js";
 import ReminderHybridMergePreview from "./reminder-hybrid-merge-preview.jsx";
 import {
@@ -124,7 +125,7 @@ export default function ReminderWeeklyHybridCard({
     : 0;
 
   const completionCount = Number.isInteger(reminder.completionCount) ? reminder.completionCount : 0;
-  const cozyRoom = getCozyReminderRoom(reminder.cozyRoom);
+  const cozyRoom = isCozyDeskLocalhostAllowed() ? getCozyReminderRoom(reminder.cozyRoom) : null;
   const linkedRoutine = reminder.routineId
     ? routineReminders.find((item) => item.id === reminder.routineId)
     : null;

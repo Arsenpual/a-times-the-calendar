@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { isCozyDeskLocalhostAllowed } from "../../../shared/lib/cozy-availability.js";
 import "../styles/activity-view-mode-switch.css";
 
 const APP_MODES = [
@@ -40,7 +41,14 @@ export default function ActivityViewModeSwitch({
   const containerRef = useRef(null);
   const brandTriggerRef = useRef(null);
   const normalizedMode = viewMode === "day" ? "day" : "week";
-  const hasUnreadCozy = !lockedAppModes.includes("cozy") && cozyUnreadCount > 0;
+  const cozyAllowed = isCozyDeskLocalhostAllowed();
+  const visibleAppModes = cozyAllowed
+    ? APP_MODES
+    : APP_MODES.filter((option) => option.id !== "cozy");
+  const hasUnreadCozy = cozyAllowed && !lockedAppModes.includes("cozy") && cozyUnreadCount > 0;
+  const appMenuTriggerLabel = cozyAllowed
+    ? "สลับโหมดหลัก (Activity · Reminder · Cozy Desk)"
+    : "สลับโหมดหลัก (Activity · Reminder)";
 
   const closeAllMenus = () => {
     setAppMenuOpen(false);
@@ -118,8 +126,8 @@ export default function ActivityViewModeSwitch({
               className={`activity-view-mode-brand-menu-btn${appMenuOpen ? " is-open" : ""}`}
               aria-haspopup="menu"
               aria-expanded={appMenuOpen}
-              aria-label="สลับโหมดหลัก (Activity · Reminder · Cozy Desk)"
-              title="สลับโหมดหลัก (Activity · Reminder · Cozy Desk)"
+              aria-label={appMenuTriggerLabel}
+              title={appMenuTriggerLabel}
               onClick={() => {
                 setAppMenuOpen((prev) => !prev);
               }}
@@ -146,7 +154,7 @@ export default function ActivityViewModeSwitch({
             role="menu"
             aria-label="สลับโหมดหลัก"
           >
-            {APP_MODES.map((option) => {
+            {visibleAppModes.map((option) => {
               const isActive = appMode === option.id;
               const isLocked = lockedAppModes.includes(option.id);
               const showUnread = !isLocked && option.id === "cozy" && cozyUnreadCount > 0;

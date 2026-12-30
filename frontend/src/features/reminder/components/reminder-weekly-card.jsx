@@ -1,6 +1,7 @@
 import { createPortal } from "react-dom";
 import { BookText, Calendar, MoreVertical } from "lucide-react";
 import { getCozyReminderRoom } from "../lib/reminder-config.js";
+import { isCozyDeskLocalhostAllowed } from "../../../shared/lib/cozy-availability.js";
 import { getUpcomingDueAt } from "../lib/reminder-upcoming-time.js";
 import ReminderHybridMergePreview from "./reminder-hybrid-merge-preview.jsx";
 
@@ -75,7 +76,7 @@ export default function ReminderWeeklyCard({
   consumeJustDragged
 }) {
   const group = reminder.groupId ? groups.find((item) => item.id === reminder.groupId) : null;
-  const cozyRoom = getCozyReminderRoom(reminder.cozyRoom);
+  const cozyRoom = isCozyDeskLocalhostAllowed() ? getCozyReminderRoom(reminder.cozyRoom) : null;
   const isMenuOpen = cardMenu?.id === reminder.id;
 
   const status = getWeeklyStatus(reminder, nowTick);

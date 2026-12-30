@@ -114,7 +114,10 @@ export default function DashboardMode({
   return (
     <div className={`dash-hybrid${darkMode ? " is-dark" : ""}`}>
       {/* LEFT ZONE: ANALYTICAL DASHBOARD (Activity Mode + Cozy Desk) */}
-      <main className="db-main-pane db-scroll" aria-label="Dashboard · Activity & Cozy Desk">
+      <main
+        className="db-main-pane db-scroll"
+        aria-label={cozyAllowed ? "Dashboard · Activity & Cozy Desk" : "Dashboard · Activity & Reminder"}
+      >
         <header className="db-masthead">
           <div className="db-masthead-left">
             <BrandWordmark className="db-brand" />

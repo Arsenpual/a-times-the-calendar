@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { REMINDER_TYPE } from "../lib/reminder-due-logic.js";
 import { COZY_REMINDER_ROOMS, MAX_ROUTINE_STEPS } from "../lib/reminder-config.js";
 import { useLanguage } from "../../../shared/i18n/i18n.jsx";
+import { isCozyDeskLocalhostAllowed } from "../../../shared/lib/cozy-availability.js";
 
 const TYPE_CARD_META = {
   [REMINDER_TYPE.INTERVAL]: { ic: "🔁", ex: "ทุก 1 ชม. · ดื่มน้ำ" },
@@ -425,7 +426,7 @@ export default function ReminderComposer({
                 {summaryText && <div className="arc__result" aria-live="polite">→ {summaryText}</div>}
               </div>
 
-              {draft.type === REMINDER_TYPE.WEEKLY && !cozyBoxOpen && !draft.cozyRoom && (
+              {isCozyDeskLocalhostAllowed() && draft.type === REMINDER_TYPE.WEEKLY && !cozyBoxOpen && !draft.cozyRoom && (
                 <div className="arc__addrow">
                   <button type="button" className="arc__addchip" onClick={() => setCozyBoxOpen(true)}>
                     + ผูกสมุดบันทึก Cozy Desk
@@ -433,7 +434,7 @@ export default function ReminderComposer({
                 </div>
               )}
 
-              {draft.type === REMINDER_TYPE.WEEKLY && (cozyBoxOpen || draft.cozyRoom) && (
+              {isCozyDeskLocalhostAllowed() && draft.type === REMINDER_TYPE.WEEKLY && (cozyBoxOpen || draft.cozyRoom) && (
                 <div className="arc__sub-box">
                   <div className="arc__sub-head">
                     <label htmlFor="reminder-cozy-room">สมุดบันทึกแจ้งเตือนในบ้าน (Cozy Desk)</label>

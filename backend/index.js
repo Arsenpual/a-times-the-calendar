@@ -27,6 +27,7 @@ const { startStartupTask } = require("./shared/config/startup-task.js");
 const {
   auth,
   isFirebaseAdminConfigured,
+  isHostedOrProductionEnv,
   assertProductionFirebaseConfigured
 } = require("./shared/db/firestore-db.js");
 const {
@@ -48,10 +49,12 @@ app.set("trust proxy", 1);
 
 app.use(createSecurityHeadersMiddleware(process.env));
 app.use(cors(createCorsOptions(process.env)));
+const isCozyDeskBackendEnabled =
+  !isHostedOrProductionEnv(process.env) || process.env.ENABLE_COZY_DESK === "1";
 const defaultJsonParser = express.json({ limit: "256kb" });
 const sleepUploadJsonParser = express.json({ limit: "6mb" });
 app.use((req, res, next) => {
-  if (req.method === "POST" && req.path === "/api/cozy-desk/sleep/extract") {
+  if (isCozyDeskBackendEnabled && req.method === "POST" && req.path === "/api/cozy-desk/sleep/extract") {
     return sleepUploadJsonParser(req, res, next);
   }
   return defaultJsonParser(req, res, next);
@@ -208,7 +211,9 @@ app.use("/api/fcm-tokens", requireAuth, mutationLimiter, fcmTokensRouter);
 app.use("/api/calendar-auth", requireAuth, mutationLimiter, calendarAuthRouter);
 app.use("/api/calendar", requireAuth, mutationLimiter, calendarRouter);
 app.use("/api/announcement", requireAuth, announcementRouter);
-app.use("/api/cozy-desk", requireAuth, cozyDeskRouter);
+if (isCozyDeskBackendEnabled) {
+  app.use("/api/cozy-desk", requireAuth, cozyDeskRouter);
+}
 // Weather forecasting (/weather) and news (/news) are Telegram-only features.
 // Telegram ไม่มี Firebase token; ยืนยันด้วย secret header ที่ setWebhook
 // กำหนดไว้แทน จึงต้องประกาศก่อน 404 handler.

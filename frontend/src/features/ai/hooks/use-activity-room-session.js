@@ -14,6 +14,7 @@ import {
 } from "../../../domains/ai/mina-voice-tts.js";
 import { createSmartHomeBridge } from "../../../domains/smart-home/smart-home-bridge.js";
 import { API_BASE } from "../../../shared/api/client.js";
+import { isCozyDeskLocalhostAllowed } from "../../../shared/lib/cozy-availability.js";
 
 const MINA_AVATAR_URL = `${import.meta.env.BASE_URL}cozy-desk/images/mr-zettascale-avatar.svg`;
 const MINA_INVITED_STORAGE_KEY = "times.activity-room.mina-invited";
@@ -329,19 +330,21 @@ export function useActivityRoomSession({
     []
   );
 
+  const cozyAllowed = isCozyDeskLocalhostAllowed();
+  const effectiveMinaInvited = cozyAllowed && minaInvited;
   const snapshot = useMemo(
     () =>
       buildActivityRoomSnapshot({
         user: firebaseUser,
         mode,
         isGuest,
-        minaInvited,
-        invitedAt,
+        minaInvited: effectiveMinaInvited,
+        invitedAt: effectiveMinaInvited ? invitedAt : null,
         minaAvatarUrl: MINA_AVATAR_URL,
         voiceTtsEnabled,
         smartHomeEnabled,
       }),
-    [firebaseUser, mode, isGuest, minaInvited, invitedAt, voiceTtsEnabled, smartHomeEnabled]
+    [firebaseUser, mode, isGuest, effectiveMinaInvited, invitedAt, voiceTtsEnabled, smartHomeEnabled]
   );
 
   const voice = useMemo(

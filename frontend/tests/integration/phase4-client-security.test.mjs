@@ -255,6 +255,13 @@ function makeMemoryStorage(initial = {}) {
   assert.match(termsHtml, /calendar\.events/);
   assert.equal(termsHtml.includes("Cozy Desk"), false, "public terms.html must not advertise localhost-only Cozy Desk");
 
+  const viewModeSwitchSrc = readFrontendFile("src/features/activity/components/activity-view-mode-switch.jsx");
+  assert.match(viewModeSwitchSrc, /isCozyDeskLocalhostAllowed/);
+  const reminderComposerSrc = readFrontendFile("src/features/reminder/components/reminder-composer.jsx");
+  assert.match(reminderComposerSrc, /isCozyDeskLocalhostAllowed/);
+  const viteConfigSrc = readFrontendFile("vite.config.js");
+  assert.match(viteConfigSrc, /excludeCozyDeskFromProduction/);
+
   const bentoCss = readFrontendFile("src/features/auth/styles/bento-login.css");
   const googleBtnBlock = bentoCss.slice(
     bentoCss.indexOf(".google-signin-btn.bento-google-btn"),

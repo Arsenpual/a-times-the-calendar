@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { isCozyDeskLocalhostAllowed } from "../../../shared/lib/cozy-availability.js";
 import {
   buildGoogleCalendarAddUrl,
   buildGoogleMapsSearchUrl,
@@ -65,7 +66,10 @@ export function SharedActivityBanner({
               {isGuest ? (
                 <>
                   ⚠️ กำลังแสดงกิจกรรม <strong>{share.summary}</strong> — ข้อมูลทั้งหมดเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น{" "}
-                  <strong>บางฟีเจอร์จะใช้งานไม่ได้</strong> (ซิงก์ Google Calendar อัตโนมัติ, แชร์ลิงก์, Telegram และผู้ช่วย AI)
+                  <strong>บางฟีเจอร์จะใช้งานไม่ได้</strong>{" "}
+                  {isCozyDeskLocalhostAllowed()
+                    ? "(ซิงก์ Google Calendar อัตโนมัติ, แชร์ลิงก์, Telegram และผู้ช่วย AI)"
+                    : "(ซิงก์ Google Calendar อัตโนมัติ, แชร์ลิงก์ และแจ้งเตือน Telegram)"}
                 </>
               ) : (
                 <>
@@ -77,7 +81,10 @@ export function SharedActivityBanner({
           {!hasShareLink && isGuest && (
             <span className="ashare-guest-msg">
               ⚠️ โหมดผู้เยี่ยมชมใช้งานได้เฉพาะ <strong>Activity Mode</strong> โดยเก็บข้อมูลบนเบราว์เซอร์เครื่องนี้เท่านั้น (ไม่ซิงก์ข้ามอุปกรณ์) —{" "}
-              <strong>ฟีเจอร์อื่นจะใช้งานไม่ได้</strong> เช่น Reminder, Cozy Desk, ซิงก์ Google Calendar, แจ้งเตือน Telegram และผู้ช่วย AI
+              <strong>ฟีเจอร์อื่นจะใช้งานไม่ได้</strong>{" "}
+              {isCozyDeskLocalhostAllowed()
+                ? "เช่น Reminder, Cozy Desk, ซิงก์ Google Calendar, แจ้งเตือน Telegram และผู้ช่วย AI"
+                : "เช่น Reminder, ซิงก์ Google Calendar และแจ้งเตือน Telegram"}
             </span>
           )}
         </div>

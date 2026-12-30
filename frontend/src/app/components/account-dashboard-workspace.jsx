@@ -2,7 +2,8 @@ import React, { useMemo, useState } from "react";
 import DashboardMode from "../../features/dashboard/components/dashboard-mode.jsx";
 import DayTabDatePicker from "../../features/activity/components/day-tab-date-picker.jsx";
 import CycleYearDatePicker from "../../features/activity/components/cycle-year-date-picker.jsx";
-import { loadLocalSleepLogs } from "../../features/cozy-desk/api/sleepLogsApi.ts";
+import { loadLocalSleepLogs } from "@cozy-desk";
+import { isCozyDeskLocalhostAllowed } from "../../shared/lib/cozy-availability.js";
 import { createCalendarDate, getWeekRange, toDateInputValue } from "../../shared/lib/date-utils.js";
 
 function parseYmdDateKey(dateKey) {
@@ -42,7 +43,11 @@ export default function AccountDashboardWorkspace({
 
   const today = useMemo(() => new Date(), []);
   const todayKey = useMemo(() => toDateInputValue(today), [today]);
-  const sleepLogs = useMemo(() => (firebaseUser ? loadLocalSleepLogs() : []), [firebaseUser]);
+  const cozyAllowed = isCozyDeskLocalhostAllowed();
+  const sleepLogs = useMemo(
+    () => (cozyAllowed && firebaseUser ? loadLocalSleepLogs() : []),
+    [cozyAllowed, firebaseUser]
+  );
 
   const highlightedWeekDays = useMemo(() => {
     const [weekStart] = getWeekRange(cursorDate || today);

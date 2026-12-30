@@ -6,7 +6,7 @@ import ActivityPopup from "../features/activity/components/activity-popup.jsx";
 import ActivityModal from "../features/activity/components/activity-modal.jsx";
 import AccountDashboardWorkspace from "./components/account-dashboard-workspace.jsx";
 import ReminderMode from "../features/reminder/components/reminder-mode.jsx";
-import CozyDeskMode from "../features/cozy-desk/cozy-desk-mode.jsx";
+import { CozyDeskMode, loadCozyAiFeature } from "@cozy-desk";
 import AnnouncementTicker from "../features/announcements/components/announcement-ticker.jsx";
 import SettingsDrawer from "../features/settings/components/settings-drawer.jsx";
 import NowIndicatorColorMenu from "../shared/ui/now-indicator-color-menu.jsx";
@@ -35,7 +35,6 @@ import { useGuestBackupAndMigration } from "./hooks/use-guest-backup-and-migrati
 import { isCozyDeskLocalhostAllowed } from "../shared/lib/cozy-availability.js";
 
 const PRIVACY_POLICY_URL = `${import.meta.env.BASE_URL}privacy.html`;
-const loadCozyAiFeature = () => import("../features/ai/index.ts");
 
 // Reset all feature state and effect subscriptions when the Firebase identity
 // changes. Mode switches keep this boundary mounted so reminder timers continue.
@@ -89,8 +88,8 @@ export default function AccountApp({ auth }) {
   }, [setMode]);
   const reminderTelegramChat = useMemo(() => ({
     ...telegramChat,
-    openChat: handleOpenTelegramChatInCozy
-  }), [telegramChat, handleOpenTelegramChatInCozy]);
+    openChat: cozyAllowed ? handleOpenTelegramChatInCozy : null
+  }), [cozyAllowed, telegramChat, handleOpenTelegramChatInCozy]);
   const announcement = useAnnouncementMessage(firebaseUser);
   const {
     reminderTimelineColors, setReminderTimelineColors,

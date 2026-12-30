@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { REMINDER_TYPE, isOneShotType } from "../lib/reminder-due-logic.js";
 import { getIntervalWorkSummary } from "../lib/interval-schedule.js";
 import { getCozyReminderRoom } from "../lib/reminder-config.js";
+import { isCozyDeskLocalhostAllowed } from "../../../shared/lib/cozy-availability.js";
 import ReminderWeeklyCard from "./reminder-weekly-card.jsx";
 import ReminderIntervalCard from "./reminder-interval-card.jsx";
 import ReminderRoutineCard from "./reminder-routine-card.jsx";
@@ -228,7 +229,7 @@ export default function ReminderCard({
     );
   }
   const group = reminder.groupId ? groups.find((item) => item.id === reminder.groupId) : null;
-  const cozyRoom = reminder.type === REMINDER_TYPE.WEEKLY ? getCozyReminderRoom(reminder.cozyRoom) : null;
+  const cozyRoom = isCozyDeskLocalhostAllowed() && reminder.type === REMINDER_TYPE.WEEKLY ? getCozyReminderRoom(reminder.cozyRoom) : null;
   const weeklyDaysLabel = reminder.type === REMINDER_TYPE.WEEKLY
     ? daysOfWeek.filter((day) => reminder.days?.includes(day.value)).map((day) => t(day.labelKey)).join(" · ")
     : null;
